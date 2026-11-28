@@ -261,6 +261,11 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     (`data-theme`) lo decide la luminancia del fondo. Las variables calculadas se guardan en `obraplan.themeVars` y el script
     de `index.html` las aplica antes de pintar (sin destellos) y cambia `meta theme-color`. Usar `var(--on-accent)` en
     cualquier texto nuevo sobre `--accent` y `var(--bar-text)` sobre `--bar` (no `#fff` fijo).
+    **Barra de navegación de Android** (app instalada): la página no puede cambiarla; Chrome usa `theme_color` del
+    manifiesto, guardado al instalar. `applyTheme` guarda `{ theme_color: --bar, background_color: fondo }` en la Cache API
+    (`obraplan-theme/theme.json`) y `sw.js` (`themedManifest`) sirve `manifest.webmanifest` con esos colores; Chrome aplica
+    el cambio cuando actualiza la app instalada (comprobación al abrirla, como mucho ~1 vez al día; puede tardar) o al
+    reinstalarla. La barra de estado (arriba) sí cambia al momento con `meta theme-color`.
 
 ## Pendiente / ideas
 - **Paso 2 del recorte**: dentro del recuadro, detectar automáticamente los bordes del ducto (render del PDF de

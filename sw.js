@@ -1,7 +1,7 @@
 // Service worker: permite usar la app sin conexión (los datos ya viven en IndexedDB)
 // y muestra los avisos de tareas pendientes (sincronización periódica en segundo plano).
 importScripts('js/reminders-core.js');
-const CACHE = 'obraplan-v38';
+const CACHE = 'obraplan-v39';
 const SHELL = [
   './',
   'index.html',
@@ -68,6 +68,12 @@ self.addEventListener('fetch', (e) => {
   // guardarlos 10 min en la caché del navegador y las actualizaciones tardaban en llegar).
   // La comprobación es ligera: si no cambió, el servidor responde «304 sin cambios».
   const sameOrigin = url.origin === self.location.origin;
+  // Manifiesto con los colores del tema elegido: en Android la barra de navegación de la app instalada
+  // toma theme_color del manifiesto (se aplica cuando Chrome actualiza la app instalada).
+  if (sameOrigin && url.pathname.endsWith('/manifest.webmanifest')) {
+    e.respondWith(themedManifest(request));
+    return;
+  }
   e.respondWith(
     fetch(request, sameOrigin ? { cache: 'no-cache' } : undefined)
       .then((res) => {
@@ -80,6 +86,25 @@ self.addEventListener('fetch', (e) => {
       .catch(() => caches.match(request).then((r) => r || (request.mode === 'navigate' ? caches.match('index.html') : Response.error())))
   );
 });
+
+async function themedManifest(request) {
+  let res;
+  try {
+    res = await fetch(request, { cache: 'no-cache' });
+    if (res.ok) caches.open(CACHE).then((c) => c.put(request, res.clone()));
+  } catch {
+    res = await caches.match(request);
+  }
+  if (!res) return Response.error();
+  try {
+    const manifest = await res.clone().json();
+    const saved = await (await caches.open('obraplan-theme')).match('theme.json');
+    if (saved) Object.assign(manifest, await saved.json());
+    return new Response(JSON.stringify(manifest), { headers: { 'Content-Type': 'application/manifest+json' } });
+  } catch {
+    return res;
+  }
+}
 
 // ---------- Avisos de tareas ----------
 const BASE = new URL('./', self.location.href).href;

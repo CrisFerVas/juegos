@@ -131,4 +131,23 @@ export function applyTheme(cfg = getThemeConfig()) {
   for (const [k, v] of Object.entries(vars)) root.style.setProperty(k, v);
   document.querySelector('meta[name=theme-color]')?.setAttribute('content', vars['--bar']);
   write(VARS_KEY, { vars, theme: mode === 'system' ? null : mode });
+  saveForManifest(vars['--bar']);
+}
+
+/**
+ * En Android, la barra de navegación inferior de la app instalada toma el color del manifiesto (theme_color),
+ * no de la página. El service worker sirve el manifiesto con los colores guardados aquí (Cache API, que sí
+ * puede leer) y Chrome aplica el cambio cuando actualiza la app instalada.
+ */
+function saveForManifest(bar) {
+  if (!('caches' in window)) return;
+  requestAnimationFrame(() => {
+    const toHex = (c) => {
+      const m = String(c).match(/\d+(\.\d+)?/g);
+      return m && m.length >= 3 ? '#' + m.slice(0, 3).map((v) => Math.round(+v).toString(16).padStart(2, '0')).join('') : null;
+    };
+    const bg = toHex(getComputedStyle(document.body || document.documentElement).backgroundColor) || '#1c1d20';
+    const body = JSON.stringify({ theme_color: bar, background_color: bg });
+    caches.open('obraplan-theme').then((c) => c.put(new Request('theme.json'), new Response(body, { headers: { 'Content-Type': 'application/json' } }))).catch(() => {});
+  });
 }
