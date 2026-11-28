@@ -18,6 +18,7 @@ import { renderFormDetail } from './views/formDetail.js';
 import { renderTemplateEditor } from './views/templateEditor.js';
 import { closeTaskDrawer, refreshTaskDrawer, openTaskDrawer } from './views/taskDetail.js';
 import { start as startReminders } from './reminders.js';
+import { startBackupScheduler } from './backupui.js';
 
 const app = document.getElementById('app');
 
@@ -322,6 +323,7 @@ async function boot() {
   route();
   afterRecovery();
   startReminders();
+  if (session.mode !== 'server') startBackupScheduler(); // con servidor, los datos ya se copian en él
 }
 
 /** Tras recuperar la contraseña con un código, recuerda cuántos quedan. */

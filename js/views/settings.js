@@ -1,5 +1,6 @@
 import { db, exportProject, deleteProject } from '../db.js';
 import { esc, toast, confirmDialog, download, userName, setUserName } from '../ui.js';
+import { renderBackupCard } from '../backupui.js';
 import { MODES, PRESETS, DEFAULT_CUSTOM, getThemeConfig, saveThemeConfig } from '../theme.js';
 import { session, isAdmin, logout } from '../sync.js';
 import { photoQuality, setPhotoQuality } from '../media.js';
@@ -86,6 +87,11 @@ export function renderSettings(view, ctx) {
         <p class="muted small">Si acabas de recibir una actualización y no la ves, cierra la app (o la pestaña) y vuelve a abrirla.</p>
       </section>
 
+      <section class="card" id="drive-card">
+        <h3>Copia en Google Drive</h3>
+        <div id="drive-body"></div>
+      </section>
+
       <section class="card">
         <h3>Copia de seguridad</h3>
         <p class="muted small">Los datos se guardan en este navegador. Exporta el proyecto (incluye planos y fotos) para guardarlo o compartirlo; se importa desde la pantalla de proyectos.</p>
@@ -138,6 +144,7 @@ export function renderSettings(view, ctx) {
   })();
 
   renderThemeCard(view.querySelector('#theme-body'));
+  renderBackupCard(view.querySelector('#drive-body'));
   const qCard = view.querySelector('#photo-quality');
   const qHelp = () => {
     qCard.querySelector('#photo-quality-help').textContent = photoQuality() === 'original'

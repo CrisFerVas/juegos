@@ -1288,3 +1288,14 @@ input, select, textarea { transition: border-color .15s, box-shadow .2s var(--ea
 .color-row small { color: var(--muted); }
 .color-row input[type=color] { width: 52px; height: 40px; padding: 3px; border-radius: 10px; cursor: pointer; flex: none; }
 .color-row .btn { flex: none; }
+
+/* Copia de seguridad en Google Drive */
+.backup-prompt { display: flex; flex-direction: column; gap: 8px; }
+.backup-size { display: flex; flex-direction: column; align-items: center; margin: 4px 0 2px; }
+.backup-size strong { font-size: 2rem; font-weight: 700; letter-spacing: -.02em; }
+.backup-size span { color: var(--muted); font-size: .9rem; }
+.backup-prompt > .muted { text-align: center; }
+.backup-net { text-align: center; font-weight: 600; padding: 8px 12px; border-radius: 10px; background: var(--surface-2); margin: 4px 0; }
+.backup-net.cellular { background: color-mix(in srgb, var(--warn) 16%, var(--surface)); }
+.backup-net.wifi { background: color-mix(in srgb, #22c55e 14%, var(--surface)); }
+.backup-actions { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }

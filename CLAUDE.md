@@ -59,6 +59,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 | `js/icons.js` | Iconos SVG de línea por nombre (`icon('pin')`) para menú, barras y visor |
 | `js/linkpins.js` | Enlaces a otros planos (`type:'link'`) y archivos adjuntos (`type:'attach'`) en el plano |
 | `js/video.js` | Reducir videos a 720p / 30 fps (canvas + MediaRecorder) |
+| `js/drivebackup.js`, `js/backupui.js` | Copia incremental en Google Drive (API REST + Google Identity Services) y su aviso diario |
 | `js/theme.js` | Temas: modo claro/oscuro/sistema + tema de color (predefinidos o personalizado) como variables CSS |
 
 ## Funcionalidades hechas (en orden)
@@ -266,6 +267,24 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     (`obraplan-theme/theme.json`) y `sw.js` (`themedManifest`) sirve `manifest.webmanifest` con esos colores; Chrome aplica
     el cambio cuando actualiza la app instalada (comprobación al abrirla, como mucho ~1 vez al día; puede tardar) o al
     reinstalarla. La barra de estado (arriba) sí cambia al momento con `meta theme-color`.
+40. **Copia de seguridad en Google Drive** (modo local; con servidor no se programa). `drivebackup.js`: inicio de sesión
+    con Google Identity Services (`accounts.google.com/gsi/client`, token de 1 h, permiso `drive.file`: solo ve lo que crea
+    la app) y API REST de Drive con `fetch`. En Drive: carpeta «ObraPlan - Copia de seguridad» con `datos.json` (todos los
+    almacenes; de `files` solo los metadatos) que se **reemplaza** (Drive guarda versiones) y subcarpeta `archivos/` con un
+    archivo por blob (nombre = id local): **incremental**, solo sube los que faltan y borra los que ya no existen
+    (multiparte ≤ 5 MB, reanudable si es mayor). `restoreBackup` descarga datos y archivos que falten y los escribe con el
+    mismo id. Estado en `localStorage obraplan.driveBackup` (`hour/minute` —21:00 por defecto—, `enabled`, `connected`,
+    `uploaded` para estimar sin conexión, `lastDay/lastBackup/lastBytes`, `skipDay`, `waitWifi`, `snoozeUntil`).
+    `backupui.js`: aviso (`promptBackup`) con el tamaño por subir y la conexión (`navigator.connection.type`: WiFi / datos /
+    desconocida) → «Hacer copia ahora» (progreso en `progressToast`), «Esperar a tener WiFi» (vuelve a preguntar al cambiar a
+    WiFi; sin API de conexión, en 1 h), «Hoy no». `startBackupScheduler` comprueba cada minuto, al volver a la app y al
+    cambiar de red; con la app en segundo plano manda una notificación del sistema (una vez al día). Ajustes › Copia en
+    Google Drive: conectar, hora, hacer copia, restaurar, desconectar.
+    **Falta el ID de cliente de OAuth**: `GOOGLE_CLIENT_ID` en `drivebackup.js` está vacío (la tarjeta lo explica). Pasos
+    para el usuario: Google Cloud › proyecto › habilitar Google Drive API › pantalla de consentimiento (Externo, su correo
+    como usuario de prueba) › Credenciales › ID de cliente OAuth «Aplicación web» con origen `https://crisfervas.github.io`.
+    Probado con un Drive simulado (Playwright intercepta `googleapis.com` y `accounts.google.com`): 1.ª copia, incremental
+    (2 subidas, 2 borrados), restaurar en un teléfono vacío, aviso al abrir tras la hora y «Hoy no».
 
 ## Pendiente / ideas
 - **Paso 2 del recorte**: dentro del recuadro, detectar automáticamente los bordes del ducto (render del PDF de
