@@ -123,8 +123,8 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     decide el navegador, poco fiable). Aviso → `#/p/:id/tasks?task=<id>` abre la ficha de la tarea.
 22. La app empieza siempre en la lista de proyectos: `start_url` = `./#/` y, al abrir la app (marca en
     `sessionStorage` `obraplan.started`; no al recargar), una dirección de proyecto sin `?` se cambia a `#/`
-    (los enlaces con parámetros, como los de los avisos, se respetan). En móvil, barra superior fija
-    `.mobile-project-bar` con «‹ Proyectos» y el nombre del proyecto (no en el visor a pantalla completa).
+    (los enlaces con parámetros, como los de los avisos, se respetan). (La antigua barra `.mobile-project-bar` se sustituyó
+    por la `.appbar` con ☰ del nº 31.)
 23. Zoom en la cámara integrada: pellizco sobre la imagen o botón 1× → 2× → 5×. Si la cámara ofrece `zoom` en
     `track.getCapabilities()` (Chrome Android) se usa `applyConstraints({ advanced: [{ zoom }] })` (en cola, solo
     el último valor) y la foto sale a resolución completa; si no, zoom digital: la vista previa se escala con CSS
@@ -135,7 +135,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     envía `max-age=600` y el teléfono podía seguir con la versión anterior; el vídeo del usuario mostraba la
     cámara sin el botón de zoom), instala con `cache: 'reload'`, se registra con `updateViaCache: 'none'` y
     busca actualización al volver a la app; en `controllerchange` (había versión anterior) la página se recarga
-    sola cuando no hay nada abierto encima. Ajustes › Versión de la app muestra la versión (nombre de la caché
+    sola cuando no hay nada abierto encima. ⚙ › Acerca de la app muestra la versión (nombre de la caché
     `obraplan-vNN`): **subir `CACHE` en `sw.js` con cada cambio**.
 25. Menú de cámaras en la cámara integrada: el botón de Mpx (arriba) despliega las cámaras que expone el
     navegador con su resolución máxima (la mayor entre `getPhotoCapabilities` y la máxima de vídeo). La primera
@@ -187,8 +187,8 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 
 31. Interfaz al estilo de las apps de obra (referencia: vídeo de Fieldwire del usuario, sin copiar marca ni nombre).
     **Tema oscuro por defecto** (grises neutros, acento azul `#3f8cff`); Ajustes › Apariencia: Oscuro / Claro / Como el
-    sistema (`localStorage obraplan.theme`, aplicado por un script en `index.html` antes de pintar; `getTheme/setTheme` en
-    `ui.js`). Variables nuevas `--bar`/`--bar-text` (barras siempre oscuras). **Sin barra inferior**: en el móvil, barra
+    sistema (`localStorage obraplan.theme`, aplicado por un script en `index.html` antes de pintar; hoy lo gestiona `theme.js`,
+    nº 39). Variables nuevas `--bar`/`--bar-text` (barras siempre oscuras). **Sin barra inferior**: en el móvil, barra
     superior `.appbar` (☰ + sección + proyecto) y el menú lateral `.sidebar` se desliza (`openDrawer` en `app.js`, cierra con
     Atrás vía `trackOverlay` sobre `.drawer-scrim`); en escritorio el mismo menú queda fijo. El menú incluye accesos a
     tareas con número (Mis tareas —solo modo equipo, por email del miembro—, abiertas, vencidas, todas): enlazan a
@@ -255,7 +255,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     se cierran tocándolas o deslizándolas. `progressToast(title, msg)` → `{ update(msg, frac), done(msg, title), fail(msg) }`
     con barra (indeterminada si `frac` es null). **Subir planos** ya no bloquea: el diálogo se cierra al pulsar «Subir» y
     `uploadInBackground` muestra el avance por archivo y página; al terminar refresca la lista si se sigue en Planos.
-39. **Temas** (Ajustes › Apariencia y botón 🎨 de la barra en la lista de proyectos; por dispositivo). `theme.js`: config
+39. **Temas** (⚙ › Apariencia y temas, nº 41; por dispositivo y sincronizados con la cuenta). `theme.js`: config
     `{ mode, preset, custom: { accent, bar, bg } }` en `localStorage obraplan.themeConfig` (el modo también en `obraplan.theme`).
     9 predefinidos (`PRESETS`: Predeterminado, Obra, Bosque, Turquesa, Violeta, Rojo y con fondo propio Medianoche, Grafito,
     Arena) y **Personalizado** con selectores de color (principal, barras y fondo opcional; se ve al momento mientras se
