@@ -12,17 +12,125 @@ export function esc(v) {
     .replace(/'/g, '&#39;');
 }
 
-export function toast(msg, type = 'ok') {
-  const root = document.getElementById('toast-root');
+// ---------- Notificaciones internas (tarjetas al estilo macOS) ----------
+const TOAST_ICONS = {
+  ok: '<path d="M5 12.5l4.5 4.5L19 7"/>',
+  error: '<path d="M12 7v6M12 16.5v.01"/>',
+  info: '<path d="M12 11v6M12 7.5v.01"/>',
+  warn: '<path d="M12 8v5M12 16.5v.01"/>',
+  progress: '<path d="M12 16V5M7 10l5-5 5 5M5 20h14"/>',
+};
+const TOAST_TITLES = { ok: 'Listo', error: 'No se pudo completar', info: 'Aviso', warn: 'Atención', progress: 'En curso' };
+const MAX_TOASTS = 4;
+const reduceMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+function toastRoot() {
+  let root = document.getElementById('toast-root');
+  if (!root) {
+    root = document.createElement('div');
+    root.id = 'toast-root';
+    document.body.append(root);
+  }
+  root.setAttribute('aria-live', 'polite');
+  return root;
+}
+
+/** Crea una tarjeta de aviso. Devuelve { el, set(type, msg, title), progress(frac|null), dismiss(ms) }. */
+function makeToast(type, msg, { title } = {}) {
+  const root = toastRoot();
   const el = document.createElement('div');
   el.className = `toast toast-${type}`;
-  el.textContent = msg;
-  root.appendChild(el);
-  setTimeout(() => el.classList.add('show'), 10);
-  setTimeout(() => {
-    el.classList.remove('show');
-    setTimeout(() => el.remove(), 300);
-  }, 2600);
+  el.setAttribute('role', type === 'error' ? 'alert' : 'status');
+  el.innerHTML = `
+    <span class="toast-icon"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"></svg></span>
+    <div class="toast-text"><strong class="toast-title"></strong><span class="toast-msg"></span><div class="toast-bar" hidden><span></span></div></div>`;
+  root.append(el);
+  // Como mucho unas pocas a la vez: las más antiguas se van
+  const all = [...root.querySelectorAll('.toast:not(.leaving)')];
+  all.slice(0, Math.max(0, all.length - MAX_TOASTS)).forEach((t) => t._dismiss?.(0));
+
+  let timer = null;
+  const api = {
+    el,
+    set(t, m, ttl) {
+      el.className = `toast toast-${t} ${el.classList.contains('show') ? 'show' : ''}`;
+      el.querySelector('svg').innerHTML = TOAST_ICONS[t] || TOAST_ICONS.info;
+      el.querySelector('.toast-title').textContent = ttl || TOAST_TITLES[t] || '';
+      el.querySelector('.toast-msg').textContent = m || '';
+      el.setAttribute('role', t === 'error' ? 'alert' : 'status');
+      return api;
+    },
+    progress(frac) {
+      const bar = el.querySelector('.toast-bar');
+      bar.hidden = frac == null;
+      bar.classList.toggle('indeterminate', frac === undefined || Number.isNaN(frac));
+      if (frac != null && !Number.isNaN(frac)) bar.firstElementChild.style.width = `${Math.round(Math.min(1, Math.max(0, frac)) * 100)}%`;
+      return api;
+    },
+    dismiss(ms = 0) {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        if (el.classList.contains('leaving')) return;
+        el.classList.add('leaving');
+        el.classList.remove('show');
+        setTimeout(() => el.remove(), reduceMotion() ? 0 : 320);
+      }, ms);
+      return api;
+    },
+  };
+  el._dismiss = api.dismiss;
+  api.set(type, msg, title);
+  requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('show')));
+  // Tocar o deslizar hacia arriba / a un lado la cierra
+  let sx = null, sy = null;
+  el.addEventListener('pointerdown', (e) => ((sx = e.clientX), (sy = e.clientY), el.setPointerCapture?.(e.pointerId)));
+  el.addEventListener('pointermove', (e) => {
+    if (sx == null) return;
+    const dx = e.clientX - sx, dy = Math.min(0, e.clientY - sy);
+    el.style.transform = `translate(${dx}px, ${dy}px)`;
+    el.style.opacity = String(Math.max(0.2, 1 - (Math.abs(dx) + Math.abs(dy)) / 220));
+  });
+  const end = (e) => {
+    if (sx == null) return;
+    const moved = Math.abs(e.clientX - sx) + Math.abs(Math.min(0, e.clientY - sy));
+    sx = sy = null;
+    el.style.transform = '';
+    el.style.opacity = '';
+    if (moved > 60 || moved < 6) api.dismiss(0);
+  };
+  el.addEventListener('pointerup', end);
+  el.addEventListener('pointercancel', end);
+  return api;
+}
+
+/**
+ * Aviso breve. `type`: 'ok' | 'error' | 'info' | 'warn'. Opciones: { title, duration }.
+ */
+export function toast(msg, type = 'ok', { title, duration } = {}) {
+  const t = makeToast(type, msg, { title });
+  t.dismiss(duration ?? (type === 'error' ? 5200 : 3200));
+  return t;
+}
+
+/**
+ * Aviso con barra de progreso para tareas largas (subir planos, preparar archivos...).
+ * Devuelve { update(msg, frac), done(msg), fail(msg), close() }.
+ */
+export function progressToast(title, msg = '') {
+  const t = makeToast('progress', msg, { title }).progress(undefined);
+  return {
+    update(m, frac) {
+      if (m != null) t.el.querySelector('.toast-msg').textContent = m;
+      t.progress(frac == null ? undefined : frac);
+    },
+    done(m, ttl = 'Listo') {
+      t.set('ok', m, ttl).progress(null).dismiss(3600);
+    },
+    fail(m, ttl) {
+      t.set('error', m, ttl).progress(null).dismiss(6000);
+    },
+    close: () => t.dismiss(0),
+  };
 }
 
 /**
@@ -49,7 +157,13 @@ export function modal({ title, body, submitLabel = 'Guardar', onSubmit, wide = f
       </form>
     </div>`;
   root.appendChild(wrap);
-  const close = () => wrap.remove();
+  // Cierre con animación (el elemento se quita al terminar; mientras tanto no responde a toques)
+  const close = () => {
+    if (wrap.classList.contains('closing')) return;
+    wrap.classList.add('closing');
+    wrap.inert = true;
+    setTimeout(() => wrap.remove(), reduceMotion() ? 0 : 190);
+  };
   trackOverlay(wrap, close);
   // En pantallas táctiles, el "clic" que sigue al toque que abrió el diálogo no debe cerrarlo
   const openedAt = performance.now();

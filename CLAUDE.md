@@ -238,6 +238,18 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     ahora también las **imágenes adjuntas** (`openAttachViewer` usa `mountAnnotatedPhoto(..., { zoomable: true })`).
     Videos: pantalla completa del reproductor; PDF y otros archivos: «Abrir» en el visor del sistema (con su propio zoom).
     Nota: si en Android está activado «Forzar zoom» en Accesibilidad de Chrome, el navegador ignora el bloqueo.
+38. Acabado visual tipo macOS (bloque final de `styles.css`): tipografía del sistema (`-apple-system`… SF Pro en Mac/iPhone,
+    Roboto en Android), vidrio esmerilado (`backdrop-filter`) en barras, barra vertical, desplegables, menús y fondo de los
+    diálogos (`--glass`, `--glass-bar`, `--glass-border`, `--shadow-lg`), curvas `--ease-out` / `--ease-spring`.
+    Transiciones: entrada de pantalla (`view-in` en los hijos de `#view`, **no** en `#view`: un `transform` en él movería el
+    `.fab` fijo), diálogos con zoom suave y **cierre animado** (`modal().close` añade `.closing`, `inert` y quita el nodo a los
+    190 ms), hojas inferiores con asa que suben/bajan, carpetas que se despliegan, miniaturas que aparecen escalonadas,
+    menús del visor y desplegables con rebote, botones que se encogen al pulsar. `prefers-reduced-motion` las desactiva.
+    **Notificaciones** (`toast(msg, type, { title, duration })` en `ui.js`): tarjetas arriba (a la derecha en escritorio,
+    centradas en el móvil) con icono de color por tipo (`ok`, `error`, `warn`, `info`), título y texto, máximo 4 apiladas,
+    se cierran tocándolas o deslizándolas. `progressToast(title, msg)` → `{ update(msg, frac), done(msg, title), fail(msg) }`
+    con barra (indeterminada si `frac` es null). **Subir planos** ya no bloquea: el diálogo se cierra al pulsar «Subir» y
+    `uploadInBackground` muestra el avance por archivo y página; al terminar refresca la lista si se sigue en Planos.
 
 ## Pendiente / ideas
 - **Paso 2 del recorte**: dentro del recuadro, detectar automáticamente los bordes del ducto (render del PDF de

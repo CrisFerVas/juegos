@@ -1,5 +1,5 @@
 import { db, saveFile, deleteFile, fileUrl, uid, statusOf } from '../db.js';
-import { esc, modal, toast, confirmDialog, pickFiles, userName, trackOverlay } from '../ui.js';
+import { esc, modal, toast, progressToast, confirmDialog, pickFiles, userName, trackOverlay } from '../ui.js';
 import { icon } from '../icons.js';
 import { canEdit } from '../sync.js';
 import { fileToSheets, pdfPageCount, isPdf } from '../media.js';
@@ -418,14 +418,68 @@ function editFolderDialog(ctx, path, current) {
   });
 }
 
+/** Procesa y guarda los planos mostrando el avance en una notificación (no bloquea la pantalla). */
+async function uploadInBackground(ctx, files, v, folder) {
+  const n = files.length;
+  const pt = progressToast(n > 1 ? `Subiendo ${n} archivos` : 'Subiendo plano', files[0].name);
+  let count = 0;
+  let docs = 0;
+  let failed = 0;
+  if (folder) await createFolder(ctx, folder);
+  for (const [fi, file] of files.entries()) {
+    const head = n > 1 ? `${fi + 1}/${n} · ` : '';
+    try {
+      const { pdf, sheets: list } = await fileToSheets(file, (i, total) => pt.update(`${head}${file.name} · página ${i} de ${total}`, (fi + (i - 1) / total) / n));
+      pt.update(`${head}Guardando ${file.name}...`, (fi + 0.95) / n);
+      // El PDF original se guarda una vez y lo comparten todas sus páginas.
+      const pdfFileId = pdf ? await saveFile(ctx.project.id, pdf, file.name) : '';
+      // «Mantener como un documento»: las páginas comparten docId y se muestran como un solo elemento
+      const doc = list.length > 1 && v[`mode-${fi}`] === 'doc' ? { docId: uid(), docName: file.name.replace(/\.[^.]+$/, '') } : null;
+      if (doc) docs++;
+      for (const p of list) {
+        await db.put('sheets', {
+          id: uid(),
+          projectId: ctx.project.id,
+          name: p.name,
+          folder,
+          version: 1,
+          fileId: await saveFile(ctx.project.id, p.blob, p.name),
+          thumbId: await saveFile(ctx.project.id, p.thumb, p.name + ' (miniatura)'),
+          width: p.width,
+          height: p.height,
+          pdfFileId,
+          pdfPage: p.pdfPage || null,
+          pageWidthMm: p.pageWidthMm || null,
+          ...(doc ? { ...doc, docPage: p.pdfPage } : {}),
+          uploadedAt: Date.now(),
+          uploadedBy: userName(),
+          createdAt: Date.now(),
+        });
+        count++;
+      }
+    } catch (err) {
+      failed++;
+      toast(err.message || `No se pudo leer ${file.name}`, 'error', { title: file.name });
+    }
+  }
+  if (count) pt.done(docs ? `${count} página(s) · ${docs} documento(s) de varias páginas` : `${count} plano(s) añadido(s)${folder ? ` en «${folder.split('/').pop()}»` : ''}`, 'Planos subidos');
+  else pt.fail(failed ? 'Ningún archivo se pudo procesar' : 'No se añadió ningún plano');
+  // Se actualiza la lista si se sigue en los planos de este proyecto (aunque se haya salido y vuelto entretanto)
+  const [path] = location.hash.split('?');
+  if (path === `#/p/${ctx.project.id}/plans` || path === `#/p/${ctx.project.id}`) {
+    const y = window.scrollY;
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+    setTimeout(() => window.scrollTo(0, y), 300);
+  }
+}
+
 function uploadDialog(ctx, files, current = '') {
   const { el } = modal({
     title: 'Subir planos',
     body: `
       <ul class="upload-files">${files.map((f, i) => `<li data-file="${i}"><strong>${esc(f.name)}</strong> <span class="muted small" data-pages></span><div data-choice></div></li>`).join('')}</ul>
       ${folderPickerHTML(ctx, current)}
-      <p class="muted small">Se conserva el PDF original para verlo con toda su calidad al hacer zoom.</p>
-      <div id="up-status" class="muted small"></div>`,
+      <p class="muted small">Se conserva el PDF original para verlo con toda su calidad al hacer zoom. Puedes seguir usando la app mientras se suben.</p>`,
     submitLabel: 'Subir',
     onSubmit: async (v, form) => {
       // Cada PDF con varias páginas necesita su opción: separar o mantener como un documento
@@ -438,48 +492,9 @@ function uploadDialog(ctx, files, current = '') {
         toast(`Elige qué hacer con «${files[missing].name}»`, 'error');
         return false;
       }
-      const status = form.querySelector('#up-status');
-      form.querySelector('[type=submit]').disabled = true;
-      let count = 0;
-      let docs = 0;
+      // El diálogo se cierra enseguida: el avance se ve en una tarjeta de progreso
       const folder = folderFromForm(v);
-      if (folder) await createFolder(ctx, folder);
-      for (const [fi, file] of files.entries()) {
-        try {
-          const { pdf, sheets: list } = await fileToSheets(file, (i, n) => (status.textContent = `Procesando ${file.name}: página ${i} de ${n}...`));
-          status.textContent = `Guardando ${file.name}...`;
-          // El PDF original se guarda una vez y lo comparten todas sus páginas.
-          const pdfFileId = pdf ? await saveFile(ctx.project.id, pdf, file.name) : '';
-          // «Mantener como un documento»: las páginas comparten docId y se muestran como un solo elemento
-          const doc = list.length > 1 && v[`mode-${fi}`] === 'doc' ? { docId: uid(), docName: file.name.replace(/\.[^.]+$/, '') } : null;
-          if (doc) docs++;
-          for (const p of list) {
-            await db.put('sheets', {
-              id: uid(),
-              projectId: ctx.project.id,
-              name: p.name,
-              folder,
-              version: 1,
-              fileId: await saveFile(ctx.project.id, p.blob, p.name),
-              thumbId: await saveFile(ctx.project.id, p.thumb, p.name + ' (miniatura)'),
-              width: p.width,
-              height: p.height,
-              pdfFileId,
-              pdfPage: p.pdfPage || null,
-              pageWidthMm: p.pageWidthMm || null,
-              ...(doc ? { ...doc, docPage: p.pdfPage } : {}),
-              uploadedAt: Date.now(),
-              uploadedBy: userName(),
-              createdAt: Date.now(),
-            });
-            count++;
-          }
-        } catch (err) {
-          toast(err.message || `Error con ${file.name}`, 'error');
-        }
-      }
-      if (count) toast(docs ? `${count} página(s) añadida(s) · ${docs} documento(s) de varias páginas` : `${count} plano(s) añadido(s)`);
-      ctx.rerender();
+      uploadInBackground(ctx, files, v, folder);
     },
   });
   // Todo PDF muestra la pregunta enseguida (separar o mantener como documento). Luego se cuentan sus páginas:
