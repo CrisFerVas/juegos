@@ -1,8 +1,8 @@
 import { db, STATUSES, statusOf, createTask, saveTask, saveFile, fileUrl, deleteFile, isOverdue, uid } from '../db.js';
-import { esc, modal, toast, confirmDialog, fmtDateTime, choosePhotos, userName, trackOverlay, MEMBER_COLORS } from '../ui.js';
+import { esc, modal, toast, confirmDialog, fmtDateTime, fmtDate, choosePhotos, userName, trackOverlay, MEMBER_COLORS, avatar } from '../ui.js';
 import { savePhotos } from '../media.js';
 import { mountAnnotatedPhoto, openPhotoAnnotator, deletePhotoMarkups } from '../photoannotate.js';
-import { canEdit } from '../sync.js';
+import { canEdit, isTaskOwner } from '../sync.js';
 
 let drawer = null;
 
@@ -168,11 +168,140 @@ export async function openTaskDrawer(ctx, taskId) {
     document.body.classList.add('drawer-open');
     trackOverlay(drawer, closeTaskDrawer);
   }
+  if (drawer.dataset.task !== task.id) drawer.dataset.mode = 'view'; // otra tarea: se abre en modo informativo
   drawer.dataset.task = task.id;
   await renderDrawer(ctx, task);
 }
 
+/** ¿Puede el usuario modificar esta tarea? (permiso en el proyecto y ser quien la creó) */
+export const canModifyTask = (ctx, task) => canEdit(ctx.project.id) && isTaskOwner(task);
+
 async function renderDrawer(ctx, task) {
+  if (drawer.dataset.mode === 'edit' && canModifyTask(ctx, task)) return renderEdit(ctx, task);
+  return renderView(ctx, task);
+}
+
+/** Ficha informativa de la tarea (lo que ve todo el mundo al tocarla). */
+async function renderView(ctx, task) {
+  const st = statusOf(task.status);
+  const sheet = ctx.sheet(task.sheetId);
+  const member = ctx.member(task.assigneeId);
+  const owner = canModifyTask(ctx, task);
+  const canComment = canEdit(ctx.project.id);
+  const doneCount = task.checklist.filter((c) => c.done).length;
+  const photoUrls = await Promise.all(task.photoIds.map(fileUrl));
+  const sheetThumb = sheet ? await fileUrl(sheet.thumbId || sheet.fileId) : '';
+  const creator = task.createdBy || task.activity?.[0]?.by || '';
+  const row = (label, value) => (value ? `<div class="tv-row"><dt>${label}</dt><dd>${value}</dd></div>` : '');
+  const me = userName();
+  drawer.innerHTML = `
+    <header class="drawer-head" style="border-top:4px solid ${st.color}">
+      <span class="task-number">#${task.number}</span>
+      <span class="status-pill" style="--c:${st.color}">${esc(st.label)}</span>
+      ${isOverdue(task) ? '<span class="pill pill-danger">Vencida</span>' : ''}
+      <span class="spacer"></span>
+      ${owner ? '<button class="btn btn-sm btn-primary" data-act="edit">✎ Editar</button>' : ''}
+      <button class="icon-btn" data-act="close" title="Cerrar" aria-label="Cerrar">✕</button>
+    </header>
+    <div class="drawer-body task-view">
+      <h2 class="tv-title">${esc(task.title)}</h2>
+      ${!owner && canEdit(ctx.project.id) ? `<p class="tv-lock">🔒 Solo ${esc(creator || 'quien la creó')} puede modificar esta tarea. Puedes comentarla.</p>` : ''}
+      <dl class="tv-grid">
+        <div class="tv-row"><dt>Responsable</dt><dd class="tv-person">${avatar(member)} <span>${member ? `${esc(member.name)}${member.company ? `<small>${esc(member.company)}</small>` : ''}` : 'Sin asignar'}</span></dd></div>
+        ${row('Categoría', esc(task.category))}
+        ${row('Inicio', task.startDate ? esc(fmtDate(task.startDate)) : '')}
+        ${row('Vencimiento', task.dueDate ? `<span class="${isOverdue(task) ? 'text-danger' : ''}">${esc(fmtDate(task.dueDate))}</span>` : '')}
+        ${row('Ubicación', esc(task.location))}
+        ${row('Etiquetas', task.tags.map((t) => `<span class="pill">${esc(t)}</span>`).join(' '))}
+        ${row('Creada', `${esc(fmtDateTime(task.createdAt))}${creator ? ` · ${esc(creator)}` : ''}`)}
+      </dl>
+
+      ${task.description ? `<section class="drawer-section"><h4>Descripción</h4><p class="tv-text">${esc(task.description)}</p></section>` : ''}
+
+      ${sheet ? `
+      <section class="drawer-section">
+        <h4>Plano</h4>
+        <a class="plan-ref" href="#/p/${ctx.project.id}/plans/${sheet.id}?task=${task.id}">
+          <div class="plan-ref-thumb">
+            <img src="${sheetThumb}" alt="" />
+            ${task.x != null ? `<span class="pin pin-static" style="left:${task.x * 100}%;top:${task.y * 100}%;--c:${st.color}">${task.number}</span>` : ''}
+          </div>
+          <div><strong>${esc(sheet.name)}</strong><span class="muted small">Ver en el plano ›</span></div>
+        </a>
+      </section>` : ''}
+
+      ${task.checklist.length ? `
+      <section class="drawer-section">
+        <h4>Lista de verificación <span class="muted small">${doneCount}/${task.checklist.length}</span></h4>
+        <div class="progress progress-sm"><span style="width:${(doneCount / task.checklist.length) * 100}%"></span></div>
+        <ul class="tv-checklist">${task.checklist.map((c) => `<li class="${c.done ? 'done' : ''}"><span>${c.done ? '✓' : '○'}</span>${esc(c.text)}</li>`).join('')}</ul>
+      </section>` : ''}
+
+      ${task.photoIds.length ? `
+      <section class="drawer-section">
+        <h4>Fotos <span class="muted small">${task.photoIds.length}</span></h4>
+        <div class="photos">${photoUrls.map((u, i) => `<div class="photo"><img src="${u}" alt="Foto ${i + 1}" data-photo="${i}" /></div>`).join('')}</div>
+      </section>` : ''}
+
+      <section class="drawer-section">
+        <h4>Comentarios <span class="muted small">${task.comments.length || ''}</span></h4>
+        <ul class="comments">
+          ${task.comments.map((c) => `<li><div class="comment-head"><strong>${esc(c.by)}</strong> <span class="muted small">${esc(fmtDateTime(c.at))}</span></div><p>${esc(c.text)}</p></li>`).join('') || '<li class="muted small">Sin comentarios todavía.</li>'}
+        </ul>
+        ${canComment ? `<form class="inline-form" data-form="comment"><input name="text" placeholder="Escribe un comentario como ${esc(me)}..." /><button class="btn btn-sm btn-primary">Enviar</button></form>` : ''}
+      </section>
+
+      <details class="drawer-section tv-history">
+        <summary><h4>Historial <span class="muted small">${task.activity.length}</span></h4></summary>
+        <ul class="activity">
+          ${[...task.activity].reverse().map((a) => `<li><span class="muted small">${esc(fmtDateTime(a.at))}</span> ${esc(a.text)}${a.by ? ` <span class="muted">· ${esc(a.by)}</span>` : ''}</li>`).join('')}
+        </ul>
+      </details>
+    </div>`;
+
+  drawer.querySelector('[data-act=close]').onclick = closeTaskDrawer;
+  drawer.querySelector('[data-act=edit]')?.addEventListener('click', () => {
+    drawer.dataset.mode = 'edit';
+    renderDrawer(ctx, task);
+  });
+  bindPhotoViewer(ctx, task, false);
+  drawer.querySelector('[data-form=comment]')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const text = e.target.text.value.trim();
+    if (!text) return;
+    task.comments.push({ id: uid(), by: me, at: Date.now(), text });
+    await saveTask(task, 'Comentario añadido', me);
+    notify(ctx, task);
+    await renderDrawer(ctx, task);
+  });
+}
+
+/** Al tocar una foto de la tarea: verla con zoom (y anotarla si se puede modificar la tarea). */
+function bindPhotoViewer(ctx, task, editable) {
+  drawer.querySelectorAll('[data-photo]').forEach((img) =>
+    img.addEventListener('click', () => {
+      const fileId = task.photoIds[Number(img.dataset.photo)];
+      const show = () => {
+        const { el, close } = modal({
+          title: `Foto ${Number(img.dataset.photo) + 1} · Tarea #${task.number}`,
+          full: true,
+          body: `<div class="pv"><div class="pv-stage"><div class="pv-photo" id="tp-photo"></div></div>
+            ${editable ? '<div class="pv-info"><div class="pv-actions"><button type="button" class="btn btn-primary" id="tp-annotate">✎ Anotar foto</button></div></div>' : ''}</div>`,
+        });
+        mountAnnotatedPhoto(el.querySelector('#tp-photo'), ctx, fileId, { zoomable: true });
+        el.querySelector('#tp-annotate')?.addEventListener('click', async () => {
+          await openPhotoAnnotator(ctx, fileId);
+          close();
+          show(); // se vuelve a mostrar con las anotaciones nuevas
+        });
+      };
+      show();
+    })
+  );
+}
+
+/** Ficha en modo edición (solo para quien creó la tarea). */
+async function renderEdit(ctx, task) {
   const st = statusOf(task.status);
   const sheet = ctx.sheet(task.sheetId);
   const doneCount = task.checklist.filter((c) => c.done).length;
@@ -184,9 +313,10 @@ async function renderDrawer(ctx, task) {
     <header class="drawer-head" style="border-top:4px solid ${st.color}">
       <span class="task-number">#${task.number}</span>
       ${isOverdue(task) ? '<span class="pill pill-danger">Vencida</span>' : ''}
+      <span class="muted small">Editando</span>
       <span class="spacer"></span>
       <button class="icon-btn write" data-act="delete" title="Eliminar tarea" aria-label="Eliminar tarea">🗑</button>
-      <button class="icon-btn" data-act="close" title="Cerrar" aria-label="Cerrar">✕</button>
+      <button class="btn btn-sm btn-primary" data-act="done">Listo</button>
     </header>
     <div class="drawer-body">
       <fieldset class="plain" ${canEdit(ctx.project.id) ? '' : 'disabled'}>
@@ -282,7 +412,10 @@ async function renderDrawer(ctx, task) {
     await renderDrawer(ctx, task);
   };
 
-  drawer.querySelector('[data-act=close]').onclick = closeTaskDrawer;
+  drawer.querySelector('[data-act=done]').onclick = () => {
+    drawer.dataset.mode = 'view';
+    renderDrawer(ctx, task);
+  };
   drawer.querySelector('[data-act=delete]').onclick = async () => {
     if (!(await confirmDialog(`¿Eliminar la tarea #${task.number}? Esta acción no se puede deshacer.`))) return;
     for (const id of task.photoIds) {
@@ -369,27 +502,7 @@ async function renderDrawer(ctx, task) {
     task.photoIds.push(...ids);
     await save(`${ids.length} foto(s) añadida(s)`);
   });
-  drawer.querySelectorAll('[data-photo]').forEach((img) =>
-    img.addEventListener('click', () => {
-      const fileId = task.photoIds[Number(img.dataset.photo)];
-      const editable = canEdit(ctx.project.id);
-      const show = () => {
-        const { el, close } = modal({
-          title: `Foto ${Number(img.dataset.photo) + 1} · Tarea #${task.number}`,
-          full: true,
-          body: `<div class="pv"><div class="pv-stage"><div class="pv-photo" id="tp-photo"></div></div>
-            ${editable ? '<div class="pv-info"><div class="pv-actions"><button type="button" class="btn btn-primary" id="tp-annotate">✎ Anotar foto</button></div></div>' : ''}</div>`,
-        });
-        mountAnnotatedPhoto(el.querySelector('#tp-photo'), ctx, fileId, { zoomable: true });
-        el.querySelector('#tp-annotate')?.addEventListener('click', async () => {
-          await openPhotoAnnotator(ctx, fileId);
-          close();
-          show(); // se vuelve a mostrar con las anotaciones nuevas
-        });
-      };
-      show();
-    })
-  );
+  bindPhotoViewer(ctx, task, true);
   drawer.querySelectorAll('[data-delphoto]').forEach((b) =>
     b.addEventListener('click', async () => {
       if (!(await confirmDialog('¿Eliminar esta foto?'))) return;

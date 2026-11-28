@@ -2,6 +2,8 @@
 // Almacenes de datos: projects, members, sheets (planos), tasks, files (blobs de imágenes).
 // Almacenes internos: outbox (cambios pendientes de sincronizar) y meta (cursores, etc.).
 
+import { currentUserId } from './sync.js'; // solo se usa al crear tareas (importación circular segura)
+
 let dbName = 'obraplan';
 const VERSION = 5;
 export const STORES = ['projects', 'members', 'sheets', 'tasks', 'files', 'markups', 'forms', 'templates', 'folders'];
@@ -254,6 +256,8 @@ export async function createTask(project, data, author = '') {
     photoIds: data.photoIds || [],
     comments: [],
     activity: [{ at: now, by: author, text: 'Tarea creada' }],
+    createdById: data.createdById || currentUserId(), // quién la creó: solo esa persona puede modificarla
+    createdBy: author,
     createdAt: now,
     updatedAt: now,
     completedAt: null,

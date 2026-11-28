@@ -66,6 +66,11 @@ export function describeAgent(ua = '') {
   return [browser, os].filter(Boolean).join(' · ') || 'Dispositivo desconocido';
 }
 
+// ---------- Autoría de las tareas ----------
+// Solo quien creó una tarea puede modificarla o borrarla; los demás solo pueden comentar.
+// Tareas antiguas (sin autor, o creadas sin servidor: 'local') las puede modificar cualquiera con permiso de escritura.
+const taskOwnedByOther = (task, userId) => !!task?.createdById && task.createdById !== 'local' && task.createdById !== userId;
+
 // ---------- Fusión de tareas ----------
 // Los comentarios y el historial se combinan para no perder lo escrito a la vez por varias personas.
 function mergeTask(winner, other) {
@@ -300,6 +305,11 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30 }) {
           continue;
         }
 
+        if (ch.op === 'del' && ch.store === 'tasks' && existing && !existing.deleted && taskOwnedByOther(JSON.parse(existing.data), user.id)) {
+          rejected.push({ store: ch.store, id: ch.id, reason: 'solo quien creó la tarea puede eliminarla' });
+          echo.add(key);
+          continue;
+        }
         if (ch.op === 'del') {
           if (ch.store === 'projects') {
             wipeProject(projectId, user.id);
@@ -324,7 +334,13 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30 }) {
         }
         if (existing) {
           const current = JSON.parse(existing.data);
-          if (ch.store === 'tasks') {
+          if (ch.store === 'tasks' && taskOwnedByOther(current, user.id)) {
+            // Tarea de otra persona: solo se aceptan sus comentarios (el resto se queda como estaba)
+            data = mergeTask(current, { comments: data.comments, activity: (data.activity || []).filter((a) => /^Comentario/.test(a.text || '')) });
+            rev = existing.rev;
+            echo.add(key);
+          } else if (ch.store === 'tasks') {
+            data.createdById = current.createdById && current.createdById !== 'local' ? current.createdById : data.createdById;
             if (rev >= existing.rev) data = mergeTask(data, current);
             else {
               data = mergeTask(current, data);
@@ -336,6 +352,7 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30 }) {
             continue;
           }
         } else if (ch.store === 'tasks' || ch.store === 'forms') {
+          if (ch.store === 'tasks') data.createdById = user.id; // la autoría la pone el servidor
           // Evita números duplicados cuando varias personas crean tareas o partes sin conexión.
           if (!Number.isInteger(data.number) || q.numberTaken.get(ch.store, projectId, ch.id, data.number)) {
             data.number = q.maxNumber.get(ch.store, projectId).n + 1;

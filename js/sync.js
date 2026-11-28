@@ -84,6 +84,15 @@ async function detectServer() {
  * Decide el modo de trabajo al arrancar.
  * Devuelve 'local', 'server' (con sesión) o 'login' (hay servidor pero falta iniciar sesión).
  */
+/** Identificador del usuario para la autoría de las tareas ('local' sin servidor: un solo usuario). */
+export const currentUserId = () => (session.mode === 'server' && session.user ? session.user.id : 'local');
+
+/** ¿Puede este usuario modificar la tarea? Solo quien la creó (las antiguas sin autor o de modo local, cualquiera con permiso). */
+export function isTaskOwner(task) {
+  if (!task?.createdById || task.createdById === 'local') return true;
+  return task.createdById === currentUserId();
+}
+
 export async function initSession() {
   const saved = readSaved();
   if (saved?.token && saved.user) {

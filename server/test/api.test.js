@@ -104,14 +104,17 @@ test('invitaciones y roles', async () => {
   assert.equal(r.body.rejected[0].reason, 'sin permiso');
   assert.equal(r.body.changes.find((c) => c.id === 't1').data.title, 'Primera');
 
-  // Miembro: puede editar tareas pero no los datos del proyecto
+  // Miembro: puede crear y editar sus tareas (no las de otros) pero no los datos del proyecto
   const m = await sync(ben.token, [
-    put('tasks', 't1', pid, { number: 1, title: 'Editada por Ben', comments: [], activity: [] }),
+    put('tasks', 't-ben', pid, { number: 7, title: 'De Ben', comments: [], activity: [] }),
+    put('tasks', 't-ben', pid, { number: 7, title: 'Editada por Ben', comments: [], activity: [] }, Date.now() + 1),
+    put('tasks', 't1', pid, { number: 1, title: 'Ben intenta cambiar la de Ana', comments: [], activity: [] }),
     put('projects', pid, undefined, { name: 'Renombrado' }),
   ]);
   assert.equal(m.body.rejected.length, 1);
   assert.equal(m.body.rejected[0].store, 'projects');
-  assert.equal(m.body.changes.find((c) => c.id === 't1').data.title, 'Editada por Ben');
+  assert.equal(m.body.changes.find((c) => c.id === 't-ben').data.title, 'Editada por Ben');
+  assert.equal(m.body.changes.find((c) => c.id === 't1').data.title, 'Primera');
 
   // No se puede quitar al último admin
   assert.equal((await call('DELETE', `/api/projects/${pid}/access/${ana.user.id}`, { token: ana.token })).status, 400);
@@ -120,7 +123,7 @@ test('invitaciones y roles', async () => {
 test('números de tarea duplicados se renumeran', async () => {
   const r = await sync(ben.token, [put('tasks', 't2', pid, { number: 1, title: 'Creada sin conexión' })]);
   const t2 = r.body.changes.find((c) => c.id === 't2');
-  assert.equal(t2.data.number, 2);
+  assert.equal(t2.data.number, 8); // el 1 está ocupado; la mayor era la 7 (t-ben)
 });
 
 test('partes: se sincronizan y los números duplicados se renumeran', async () => {
@@ -152,6 +155,25 @@ test('archivos: subida, descarga y permisos', async () => {
   const outsider = await register('dani@obra.test');
   assert.equal((await call('GET', '/api/files/f1', { token: outsider.token })).status, 404);
   assert.equal((await call('PUT', '/api/files/f2', { token: outsider.token, headers: { 'X-Project-Id': pid }, raw: bytes })).status, 404);
+});
+
+test('solo quien crea una tarea puede modificarla; los demás solo comentan', async () => {
+  const r = await sync(ana.token, [put('tasks', 't-ana', pid, { number: 50, title: 'De Ana', status: 'p2', comments: [], activity: [] })]);
+  assert.equal(r.body.changes.find((c) => c.id === 't-ana').data.createdById, ana.user.id);
+  // Ben cambia el título y comenta: el título se queda, el comentario entra
+  const b = await sync(ben.token, [put('tasks', 't-ana', pid, { number: 50, title: 'Cambiado por Ben', status: 'p1', createdById: ben.user.id,
+    comments: [{ id: 'cb', at: 5, by: 'Ben', text: 'Revisado' }], activity: [{ at: 5, text: 'Comentario añadido' }] })]);
+  const t = b.body.changes.find((c) => c.id === 't-ana').data;
+  assert.equal(t.title, 'De Ana');
+  assert.equal(t.status, 'p2');
+  assert.equal(t.createdById, ana.user.id);
+  assert.deepEqual(t.comments.map((c) => c.text), ['Revisado']);
+  // Ben no puede borrarla
+  const d = await sync(ben.token, [{ store: 'tasks', id: 't-ana', projectId: pid, op: 'del' }]);
+  assert.equal(d.body.rejected[0].reason, 'solo quien creó la tarea puede eliminarla');
+  // Ana sí puede modificarla
+  const a2 = await sync(ana.token, [put('tasks', 't-ana', pid, { number: 50, title: 'Editada por Ana', status: 'p2', comments: t.comments, activity: [] })]);
+  assert.equal(a2.body.changes.find((c) => c.id === 't-ana').data.title, 'Editada por Ana');
 });
 
 test('borrar documentos y proyecto', async () => {

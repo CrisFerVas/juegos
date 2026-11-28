@@ -1,7 +1,7 @@
 import { db, STATUSES, statusOf, isOverdue, saveTask, deleteFile, fileUrl } from '../db.js';
 import { esc, avatar, fmtDate, download, toast, confirmDialog, userName } from '../ui.js';
 import { openTaskDrawer, newTaskForm } from './taskDetail.js';
-import { canEdit } from '../sync.js';
+import { canEdit, isTaskOwner } from '../sync.js';
 
 // Los filtros se mantienen mientras la sesión esté abierta.
 const filters = { q: '', status: 'open', category: '', assignee: '', sheet: '', overdue: false, sort: 'number', mode: 'list', expanded: false };
@@ -142,12 +142,13 @@ export function renderTasks(view, ctx, params) {
     list.forEach((t) => (e.target.checked ? selected.add(t.id) : selected.delete(t.id)));
     renderTasks(view, ctx);
   });
+  // Solo se cambian las tareas que creó este usuario; las de otras personas se saltan con aviso
+  const mine = () => [...selected].map((id) => ctx.tasks.find((x) => x.id === id)).filter((t) => t && isTaskOwner(t));
+  const skippedNote = (n) => (selected.size > n ? ` · ${selected.size - n} de otras personas no se cambiaron` : '');
   const bulk = async (fn, text) => {
-    for (const id of selected) {
-      const t = ctx.tasks.find((x) => x.id === id);
-      if (t) await saveTask(fn(t) || t, text(t), userName());
-    }
-    toast(`${selected.size} tarea(s) actualizadas`);
+    const own = mine();
+    for (const t of own) await saveTask(fn(t) || t, text(t), userName());
+    toast(`${own.length} tarea(s) actualizadas${skippedNote(own.length)}`, own.length < selected.size ? 'warn' : 'ok');
     selected.clear();
     ctx.rerender();
   };
@@ -169,13 +170,14 @@ export function renderTasks(view, ctx, params) {
     bulk((t) => void (t.assigneeId = v), () => `Asignada a ${ctx.member(v)?.name || 'nadie'}`);
   });
   view.querySelector('#bulk-delete')?.addEventListener('click', async () => {
-    if (!(await confirmDialog(`¿Eliminar ${selected.size} tarea(s)?`))) return;
-    for (const id of selected) {
-      const t = ctx.tasks.find((x) => x.id === id);
-      for (const pid of t?.photoIds || []) await deleteFile(pid);
-      await db.del('tasks', id);
+    const own = mine();
+    if (!own.length) return toast('Solo puedes eliminar las tareas que creaste tú', 'warn');
+    if (!(await confirmDialog(`¿Eliminar ${own.length} tarea(s)?${skippedNote(own.length)}`))) return;
+    for (const t of own) {
+      for (const pid of t.photoIds || []) await deleteFile(pid);
+      await db.del('tasks', t.id);
     }
-    toast('Tareas eliminadas');
+    toast(`Tareas eliminadas${skippedNote(own.length)}`);
     selected.clear();
     ctx.rerender();
   });

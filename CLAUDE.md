@@ -24,7 +24,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   - *Local*: sin servidor (GitHub Pages, vista previa). Datos solo en IndexedDB del navegador.
   - *Equipo*: si responde `api/health`, pide login; sincroniza con el servidor.
 - **Servidor** (`server/`): Node ≥ 22.5, sin dependencias, SQLite integrado (`node:sqlite`).
-  `npm start` (PORT, HOST, DATA_DIR=./data), `npm test` (18 tests de la API: `api.test.js`, `account.test.js`),
+  `npm start` (PORT, HOST, DATA_DIR=./data), `npm test` (19 tests de la API: `api.test.js`, `account.test.js`),
   `npm run admin -- reset-password <email>` / `users` (`server/admin.js`). `Dockerfile` incluido (no probado).
 - **Datos** (`js/db.js`, IndexedDB versión 5). Almacenes sincronizados:
   `projects, members, sheets, tasks, files, markups, forms, templates, folders`. Internos: `outbox`, `meta`.
@@ -35,6 +35,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   comentarios e historial. El servidor renumera tareas y partes con número repetido.
   Archivos aparte: `PUT/GET /api/files/:id` (máx. 500 MB, guardado en streaming).
 - **Roles**: admin / miembro / seguidor (solo lectura, clase CSS `.readonly .write{display:none}`).
+- **Autoría de tareas**: solo quien crea una tarea puede modificarla o borrarla (`createdById`; ver nº 44).
 
 ## Módulos clave
 | Archivo | Función |
@@ -323,6 +324,18 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     empresa, cargo, teléfono), lo guarda en `members` del proyecto (si ya existe ese nombre, reutiliza la persona), lo añade
     a `ctx.members` y lo deja elegido; en la ficha se guarda como cambio normal («Asignada a …»). `bindNewMember` usa un
     listener en captura para interceptar la opción antes del guardado genérico.
+44. **Ficha de tarea informativa y autoría.** Arreglo: el menú lateral nuevo usaba la clase `drawer-open` en `.shell`, la
+    misma que la ficha de tarea pone en `body` → al tocar un pin se abría el menú encima; ahora el menú usa `nav-open`.
+    La ficha (`taskDetail.js`) se abre en modo **vista** (`renderView`: estado, responsable con avatar, categoría, fechas,
+    ubicación, etiquetas, creada por, descripción, plano, lista de verificación, fotos con zoom, comentarios, historial
+    plegado). **«Editar»** solo si `canModifyTask` (permiso de escritura + `isTaskOwner`) → `renderEdit` (el formulario de
+    antes, con «Listo» para volver; `drawer.dataset.mode`). Los demás ven «🔒 Solo X puede modificar esta tarea» y pueden
+    **comentar**. `createTask` guarda `createdById` (`currentUserId()` de `sync.js`: id del usuario o `'local'` sin servidor)
+    y `createdBy` (nombre). Tareas antiguas sin autor o `'local'`: editables por cualquiera con permiso. También se limita:
+    arrastrar el pin en el plano y los cambios/eliminación en bloque de la lista (se saltan las ajenas con aviso).
+    **Servidor**: al crear una tarea pone `createdById = user.id`; si otro usuario envía cambios de una tarea ajena solo se
+    aceptan comentarios (y su línea «Comentario…» del historial) y se le devuelve la versión del servidor; borrarla se rechaza
+    («solo quien creó la tarea puede eliminarla»). Test nuevo en `api.test.js`; el de roles ahora edita una tarea propia.
 
 ## Pendiente / ideas
 - **Paso 2 del recorte**: dentro del recuadro, detectar automáticamente los bordes del ducto (render del PDF de

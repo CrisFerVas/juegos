@@ -69,13 +69,13 @@ function openAppMenu(btn) {
 /** Menú lateral: fijo en pantallas grandes; en el móvil se abre con ☰ (y se cierra con Atrás). */
 function openDrawer() {
   const shell = document.querySelector('.shell');
-  if (!shell || shell.classList.contains('drawer-open')) return;
-  shell.classList.add('drawer-open');
+  if (!shell || shell.classList.contains('nav-open')) return;
+  shell.classList.add('nav-open');
   const scrim = document.createElement('div');
   scrim.className = 'drawer-scrim';
   shell.append(scrim);
   const close = () => {
-    shell.classList.remove('drawer-open');
+    shell.classList.remove('nav-open');
     scrim.remove();
   };
   scrim.addEventListener('click', close);

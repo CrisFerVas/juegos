@@ -1,6 +1,6 @@
 import { db, STATUSES, statusOf, saveTask, fileUrl, isOverdue, deleteFile, uid } from '../db.js';
 import { esc, toast, avatar, fmtDate, userName, modal } from '../ui.js';
-import { openTaskDrawer, newTaskForm } from './taskDetail.js';
+import { openTaskDrawer, newTaskForm, canModifyTask } from './taskDetail.js';
 import { canEdit } from '../sync.js';
 import { createPdfLayer, pdfPageWidthMm } from '../hires.js';
 import { createCompare } from '../compare.js';
@@ -717,7 +717,8 @@ export async function renderViewer(view, ctx, sheetId, params) {
       if (!gesture.moved && Math.hypot(e.clientX - gesture.startX, e.clientY - gesture.startY) > TAP_TOLERANCE) gesture.moved = true;
       if (!gesture.moved) return;
       // Pines de tareas: se arrastran directamente. Fotos: solo la que se está moviendo (desde su menú)
-      const draggable = (gesture.pinId && state.mode === 'view') || (gesture.photoId && state.mode === 'movephoto' && gesture.photoId === state.movePhotoId);
+      // Un pin de tarea solo lo puede mover quien creó la tarea
+      const draggable = (gesture.pinId && state.mode === 'view' && canModifyTask(ctx, ctx.tasks.find((t) => t.id === gesture.pinId))) || (gesture.photoId && state.mode === 'movephoto' && gesture.photoId === state.movePhotoId);
       if (draggable && canEdit(ctx.project.id)) {
         // Arrastrar un pin para reubicar la tarea
         const p = toPlan(e.clientX, e.clientY);
