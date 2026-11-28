@@ -1355,3 +1355,17 @@ input, select, textarea { transition: border-color .15s, box-shadow .2s var(--ea
   .kv { grid-template-columns: 1fr; gap: 2px; }
   .kv dd { text-align: left; margin-bottom: 6px; }
 }
+
+/* Copia de seguridad: bloques, ruta y destinos */
+.backup-block { padding: 12px 0; border-bottom: 1px solid var(--border); }
+.backup-block:first-child { padding-top: 0; }
+.backup-block:last-child { border-bottom: 0; padding-bottom: 0; }
+.backup-block .pop-title { display: flex; align-items: center; gap: 8px; }
+.backup-block .pop-title svg { color: var(--accent); }
+.backup-block .row-gap { margin-top: 8px; }
+.bk-time { max-width: 130px; margin: 6px 0 4px; }
+.backup-route { display: flex; flex-direction: column; gap: 2px; margin: 10px 0 4px; padding: 10px 12px; border-radius: 10px; background: var(--surface-2); overflow-wrap: anywhere; }
+.backup-dest { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); }
+.backup-dest > svg { color: var(--accent); flex: none; }
+.backup-dest span { display: flex; flex-direction: column; min-width: 0; }
+.backup-dest small { color: var(--muted); }

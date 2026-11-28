@@ -60,6 +60,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 | `js/linkpins.js` | Enlaces a otros planos (`type:'link'`) y archivos adjuntos (`type:'attach'`) en el plano |
 | `js/video.js` | Reducir videos a 720p / 30 fps (canvas + MediaRecorder) |
 | `js/drivebackup.js`, `js/backupui.js` | Copia incremental en Google Drive (API REST + Google Identity Services) y su aviso diario |
+| `js/devicebackup.js` | Copia en el dispositivo: .zip (datos.json + archivos/) en Descargas o en una carpeta elegida; restaurar |
 | `js/views/appsettings.js`, `js/prefs.js` | Configuración de la app (`#/config/<sección>`, menú ⚙) y preferencias del usuario (sincronizar, restablecer) |
 | `js/theme.js` | Temas: modo claro/oscuro/sistema + tema de color (predefinidos o personalizado) como variables CSS |
 
@@ -303,6 +304,20 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     devuelve los avisos a `DEFAULTS` y borra `obraplan-theme` (manifiesto); **no toca IndexedDB** (proyectos intactos).
     Probado: restablecer conserva 1 proyecto y 2 planos; en modo equipo, tema «Bosque» claro elegido en un dispositivo
     aparece solo al iniciar sesión en otro.
+42. **Copia en el dispositivo** (Configuración › Copia de seguridad, bloque «En este dispositivo»). `devicebackup.js` crea un
+    **.zip sin compresión** con la misma estructura que Drive (`datos.json` con todos los almacenes y las preferencias +
+    `archivos/<id>`), montado con trozos de `Blob` (no carga todo en memoria) y CRC32 leyendo por partes; límite 4 GB (sin
+    zip64). Destino por defecto: **descarga** a Descargas como `ObraPlan-copia-AAAA-MM-DD.zip` (la web no puede borrar las
+    anteriores). Si existe `showDirectoryPicker` (Chrome escritorio y Chrome Android reciente), «Elegir carpeta» guarda el
+    `FileSystemDirectoryHandle` en `meta` (`backupFolder`; y en memoria por si no se puede guardar) y cada copia escribe
+    `ObraPlan-copia-de-seguridad.zip` **reemplazando** la anterior (pide permiso si hace falta, tras un toque); «Usar
+    Descargas» lo olvida. Sin esa API se explica la opción de Chrome «Preguntar dónde guardar los archivos».
+    `restoreFromZip` lee el directorio central del zip y escribe datos, archivos y preferencias con sus ids.
+    Copia diaria (`backupState`): `enabled`, hora y destinos `device` (por defecto sí) y Drive si está conectado; el aviso
+    muestra el tamaño por destino (el del dispositivo «no gasta datos»); «Esperar a tener WiFi» guarda ya en el dispositivo y
+    deja la subida a Drive para cuando haya WiFi (`waitWifi`, se revisa antes que `backupDue`). El programador funciona
+    también sin ID de Google. Probado: zip válido (`unzip -t`), restaurar en un teléfono vacío (1 proyecto, 2 planos,
+    4 archivos, 10 tareas), carpeta simulada con dos copias → un solo archivo.
 
 ## Pendiente / ideas
 - **Paso 2 del recorte**: dentro del recuadro, detectar automáticamente los bordes del ducto (render del PDF de

@@ -25,9 +25,9 @@ const STATE_KEY = 'obraplan.driveBackup';
 // ---------- Estado guardado en el dispositivo ----------
 const loadState = () => {
   try {
-    return { hour: 21, minute: 0, enabled: true, uploaded: {}, ...JSON.parse(localStorage.getItem(STATE_KEY) || '{}') };
+    return { hour: 21, minute: 0, enabled: true, device: true, uploaded: {}, ...JSON.parse(localStorage.getItem(STATE_KEY) || '{}') };
   } catch {
-    return { hour: 21, minute: 0, enabled: true, uploaded: {} };
+    return { hour: 21, minute: 0, enabled: true, device: true, uploaded: {} };
   }
 };
 const saveState = (patch) => {
@@ -42,6 +42,7 @@ const saveState = (patch) => {
 export const backupState = loadState;
 export const setBackupState = saveState;
 export const driveConfigured = () => !!GOOGLE_CLIENT_ID;
+export const driveReady = () => !!GOOGLE_CLIENT_ID && !!loadState().connected;
 
 // ---------- Inicio de sesión con Google ----------
 let gisPromise = null;
@@ -272,7 +273,8 @@ export const dayKey = (d = new Date()) => `${d.getFullYear()}-${d.getMonth() + 1
 /** ¿Toca preguntar ahora? (pasada la hora de hoy y sin copia hecha ni aplazada hoy). */
 export function backupDue(now = new Date()) {
   const st = loadState();
-  if (!GOOGLE_CLIENT_ID || !st.enabled || !st.connected) return false;
+  // Copia diaria activada y algún destino: el dispositivo y/o Google Drive (si está conectado)
+  if (!st.enabled || !(st.device || (GOOGLE_CLIENT_ID && st.connected))) return false;
   if (st.lastDay === dayKey(now) || st.skipDay === dayKey(now)) return false;
   if (st.snoozeUntil && Date.now() < st.snoozeUntil) return false;
   return now.getHours() * 60 + now.getMinutes() >= st.hour * 60 + st.minute;

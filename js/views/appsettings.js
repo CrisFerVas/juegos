@@ -16,7 +16,7 @@ export const CONFIG_SECTIONS = [
   { id: 'apariencia', label: 'Apariencia y temas', icon: 'palette', desc: 'Modo claro u oscuro y colores' },
   { id: 'fotos', label: 'Fotos y cámara', icon: 'camera', desc: 'Calidad de las fotos y flash' },
   { id: 'avisos', label: 'Avisos de tareas', icon: 'alert', desc: 'Recordatorios de pendientes' },
-  { id: 'copia', label: 'Copia de seguridad', icon: 'upload', desc: 'Google Drive y exportar' },
+  { id: 'copia', label: 'Copia de seguridad', icon: 'upload', desc: 'En el teléfono o en Google Drive' },
   { id: 'almacenamiento', label: 'Almacenamiento', icon: 'layers', desc: 'Espacio que ocupa la app' },
   { id: 'acerca', label: 'Acerca de la app', icon: 'settings', desc: 'Versión y actualizaciones' },
   { id: 'restablecer', label: 'Restablecer la app', icon: 'undo', desc: 'Configuración como recién instalada', danger: true },
@@ -82,8 +82,7 @@ export async function renderAppSettings(view, section = '') {
         <section class="card config-card" id="sec-copia">
           <h3>${icon('upload', 20)} Copia de seguridad</h3>
           ${server ? '<p class="muted small">Con tu cuenta del servidor, todos los datos se copian en él cada vez que hay conexión.</p><button type="button" class="btn btn-sm" id="sync-now">Sincronizar ahora</button><hr />' : ''}
-          <p class="pop-title">Google Drive</p>
-          <div id="drive-body"></div>
+          <div id="backup-body"></div>
           <hr />
           <p class="muted small">También puedes exportar un proyecto concreto desde sus Ajustes (archivo .json) e importarlo en la lista de proyectos.</p>
         </section>
@@ -117,11 +116,13 @@ export async function renderAppSettings(view, section = '') {
   if (section) {
     const el = view.querySelector(`#sec-${CSS.escape(section)}`);
     if (el) {
-      requestAnimationFrame(() => {
+      const go = () => {
         el.scrollIntoView({ block: 'start' });
         window.scrollBy(0, -76);
-        el.classList.add('flash-focus');
-      });
+      };
+      requestAnimationFrame(go);
+      setTimeout(go, 450); // las tarjetas de arriba (avisos, almacenamiento) terminan de cargar después
+      el.classList.add('flash-focus');
     }
   }
 
@@ -137,7 +138,7 @@ export async function renderAppSettings(view, section = '') {
   // Apariencia, avisos, copia
   renderThemeCard(view.querySelector('#theme-body'));
   renderReminders(view.querySelector('#reminders-body'));
-  renderBackupCard(view.querySelector('#drive-body'));
+  renderBackupCard(view.querySelector('#backup-body'));
   view.querySelector('#sync-now')?.addEventListener('click', () => syncNow().then(() => toast('Sincronizado')).catch(() => toast('Sin conexión', 'error')));
 
   // Fotos y cámara
