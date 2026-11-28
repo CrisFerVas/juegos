@@ -1,0 +1,253 @@
+// Configuración de la app (no de un proyecto): perfil, apariencia, fotos y cámara, avisos, copia de seguridad,
+// almacenamiento, sincronización, versión y restablecer. Ruta: #/config o #/config/<sección>.
+import { db } from '../db.js';
+import { esc, toast, confirmDialog, userName, setUserName } from '../ui.js';
+import { icon } from '../icons.js';
+import { session, syncNow } from '../sync.js';
+import { photoQuality, setPhotoQuality } from '../media.js';
+import { FLASH_MODES } from '../camera.js';
+import { renderThemeCard, renderReminders } from './settings.js';
+import { renderBackupCard, fmtBytes } from '../backupui.js';
+import { resetPrefs } from '../prefs.js';
+
+/** Secciones (también son las opciones del menú ⚙ de la barra). */
+export const CONFIG_SECTIONS = [
+  { id: 'perfil', label: 'Perfil', icon: 'account', desc: 'Tu nombre en comentarios e historial' },
+  { id: 'apariencia', label: 'Apariencia y temas', icon: 'palette', desc: 'Modo claro u oscuro y colores' },
+  { id: 'fotos', label: 'Fotos y cámara', icon: 'camera', desc: 'Calidad de las fotos y flash' },
+  { id: 'avisos', label: 'Avisos de tareas', icon: 'alert', desc: 'Recordatorios de pendientes' },
+  { id: 'copia', label: 'Copia de seguridad', icon: 'upload', desc: 'Google Drive y exportar' },
+  { id: 'almacenamiento', label: 'Almacenamiento', icon: 'layers', desc: 'Espacio que ocupa la app' },
+  { id: 'acerca', label: 'Acerca de la app', icon: 'settings', desc: 'Versión y actualizaciones' },
+  { id: 'restablecer', label: 'Restablecer la app', icon: 'undo', desc: 'Configuración como recién instalada', danger: true },
+];
+
+const ver = async () => {
+  try {
+    const keys = (await caches.keys()).filter((k) => /^obraplan-v\d+$/.test(k)).sort((a, b) => Number(b.slice(10)) - Number(a.slice(10)));
+    return keys[0]?.replace('obraplan-', '') || '—';
+  } catch {
+    return '—';
+  }
+};
+
+export async function renderAppSettings(view, section = '') {
+  const server = session.mode === 'server';
+  view.innerHTML = `
+    <div class="page-head"><div>
+      <a href="#/" class="muted small back-link">${icon('back', 16)} Proyectos</a>
+      <h1>Configuración</h1>
+      <p class="muted">Ajustes de la app para ti. ${server ? 'Se guardan en tu cuenta y se aplican en todos tus dispositivos.' : 'Se guardan en este dispositivo y viajan en la copia de Google Drive.'}</p>
+    </div></div>
+    <div class="config-layout">
+      <nav class="config-nav" aria-label="Secciones">
+        ${CONFIG_SECTIONS.map((s) => `<a href="#/config/${s.id}" class="${s.id === section ? 'on' : ''} ${s.danger ? 'danger' : ''}" data-sec="${s.id}">${icon(s.icon, 18)}<span>${s.label}</span></a>`).join('')}
+      </nav>
+      <div class="config-sections">
+        <section class="card config-card" id="sec-perfil">
+          <h3>${icon('account', 20)} Perfil</h3>
+          ${server ? `
+            <p><strong>${esc(session.user.name)}</strong><br /><span class="muted small">${esc(session.user.email)}</span></p>
+            <a class="btn btn-sm" href="#/account">Mi cuenta (nombre, contraseña, dispositivos)</a>` : `
+            <p class="muted small">Tu nombre aparece en comentarios, fotos y en el historial de cambios.</p>
+            <form id="user-form" class="inline-form"><input name="user" value="${esc(userName())}" aria-label="Tu nombre" /><button class="btn btn-primary btn-sm">Guardar</button></form>`}
+        </section>
+
+        <section class="card config-card" id="sec-apariencia">
+          <h3>${icon('palette', 20)} Apariencia y temas</h3>
+          <div id="theme-body"></div>
+        </section>
+
+        <section class="card config-card" id="sec-fotos">
+          <h3>${icon('camera', 20)} Fotos y cámara</h3>
+          <p class="pop-title">Calidad de las fotos</p>
+          <div class="seg-choice" role="group" aria-label="Calidad de las fotos">
+            <button type="button" data-q="original" class="${photoQuality() === 'original' ? 'on' : ''}">Original</button>
+            <button type="button" data-q="optimized" class="${photoQuality() === 'optimized' ? 'on' : ''}">Optimizada</button>
+          </div>
+          <p class="muted small" id="photo-quality-help"></p>
+          <p class="pop-title" style="margin-top:12px">Flash al abrir la cámara</p>
+          <div class="seg-choice" role="group" aria-label="Flash por defecto">
+            ${FLASH_MODES.map((m) => `<button type="button" data-flash="${m.id}">${{ off: 'Apagado', flash: 'Al disparar', torch: 'Siempre' }[m.id]}</button>`).join('')}
+          </div>
+          <p class="muted small">Videos adjuntos: se reducen a 720p y 30 fps para que pesen poco.</p>
+          <button type="button" class="btn btn-sm" id="forget-cams">Volver a detectar las cámaras del teléfono</button>
+        </section>
+
+        <section class="card config-card" id="sec-avisos">
+          <h3>${icon('alert', 20)} Avisos de tareas</h3>
+          <div id="reminders-body"><p class="muted small">Cargando...</p></div>
+        </section>
+
+        <section class="card config-card" id="sec-copia">
+          <h3>${icon('upload', 20)} Copia de seguridad</h3>
+          ${server ? '<p class="muted small">Con tu cuenta del servidor, todos los datos se copian en él cada vez que hay conexión.</p><button type="button" class="btn btn-sm" id="sync-now">Sincronizar ahora</button><hr />' : ''}
+          <p class="pop-title">Google Drive</p>
+          <div id="drive-body"></div>
+          <hr />
+          <p class="muted small">También puedes exportar un proyecto concreto desde sus Ajustes (archivo .json) e importarlo en la lista de proyectos.</p>
+        </section>
+
+        <section class="card config-card" id="sec-almacenamiento">
+          <h3>${icon('layers', 20)} Almacenamiento</h3>
+          <div id="storage-body"><p class="muted small">Calculando...</p></div>
+        </section>
+
+        <section class="card config-card" id="sec-acerca">
+          <h3>${icon('settings', 20)} Acerca de la app</h3>
+          <dl class="kv">
+            <dt>Versión</dt><dd id="app-version">…</dd>
+            <dt>Modo</dt><dd>${server ? `Equipo (servidor) · ${esc(session.user?.email || '')}` : 'Local: los datos están en este dispositivo'}</dd>
+            <dt>Instalada como app</dt><dd>${matchMedia('(display-mode: standalone)').matches ? 'Sí' : 'No (en el navegador)'}</dd>
+          </dl>
+          <button type="button" class="btn btn-sm" id="check-update">Buscar actualizaciones</button>
+        </section>
+
+        <section class="card config-card config-danger" id="sec-restablecer">
+          <h3>${icon('undo', 20)} Restablecer la app</h3>
+          <p class="small">Vuelve a dejar la configuración como en una <strong>instalación nueva</strong>: tema, fotos y flash,
+            avisos, horario de la copia, barra del visor, herramienta de anotación y cámaras detectadas${server ? '' : ', y desconecta Google Drive'}.</p>
+          <p class="small"><strong>No se borra ningún dato:</strong> proyectos, planos, fotos, videos, tareas, anotaciones y partes se quedan como están.</p>
+          <button type="button" class="btn btn-danger btn-sm" id="reset-app">Restablecer la app</button>
+        </section>
+      </div>
+    </div>`;
+
+  // Ir a la sección pedida
+  if (section) {
+    const el = view.querySelector(`#sec-${CSS.escape(section)}`);
+    if (el) {
+      requestAnimationFrame(() => {
+        el.scrollIntoView({ block: 'start' });
+        window.scrollBy(0, -76);
+        el.classList.add('flash-focus');
+      });
+    }
+  }
+
+  // Perfil
+  view.querySelector('#user-form')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const v = e.target.user.value.trim();
+    if (!v) return;
+    setUserName(v);
+    toast('Nombre guardado');
+  });
+
+  // Apariencia, avisos, copia
+  renderThemeCard(view.querySelector('#theme-body'));
+  renderReminders(view.querySelector('#reminders-body'));
+  renderBackupCard(view.querySelector('#drive-body'));
+  view.querySelector('#sync-now')?.addEventListener('click', () => syncNow().then(() => toast('Sincronizado')).catch(() => toast('Sin conexión', 'error')));
+
+  // Fotos y cámara
+  const qHelp = () => {
+    view.querySelector('#photo-quality-help').textContent = photoQuality() === 'original'
+      ? 'Máxima resolución de la cámara, sin recomprimir (≈ 3-10 MB por foto). Ideal para ver detalles.'
+      : 'Fotos reducidas a 2560 px (≈ 0,5-1 MB por foto). Ocupan menos y se suben antes con datos móviles.';
+  };
+  qHelp();
+  view.querySelectorAll('[data-q]').forEach((b) => b.addEventListener('click', () => {
+    setPhotoQuality(b.dataset.q);
+    view.querySelectorAll('[data-q]').forEach((x) => x.classList.toggle('on', x === b));
+    qHelp();
+  }));
+  const flashNow = () => {
+    try {
+      return JSON.parse(localStorage.getItem('obraplan.flashMode')) || 'off';
+    } catch {
+      return 'off';
+    }
+  };
+  const syncFlash = () => view.querySelectorAll('[data-flash]').forEach((x) => x.classList.toggle('on', x.dataset.flash === flashNow()));
+  syncFlash();
+  view.querySelectorAll('[data-flash]').forEach((b) => b.addEventListener('click', () => {
+    try {
+      localStorage.setItem('obraplan.flashMode', JSON.stringify(b.dataset.flash));
+    } catch {
+      /* sin almacenamiento */
+    }
+    syncFlash();
+  }));
+  view.querySelector('#forget-cams').addEventListener('click', () => {
+    try {
+      localStorage.removeItem('obraplan.cameraCaps');
+      localStorage.removeItem('obraplan.cameraId');
+    } catch {
+      /* sin almacenamiento */
+    }
+    toast('Se volverán a detectar al abrir la cámara', 'info');
+  });
+
+  // Almacenamiento
+  (async () => {
+    const box = view.querySelector('#storage-body');
+    const [projects, sheets, files] = await Promise.all([db.all('projects'), db.all('sheets'), db.all('files')]);
+    const filesBytes = files.reduce((a, f) => a + (f.size || f.blob?.size || 0), 0);
+    const byType = (re) => files.filter((f) => re.test(f.type || f.blob?.type || '')).reduce((a, f) => a + (f.size || f.blob?.size || 0), 0);
+    let est = null;
+    let persisted = null;
+    try {
+      est = await navigator.storage?.estimate();
+      persisted = await navigator.storage?.persisted();
+    } catch {
+      /* sin API */
+    }
+    const pct = est?.quota ? Math.min(100, (est.usage / est.quota) * 100) : 0;
+    box.innerHTML = `
+      ${est ? `
+        <div class="storage-bar"><span style="width:${pct.toFixed(1)}%"></span></div>
+        <p class="small"><strong>${fmtBytes(est.usage || 0)}</strong> usados de ${fmtBytes(est.quota || 0)} disponibles para la app</p>` : ''}
+      <dl class="kv">
+        <dt>Proyectos</dt><dd>${projects.length}</dd>
+        <dt>Planos</dt><dd>${sheets.length}</dd>
+        <dt>Archivos (planos, fotos, videos, adjuntos)</dt><dd>${files.length} · ${fmtBytes(filesBytes)}</dd>
+        <dt>Fotos e imágenes</dt><dd>${fmtBytes(byType(/^image\//))}</dd>
+        <dt>Videos</dt><dd>${fmtBytes(byType(/^video\//))}</dd>
+        <dt>PDF</dt><dd>${fmtBytes(byType(/pdf/))}</dd>
+        <dt>Protección contra borrado</dt><dd>${persisted == null ? '—' : persisted ? '✅ Activada (Chrome no los borra aunque falte espacio)' : 'No concedida todavía'}</dd>
+      </dl>
+      ${persisted === false ? '<button type="button" class="btn btn-sm" id="persist">Pedir protección contra borrado</button>' : ''}`;
+    box.querySelector('#persist')?.addEventListener('click', async () => {
+      const ok = await navigator.storage.persist().catch(() => false);
+      toast(ok ? 'Protección activada' : 'El navegador no la ha concedido (se concede sola al instalar la app y usarla a menudo)', ok ? 'ok' : 'warn');
+    });
+  })();
+
+  // Acerca de
+  ver().then((v) => (view.querySelector('#app-version').textContent = v));
+  view.querySelector('#check-update').addEventListener('click', async (e) => {
+    e.currentTarget.disabled = true;
+    try {
+      const reg = await navigator.serviceWorker?.getRegistration();
+      await reg?.update();
+      toast(reg?.installing || reg?.waiting ? 'Hay una versión nueva: se aplicará en unos segundos' : 'Ya tienes la última versión', 'info');
+    } catch {
+      toast('No se pudo comprobar (¿sin conexión?)', 'error');
+    } finally {
+      e.target.disabled = false;
+    }
+  });
+
+  // Restablecer
+  view.querySelector('#reset-app').addEventListener('click', async () => {
+    if (!(await confirmDialog('¿Restablecer la configuración de la app como recién instalada? Tus proyectos, planos, fotos y tareas NO se borran.', { okLabel: 'Restablecer' }))) return;
+    if (!server) {
+      const { disconnectDrive } = await import('../drivebackup.js');
+      disconnectDrive();
+    }
+    await resetPrefs();
+    toast('La app se ha restablecido', 'ok');
+    setTimeout(() => location.reload(), 900);
+  });
+}
+
+/** Menú ⚙ de la barra superior: atajos a cada sección de la configuración. */
+export function appMenuHTML() {
+  return `
+    <div class="app-menu" role="menu">
+      <p class="app-menu-title">Configuración de la app</p>
+      ${CONFIG_SECTIONS.map((s) => `${s.danger ? '<hr />' : ''}<a href="#/config/${s.id}" role="menuitem" class="app-menu-item ${s.danger ? 'danger' : ''}">
+        <span class="app-menu-ico">${icon(s.icon, 18)}</span><span><strong>${s.label}</strong><small>${s.desc}</small></span></a>`).join('')}
+    </div>`;
+}

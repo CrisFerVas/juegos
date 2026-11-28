@@ -3,7 +3,7 @@ import { esc, toast, initials, trackOverlay, modal } from './ui.js';
 import { icon } from './icons.js';
 import { applyTheme } from './theme.js';
 import { statusOf, isOverdue } from './db.js';
-import { session, initSession, onSync, logout, canEdit, roleOf, ROLE_LABELS, syncNow, acceptInvite } from './sync.js';
+import { session, initSession, onSync, logout, canEdit, roleOf, ROLE_LABELS, syncNow, acceptInvite, api } from './sync.js';
 import { renderAuth } from './views/auth.js';
 import { renderAccount } from './views/account.js';
 import { renderProjects } from './views/projects.js';
@@ -12,7 +12,9 @@ import { renderPlans } from './views/plans.js';
 import { renderViewer } from './views/viewer.js';
 import { renderTasks } from './views/tasks.js';
 import { renderTeam } from './views/team.js';
-import { renderSettings, renderThemeCard } from './views/settings.js';
+import { renderSettings } from './views/settings.js';
+import { renderAppSettings, appMenuHTML } from './views/appsettings.js';
+import { startPrefsSync } from './prefs.js';
 import { renderForms } from './views/forms.js';
 import { renderFormDetail } from './views/formDetail.js';
 import { renderTemplateEditor } from './views/templateEditor.js';
@@ -41,6 +43,27 @@ function taskShortcuts(ctx) {
     { id: 'overdue', label: 'Vencidas', icon: 'alert', n: open.filter(isOverdue).length, q: 'overdue=1' },
     { id: 'all', label: 'Todas las tareas', icon: 'grid', n: ctx.tasks.length, q: 'status=all' },
   ].filter(Boolean);
+}
+
+/** Menú desplegable ⚙ (arriba a la derecha): atajos a la configuración de la app. */
+function openAppMenu(btn) {
+  if (document.querySelector('.app-menu-wrap')) return;
+  const wrap = document.createElement('div');
+  wrap.className = 'app-menu-wrap';
+  wrap.innerHTML = appMenuHTML();
+  const r = btn.getBoundingClientRect();
+  const menu = wrap.firstElementChild;
+  menu.style.top = `${r.bottom + 8}px`;
+  menu.style.right = `${Math.max(8, window.innerWidth - r.right)}px`;
+  document.body.append(wrap);
+  btn.setAttribute('aria-expanded', 'true');
+  const close = () => {
+    btn.setAttribute('aria-expanded', 'false');
+    wrap.classList.add('closing');
+    setTimeout(() => wrap.remove(), 160);
+  };
+  wrap.addEventListener('click', (e) => (e.target === wrap || e.target.closest('a')) && close());
+  trackOverlay(wrap, close);
 }
 
 /** Menú lateral: fijo en pantallas grandes; en el móvil se abre con ☰ (y se cierra con Atrás). */
@@ -124,11 +147,7 @@ function userMenu() {
     </div>`;
 }
 function bindChrome() {
-  document.querySelectorAll('[data-appearance]').forEach((b) =>
-    (b.onclick = () => {
-      const { el } = modal({ title: 'Apariencia', sheet: true, body: '<div id="appearance-body"></div>' });
-      renderThemeCard(el.querySelector('#appearance-body'));
-    }));
+  document.querySelectorAll('[data-appmenu]').forEach((b) => (b.onclick = () => openAppMenu(b)));
   document.querySelectorAll('[data-sync]').forEach((b) => (b.onclick = () => syncNow()));
   document.querySelectorAll('[data-logout]').forEach((b) => (b.onclick = () => logout()));
 }
@@ -164,20 +183,22 @@ async function route() {
 
   if (parts[0] !== 'p' || !parts[1]) {
     const account = parts[0] === 'account';
-    document.title = account ? 'ObraPlan · Mi cuenta' : 'ObraPlan · Proyectos';
-    current = account ? null : { projects: true };
+    const config = parts[0] === 'config';
+    document.title = account ? 'ObraPlan · Mi cuenta' : config ? 'ObraPlan · Configuración' : 'ObraPlan · Proyectos';
+    current = account || config ? null : { projects: true };
     document.body.classList.remove('readonly');
     app.innerHTML = `
       <header class="topbar">
         <a class="brand" href="#/"><img src="icons/icon.svg" alt="" /> ObraPlan</a>
         <span class="spacer"></span>
         ${syncBadge()}
-        <button class="icon-btn" data-appearance title="Apariencia y temas" aria-label="Apariencia y temas">${icon('palette')}</button>
+        <button class="icon-btn app-menu-btn" data-appmenu title="Configuración de la app" aria-label="Configuración de la app" aria-haspopup="menu">${icon('settings')}</button>
         ${userMenu()}
       </header>
       <main class="page" id="view"></main>`;
     bindChrome();
     if (account) await renderAccount(document.getElementById('view'));
+    else if (config) await renderAppSettings(document.getElementById('view'), parts[1] || '');
     else await renderProjects(document.getElementById('view'));
     return;
   }
@@ -220,6 +241,7 @@ async function route() {
           ${session.mode === 'server' ? `<span class="muted small">Tu rol: ${esc(ROLE_LABELS[roleOf(projectId)])}</span>` : ''}
           ${syncBadge()}
           ${userMenu()}
+          <a href="#/config" class="nav-item"><span class="nav-icon">${icon('settings')}</span><span>Configuración de la app</span></a>
           <a href="#/" class="nav-item"><span class="nav-icon">${icon('back')}</span><span>Todos los proyectos</span></a>
         </div>
       </aside>
@@ -323,6 +345,8 @@ async function boot() {
   route();
   afterRecovery();
   startReminders();
+  // Preferencias de la cuenta (tema, fotos, avisos...): se aplican aquí y los cambios se guardan en el servidor
+  if (session.mode === 'server') api('/me').then((r) => startPrefsSync(api, r.prefs)).catch(() => {});
   if (session.mode !== 'server') startBackupScheduler(); // con servidor, los datos ya se copian en él
 }
 

@@ -8,6 +8,7 @@
 // El inicio de sesión es con Google Identity Services (necesita el ID de cliente de OAuth de Google Cloud).
 
 import { db, STORES } from './db.js';
+import { exportPrefs, importPrefs } from './prefs.js';
 
 /** ID de cliente de OAuth (Google Cloud › Credenciales). Público: no es un secreto. */
 export const GOOGLE_CLIENT_ID = '';
@@ -153,7 +154,8 @@ async function snapshot() {
     const rows = await db.all(s);
     stores[s] = s === 'files' ? rows.map(({ blob, ...meta }) => ({ ...meta, size: meta.size ?? blob?.size ?? 0, hasBlob: !!blob })) : rows;
   }
-  return { format: 'obraplan-drive', version: 1, exportedAt: new Date().toISOString(), stores };
+  // También la configuración del usuario (tema, fotos, avisos...): al restaurar en otro teléfono se aplica
+  return { format: 'obraplan-drive', version: 1, exportedAt: new Date().toISOString(), stores, prefs: await exportPrefs().catch(() => null) };
 }
 
 /**
@@ -260,7 +262,8 @@ export async function restoreBackup(onProgress = () => {}) {
     if (s === 'files') continue;
     for (const row of snap.stores[s] || []) await db.put(s, row);
   }
-  saveState({ uploaded });
+  if (snap.prefs) await importPrefs(snap.prefs).catch(() => {});
+  saveState({ uploaded, connected: true });
   return { projects: (snap.stores.projects || []).length, files: Object.keys(uploaded).length, date: snap.exportedAt };
 }
 

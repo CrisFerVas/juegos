@@ -70,7 +70,7 @@ const SCHEMA = `
 `;
 
 /** Columnas añadidas después de la primera versión (las bases de datos antiguas se amplían al abrir). */
-const MIGRATIONS = [['sessions', 'agent', 'TEXT']];
+const MIGRATIONS = [['sessions', 'agent', 'TEXT'], ['users', 'prefs', 'TEXT']];
 
 export function openStore(file) {
   const db = new DatabaseSync(file);
@@ -89,6 +89,8 @@ export function openStore(file) {
     updateUserEmail: db.prepare('UPDATE users SET email = ? WHERE id = ?'),
     updateUserPass: db.prepare('UPDATE users SET pass = ? WHERE id = ?'),
     userPass: db.prepare('SELECT pass FROM users WHERE id = ?'),
+    userPrefs: db.prepare('SELECT prefs FROM users WHERE id = ?'),
+    updateUserPrefs: db.prepare('UPDATE users SET prefs = ? WHERE id = ?'),
     deleteUser: db.prepare('DELETE FROM users WHERE id = ?'),
     insertSession: db.prepare('INSERT INTO sessions (token, user_id, created_at, last_seen, agent) VALUES (?, ?, ?, ?, ?)'),
     sessionsOf: db.prepare('SELECT token, agent, created_at, last_seen FROM sessions WHERE user_id = ? ORDER BY last_seen DESC'),

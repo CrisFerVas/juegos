@@ -153,6 +153,13 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30 }) {
     return { user, token };
   }
 
+  const readPrefs = (userId) => {
+    try {
+      return JSON.parse(q.userPrefs.get(userId)?.prefs || 'null');
+    } catch {
+      return null;
+    }
+  };
   const publicUser = (u) => ({ id: u.id, email: u.email, name: u.name, createdAt: u.created_at });
   const rolesMap = (userId) => new Map(q.rolesOf.all(userId).map((r) => [r.project_id, r.role]));
   const projectsList = (userId) => q.rolesOf.all(userId).map((r) => ({ id: r.project_id, role: r.role }));
@@ -555,7 +562,18 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30 }) {
         projects: projectsList(user.id),
         recoveryCodesLeft: q.recoveryCount.get(user.id).n,
         blockingProjects: blockingProjects(user.id),
+        prefs: readPrefs(user.id),
       });
+    }
+    // Preferencias del usuario (tema, fotos, avisos...): se aplican en cualquier dispositivo donde inicie sesión
+    if (p === '/me/prefs' && method === 'GET') return send(res, 200, { prefs: readPrefs(user.id) });
+    if (p === '/me/prefs' && method === 'PUT') {
+      const body = await readJSON(req);
+      const json = JSON.stringify(body.prefs ?? null);
+      if (!body.prefs || typeof body.prefs !== 'object' || Array.isArray(body.prefs)) throw new HttpError(400, 'Preferencias no válidas');
+      if (json.length > 64 * 1024) throw new HttpError(413, 'Preferencias demasiado grandes');
+      q.updateUserPrefs.run(json, user.id);
+      return send(res, 200, { ok: true });
     }
     if (method === 'POST' && p === '/sync') return send(res, 200, handleSync(user, await readJSON(req)));
 

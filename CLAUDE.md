@@ -24,7 +24,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   - *Local*: sin servidor (GitHub Pages, vista previa). Datos solo en IndexedDB del navegador.
   - *Equipo*: si responde `api/health`, pide login; sincroniza con el servidor.
 - **Servidor** (`server/`): Node ≥ 22.5, sin dependencias, SQLite integrado (`node:sqlite`).
-  `npm start` (PORT, HOST, DATA_DIR=./data), `npm test` (17 tests de la API: `api.test.js`, `account.test.js`),
+  `npm start` (PORT, HOST, DATA_DIR=./data), `npm test` (18 tests de la API: `api.test.js`, `account.test.js`),
   `npm run admin -- reset-password <email>` / `users` (`server/admin.js`). `Dockerfile` incluido (no probado).
 - **Datos** (`js/db.js`, IndexedDB versión 5). Almacenes sincronizados:
   `projects, members, sheets, tasks, files, markups, forms, templates, folders`. Internos: `outbox`, `meta`.
@@ -60,6 +60,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 | `js/linkpins.js` | Enlaces a otros planos (`type:'link'`) y archivos adjuntos (`type:'attach'`) en el plano |
 | `js/video.js` | Reducir videos a 720p / 30 fps (canvas + MediaRecorder) |
 | `js/drivebackup.js`, `js/backupui.js` | Copia incremental en Google Drive (API REST + Google Identity Services) y su aviso diario |
+| `js/views/appsettings.js`, `js/prefs.js` | Configuración de la app (`#/config/<sección>`, menú ⚙) y preferencias del usuario (sincronizar, restablecer) |
 | `js/theme.js` | Temas: modo claro/oscuro/sistema + tema de color (predefinidos o personalizado) como variables CSS |
 
 ## Funcionalidades hechas (en orden)
@@ -285,6 +286,23 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     como usuario de prueba) › Credenciales › ID de cliente OAuth «Aplicación web» con origen `https://crisfervas.github.io`.
     Probado con un Drive simulado (Playwright intercepta `googleapis.com` y `accounts.google.com`): 1.ª copia, incremental
     (2 subidas, 2 borrados), restaurar en un teléfono vacío, aviso al abrir tras la hora y «Hoy no».
+41. **Configuración de la app** separada de la del proyecto. Botón **⚙** arriba a la derecha en la pantalla de inicio
+    (y en Configuración/Mi cuenta) → menú desplegable de vidrio (`openAppMenu` en `app.js`, `appMenuHTML`, registrado con
+    `trackOverlay`) con atajos a `#/config/<sección>`: perfil, apariencia y temas, fotos y cámara (calidad, flash por defecto,
+    volver a detectar cámaras), avisos de tareas (`renderReminders(box)` sin ctx usa las tareas de todos los proyectos),
+    copia de seguridad (Drive; en modo equipo «Sincronizar ahora»), almacenamiento (`navigator.storage.estimate/persisted`,
+    planos/fotos/videos/PDF), acerca de (versión, modo, buscar actualizaciones) y **Restablecer la app**. También hay un
+    acceso en el menú lateral del proyecto. Los Ajustes del proyecto quedan solo con datos, categorías, exportar y eliminar.
+    **Preferencias del usuario** (`prefs.js`): claves sincronizables de localStorage (`SYNCED`: tema y modo, calidad de
+    fotos, flash, herramienta de anotación, visibilidad de anotaciones, barra del visor plegada, nombre) + horario de la
+    copia de Drive + horario de avisos (Cache API). `exportPrefs/importPrefs` y marca `obraplan.prefsAt`.
+    Modo equipo: columna `users.prefs` (migración), `GET /api/me` devuelve `prefs`, `PUT /api/me/prefs` (≤ 64 KB);
+    `startPrefsSync(api, remote)` aplica las de la cuenta si son más nuevas y sube los cambios locales (comprobación cada
+    5 s y al ocultar la app). Modo local: van dentro de `datos.json` de la copia de Drive y se aplican al restaurar.
+    `resetPrefs` borra esas claves y las propias del dispositivo (`themeVars`, cámaras detectadas, estado de Drive),
+    devuelve los avisos a `DEFAULTS` y borra `obraplan-theme` (manifiesto); **no toca IndexedDB** (proyectos intactos).
+    Probado: restablecer conserva 1 proyecto y 2 planos; en modo equipo, tema «Bosque» claro elegido en un dispositivo
+    aparece solo al iniciar sesión en otro.
 
 ## Pendiente / ideas
 - **Paso 2 del recorte**: dentro del recuadro, detectar automáticamente los bordes del ducto (render del PDF de

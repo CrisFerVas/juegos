@@ -1,9 +1,7 @@
 import { db, exportProject, deleteProject } from '../db.js';
-import { esc, toast, confirmDialog, download, userName, setUserName } from '../ui.js';
-import { renderBackupCard } from '../backupui.js';
+import { esc, toast, confirmDialog, download } from '../ui.js';
 import { MODES, PRESETS, DEFAULT_CUSTOM, getThemeConfig, saveThemeConfig } from '../theme.js';
-import { session, isAdmin, logout } from '../sync.js';
-import { photoQuality, setPhotoQuality } from '../media.js';
+import { session, isAdmin } from '../sync.js';
 import {
   remindersSupported, permission, getReminderSettings, saveReminderSettings, enableReminders, testReminder, reminderPlan, slotsFor, fmtMin,
 } from '../reminders.js';
@@ -16,7 +14,7 @@ export function renderSettings(view, ctx) {
   const lock = admin ? '' : 'disabled';
   const adminNote = admin ? '' : '<p class="muted small">Solo los administradores pueden cambiar esto.</p>';
   view.innerHTML = `
-    <div class="page-head"><div><h1 class="sec-title">Ajustes</h1><p class="muted">Configuración del proyecto y copia de seguridad.</p></div></div>
+    <div class="page-head"><div><h1 class="sec-title">Ajustes</h1><p class="muted">Datos del proyecto, categorías y exportación.</p></div></div>
 
     <div class="grid settings-grid">
       <form class="card" id="project-form">
@@ -43,58 +41,16 @@ export function renderSettings(view, ctx) {
         </fieldset>
       </form>
 
-      ${server ? `
-      <section class="card">
-        <h3>Tu cuenta</h3>
-        <p><strong>${esc(session.user.name)}</strong><br /><span class="muted small">${esc(session.user.email)}</span></p>
-        <p class="muted small">Tu nombre aparece en comentarios y en el historial de cambios.</p>
-        <div class="btn-row">
-          <a class="btn" href="#/account">Mi cuenta</a>
-          <button class="btn" id="logout" type="button">Cerrar sesión</button>
-        </div>
-      </section>` : `
-      <form class="card" id="user-form">
-        <h3>Tu nombre</h3>
-        <p class="muted small">Aparece en comentarios y en el historial de cambios.</p>
-        <input name="user" value="${esc(userName())}" />
-        <button class="btn btn-primary">Guardar</button>
-      </form>`}
-
-      <section class="card" id="reminders-card">
-        <h3>Avisos de tareas pendientes</h3>
-        <div id="reminders-body"><p class="muted small">Cargando...</p></div>
-      </section>
-
-      <section class="card" id="theme-card">
-        <h3>Apariencia</h3>
-        <p class="muted small">Se guarda en este dispositivo.</p>
-        <div id="theme-body"></div>
-      </section>
-
-      <section class="card" id="photo-quality">
-        <h3>Calidad de las fotos</h3>
-        <p class="muted small">Se aplica a las fotos que hagas o subas desde este dispositivo.</p>
-        <div class="seg-choice" role="group" aria-label="Calidad de las fotos">
-          <button type="button" data-q="original" class="${photoQuality() === 'original' ? 'on' : ''}">Original</button>
-          <button type="button" data-q="optimized" class="${photoQuality() === 'optimized' ? 'on' : ''}">Optimizada</button>
-        </div>
-        <p class="muted small" id="photo-quality-help"></p>
+      <section class="card app-config-link">
+        <h3>Configuración de la app</h3>
+        <p class="muted small">Tu nombre, apariencia y temas, fotos y cámara, avisos de tareas, copia en Google Drive, almacenamiento y restablecer.
+          Es la misma para todos tus proyectos.</p>
+        <a class="btn btn-primary" href="#/config">Abrir configuración</a>
       </section>
 
       <section class="card">
-        <h3>Versión de la app</h3>
-        <p class="small">Instalada: <strong id="app-version">…</strong></p>
-        <p class="muted small">Si acabas de recibir una actualización y no la ves, cierra la app (o la pestaña) y vuelve a abrirla.</p>
-      </section>
-
-      <section class="card" id="drive-card">
-        <h3>Copia en Google Drive</h3>
-        <div id="drive-body"></div>
-      </section>
-
-      <section class="card">
-        <h3>Copia de seguridad</h3>
-        <p class="muted small">Los datos se guardan en este navegador. Exporta el proyecto (incluye planos y fotos) para guardarlo o compartirlo; se importa desde la pantalla de proyectos.</p>
+        <h3>Exportar este proyecto</h3>
+        <p class="muted small">Un archivo con todo el proyecto (incluye planos y fotos) para guardarlo o compartirlo; se importa desde la pantalla de proyectos.</p>
         <button class="btn" id="export">⇩ Exportar proyecto (.json)</button>
         <hr />
         ${admin ? `
@@ -121,46 +77,6 @@ export function renderSettings(view, ctx) {
     await db.put('projects', p);
     toast('Categorías guardadas');
   });
-  view.querySelector('#logout')?.addEventListener('click', () => logout());
-  view.querySelector('#user-form')?.addEventListener('submit', (e) => {
-    e.preventDefault();
-    const v = e.target.user.value.trim();
-    if (!v) return;
-    setUserName(v);
-    toast('Nombre guardado');
-  });
-  renderReminders(view.querySelector('#reminders-body'), ctx);
-  (async () => {
-    // La versión es el nombre de la caché del service worker (obraplan-vNN), que cambia con cada actualización
-    let v = 'sin conexión de servicio';
-    try {
-      const keys = (await caches.keys()).filter((k) => /^obraplan-v\d+$/.test(k)).sort((a, b) => Number(b.slice(10)) - Number(a.slice(10)));
-      if (keys[0]) v = keys[0].replace('obraplan-', '');
-    } catch {
-      /* sin Cache API */
-    }
-    const el = view.querySelector('#app-version');
-    if (el) el.textContent = v;
-  })();
-
-  renderThemeCard(view.querySelector('#theme-body'));
-  renderBackupCard(view.querySelector('#drive-body'));
-  const qCard = view.querySelector('#photo-quality');
-  const qHelp = () => {
-    qCard.querySelector('#photo-quality-help').textContent = photoQuality() === 'original'
-      ? 'Máxima resolución de la cámara del dispositivo, sin recomprimir (≈ 3-10 MB por foto). Ideal para ver detalles.'
-      : 'Fotos reducidas a 2560 px (≈ 0,5-1 MB por foto). Sincronizan más rápido con datos móviles.';
-  };
-  qHelp();
-  qCard.querySelectorAll('[data-q]').forEach((b) =>
-    b.addEventListener('click', () => {
-      setPhotoQuality(b.dataset.q);
-      qCard.querySelectorAll('[data-q]').forEach((x) => x.classList.toggle('on', x === b));
-      qHelp();
-      toast(b.dataset.q === 'original' ? 'Fotos en calidad original' : 'Fotos optimizadas');
-    })
-  );
-
   view.querySelector('#export').addEventListener('click', async (e) => {
     e.target.disabled = true;
     e.target.textContent = 'Exportando...';
@@ -185,12 +101,20 @@ export function renderSettings(view, ctx) {
 // ---------- Avisos de tareas ----------
 const HOURS = Array.from({ length: 17 }, (_, i) => i + 5); // 5:00 a 21:00
 
-async function renderReminders(box, ctx) {
+export async function renderReminders(box, ctx = null) {
   const cfg = await getReminderSettings();
   const perm = permission();
   const on = cfg.enabled && perm === 'granted';
   const server = session.mode === 'server';
-  const p = reminderPlan(ctx.tasks.map((t) => ({ ...t, projectName: ctx.project.name })), cfg);
+  // Dentro de un proyecto, sus tareas; en la configuración de la app, las de todos los proyectos
+  let tasks;
+  if (ctx) tasks = ctx.tasks.map((t) => ({ ...t, projectName: ctx.project.name }));
+  else {
+    const projects = new Map((await db.all('projects')).map((x) => [x.id, x.name]));
+    tasks = (await db.all('tasks')).map((t) => ({ ...t, projectName: projects.get(t.projectId) || '' }));
+  }
+  const scope = ctx ? 'en este proyecto' : 'en tus proyectos';
+  const p = reminderPlan(tasks, cfg);
   const times = (lvl) => slotsFor(lvl, cfg).map(fmtMin).join(' · ');
   const hourSel = (name, val) => `<select name="${name}">${HOURS.map((h) => `<option value="${h}" ${h === cfg[name] ? 'selected' : ''}>${h}:00</option>`).join('')}</select>`;
   box.innerHTML = `
@@ -211,7 +135,7 @@ async function renderReminders(box, ctx) {
       ${server ? `<label class="check-label"><input type="checkbox" name="onlyMine" ${cfg.onlyMine ? 'checked' : ''} /> Solo tareas asignadas a mí (y sin asignar)</label>` : ''}
     </form>
     <div class="rem-plan small">
-      <div><span class="dot" style="background:#dc2626"></span><strong>Urgentes</strong> (${times('urgent')}): ${p.urgent.length} tarea(s) en este proyecto${p.urgent.some((x) => x.escalated) ? `, ${p.urgent.filter((x) => x.escalated).length} por fecha límite` : ''}</div>
+      <div><span class="dot" style="background:#dc2626"></span><strong>Urgentes</strong> (${times('urgent')}): ${p.urgent.length} tarea(s) ${scope}${p.urgent.some((x) => x.escalated) ? `, ${p.urgent.filter((x) => x.escalated).length} por fecha límite` : ''}</div>
       <div><span class="dot" style="background:#ea580c"></span><strong>Prioridad media</strong> (${times('medium')}): ${p.medium.length} tarea(s)</div>
       ${!p.workday ? '<div class="muted">Hoy no es día laborable: no hay avisos.</div>' : ''}
     </div>

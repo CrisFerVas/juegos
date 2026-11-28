@@ -167,3 +167,15 @@ test('eliminar la cuenta', async () => {
   // Se puede volver a registrar con el mismo email
   assert.ok((await register('unico@obra.test')).token);
 });
+
+test('preferencias del usuario: se guardan en la cuenta y se leen desde otro dispositivo', async () => {
+  const u = await register('prefs@obra.test');
+  assert.equal((await call('GET', '/api/me', { token: u.token })).body.prefs, null);
+  const prefs = { version: 1, local: { themeMode: 'light', photoQuality: 'optimized' }, updatedAt: 123 };
+  assert.equal((await call('PUT', '/api/me/prefs', { token: u.token, body: { prefs } })).status, 200);
+  const other = (await call('POST', '/api/login', { body: { email: 'prefs@obra.test', password: PW } })).body;
+  assert.ok(other.token);
+  assert.deepEqual((await call('GET', '/api/me', { token: other.token })).body.prefs, prefs);
+  assert.equal((await call('PUT', '/api/me/prefs', { token: u.token, body: { prefs: [1] } })).status, 400);
+  assert.equal((await call('PUT', '/api/me/prefs', { body: { prefs } })).status, 401);
+});
