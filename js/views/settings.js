@@ -1,5 +1,6 @@
 import { db, exportProject, deleteProject } from '../db.js';
-import { esc, toast, confirmDialog, download, userName, setUserName, THEMES, getTheme, setTheme } from '../ui.js';
+import { esc, toast, confirmDialog, download, userName, setUserName } from '../ui.js';
+import { MODES, PRESETS, DEFAULT_CUSTOM, getThemeConfig, saveThemeConfig } from '../theme.js';
 import { session, isAdmin, logout } from '../sync.js';
 import { photoQuality, setPhotoQuality } from '../media.js';
 import {
@@ -65,10 +66,8 @@ export function renderSettings(view, ctx) {
 
       <section class="card" id="theme-card">
         <h3>Apariencia</h3>
-        <p class="muted small">Tema de la app en este dispositivo.</p>
-        <div class="seg-choice" role="group" aria-label="Tema">
-          ${THEMES.map((t) => `<button type="button" data-theme-opt="${t.id}" class="${getTheme() === t.id ? 'on' : ''}">${t.label}</button>`).join('')}
-        </div>
+        <p class="muted small">Se guarda en este dispositivo.</p>
+        <div id="theme-body"></div>
       </section>
 
       <section class="card" id="photo-quality">
@@ -138,12 +137,7 @@ export function renderSettings(view, ctx) {
     if (el) el.textContent = v;
   })();
 
-  view.querySelectorAll('[data-theme-opt]').forEach((b) =>
-    b.addEventListener('click', () => {
-      setTheme(b.dataset.themeOpt);
-      view.querySelectorAll('[data-theme-opt]').forEach((x) => x.classList.toggle('on', x === b));
-    })
-  );
+  renderThemeCard(view.querySelector('#theme-body'));
   const qCard = view.querySelector('#photo-quality');
   const qHelp = () => {
     qCard.querySelector('#photo-quality-help').textContent = photoQuality() === 'original'
@@ -237,5 +231,69 @@ async function renderReminders(box, ctx) {
     if (end <= start) end = Math.min(21, start + 1);
     await saveReminderSettings({ start, end, saturday: f.saturday.checked, sunday: f.sunday.checked, ...(f.onlyMine ? { onlyMine: f.onlyMine.checked } : {}) });
     renderReminders(box, ctx);
+  });
+}
+
+/** Ajustes › Apariencia: modo, temas predefinidos y tema personalizado (con vista previa al momento). */
+export function renderThemeCard(box) {
+  const cfg = getThemeConfig();
+  const custom = { ...DEFAULT_CUSTOM, ...cfg.custom };
+  const pv = (p) => {
+    const bg = p.bg || (cfg.mode === 'light' ? '#eef0f3' : '#1c1d20');
+    return `--pv-bg:${bg};--pv-bar:${p.bar};--pv-accent:${p.accent}`;
+  };
+  const fixedScheme = (p) => (p.bg ? ' · fondo propio' : '');
+  box.innerHTML = `
+    <p class="pop-title">Modo</p>
+    <div class="seg-choice" role="group" aria-label="Modo claro u oscuro">
+      ${MODES.map((m) => `<button type="button" data-mode="${m.id}" class="${cfg.mode === m.id ? 'on' : ''}">${m.label}</button>`).join('')}
+    </div>
+    <p class="pop-title" style="margin-top:14px">Tema</p>
+    <div class="theme-grid" role="radiogroup" aria-label="Tema de color">
+      ${PRESETS.map((p) => `
+        <button type="button" class="theme-swatch ${cfg.preset === p.id ? 'on' : ''}" data-preset="${p.id}" role="radio" aria-checked="${cfg.preset === p.id}" title="${p.name}${fixedScheme(p)}">
+          <span class="theme-preview" style="${pv(p)}"><i></i><s></s><b></b></span>${p.name}
+        </button>`).join('')}
+      <button type="button" class="theme-swatch ${cfg.preset === 'custom' ? 'on' : ''}" data-preset="custom" role="radio" aria-checked="${cfg.preset === 'custom'}">
+        <span class="theme-preview"><span class="theme-custom-ico">🎨</span></span>Personalizado
+      </button>
+    </div>
+    ${PRESETS.find((p) => p.id === cfg.preset)?.bg ? '<p class="muted small">Este tema tiene su propio fondo: el modo claro/oscuro no le afecta.</p>' : ''}
+    ${cfg.preset === 'custom' ? `
+    <div class="theme-custom">
+      <label class="color-row"><span><strong>Color principal</strong><small>Botones, selección, enlaces</small></span><input type="color" data-c="accent" value="${custom.accent}" /></label>
+      <label class="color-row"><span><strong>Barras</strong><small>Barra superior, menú y barra de herramientas</small></span><input type="color" data-c="bar" value="${custom.bar}" /></label>
+      <div class="color-row">
+        <span><strong>Fondo</strong><small>${custom.bg ? 'Fondo propio (el texto se adapta solo)' : 'El del modo claro u oscuro'}</small></span>
+        ${custom.bg ? '<button type="button" class="btn btn-sm" data-clear-bg>Quitar</button>' : ''}
+        <input type="color" data-c="bg" value="${custom.bg || (cfg.mode === 'light' ? '#eef0f3' : '#1c1d20')}" />
+      </div>
+      <button type="button" class="btn btn-sm" data-reset>Restablecer colores</button>
+    </div>` : ''}`;
+
+  box.querySelectorAll('[data-mode]').forEach((b) => b.addEventListener('click', () => {
+    saveThemeConfig({ mode: b.dataset.mode });
+    renderThemeCard(box);
+  }));
+  box.querySelectorAll('[data-preset]').forEach((b) => b.addEventListener('click', () => {
+    saveThemeConfig({ preset: b.dataset.preset });
+    renderThemeCard(box);
+  }));
+  // Los colores se aplican mientras se elige (input) y se guardan al terminar (change)
+  box.querySelectorAll('[data-c]').forEach((inp) => {
+    const update = () => saveThemeConfig({ preset: 'custom', custom: { ...getThemeConfig().custom, [inp.dataset.c]: inp.value } });
+    inp.addEventListener('input', update);
+    inp.addEventListener('change', () => {
+      update();
+      if (inp.dataset.c === 'bg') renderThemeCard(box);
+    });
+  });
+  box.querySelector('[data-clear-bg]')?.addEventListener('click', () => {
+    saveThemeConfig({ custom: { ...getThemeConfig().custom, bg: '' } });
+    renderThemeCard(box);
+  });
+  box.querySelector('[data-reset]')?.addEventListener('click', () => {
+    saveThemeConfig({ custom: { ...DEFAULT_CUSTOM } });
+    renderThemeCard(box);
   });
 }

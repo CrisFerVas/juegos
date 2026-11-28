@@ -1,6 +1,7 @@
 import { db } from './db.js';
-import { esc, toast, initials, trackOverlay } from './ui.js';
+import { esc, toast, initials, trackOverlay, modal } from './ui.js';
 import { icon } from './icons.js';
+import { applyTheme } from './theme.js';
 import { statusOf, isOverdue } from './db.js';
 import { session, initSession, onSync, logout, canEdit, roleOf, ROLE_LABELS, syncNow, acceptInvite } from './sync.js';
 import { renderAuth } from './views/auth.js';
@@ -11,7 +12,7 @@ import { renderPlans } from './views/plans.js';
 import { renderViewer } from './views/viewer.js';
 import { renderTasks } from './views/tasks.js';
 import { renderTeam } from './views/team.js';
-import { renderSettings } from './views/settings.js';
+import { renderSettings, renderThemeCard } from './views/settings.js';
 import { renderForms } from './views/forms.js';
 import { renderFormDetail } from './views/formDetail.js';
 import { renderTemplateEditor } from './views/templateEditor.js';
@@ -122,6 +123,11 @@ function userMenu() {
     </div>`;
 }
 function bindChrome() {
+  document.querySelectorAll('[data-appearance]').forEach((b) =>
+    (b.onclick = () => {
+      const { el } = modal({ title: 'Apariencia', sheet: true, body: '<div id="appearance-body"></div>' });
+      renderThemeCard(el.querySelector('#appearance-body'));
+    }));
   document.querySelectorAll('[data-sync]').forEach((b) => (b.onclick = () => syncNow()));
   document.querySelectorAll('[data-logout]').forEach((b) => (b.onclick = () => logout()));
 }
@@ -165,6 +171,7 @@ async function route() {
         <a class="brand" href="#/"><img src="icons/icon.svg" alt="" /> ObraPlan</a>
         <span class="spacer"></span>
         ${syncBadge()}
+        <button class="icon-btn" data-appearance title="Apariencia y temas" aria-label="Apariencia y temas">${icon('palette')}</button>
         ${userMenu()}
       </header>
       <main class="page" id="view"></main>`;
@@ -284,6 +291,7 @@ async function openInvite(token) {
 
 // ---------- Arranque ----------
 async function boot() {
+  applyTheme();
   // Pide al navegador que no borre los datos locales (IndexedDB) cuando le falte espacio.
   navigator.storage?.persist?.().catch(() => {});
   const mode = await initSession();

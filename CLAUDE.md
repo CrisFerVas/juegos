@@ -59,6 +59,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 | `js/icons.js` | Iconos SVG de línea por nombre (`icon('pin')`) para menú, barras y visor |
 | `js/linkpins.js` | Enlaces a otros planos (`type:'link'`) y archivos adjuntos (`type:'attach'`) en el plano |
 | `js/video.js` | Reducir videos a 720p / 30 fps (canvas + MediaRecorder) |
+| `js/theme.js` | Temas: modo claro/oscuro/sistema + tema de color (predefinidos o personalizado) como variables CSS |
 
 ## Funcionalidades hechas (en orden)
 1. App base: proyectos, panel, planos (PDF multipágina/imagen), visor con tareas en plano, lista/tablero,
@@ -250,6 +251,16 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     se cierran tocándolas o deslizándolas. `progressToast(title, msg)` → `{ update(msg, frac), done(msg, title), fail(msg) }`
     con barra (indeterminada si `frac` es null). **Subir planos** ya no bloquea: el diálogo se cierra al pulsar «Subir» y
     `uploadInBackground` muestra el avance por archivo y página; al terminar refresca la lista si se sigue en Planos.
+39. **Temas** (Ajustes › Apariencia y botón 🎨 de la barra en la lista de proyectos; por dispositivo). `theme.js`: config
+    `{ mode, preset, custom: { accent, bar, bg } }` en `localStorage obraplan.themeConfig` (el modo también en `obraplan.theme`).
+    9 predefinidos (`PRESETS`: Predeterminado, Obra, Bosque, Turquesa, Violeta, Rojo y con fondo propio Medianoche, Grafito,
+    Arena) y **Personalizado** con selectores de color (principal, barras y fondo opcional; se ve al momento mientras se
+    elige). `applyTheme` pone variables en `<html style>` (ganan a las de la hoja): `--accent`, `--accent-hover`,
+    `--on-accent` (texto oscuro o blanco según la luminancia), `--bar`, `--bar-text`, `--glass-bar`, `--accent-soft`; con
+    fondo propio también `--bg/--surface/--surface-2/--border/--text/--muted/--glass` (mezclas `color-mix`) y el esquema
+    (`data-theme`) lo decide la luminancia del fondo. Las variables calculadas se guardan en `obraplan.themeVars` y el script
+    de `index.html` las aplica antes de pintar (sin destellos) y cambia `meta theme-color`. Usar `var(--on-accent)` en
+    cualquier texto nuevo sobre `--accent` y `var(--bar-text)` sobre `--bar` (no `#fff` fijo).
 
 ## Pendiente / ideas
 - **Paso 2 del recorte**: dentro del recuadro, detectar automáticamente los bordes del ducto (render del PDF de
