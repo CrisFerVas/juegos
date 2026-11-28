@@ -1,0 +1,214 @@
+PROMPT: CREAR "OBRAPLAN", UNA APP WEB DE GESTIÓN DE OBRA (MÓVIL PRIMERO)
+========================================================================
+
+Actúa como un equipo senior de desarrollo (producto + frontend + backend + QA). Construye una aplicación web
+completa y funcional llamada "ObraPlan" para gestionar obras de construcción e instalaciones (sobre todo
+climatización/HVAC). Está inspirada en las apps profesionales de gestión de obra (planos con tareas ancladas),
+pero con nombre, marca y diseño propios: no copies logotipos, nombres ni textos de ninguna app existente.
+
+Entrega código completo y ejecutable, no esquemas. Si algo no cabe en una sola respuesta, entrégalo por partes
+numeradas y dime en qué orden van. Todo el texto de la interfaz y los comentarios del código, en ESPAÑOL.
+
+
+1. CONTEXTO DEL USUARIO
+-----------------------
+- Usuario principal: profesional de obra que trabaja casi siempre desde el MÓVIL (Android, Chrome), a menudo
+  SIN SEÑAL dentro de la obra. También se usa en tablet y en PC.
+- Trabaja con planos PDF grandes (A0/A1, p. ej. 1414×1000 mm) con mucho detalle: la NITIDEZ al hacer zoom es
+  crítica.
+- Quiere una interfaz pulida, moderna y agradable (estilo apps de macOS/iOS: vidrio esmerilado, transiciones
+  suaves), con tema oscuro por defecto.
+
+
+2. REQUISITOS TÉCNICOS
+----------------------
+- Frontend: HTML + CSS + JavaScript con módulos ES, SIN paso de compilación (que funcione sirviendo archivos
+  estáticos, p. ej. en GitHub Pages). Librerías externas solo desde CDN con versión fija (p. ej. pdf.js y pdf-lib).
+- PWA instalable (manifest + service worker), utilizable 100 % sin conexión. Las actualizaciones de la app deben
+  llegar enseguida (el service worker no debe quedarse con versiones viejas en caché) y mostrar la versión
+  instalada en la configuración.
+- "Local primero": todo se guarda al instante en IndexedDB del dispositivo (en disco, no en memoria) y se pide
+  almacenamiento persistente al navegador.
+- Dos modos que la app detecta sola al arrancar:
+  a) LOCAL: sin servidor (p. ej. GitHub Pages). Un solo usuario; datos solo en el dispositivo.
+  b) EQUIPO: si existe el servidor propio (responde /api/health), pide iniciar sesión y sincroniza.
+- Servidor (modo equipo): Node.js ≥ 22.5 SIN dependencias externas, usando SQLite integrado (node:sqlite).
+  Variables PORT, HOST, DATA_DIR. Incluye tests automáticos de la API (node --test) y un Dockerfile.
+- Sincronización: cada cambio local entra en una cola de pendientes que se envía al volver la conexión
+  (POST /api/sync con cursores por proyecto). Gana la versión más reciente; en tareas se FUSIONAN comentarios e
+  historial para no perder lo escrito a la vez. Si dos personas crean tareas sin conexión con el mismo número,
+  el servidor renumera. Archivos aparte (subida/descarga en streaming, hasta 500 MB).
+- Seguridad del servidor: contraseñas con scrypt, sesiones con token Bearer, límites de intentos por IP y por
+  cuenta, roles comprobados en el servidor (no solo en la interfaz).
+
+
+3. ESTRUCTURA Y NAVEGACIÓN
+--------------------------
+- Pantalla de inicio: lista de proyectos (tarjetas), botón flotante "+" para crear, cargar proyecto de ejemplo
+  e importar copia. Arriba a la derecha, un botón ⚙ que despliega un menú (vidrio esmerilado) con la
+  CONFIGURACIÓN DE LA APP (ver sección 12).
+- Al abrir un proyecto se entra directamente en PLANOS.
+- En el móvil no hay barra inferior: barra superior con ☰ (sección + nombre del proyecto) que abre un menú
+  lateral deslizante con: Panel, Planos, Tareas, Partes e inspecciones, Equipo, Ajustes del proyecto; un bloque
+  "Tareas" con accesos y su número (Mis tareas, Abiertas, Vencidas, Todas); "Configuración de la app" y "Todos
+  los proyectos". En escritorio ese menú queda fijo a la izquierda.
+- El botón/gesto ATRÁS del móvil cierra la capa de arriba (diálogo, visor de fotos, editor, cámara, ficha de
+  tarea, menú) en lugar de salir de la pantalla.
+- Sin zoom de página en menús y listas (bloquear el pellizco de página); el zoom solo existe donde la app lo
+  implementa (planos, fotos, imágenes adjuntas).
+
+
+4. PLANOS
+---------
+- Subir PDF (multipágina) o imágenes. Se conserva SIEMPRE el PDF original.
+- Si un PDF tiene varias páginas, AVISAR y preguntar para ESE archivo: "Separar en N planos individuales" o
+  "Mantener en un solo archivo" (un solo elemento en la lista; dentro se pasa de página con ‹ Pág. 2/5 ›;
+  se puede separar después). Si no se pueden contar las páginas, preguntar igualmente.
+- La subida no bloquea: el diálogo se cierra y una notificación con barra de progreso muestra archivo y página.
+- Carpetas y subcarpetas sin límite de niveles (especialidad › subespecialidad), DESPLEGABLES en la misma
+  pantalla, con nº de planos, miniaturas en 2 columnas y un globo con las tareas abiertas. Menú ⋮ por carpeta:
+  subir planos aquí, nueva subcarpeta, descargar PDF, renombrar/mover/eliminar (al eliminar, el contenido sube
+  un nivel). Botón visible de "Nueva carpeta". Buscador global de planos y carpetas.
+- Versiones de cada plano (historial) y COMPARACIÓN de versiones: superposición (rojo = eliminado, azul = nuevo,
+  gris = sin cambios) y modo cortina, nítida con zoom.
+
+
+5. VISOR DE PLANOS (la pieza más importante)
+--------------------------------------------
+- Zoom y desplazamiento fluidos: pellizco con dos dedos, rueda del ratón. Al ampliar, la zona visible se vuelve
+  a dibujar desde el PDF vectorial para que se vea NÍTIDA a cualquier zoom (no una imagen pixelada). Imagen base
+  limitada a ~16 Mpx (límite de iOS).
+- Barra superior: ← volver a la carpeta del plano · nombre del plano (selector agrupado por carpetas) ·
+  👁 capas (filtrar tareas por estado, mostrar/ocultar fotos, anotaciones, enlaces) · ⋮ (lista de tareas del
+  plano, comparar versiones, descargar PDF, ajustar a pantalla).
+- Barra vertical de herramientas a la derecha (plegable): crear tarea 📍, 🔗 enlaces/adjuntos, 📷 foto,
+  ✏️ anotar, deshacer ↶ / rehacer ↷. Abajo a la izquierda, la versión y fecha del plano (toca para comparar).
+- Pines de tareas numerados y coloreados por estado; arrastrables para reubicar (solo por quien puede modificar
+  la tarea). Tocar un pin abre la ficha de la tarea (sección 7).
+- Deshacer/rehacer común para anotaciones, fotos del plano y pines movidos.
+- ANOTACIONES (coordenadas normalizadas 0-1, en SVG): lápiz, rotulador fluorescente, línea, flecha, rectángulo,
+  elipse, nube de revisión, texto y borrador; 10 colores y 3 grosores. En la barra vertical, las herramientas se
+  agrupan y despliegan hacia la izquierda (dibujo, formas, medición, color/grosor). Lupa junto al dedo al
+  dibujar en táctil. Pulsación larga sobre una anotación: seleccionar, mover, redimensionar, cambiar color,
+  borrar. Herramienta "recortar resaltado" con un recuadro ajustable: "borrar dentro" o "dejar solo dentro".
+- MEDICIONES: calibrar con una cota conocida o con escala 1:N usando el tamaño real del papel del PDF;
+  medir distancia, recorrido (varios puntos) y área.
+- FOTOS EN EL PLANO: tocar un punto y elegir cámara o galería; icono de cámara con contador; visor a pantalla
+  completa con deslizamiento y zoom; descripción; anotar la foto (mismas herramientas, sin mediciones);
+  crear tarea a partir de las fotos. Pulsación larga: ver / mover / eliminar.
+- ENLACES Y ADJUNTOS: "Enlace a otro plano" (punto con el nombre del plano destino; al tocarlo se abre ese
+  plano) y "Adjuntar video o archivo" (grabar video o elegir videos, PDF, documentos...). Los VIDEOS se reducen
+  a máx. 720p y 30 fps antes de guardarlos (en el navegador), con progreso y opción de cancelar.
+- DESCARGAR PDF del plano (o de varios planos/carpeta en un solo PDF) con anotaciones, mediciones y pines en
+  VECTORIAL sobre la página original, en su calidad original (debe funcionar con páginas giradas).
+
+
+6. CÁMARA INTEGRADA
+-------------------
+- Cámara dentro de la app (getUserMedia) con alternativa a la cámara del sistema si está bloqueada.
+- Fotos a la resolución máxima del sensor (ImageCapture.takePhoto cuando exista); indicar los Mpx.
+- Elegir entre las cámaras del teléfono (con su resolución máxima) y recordar la elegida.
+- Zoom con pellizco o botón 1× / 2× / 5× (zoom óptico si la cámara lo ofrece; si no, digital).
+- FLASH con 3 iconos: apagado, flash al disparar y siempre encendido (linterna). Si no hay flash de foto,
+  usar la linterna un instante al disparar. Avisar si la cámara no tiene flash.
+- Varias fotos seguidas, miniaturas y botón "Listo". Calidad configurable: Original (sin recomprimir) u
+  Optimizada (2560 px).
+
+
+7. TAREAS
+---------
+- Campos: número consecutivo por proyecto, título, prioridad/estado (Alta, Media, Baja, Completada, Verificada),
+  responsable, categoría, inicio, vencimiento, ubicación, etiquetas, descripción, lista de verificación, fotos,
+  comentarios e historial automático de cambios; plano y posición (opcional).
+- Vistas: lista (en móvil como tarjetas) y tablero por estado; filtros (estado, categoría, responsable, plano,
+  vencidas), búsqueda, acciones en bloque, exportar CSV e informe imprimible.
+- RESPONSABLE: además de elegir del equipo, opción "＋ Añadir persona…" en el propio desplegable (nombre,
+  empresa, cargo, teléfono) que la guarda en el equipo y la asigna.
+- FICHA DE LA TAREA en modo INFORMATIVO al abrirla (no como formulario): estado, responsable, fechas, ubicación,
+  quién la creó, descripción, plano con su pin, lista, fotos, comentarios e historial.
+- AUTORÍA: SOLO QUIEN CREÓ LA TAREA puede modificarla, moverla o eliminarla (botón "Editar"); los demás solo
+  pueden comentar y ven un aviso "Solo X puede modificar esta tarea". El servidor debe hacerlo cumplir (si otro
+  usuario envía cambios, solo se aceptan sus comentarios).
+- AVISOS de tareas pendientes (notificaciones del sistema, sin servidor push): alta = 4 avisos/día repartidos en
+  el horario laboral, media = 2/día, baja = ninguno; cualquier tarea pasa a urgente si vence en ≤ 1 día o está
+  vencida. Lunes a viernes (fines de semana opcionales), horario configurable. Tocar el aviso abre la tarea.
+
+
+8. PARTES E INSPECCIONES
+------------------------
+- Parte diario, inspección de calidad y de seguridad, y plantillas propias (editor de plantillas con secciones
+  y campos: texto, número, sí/no/NA, lista, fecha, cuadrillas con trabajadores y horas, fotos).
+- Firma con el dedo, cierre del parte, descarga en PDF y crear una tarea desde una no conformidad.
+
+
+9. EQUIPO, CUENTAS Y ROLES (modo equipo)
+----------------------------------------
+- Roles por proyecto: administrador, miembro, seguidor (solo lectura).
+- Registro/inicio de sesión con ver/ocultar contraseña. "Mi cuenta": nombre, email, contraseña, dispositivos
+  con la sesión abierta (cerrar uno o todos los demás), eliminar cuenta.
+- Recuperar contraseña sin correo: códigos de recuperación de un solo uso y un comando de administración que
+  genera un código de restablecimiento.
+- Invitaciones por email y ENLACES DE INVITACIÓN (rol + validez 1/7/30 días, contador de usos, compartir con el
+  menú del móvil).
+
+
+10. COPIAS DE SEGURIDAD
+-----------------------
+- EN EL DISPOSITIVO: un .zip con todos los datos, archivos y preferencias. Ruta por defecto: Descargas; si el
+  navegador lo permite, "Elegir carpeta" (y entonces cada copia REEMPLAZA a la anterior). Restaurar desde archivo.
+- EN GOOGLE DRIVE (incremental): carpeta propia en el Drive del usuario con permiso mínimo (solo los archivos que
+  crea la app); cada copia sube solo lo nuevo y quita lo borrado; restaurar en otro teléfono.
+- COPIA DIARIA a una hora configurable (21:00 por defecto): antes de hacerla, mostrar el TAMAÑO y si el
+  teléfono está con WiFi o datos móviles, y dejar elegir: "Hacer copia ahora", "Esperar a tener WiFi",
+  "Hoy no".
+- Exportar/importar un proyecto suelto (archivo).
+
+
+11. APARIENCIA Y DISEÑO
+-----------------------
+- Tema oscuro por defecto; modos Oscuro / Claro / Como el sistema.
+- TEMAS de color predefinidos (p. ej. azul, naranja "Obra", verde, turquesa, violeta, rojo, y otros con fondo
+  propio) y PERSONALIZADO con selectores de color (principal, barras, fondo). El texto se adapta solo para que
+  siempre se lea (texto oscuro sobre colores claros). Aplicar el tema antes de pintar (sin destellos) y
+  actualizar el color de la barra del sistema (theme-color / manifiesto).
+- Acabado pulido: tipografía del sistema, vidrio esmerilado en barras y menús, sombras suaves, esquinas
+  redondeadas, transiciones (entrada de pantallas, diálogos con zoom y cierre animado, hojas inferiores con asa,
+  desplegables con un pequeño rebote, botones que responden al toque). Respetar "reducir movimiento".
+- NOTIFICACIONES internas como tarjetas (icono de color por tipo: éxito, error, aviso, en curso), apiladas,
+  descartables tocando o deslizando, y tarjetas con barra de progreso para tareas largas.
+
+
+12. CONFIGURACIÓN DE LA APP (menú ⚙)
+------------------------------------
+- Secciones: Perfil, Apariencia y temas, Fotos y cámara (calidad, flash por defecto, volver a detectar
+  cámaras), Avisos de tareas, Copia de seguridad, Almacenamiento (espacio usado, desglose por tipo, protección
+  contra borrado), Acerca de (versión, modo, buscar actualizaciones) y "RESTABLECER LA APP" (configuración como
+  recién instalada SIN borrar proyectos, planos, fotos ni tareas).
+- Las PREFERENCIAS del usuario se guardan en su cuenta (modo equipo) y se aplican solas al iniciar sesión en otro
+  dispositivo; sin servidor, viajan dentro de la copia de seguridad.
+- Los Ajustes de cada proyecto contienen solo lo del proyecto (datos, categorías, exportar, eliminar).
+
+
+13. DETALLES DE USABILIDAD EN MÓVIL (no olvidar)
+------------------------------------------------
+- Tras un toque que abre un diálogo, el "clic fantasma" siguiente no debe cerrarlo; los botones críticos deben
+  responder también al levantar el dedo (algunos Android pierden el primer clic tras arrastrar).
+- Toda capa que tape la pantalla debe cerrarse con el botón Atrás.
+- Nombres de archivos descargados en ASCII (Chrome descarta nombres con tildes en algunos casos).
+- Probar con planos A0 reales y con conexión intermitente.
+
+
+14. LO QUE DEBES ENTREGAR
+-------------------------
+1. Árbol de archivos del proyecto.
+2. Código completo de cada archivo (frontend, service worker, manifest, servidor, tests).
+3. README en español: cómo ejecutarlo en local, cómo publicarlo en GitHub Pages (modo local) y cómo desplegar
+   el servidor (VPS o Docker) para el modo equipo.
+4. Lista de pruebas manuales en un Android real (planos A0, sin señal, cámara/flash, copia de seguridad,
+   dos usuarios con tareas ajenas).
+5. Limitaciones conocidas y qué harías después (p. ej. Web Push desde el servidor, correo para recuperar la
+   contraseña, RFI, presupuestos, horas por tarea, diagrama de Gantt).
+
+Prioriza, si tienes que elegir: (1) visor de planos nítido con tareas y anotaciones, (2) funcionamiento sin
+conexión en el móvil, (3) fotos y cámara, (4) carpetas y PDF multipágina, (5) copias de seguridad,
+(6) modo equipo con servidor, (7) temas y acabado visual.
