@@ -1,5 +1,5 @@
 import { db, STATUSES, statusOf, createTask, saveTask, saveFile, fileUrl, deleteFile, isOverdue, uid } from '../db.js';
-import { esc, modal, toast, confirmDialog, fmtDateTime, choosePhotos, userName, trackOverlay } from '../ui.js';
+import { esc, modal, toast, confirmDialog, fmtDateTime, choosePhotos, userName, trackOverlay, MEMBER_COLORS } from '../ui.js';
 import { savePhotos } from '../media.js';
 import { mountAnnotatedPhoto, openPhotoAnnotator, deletePhotoMarkups } from '../photoannotate.js';
 import { canEdit } from '../sync.js';
@@ -17,9 +17,79 @@ function notify(ctx, task) {
   else ctx.rerender();
 }
 
+const NEW_MEMBER = '__nueva_persona';
 const memberOptions = (ctx, selected) =>
   `<option value="">Sin asignar</option>` +
-  ctx.members.map((m) => `<option value="${m.id}" ${m.id === selected ? 'selected' : ''}>${esc(m.name)}${m.company ? ` (${esc(m.company)})` : ''}</option>`).join('');
+  ctx.members.map((m) => `<option value="${m.id}" ${m.id === selected ? 'selected' : ''}>${esc(m.name)}${m.company ? ` (${esc(m.company)})` : ''}</option>`).join('') +
+  (canEdit(ctx.project.id) ? `<option value="${NEW_MEMBER}">＋ Añadir persona...</option>` : '');
+
+/** Alta rápida de un responsable desde el formulario de la tarea (queda en Equipo). Devuelve la persona o null. */
+export function quickAddMember(ctx) {
+  return new Promise((resolve) => {
+    let created = null;
+    const { el } = modal({
+      title: 'Añadir responsable',
+      sheet: true,
+      body: `
+        <label class="field"><span>Nombre *</span><input name="name" required autocomplete="name" placeholder="Ej. Juan Pérez" /></label>
+        <div class="row2">
+          <label class="field"><span>Empresa</span><input name="company" placeholder="Ej. Climatizaciones SAC" /></label>
+          <label class="field"><span>Cargo</span><input name="role" placeholder="Ej. Supervisor" /></label>
+        </div>
+        <label class="field"><span>Teléfono</span><input type="tel" name="phone" /></label>
+        <p class="muted small">Se añadirá al equipo del proyecto y podrás asignarle otras tareas.</p>`,
+      submitLabel: 'Añadir y asignar',
+      onSubmit: async (v) => {
+        const name = v.name.trim();
+        if (!name) return false;
+        const same = ctx.members.find((m) => m.name.toLowerCase() === name.toLowerCase());
+        if (same) {
+          created = same; // ya existe: se asigna esa persona
+          return;
+        }
+        created = await db.put('members', {
+          id: uid(),
+          projectId: ctx.project.id,
+          name,
+          role: v.role.trim(),
+          company: v.company.trim(),
+          email: '',
+          phone: v.phone.trim(),
+          color: MEMBER_COLORS[ctx.members.length % MEMBER_COLORS.length],
+          createdAt: Date.now(),
+        });
+        ctx.members.push(created);
+        ctx.members.sort((a, b) => a.name.localeCompare(b.name));
+        toast(`${name} añadido al equipo`);
+      },
+    });
+    const obs = new MutationObserver(() => {
+      if (!el.isConnected) {
+        obs.disconnect();
+        resolve(created);
+      }
+    });
+    obs.observe(document.getElementById('modal-root'), { childList: true });
+  });
+}
+
+/** El desplegable de responsable abre el alta rápida al elegir «Añadir persona». */
+function bindNewMember(ctx, select, onPicked) {
+  let prev = select.value;
+  select.addEventListener('change', async (e) => {
+    if (select.value !== NEW_MEMBER) {
+      prev = select.value;
+      return;
+    }
+    e.stopImmediatePropagation();
+    const m = await quickAddMember(ctx);
+    select.innerHTML = memberOptions(ctx, m ? m.id : prev);
+    if (m) {
+      prev = m.id;
+      onPicked?.(m);
+    }
+  }, true);
+}
 
 const categoryOptions = (ctx, selected) => {
   const cats = [...ctx.project.categories];
@@ -69,6 +139,7 @@ export function newTaskForm(ctx, preset = {}) {
         if (!preset.silent) openTaskDrawer(ctx, created.id);
       },
     });
+    bindNewMember(ctx, m.el.querySelector('select[name=assigneeId]'));
     const obs = new MutationObserver(() => {
       if (!m.el.isConnected) {
         obs.disconnect();
@@ -236,6 +307,9 @@ async function renderDrawer(ctx, task) {
     })
   );
 
+  // Responsable nuevo desde la ficha: se crea y se asigna
+  const assSel = drawer.querySelector('[data-field=assigneeId]');
+  if (assSel) bindNewMember(ctx, assSel, () => assSel.dispatchEvent(new Event('change')));
   drawer.querySelectorAll('[data-field]').forEach((el) =>
     el.addEventListener('change', async () => {
       const f = el.dataset.field;

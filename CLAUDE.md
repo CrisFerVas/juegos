@@ -318,6 +318,11 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     deja la subida a Drive para cuando haya WiFi (`waitWifi`, se revisa antes que `backupDue`). El programador funciona
     también sin ID de Google. Probado: zip válido (`unzip -t`), restaurar en un teléfono vacío (1 proyecto, 2 planos,
     4 archivos, 10 tareas), carpeta simulada con dos copias → un solo archivo.
+43. Añadir responsable desde la tarea: los desplegables «Responsable» (nueva tarea y ficha) tienen la opción
+    «＋ Añadir persona...» (`NEW_MEMBER` en `taskDetail.js`, solo si se puede editar) que abre `quickAddMember` (nombre,
+    empresa, cargo, teléfono), lo guarda en `members` del proyecto (si ya existe ese nombre, reutiliza la persona), lo añade
+    a `ctx.members` y lo deja elegido; en la ficha se guarda como cambio normal («Asignada a …»). `bindNewMember` usa un
+    listener en captura para interceptar la opción antes del guardado genérico.
 
 ## Pendiente / ideas
 - **Paso 2 del recorte**: dentro del recuadro, detectar automáticamente los bordes del ducto (render del PDF de
