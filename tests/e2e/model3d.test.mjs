@@ -411,6 +411,38 @@ for (const desktop of [false, true]) {
   });
 }
 
+test('visor 3D en el teléfono: barra plegada abajo a la derecha, crece hacia arriba y no choca con el panel de detalles', async () => {
+  const { page, context, errors } = await newPhone(browser);
+  await context.addInitScript(() => localStorage.setItem('obraplan.railPhoneOpen', '0'));
+  await openApp(page, server.url);
+  const pid = await loadDemo(page);
+  await page.goto(`${server.url}#/p/${pid}/models`);
+  await page.waitForSelector('.model-empty');
+  await upload(page, [{ name: 'Muro.ifc', mimeType: 'application/octet-stream', buffer: await readFile(new URL('./fixtures/muro.ifc', import.meta.url)) }]);
+  await page.waitForSelector('.model-card');
+  await page.click('.model-card [data-open]');
+  await waitViewer(page);
+  assert.ok(await page.locator('.m3d-rail.collapsed').count(), 'empieza plegada');
+  assert.ok(!(await page.locator('[data-pop=views]').isVisible()));
+  const vp = page.viewportSize();
+  const t0 = await page.locator('[data-act=rail-toggle]').boundingBox();
+  assert.ok(vp.height - (t0.y + t0.height) < 40 && vp.width - (t0.x + t0.width) < 30, 'en la esquina inferior derecha');
+  await page.click('[data-act=rail-toggle]');
+  assert.ok(await page.locator('[data-pop=views]').isVisible());
+  const t1 = await page.locator('[data-act=rail-toggle]').boundingBox();
+  assert.ok(Math.abs(t1.y - t0.y) < 2, 'crece hacia arriba');
+  assert.ok((await page.locator('[data-act=fit]').boundingBox()).y < t0.y);
+  // Con un elemento elegido, el panel de detalles va abajo y la barra queda encima de él
+  await tapCenter(page);
+  await page.waitForSelector('.m3d-info .m3d-props dl');
+  await page.waitForTimeout(400);
+  const info = await page.locator('.m3d-info').boundingBox();
+  const rail = await page.locator('.m3d-rail').boundingBox();
+  assert.ok(rail.y + rail.height <= info.y + 1, 'la barra no se monta sobre el panel');
+  await expectNoErrors(page, errors);
+  await context.close();
+});
+
 test('modelos 3D comprimidos: .ifc.gz y .ifczip se guardan comprimidos y se abren', async () => {
   const { page, context, errors } = await newPhone(browser);
   await openApp(page, server.url);

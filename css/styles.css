@@ -2624,3 +2624,22 @@ body.m3d-open { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) { #view-rail .rail-tools { animation: none; } }
 /* Corte desde una cara (nº 100): los 4 botones del corte en una línea */
 .m3d-pop .m3d-seg button { white-space: nowrap; padding-left: 4px; padding-right: 4px; font-size: .84rem; }
+
+/* ---------- Visor 3D en el teléfono (nº 101): barra abajo a la derecha, plegada al abrir, crece hacia arriba ---------- */
+.m3d-rail-tools { display: flex; flex-direction: inherit; gap: 4px; }
+.m3d-rail-toggle { display: none; }
+.m3d.phone .m3d-rail-toggle { display: grid; }
+.m3d.phone .m3d-rail { top: auto; bottom: calc(12px + var(--dock-b, 0px) + var(--meas-h, 0px) + env(safe-area-inset-bottom, 0px)); }
+.m3d.phone .m3d-rail.collapsed .m3d-rail-tools { display: none; }
+.m3d.phone .m3d-rail:not(.collapsed) .m3d-rail-tools { animation: rail-up .26s var(--ease-spring, ease) both; transform-origin: bottom center; }
+.m3d.phone .m3d-rail { transition: bottom .25s var(--ease-mac, ease); }
+@media (orientation: landscape) and (max-height: 540px) {
+  .m3d.phone .m3d-rail:not(.collapsed) .m3d-rail-tools { animation-name: rail-left; transform-origin: right center; }
+  .m3d.phone .m3d-rail-toggle svg { transform: rotate(-90deg); }
+}
+@media (orientation: portrait) {
+  .m3d.phone .m3d-pop {
+    top: auto; bottom: calc(12px + var(--dock-b, 0px) + var(--meas-h, 0px) + env(safe-area-inset-bottom, 0px));
+    max-height: calc(100% - 96px - var(--dock-b, 0px) - var(--meas-h, 0px)); transform-origin: bottom right;
+  }
+}

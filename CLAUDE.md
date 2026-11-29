@@ -891,8 +891,14 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     a lo largo de la extensión del modelo en esa dirección (`spanOn(n)`: las 8 esquinas de la caja proyectadas; también la
     usan ya los cortes en planta/alzado). Las vistas guardadas guardan `n` con el corte. Pruebas e2e «plano de corte desde
     una cara» en teléfono (toque) y PC (clic, con Esc).
+101. **Visor 3D en el teléfono: barra como la de los planos** (captura del usuario). Si `isPhone` (igual que en el visor de
+    planos) `.m3d.phone`: la barra `.m3d-rail` (herramientas dentro de `.m3d-rail-tools` + botón `data-act=rail-toggle`, solo
+    visible en el teléfono) va **abajo a la derecha**, empieza **siempre plegada** (salvo `obraplan.railPhoneOpen = '1'`, que
+    pone `newPhone` en las pruebas) y se despliega hacia arriba (`rail-up`; en horizontal hacia la izquierda). Se coloca
+    encima del panel de detalles (`--dock-b`) y del panel de medir (`--meas-h`, medido con ResizeObserver). En vertical los
+    menús (Vistas, Capas, Corte) se abren desde abajo, junto a la barra. En PC no cambia. Prueba e2e «visor 3D en el teléfono».
 ## Estado actual (para retomar)
-- Última versión publicada: **v106** (`CACHE` en `sw.js`; corte desde una cara del modelo 3D, nº 100), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v107** (`CACHE` en `sw.js`; barra del 3D plegada abajo en el teléfono, nº 101), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
   `GOOGLE_CLIENT_ID` de `js/drivebackup.js`, subir `CACHE`, publicar y explicarle «Conectar Google Drive»).

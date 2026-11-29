@@ -524,12 +524,15 @@ export function openModelViewer({ model = null, blob = null, name = '', canEdit 
       <div class="m3d-loading"><span class="m3d-spin"></span><span class="m3d-msg">Preparando el visor 3D...</span></div>
     </div>
     <nav class="m3d-rail" aria-label="Herramientas del modelo">
+      <div class="m3d-rail-tools">
       <button type="button" class="m3d-tool" data-act="fit" title="Ajustar (F)" aria-label="Ajustar el modelo a la pantalla">${icon('fit')}</button>
       <button type="button" class="m3d-tool" data-pop="views" title="Vistas" aria-label="Vistas">${icon('views')}</button>
       <button type="button" class="m3d-tool" data-pop="layers" title="Capas" aria-label="Capas">${icon('layers')}</button>
       <button type="button" class="m3d-tool" data-pop="section" title="Plano de corte" aria-label="Plano de corte">${icon('section')}</button>
       <button type="button" class="m3d-tool" data-act="measure" title="Medir (M)" aria-label="Medir">${icon('ruler')}</button>
       <button type="button" class="m3d-tool" data-act="panel" title="Panel de propiedades (I)" aria-label="Panel de propiedades" aria-pressed="false">${icon('sidepanel')}</button>
+      </div>
+      <button type="button" class="m3d-tool m3d-rail-toggle" data-act="rail-toggle" aria-label="Plegar o desplegar las herramientas" aria-expanded="true">${icon('chevronDown')}</button>
     </nav>
     <div class="m3d-pop hidden" role="dialog"></div>
     <aside class="m3d-info hidden" aria-label="Propiedades">
@@ -541,6 +544,28 @@ export function openModelViewer({ model = null, blob = null, name = '', canEdit 
     <div class="m3d-hint hidden"></div>`;
   document.body.appendChild(wrap);
   document.body.classList.add('m3d-open');
+
+  // Teléfono (nº 101): la barra va abajo a la derecha como en los planos, empieza siempre plegada y se despliega hacia arriba
+  const isPhone = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 600;
+  if (isPhone) wrap.classList.add('phone');
+  const railEl = wrap.querySelector('.m3d-rail');
+  const railToggle = wrap.querySelector('[data-act=rail-toggle]');
+  const setRailCollapsed = (c) => {
+    railEl.classList.toggle('collapsed', c);
+    railToggle.innerHTML = icon(c ? 'chevronUp' : 'chevronDown');
+    railToggle.setAttribute('aria-expanded', String(!c));
+    railToggle.title = c ? 'Mostrar las herramientas' : 'Plegar las herramientas';
+  };
+  try {
+    if (isPhone && localStorage.getItem('obraplan.railPhoneOpen') !== '1') setRailCollapsed(true);
+  } catch {
+    /* sin almacenamiento */
+  }
+  railToggle.addEventListener('click', () => {
+    const c = !railEl.classList.contains('collapsed');
+    if (c) closePop();
+    setRailCollapsed(c);
+  });
 
   const stage = wrap.querySelector('.m3d-stage');
   const pop = wrap.querySelector('.m3d-pop');
@@ -1754,6 +1779,14 @@ export function openModelViewer({ model = null, blob = null, name = '', canEdit 
     const elementName = (s) => (s.kind === 'ifc'
       ? (ifc.props ? ifc.props.get(s.id)?.attrs.Name : ifcVal(ifc.api.GetLine(ifc.modelID, s.id, false)?.Name)) || ifcTypeLabel(ifc.elements.get(s.id)?.type)
       : nameOf(s.obj) || 'Objeto');
+    // La barra (abajo en el teléfono) se aparta del panel de medir
+    queueMicrotask(() => {
+      const mp = wrap.querySelector('.m3d-measure');
+      if (!mp) return;
+      const upd = () => wrap.style.setProperty('--meas-h', mp.offsetHeight ? `${mp.offsetHeight + 8}px` : '0px');
+      new ResizeObserver(upd).observe(mp);
+      new MutationObserver(upd).observe(mp, { attributes: true, attributeFilter: ['class'] });
+    });
     measureTool = createMeasure({
       THREE, stage, canvas, camera, requestRender,
       pick(cx, cy) {
