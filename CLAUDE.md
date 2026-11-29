@@ -902,8 +902,12 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     la barra `.m3d-rail` queda siempre abajo a la derecha (bottom 12 px), al lado del panel y no encima; al desplegarse crece
     hacia arriba. El panel de medir también ocupa solo la parte izquierda (`left 10px; right 76px`) y los menús se abren desde
     abajo junto a la barra; se quitó `--meas-h`. Prueba e2e «visor 3D en el teléfono» ajustada (no se solapan en horizontal).
+103. **Botones del panel de detalles del 3D completos en el teléfono** (captura del usuario: «Quitar selección» quedaba cortado).
+    En vertical, Centrar / Ocultar / Aislar / Quitar (y «Todo» si hay ocultos) van en una fila con el mismo ancho (`flex: 1 1 0`),
+    letra .74rem y etiquetas cortas (`.lbl-short`; en PC y horizontal se ven las largas, `.lbl-long`; `aria-label` con el
+    texto completo). La prueba «visor 3D en el teléfono» comprueba que ninguno se corta.
 ## Estado actual (para retomar)
-- Última versión publicada: **v108** (`CACHE` en `sw.js`; detalles del 3D a la izquierda y barra en la esquina, nº 102), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v109** (`CACHE` en `sw.js`; botones del panel 3D completos en el teléfono, nº 103), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
   `GOOGLE_CLIENT_ID` de `js/drivebackup.js`, subir `CACHE`, publicar y explicarle «Conectar Google Drive»).

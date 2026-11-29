@@ -443,6 +443,12 @@ test('visor 3D en el teléfono: barra plegada abajo a la derecha, crece hacia ar
   const t2 = await page.locator('[data-act=rail-toggle]').boundingBox();
   assert.ok(Math.abs(t2.y - t0.y) < 2, 'la barra no sube al abrir el panel');
   assert.ok(info.y + info.height > vp.height - 20, 'panel abajo');
+  // nº 103: todos los botones caben enteros en la fila del panel
+  const fit = await page.evaluate(() => {
+    const row = document.querySelector('.m3d-info-actions');
+    return row.scrollWidth <= row.clientWidth + 1 && [...row.querySelectorAll('.btn')].every((b) => b.scrollWidth <= b.clientWidth + 1);
+  });
+  assert.ok(fit, 'los botones del panel caben completos');
   await expectNoErrors(page, errors);
   await context.close();
 });

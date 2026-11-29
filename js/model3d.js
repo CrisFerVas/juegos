@@ -1093,8 +1093,8 @@ export function openModelViewer({ model = null, blob = null, name = '', canEdit 
           <button type="button" class="btn btn-sm" data-info="focus">Centrar</button>
           <button type="button" class="btn btn-sm" data-info="hide">Ocultar</button>
           <button type="button" class="btn btn-sm" data-info="isolate">Aislar</button>
-          ${hiddenIfc.size || hiddenObjs.size ? '<button type="button" class="btn btn-sm" data-info="showall">Mostrar todo</button>' : ''}
-          <button type="button" class="btn btn-sm" data-info="close">Quitar selección</button>
+          ${hiddenIfc.size || hiddenObjs.size ? '<button type="button" class="btn btn-sm" data-info="showall" aria-label="Mostrar todo"><span class="lbl-long">Mostrar todo</span><span class="lbl-short">Todo</span></button>' : ''}
+          <button type="button" class="btn btn-sm" data-info="close" aria-label="Quitar selección"><span class="lbl-long">Quitar selección</span><span class="lbl-short">Quitar</span></button>
         </div>`;
     }
 

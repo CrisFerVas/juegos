@@ -2646,3 +2646,11 @@ body.m3d-open { overflow: hidden; }
   .m3d.phone.docked .m3d-info { margin-right: 76px; border-radius: 16px 16px 0 0; border-right: 1px solid var(--border); }
   .m3d.phone .m3d-measure { left: 10px; right: 76px; width: auto; transform: none; }
 }
+/* nº 103: en el teléfono los botones del panel de detalles caben todos en una fila (etiquetas cortas, mismo ancho) */
+.m3d-info-actions .lbl-short { display: none; }
+@media (orientation: portrait) {
+  .m3d.phone.docked .m3d-info-actions { overflow: visible; gap: 4px; }
+  .m3d.phone.docked .m3d-info-actions .btn { flex: 1 1 0; min-width: 0; padding: 4px 2px; min-height: 30px; font-size: .74rem; justify-content: center; text-align: center; }
+  .m3d.phone.docked .m3d-info-actions .lbl-long { display: none; }
+  .m3d.phone.docked .m3d-info-actions .lbl-short { display: inline; }
+}
