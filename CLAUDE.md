@@ -494,9 +494,17 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     exportados). **No se cambian** las claves internas (`obraplan.*` en localStorage, base IndexedDB `obraplan`, cachés
     `obraplan-vNN`, formato `obraplan-drive`): cambiarlas perdería los datos del usuario. La imagen original no está en el
     repo (pedírsela si hay que regenerar los PNG).
+61. **Efectos 3D también en Android** (≤ 900 px; bloque «Android / pantallas táctiles» al final de `styles.css`): fondo
+    ambiental difuminado, tarjetas translúcidas (90 %, **sin** `backdrop-filter` por rendimiento) con borde iluminado y
+    sombra en capas; **inclinación al tocar** (`fx.js`: en `pointerdown` táctil sobre `.project-card, .sheet-card, .kpi,
+    .home-stat` la tarjeta se hunde hacia el dedo hasta 8° con reflejo `.fx-touching`; al soltar vuelve con rebote
+    `.fx-release`; si el dedo se mueve > 10 px —scroll— se suelta); menú lateral como **panel flotante** redondeado de
+    cristal que entra girando desde el borde (`rotateY`), opciones en píldora; diálogos y hojas inferiores con giro y
+    desenfoque (`m-modal-in`, `m-sheet-in`), ficha de tarea con giro (`m-drawer-in`); transiciones de pantalla con
+    perspectiva y desenfoque (`m-vt-*`); tarjetas del Panel/Configuración que aparecen al desplazarse.
 
 ## Estado actual (para retomar)
-- Última versión publicada: **v61** (`CACHE` en `sw.js`), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v62** (`CACHE` en `sw.js`), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
   `GOOGLE_CLIENT_ID` de `js/drivebackup.js`, subir `CACHE`, publicar y explicarle «Conectar Google Drive»).

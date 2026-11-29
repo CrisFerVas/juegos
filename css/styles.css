@@ -1951,3 +1951,100 @@ html[data-nav="theme"]::view-transition-group(*) { animation-duration: 0s; }
   .config-nav a { border-radius: 12px; }
   .tool-rail { border-radius: 18px; }
 }
+
+/* =========================================================================
+   Android / pantallas táctiles: los mismos efectos de profundidad del escritorio (nº 61)
+   ========================================================================= */
+@media (max-width: 900px) {
+  :root {
+    --shadow-3d: inset 0 1px 0 rgba(255, 255, 255, .05), 0 1px 2px rgba(0, 0, 0, .10), 0 8px 22px -8px rgba(0, 0, 0, .28);
+    --shadow-3d-hi: inset 0 1px 0 rgba(255, 255, 255, .08), 0 2px 4px rgba(0, 0, 0, .12), 0 22px 48px -16px rgba(0, 0, 0, .45);
+  }
+  /* Fondo ambiental difuminado con los colores del tema */
+  body:not(.home-screen)::before {
+    content: ''; position: fixed; inset: -30%; z-index: -1; pointer-events: none;
+    background:
+      radial-gradient(45% 35% at 15% 18%, color-mix(in srgb, var(--grad-a, var(--accent)) 18%, transparent), transparent 70%),
+      radial-gradient(45% 35% at 85% 85%, color-mix(in srgb, var(--grad-b, var(--accent)) 16%, transparent), transparent 70%);
+    filter: blur(48px);
+  }
+  body { isolation: isolate; }
+  .shell, .content { background: transparent; }
+  /* Tarjetas translúcidas con borde fino iluminado y sombra en capas (sin desenfoque de fondo por rendimiento) */
+  .card, .kpi, .folder-card, .sheet-card {
+    background: color-mix(in srgb, var(--surface) 90%, transparent);
+    border-color: color-mix(in srgb, var(--text) 9%, transparent);
+    box-shadow: var(--shadow-3d); border-radius: 16px;
+  }
+  /* Inclinación 3D al tocar (js/fx.js) con reflejo de luz donde está el dedo */
+  :is(.project-card, .sheet-card, .kpi, .home-stat) {
+    position: relative; transform-style: preserve-3d; -webkit-tap-highlight-color: transparent;
+    transition: transform .45s var(--ease-mac), box-shadow .35s var(--ease-mac);
+  }
+  :is(.project-card, .sheet-card, .kpi, .home-stat)::after {
+    content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 3;
+    background: radial-gradient(circle at var(--mx, 50%) var(--my, 0%), rgba(255, 255, 255, .28), rgba(255, 255, 255, 0) 52%);
+    opacity: 0; transition: opacity .3s var(--ease-mac); mix-blend-mode: soft-light;
+  }
+  :is(.project-card, .sheet-card, .kpi, .home-stat).fx-touching {
+    transform: perspective(700px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) scale(.97);
+    transition: transform .16s var(--ease-mac), box-shadow .2s; box-shadow: var(--shadow-3d-hi);
+  }
+  :is(.project-card, .sheet-card, .kpi, .home-stat).fx-touching::after { opacity: 1; }
+  :is(.project-card, .sheet-card, .kpi, .home-stat).fx-release { transition: transform .6s cubic-bezier(.34, 1.56, .64, 1), box-shadow .4s; }
+
+  /* Menú lateral: panel flotante redondeado que entra girando desde el borde */
+  .sidebar {
+    top: calc(10px + env(safe-area-inset-top, 0px)); bottom: calc(10px + env(safe-area-inset-bottom, 0px)); left: 10px; height: auto;
+    border-radius: 22px; border: 1px solid color-mix(in srgb, var(--text) 10%, transparent); overflow: hidden auto;
+    background: color-mix(in srgb, var(--surface) 88%, transparent);
+    -webkit-backdrop-filter: saturate(170%) blur(24px); backdrop-filter: saturate(170%) blur(24px);
+    box-shadow: var(--shadow-3d-hi);
+    transform-origin: 0 50%; transform: perspective(1200px) translateX(calc(-100% - 24px)) rotateY(24deg); opacity: .4;
+    transition: transform .5s var(--ease-mac), opacity .35s var(--ease-mac);
+  }
+  .nav-open .sidebar { transform: perspective(1200px) translateX(0) rotateY(0); opacity: 1; }
+  .sidebar .sidebar-head { background: transparent; }
+  .sidebar .nav { padding: 4px 8px; gap: 2px; }
+  .sidebar .nav-item { border-radius: 12px; border-bottom: 0; min-height: 46px; padding: 0 14px; }
+  .sidebar > .nav-item { margin: 4px 8px 0; }
+  .sidebar .nav-item.active { background: var(--grad, var(--accent)); color: var(--on-accent, #fff); box-shadow: 0 6px 16px -6px color-mix(in srgb, var(--accent) 70%, transparent); }
+  .sidebar .nav-title { background: transparent; border-bottom: 0; padding: 14px 22px 4px; font-size: .76rem; text-transform: uppercase; letter-spacing: .06em; font-weight: 600; }
+  .sidebar .sidebar-foot .nav-item { margin: 0 -10px; border-top: 0; }
+  .drawer-scrim { -webkit-backdrop-filter: blur(6px) saturate(130%); backdrop-filter: blur(6px) saturate(130%); }
+
+  /* Diálogos centrados y hojas inferiores con profundidad */
+  .modal-backdrop { -webkit-backdrop-filter: blur(10px) saturate(140%); backdrop-filter: blur(10px) saturate(140%); }
+  .modal-backdrop .modal:not(.modal-sheet):not(.modal-full) { animation: m-modal-in .48s var(--ease-mac) both; transform-origin: 50% 0%; box-shadow: var(--shadow-3d-hi); }
+  .modal-sheet { animation: m-sheet-in .5s var(--ease-mac) both; transform-origin: 50% 100%; }
+  @keyframes m-modal-in { from { opacity: 0; transform: perspective(1000px) rotateX(14deg) translateY(24px) scale(.92); filter: blur(8px); } 55% { filter: blur(0); } }
+  @keyframes m-sheet-in { from { transform: perspective(1000px) translateY(100%) rotateX(-10deg); filter: blur(4px); } 60% { filter: blur(0); } }
+  /* Ficha de tarea: entra girando desde el borde derecho */
+  .drawer { animation: m-drawer-in .5s var(--ease-mac); transform-origin: 100% 50%; }
+  @keyframes m-drawer-in { from { transform: perspective(1200px) translateX(70%) rotateY(-22deg); opacity: 0; filter: blur(6px); } }
+
+  /* Cambio de pantalla con perspectiva y desenfoque (View Transitions) */
+  html[data-nav="push"]::view-transition-new(root) { animation-name: m-vt-push-new; }
+  html[data-nav="push"]::view-transition-old(root) { animation-name: m-vt-push-old; }
+  html[data-nav="pop"]::view-transition-old(root) { animation-name: m-vt-pop-old; }
+  html[data-nav="pop"]::view-transition-new(root) { animation-name: m-vt-pop-new; }
+  html[data-nav="zoom-in"]::view-transition-new(root) { animation-name: m-vt-zoom-new; }
+  html[data-nav="zoom-in"]::view-transition-old(root) { animation-name: m-vt-zoom-old; }
+  html[data-nav="fade"]::view-transition-new(root) { animation: m-vt-fade-in .4s var(--ease-mac) both; }
+  @keyframes m-vt-push-new { from { transform: perspective(1200px) translateX(60%) rotateY(-18deg) scale(.96); opacity: 0; filter: blur(8px); } }
+  @keyframes m-vt-push-old { to { transform: perspective(1200px) translateX(-14%) rotateY(8deg) scale(.94); opacity: 0; filter: blur(5px); } }
+  @keyframes m-vt-pop-old { to { transform: perspective(1200px) translateX(60%) rotateY(-18deg) scale(.96); opacity: 0; filter: blur(8px); } }
+  @keyframes m-vt-pop-new { from { transform: perspective(1200px) translateX(-14%) rotateY(8deg) scale(.94); opacity: 0; filter: blur(5px); } }
+  @keyframes m-vt-zoom-new { from { transform: scale(.88); opacity: 0; filter: blur(12px); } }
+  @keyframes m-vt-zoom-old { to { transform: scale(1.08); opacity: 0; filter: blur(8px); } }
+  @keyframes m-vt-fade-in { from { opacity: 0; transform: translateY(10px) scale(.99); filter: blur(5px); } }
+}
+/* Tarjetas del Panel y de Configuración que aparecen al desplazarse, también en el móvil */
+@supports (animation-timeline: view()) {
+  @media (max-width: 900px) and (prefers-reduced-motion: no-preference) {
+    .dash-grid > .card, .viz-card, .config-sections > .card, .kpi {
+      animation: m-reveal linear both; animation-timeline: view(); animation-range: entry 0% entry 50%;
+    }
+    @keyframes m-reveal { from { opacity: 0; transform: translateY(24px) scale(.96); filter: blur(5px); } }
+  }
+}
