@@ -2350,3 +2350,8 @@ body.home-screen::after {
 .flyout-widths .markup-width.active { background: color-mix(in srgb, var(--text) 14%, transparent); }
 .flyout .markup-tool.active, .flyout-item.active { color: #fff; }
 .flyout-colors .markup-color { border-color: color-mix(in srgb, var(--text) 25%, transparent); }
+/* Contraste en los temas claros (nº 85): inspección automática de textos e iconos en los 4 temas, móvil y PC */
+.seg-toggle button.active { background: var(--accent); color: var(--on-accent, #fff); }
+.sidebar .sidebar-head { color: var(--text); } /* el menú lateral es de cristal claro, no de color de barra */
+.viewer-pop .pop-title, .viewer-pop .action-item, .viewer-pop .action-item svg, .app-menu-title, .sp-folder { color: color-mix(in srgb, var(--text) 82%, var(--muted)); }
+.sp-item.current .sp-check { color: color-mix(in srgb, var(--accent) 70%, var(--text)); }
