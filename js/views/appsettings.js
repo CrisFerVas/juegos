@@ -241,9 +241,9 @@ export async function renderAppSettings(view, section = '') {
     try {
       const reg = await navigator.serviceWorker?.getRegistration();
       await reg?.update();
-      toast(reg?.installing || reg?.waiting ? 'Hay una versión nueva: se aplicará en unos segundos' : 'Ya tienes la última versión', 'info');
+      toast(reg?.installing || reg?.waiting ? 'Hay una versión nueva: se aplicará en unos segundos' : 'Ya tienes la última versión', 'info', { key: 'update-check' });
     } catch {
-      toast('No se pudo comprobar (¿sin conexión?)', 'error');
+      toast('No se pudo comprobar (¿sin conexión?)', 'error', { key: 'update-check' });
     } finally {
       e.target.disabled = false;
     }

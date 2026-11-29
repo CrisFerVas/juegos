@@ -536,8 +536,15 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     arriba a la izquierda, barra superior más baja (46 px). Con > 900 px de ancho (teléfonos grandes en horizontal salen
     con el diseño de escritorio) se oculta el menú lateral del proyecto en el visor (`.shell.shell-full`). Prueba e2e
     «visor en horizontal» (880×400: ningún botón fuera de la pantalla).
+68. **Avisos sin repeticiones** (captura del usuario: 4 «Ya tienes la última versión» apilados al pulsar varias veces
+    «Buscar actualizaciones»). `toast()` en `ui.js` guarda los visibles en `activeToasts` por clave (por defecto
+    `tipo|título|texto`; opción `key` para agrupar mensajes distintos de un mismo asunto): si ya se ve uno igual no se crea
+    otro (el que está da un pequeño salto, sin alargar su tiempo); con la misma `key` y texto distinto se actualiza en su
+    sitio y reinicia el tiempo. Al desaparecer se libera la clave. Los avisos con botón (`action`, p. ej. «Deshacer») no se
+    agrupan salvo con `key`. «Buscar actualizaciones» usa `key: 'update-check'`. Las notificaciones del sistema ya usaban
+    `tag` (se sustituyen). Prueba e2e «avisos».
 ## Estado actual (para retomar)
-- Última versión publicada: **v67** (`CACHE` en `sw.js`), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v68** (`CACHE` en `sw.js`), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
   `GOOGLE_CLIENT_ID` de `js/drivebackup.js`, subir `CACHE`, publicar y explicarle «Conectar Google Drive»).

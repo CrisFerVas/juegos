@@ -84,6 +84,7 @@ function makeToast(type, msg, { title, action } = {}) {
         if (el.classList.contains('leaving')) return;
         el.classList.add('leaving');
         el.classList.remove('show');
+        for (const [k, v] of activeToasts) if (v.el === el) activeToasts.delete(k);
         setTimeout(() => el.remove(), reduceMotion() ? 0 : 320);
       }, ms);
       return api;
@@ -131,11 +132,30 @@ function makeToast(type, msg, { title, action } = {}) {
 /**
  * Aviso breve. `type`: 'ok' | 'error' | 'info' | 'warn'. Opciones: { title, duration }.
  */
-export function toast(msg, type = 'ok', { title, duration, action } = {}) {
+export function toast(msg, type = 'ok', { title, duration, action, key } = {}) {
+  const ms = duration ?? (action ? 7000 : type === 'error' ? 5200 : 3200);
+  // Sin repeticiones (nº 68): mientras se ve un aviso igual (o con la misma `key`), no se apila otro.
+  // Si el texto es el mismo, el que está da un pequeño salto; si cambia (misma `key`), se actualiza ahí mismo.
+  // Los avisos con botón (p. ej. «Deshacer») no se agrupan salvo con `key`: cada uno deshace algo distinto.
+  const k = key ?? (action ? null : `${type}|${title || ''}|${msg}`);
+  const prev = k != null && activeToasts.get(k);
+  if (prev && prev.el.isConnected && !prev.el.classList.contains('leaving')) {
+    const same = prev.el.querySelector('.toast-msg').textContent === String(msg ?? '') && prev.type === type;
+    if (!same) {
+      prev.set(type, msg, title);
+      prev.type = type;
+      prev.dismiss(ms);
+    }
+    prev.el.animate?.([{ transform: 'scale(1)' }, { transform: 'scale(1.035)' }, { transform: 'scale(1)' }], { duration: 260, easing: 'ease-out' });
+    return prev;
+  }
   const t = makeToast(type, msg, { title, action });
-  t.dismiss(duration ?? (action ? 7000 : type === 'error' ? 5200 : 3200));
+  t.type = type;
+  if (k != null) activeToasts.set(k, t);
+  t.dismiss(ms);
   return t;
 }
+const activeToasts = new Map();
 
 /**
  * Efecto de «tirar a la papelera»: una copia del elemento se dobla como un papel y vuela hasta `target`
