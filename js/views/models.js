@@ -7,6 +7,7 @@ import { icon } from '../icons.js';
 import { canEdit } from '../sync.js';
 import { openModelViewer, modelFormat, FORMAT_LABEL, MODEL_EXT } from '../model3d.js';
 import { maybeTutorial } from '../tutorials.js';
+import { houseIfc, houseGlb } from '../samplehouse.js';
 
 const mb = (n) => (n >= 1048576 ? `${(n / 1048576).toFixed(1).replace('.', ',')} MB` : `${Math.max(1, Math.round((n || 0) / 1024))} KB`);
 const MAX_SIZE = 400 * 1048576;
@@ -46,6 +47,21 @@ export async function uploadModels(ctx) {
   return created;
 }
 
+/** Añade la casa de ejemplo (nº 87) al proyecto: IFC con propiedades y/o GLB. Devuelve los documentos creados. */
+export async function addSampleHouse(projectId, formats = ['ifc', 'glb']) {
+  const out = [];
+  for (const f of formats) {
+    const blob = f === 'ifc' ? new Blob([houseIfc()], { type: 'application/x-step' }) : new Blob([houseGlb()], { type: 'model/gltf-binary' });
+    const doc = {
+      id: uid(), projectId, name: `Casa de ejemplo (${f.toUpperCase()})`, format: f, fileId: await saveFile(projectId, blob, `casa-ejemplo.${f}`),
+      size: blob.size, views: [], upZ: false, sample: true, author: 'PlanMark', createdAt: Date.now(), updatedAt: Date.now(),
+    };
+    await db.put('models', doc);
+    out.push(doc);
+  }
+  return out;
+}
+
 export async function trashModel(model) {
   await db.put('models', { ...model, trashedAt: Date.now(), trashedBy: userName() });
 }
@@ -66,6 +82,7 @@ export async function renderModels(view, ctx) {
   const models = [...ctx.models].sort((a, b) => (a.name || '').localeCompare(b.name || '', 'es', { numeric: true }));
   const thumbs = Object.fromEntries(await Promise.all(models.map(async (m) => [m.id, m.thumbId ? await fileUrl(m.thumbId).catch(() => '') : ''])));
 
+  const missingSample = ['ifc', 'glb'].filter((f) => !models.some((m) => m.sample && m.format === f));
   view.innerHTML = `
     <div class="page-head">
       <div>
@@ -98,8 +115,10 @@ export async function renderModels(view, ctx) {
           <li><strong>Revit</strong>: Archivo › Exportar › IFC (conserva las propiedades de cada elemento).</li>
           <li><strong>Otros</strong>: GLB (glTF en un solo archivo) u OBJ.</li>
         </ul>
-        ${editable ? `<button class="btn btn-primary" id="add-model-empty">${icon('upload', 18)} Subir modelo</button>` : ''}
+        ${editable ? `<div class="row-gap model-empty-actions"><button class="btn btn-primary" id="add-model-empty">${icon('upload', 18)} Subir modelo</button>
+          <button class="btn" data-sample>${icon('cube', 18)} Probar con la casa de ejemplo</button></div>` : ''}
       </div>`}
+    ${models.length && editable && missingSample.length ? `<button type="button" class="btn btn-sm model-sample-btn" data-sample>${icon('cube', 16)} Añadir la casa de ejemplo${missingSample.length === 1 ? ` en ${missingSample[0].toUpperCase()}` : ' (IFC y GLB)'}</button>` : ''}
     ${editable ? `<button class="fab write mobile-only" id="models-fab" aria-label="Subir modelo 3D">${icon('plus', 28)}</button>` : ''}`;
 
   const refresh = async () => {
@@ -110,6 +129,14 @@ export async function renderModels(view, ctx) {
     if ((await uploadModels(ctx)).length) await refresh();
   };
   view.querySelectorAll('#add-model, #add-model-empty, #models-fab').forEach((b) => b.addEventListener('click', add));
+  view.querySelectorAll('[data-sample]').forEach((b) =>
+    b.addEventListener('click', async () => {
+      b.disabled = true;
+      const added = await addSampleHouse(ctx.project.id, models.length ? missingSample : ['ifc', 'glb']);
+      toast(`Casa de ejemplo añadida en ${added.map((m) => m.format.toUpperCase()).join(' y ')}`, 'ok', { title: 'Modelos 3D' });
+      await refresh();
+    })
+  );
   const byId = (id) => models.find((m) => m.id === id);
   view.querySelectorAll('[data-open]').forEach((b) =>
     b.addEventListener('click', async () => {

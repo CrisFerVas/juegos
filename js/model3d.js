@@ -10,6 +10,8 @@
 import { esc, toast, trackOverlay, modal, confirmDialog, logError } from './ui.js';
 import { icon } from './icons.js';
 import { db, uid, fileBlob, saveFile } from './db.js';
+import { createMeasure, UNITS } from './measure3d.js';
+import { maybeTutorial } from './tutorials.js';
 
 export const IFC_BASE = 'https://cdn.jsdelivr.net/npm/web-ifc@0.0.77/';
 export const MODEL_EXT = ['glb', 'gltf', 'fbx', 'obj', 'ifc'];
@@ -261,6 +263,7 @@ export function openModelViewer({ model = null, blob = null, name = '', canEdit 
       <button type="button" class="m3d-tool" data-pop="views" title="Vistas" aria-label="Vistas">${icon('views')}</button>
       <button type="button" class="m3d-tool" data-pop="layers" title="Capas" aria-label="Capas">${icon('layers')}</button>
       <button type="button" class="m3d-tool" data-pop="section" title="Plano de corte" aria-label="Plano de corte">${icon('section')}</button>
+      <button type="button" class="m3d-tool" data-act="measure" title="Medir (M)" aria-label="Medir">${icon('ruler')}</button>
     </nav>
     <div class="m3d-pop hidden" role="dialog"></div>
     <div class="m3d-info hidden" aria-live="polite"></div>
@@ -297,13 +300,16 @@ export function openModelViewer({ model = null, blob = null, name = '', canEdit 
   // Teclado (PC): Esc cierra el menú/selección/visor; F ajusta
   let api = null;
   function onKey(e) {
-    if (e.target.closest?.('input, textarea, select') || document.querySelector('.modal-backdrop')) return;
+    if (e.target.closest?.('input, textarea, select') || document.querySelector('.modal-backdrop, .tut-wrap')) return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (api?.measure.key(e)) return;
+    if (api && (e.key === 'm' || e.key === 'M')) return api.toggleMeasure();
     if (e.key === 'Escape') {
       e.preventDefault();
       if (!pop.classList.contains('hidden')) return closePop();
       if (api?.selected()) return api.select(null);
       close();
-    } else if (api && (e.key === 'f' || e.key === 'F') && !e.ctrlKey && !e.metaKey) {
+    } else if (api && (e.key === 'f' || e.key === 'F')) {
       api.fit();
     }
   }
@@ -422,6 +428,7 @@ export function openModelViewer({ model = null, blob = null, name = '', canEdit 
 
     // Render bajo demanda (no se dibuja si nada cambia: ahorra batería)
     let queued = false;
+    let measureTool = null;
     const render = () => {
       queued = false;
       if (closed || renderer.getContext().isContextLost()) return; // ya cerrado (o el sistema retiró el contexto)
@@ -430,6 +437,7 @@ export function openModelViewer({ model = null, blob = null, name = '', canEdit 
       camera.far = dist + size * 6;
       camera.updateProjectionMatrix();
       renderer.render(scene, camera);
+      measureTool?.afterRender(); // cotas y lupa: justo después de dibujar (la lupa copia el lienzo)
     };
     const requestRender = () => {
       if (queued || closed) return;
@@ -518,10 +526,13 @@ export function openModelViewer({ model = null, blob = null, name = '', canEdit 
       for (let x = o; x; x = x.parent) if (!x.visible) return false;
       return true;
     };
-    const pickAt = (clientX, clientY) => {
+    const setRay = (clientX, clientY) => {
       const r = renderer.domElement.getBoundingClientRect();
       const ndc = new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
       raycaster.setFromCamera(ndc, camera);
+    };
+    const pickAt = (clientX, clientY) => {
+      setRay(clientX, clientY);
       const hits = raycaster.intersectObject(root, true);
       for (const h of hits) {
         if (!h.object.isMesh || h.object.userData.isHighlight || !visibleChain(h.object)) continue;
@@ -545,13 +556,16 @@ export function openModelViewer({ model = null, blob = null, name = '', canEdit 
     };
     const highlight = (s) => {
       clearHighlight();
-      if (!s) return;
+      if (s) hlMeshes.push(...buildHighlight(s, hlMat));
+    };
+    /** Mallas de resalte de un elemento (comparten la geometría; en IFC solo sus triángulos). */
+    const buildHighlight = (s, mat) => {
+      const out = [];
       if (s.kind === 'obj') {
-        const m = new THREE.Mesh(s.obj.geometry, hlMat);
+        const m = new THREE.Mesh(s.obj.geometry, mat);
         m.userData.isHighlight = true;
         s.obj.add(m);
-        hlMeshes.push(m);
-        return;
+        return [m];
       }
       const byBucket = new Map();
       for (const p of ifc.elements.get(s.id)?.parts || []) {
@@ -575,12 +589,13 @@ export function openModelViewer({ model = null, blob = null, name = '', canEdit 
         for (let k = 0; k < idx.length; k++) bb.expandByPoint(v.fromBufferAttribute(pos, idx[k]));
         g.boundingBox = bb;
         g.boundingSphere = bb.getBoundingSphere(new THREE.Sphere());
-        const m = new THREE.Mesh(g, hlMat);
+        const m = new THREE.Mesh(g, mat);
         m.userData.isHighlight = true;
         m.userData.ownGeometry = true;
         b.mesh.parent.add(m);
-        hlMeshes.push(m);
+        out.push(m);
       }
+      return out;
     };
 
     const objPath = (o) => {
@@ -625,6 +640,14 @@ export function openModelViewer({ model = null, blob = null, name = '', canEdit 
         ['Tamaño', objSize(hlMeshes)],
       ].filter(([, v]) => v);
       const sections = [{ title: '', rows: base }];
+      try {
+        // Materiales del elemento y de su tipo (como las propiedades, la API los da por separado)
+        const mats = [...(await ia.properties.getMaterialsProperties(modelID, s.id, true)), ...(await ia.properties.getMaterialsProperties(modelID, s.id, true, true).catch(() => []))];
+        const names = [...new Set((mats || []).map((m) => ifcVal(m?.Name)).filter(Boolean))];
+        if (names.length) base.splice(2, 0, ['Material', names.join(', ')]);
+      } catch {
+        /* sin materiales */
+      }
       try {
         // Propiedades del elemento y las de su tipo (la API las devuelve por separado)
         const own = await ia.properties.getPropertySets(modelID, s.id, true);
@@ -753,18 +776,46 @@ export function openModelViewer({ model = null, blob = null, name = '', canEdit 
     const canvas = renderer.domElement;
     let down = null;
     let touches = 0;
+    // Medir con el dedo: mantener pulsado sin moverse → retícula por encima del dedo con lupa (se coloca al soltar)
+    let pressTimer = 0, precise = false;
+    const endPrecise = (commit) => {
+      clearTimeout(pressTimer);
+      if (!precise) return false;
+      precise = false;
+      controls.enabled = true;
+      measureTool.preciseEnd(commit);
+      return true;
+    };
     canvas.addEventListener('pointerdown', (e) => {
       touches++;
       closePop();
       down = touches === 1 ? { x: e.clientX, y: e.clientY, t: performance.now() } : null;
+      clearTimeout(pressTimer);
+      if (measureTool.active() && e.pointerType === 'touch' && touches === 1) {
+        pressTimer = setTimeout(() => {
+          if (!down || touches !== 1) return;
+          precise = true;
+          controls.enabled = false; // el dedo ya no gira el modelo: mueve la retícula
+          navigator.vibrate?.(12);
+          measureTool.preciseMove(down.x, down.y);
+        }, 380);
+      } else if (touches > 1) endPrecise(false);
     });
+    canvas.addEventListener('pointermove', (e) => {
+      if (precise) return measureTool.preciseMove(e.clientX, e.clientY);
+      if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 8) clearTimeout(pressTimer);
+      if (measureTool.active() && e.pointerType !== 'touch' && !e.buttons) measureTool.hover(e.clientX, e.clientY);
+    });
+    canvas.addEventListener('pointerleave', () => measureTool.active() && measureTool.leave());
     const endPointer = (e) => {
       touches = Math.max(0, touches - 1);
+      if (endPrecise(e.type !== 'pointercancel')) return (down = null);
       if (!down || e.type === 'pointercancel') return (down = null);
       const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y);
       const long = performance.now() - down.t > 600;
       down = null;
       if (moved > 8 || long || e.button > 0) return;
+      if (measureTool.active()) return measureTool.tap(e.clientX, e.clientY);
       const now = performance.now();
       const dbl = now - lastTap.t < 320 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 30;
       lastTap = { t: now, x: e.clientX, y: e.clientY };
@@ -865,6 +916,7 @@ export function openModelViewer({ model = null, blob = null, name = '', canEdit 
         if (v.clip) Object.assign(clip, v.clip);
         else clip.on = false;
         applyClip();
+        measureTool.restore(v.measures || []);
         flyTo(new THREE.Vector3(...v.pos), new THREE.Vector3(...v.target));
         closePop();
       } else if (t.dataset.delview) {
@@ -878,10 +930,11 @@ export function openModelViewer({ model = null, blob = null, name = '', canEdit 
         modal({
           title: 'Guardar la vista',
           sheet: true,
-          body: '<label class="field"><span>Nombre *</span><input name="name" required maxlength="60" placeholder="p. ej. Sala de máquinas" /></label><p class="muted small">Guarda la posición de la cámara y el corte.</p>',
+          body: '<label class="field"><span>Nombre *</span><input name="name" required maxlength="60" placeholder="p. ej. Sala de máquinas" /></label><p class="muted small">Guarda la posición de la cámara, el corte y las mediciones.</p>',
           submitLabel: 'Guardar',
           onSubmit: async (v) => {
-            model.views = [...views(), { id: uid(), name: v.name.trim(), pos: camera.position.toArray(), target: controls.target.toArray(), clip: clip.on ? { ...clip } : null }];
+            const measures = measureTool.serialize();
+            model.views = [...views(), { id: uid(), name: v.name.trim(), pos: camera.position.toArray(), target: controls.target.toArray(), clip: clip.on ? { ...clip } : null, ...(measures.length ? { measures } : {}) }];
             await db.put('models', model);
             onChange?.();
             toast(`Vista «${v.name.trim()}» guardada`);
@@ -938,11 +991,173 @@ export function openModelViewer({ model = null, blob = null, name = '', canEdit 
       applyClip();
     });
 
+    // ---------- Mediciones (measure3d.js) ----------
+    const vtmp = new THREE.Vector3();
+    const coordInv = ifc ? new THREE.Matrix4().fromArray(ifc.api.GetCoordinationMatrix(ifc.modelID)).invert() : null;
+    const markMat = new THREE.MeshBasicMaterial({ color: 0x1fb6ff, transparent: true, opacity: 0.55, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    let markMeshes = [];
+    const worldTri = (o, ia, ib, ic) => {
+      const pos = o.geometry.getAttribute('position');
+      return [ia, ib, ic].map((i) => vtmp.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld).toArray());
+    };
+    /** Triángulos (índices de vértices) donde buscar vecinos: los del elemento IFC o los de la malla. */
+    const triSource = (o, faceIndex) => {
+      const b = o.userData.ifcBucket;
+      if (b) {
+        const id = ifcIdAt(b, faceIndex);
+        const parts = (ifc.elements.get(id)?.parts || []).filter((p) => p.bucket === b);
+        return { n: parts.reduce((t, p) => t + p.count / 3, 0), each(cb) {
+          for (const p of parts) for (let k = p.start; k < p.start + p.count; k += 3) cb(b.fullIndex[k], b.fullIndex[k + 1], b.fullIndex[k + 2]);
+        } };
+      }
+      const g = o.geometry, idx = g.index, n = (idx ? idx.count : g.getAttribute('position').count) / 3;
+      return { n, each(cb) {
+        for (let t = 0; t < n; t++) cb(idx ? idx.getX(t * 3) : t * 3, idx ? idx.getX(t * 3 + 1) : t * 3 + 1, idx ? idx.getX(t * 3 + 2) : t * 3 + 2);
+      } };
+    };
+    const edgeCache = new Map();
+    const featureEdgesLocal = (o, face, faceIndex) => {
+      const key = `${o.uuid}:${face.a}:${face.b}:${face.c}`;
+      if (edgeCache.has(key)) return edgeCache.get(key);
+      const pos = o.geometry.getAttribute('position');
+      const P = (i) => [pos.getX(i), pos.getY(i), pos.getZ(i)];
+      const same = (a, b) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2 < 1e-12;
+      const nrm = (a, b, c) => {
+        const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+        const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+        const l = Math.hypot(...n) || 1;
+        return n.map((x) => x / l);
+      };
+      const T = [P(face.a), P(face.b), P(face.c)];
+      const nH = nrm(...T);
+      const edges = [[T[0], T[1]], [T[1], T[2]], [T[2], T[0]]];
+      const src = triSource(o, faceIndex);
+      let out = edges;
+      if (src.n < 80000) {
+        const flat = edges.map(() => false); // arista entre dos triángulos de la misma cara plana → no es arista real
+        src.each((ia, ib, ic) => {
+          const V = [P(ia), P(ib), P(ic)];
+          if (V.every((v, i) => same(v, T[i]))) return;
+          edges.forEach(([a, b], e) => {
+            if (flat[e]) return;
+            const hasA = V.some((v) => same(v, a)), hasB = V.some((v) => same(v, b));
+            if (hasA && hasB) {
+              const n = nrm(...V);
+              if (Math.abs(n[0] * nH[0] + n[1] * nH[1] + n[2] * nH[2]) > 0.985) flat[e] = true;
+            }
+          });
+        });
+        out = edges.filter((_, e) => !flat[e]);
+      }
+      edgeCache.set(key, out);
+      return out;
+    };
+    const elementName = (s) => (s.kind === 'ifc' ? ifcVal(ifc.api.GetLine(ifc.modelID, s.id, false)?.Name) || ifcTypeLabel(ifc.elements.get(s.id)?.type) : nameOf(s.obj) || 'Objeto');
+    measureTool = createMeasure({
+      THREE, stage, canvas, camera, requestRender,
+      pick(cx, cy) {
+        setRay(cx, cy);
+        for (const h of raycaster.intersectObject(root, true)) {
+          if (!h.object.isMesh || h.object.userData.isHighlight || !visibleChain(h.object)) continue;
+          if (clip.on && clipPlane.distanceToPoint(h.point) < 0) continue;
+          const b = h.object.userData.ifcBucket;
+          let s;
+          if (b) {
+            const id = ifcIdAt(b, h.faceIndex);
+            if (id == null || hiddenIfc.has(id)) continue;
+            s = { kind: 'ifc', id, key: `ifc:${id}` };
+          } else s = { kind: 'obj', obj: h.object, key: h.object.uuid };
+          const o = h.object;
+          o.updateMatrixWorld();
+          const n = h.face.normal.clone().transformDirection(o.matrixWorld).toArray();
+          return { point: h.point.toArray(), normal: n, tri: worldTri(o, h.face.a, h.face.b, h.face.c), object: o, face: h.face, faceIndex: h.faceIndex, sel: s };
+        }
+        return null;
+      },
+      ray(cx, cy) {
+        setRay(cx, cy);
+        const o = raycaster.ray.origin;
+        return [o.toArray(), o.clone().addScaledVector(raycaster.ray.direction, size * 20).toArray()];
+      },
+      featureEdges(hit) {
+        return featureEdgesLocal(hit.object, hit.face, hit.faceIndex).map(([a, b]) => [
+          vtmp.set(...a).applyMatrix4(hit.object.matrixWorld).toArray(), vtmp.set(...b).applyMatrix4(hit.object.matrixWorld).toArray()]);
+      },
+      trianglesOf(s) {
+        const out = [];
+        const v = new THREE.Vector3();
+        const pushTri = (o, pos, ia, ib, ic) => {
+          for (const i of [ia, ib, ic]) {
+            v.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld);
+            out.push(v.x, v.y, v.z);
+          }
+        };
+        if (s.kind === 'ifc') {
+          for (const p of ifc.elements.get(s.id)?.parts || []) {
+            const o = p.bucket.mesh, pos = o.geometry.getAttribute('position'), fi = p.bucket.fullIndex;
+            o.updateMatrixWorld();
+            for (let k = p.start; k < p.start + p.count; k += 3) pushTri(o, pos, fi[k], fi[k + 1], fi[k + 2]);
+          }
+        } else {
+          const o = s.obj, pos = o.geometry.getAttribute('position');
+          o.updateMatrixWorld();
+          triSource(o, 0).each((a, b, c) => pushTri(o, pos, a, b, c));
+        }
+        return new Float64Array(out);
+      },
+      mark(sels) {
+        for (const m of markMeshes) {
+          m.parent?.remove(m);
+          if (m.userData.ownGeometry) m.geometry.dispose();
+        }
+        markMeshes = sels.flatMap((x) => buildHighlight(x, markMat));
+        requestRender();
+      },
+      nameOf: elementName,
+      toNative: (p) => holder.worldToLocal(vtmp.set(...p)).toArray(),
+      fromNative: (p) => holder.localToWorld(vtmp.set(...p)).toArray(),
+      // Coordenadas «de obra»: X, Y en planta y Z hacia arriba (en IFC, las del archivo original)
+      toDisplay(p) {
+        const n = holder.worldToLocal(vtmp.set(...p));
+        if (coordInv) n.applyMatrix4(coordInv);
+        return upZ ? [n.x, n.y, n.z] : [n.x, -n.z, n.y];
+      },
+      axisDir(axis) {
+        const d = upZ ? { x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] }[axis] : { x: [1, 0, 0], y: [0, 0, -1], z: [0, 1, 0] }[axis];
+        return vtmp.set(...d).transformDirection(holder.matrixWorld).toArray();
+      },
+      units: () => ({ factor: ifc ? 1 : UNITS[model?.unit || 'm']?.f || 1, model: ifc ? 'm' : model?.unit || 'm', editable: !ifc }),
+      async setModelUnit(u) {
+        if (!model) return;
+        model.unit = u;
+        if (canEdit) {
+          await db.put('models', model);
+          onChange?.();
+        }
+      },
+      onExit: () => {
+        wrap.querySelector('[data-act=measure]').classList.remove('active');
+        wrap.classList.remove('measuring');
+      },
+    });
+    const toggleMeasure = () => {
+      closePop();
+      if (measureTool.active()) return measureTool.stop();
+      select(null);
+      wrap.querySelector('[data-act=measure]').classList.add('active');
+      wrap.classList.add('measuring');
+      measureTool.start();
+      maybeTutorial('medir3d');
+    };
+    wrap.querySelector('[data-act=measure]').addEventListener('click', toggleMeasure);
+
     resize();
     viewFrom(STD_VIEWS[0].dir, false);
 
     cleanup = () => {
       cancelAnimationFrame(anim);
+      clearTimeout(pressTimer);
+      measureTool.dispose();
       ro.disconnect();
       controls.dispose();
       clearHighlight();
@@ -965,6 +1180,8 @@ export function openModelViewer({ model = null, blob = null, name = '', canEdit 
       fit,
       select,
       selected: () => sel,
+      measure: measureTool,
+      toggleMeasure,
       async saveThumb() {
         await new Promise((r) => setTimeout(r, 120));
         if (closed) return;
@@ -1001,7 +1218,27 @@ export function openModelViewer({ model = null, blob = null, name = '', canEdit 
         onChange?.();
       },
       // Para las pruebas
-      _debug: { scene, camera, controls, pickAt, root, ifc, clip, hiddenIfc },
+      _debug: { scene, camera, controls, pickAt, root, ifc, clip, hiddenIfc, holder, viewFrom, render, flyTo,
+        /** Punto en pantalla de unas coordenadas «de obra» (X, Y, Z arriba). */
+        screenOf(d) {
+          const n = upZ ? new THREE.Vector3(...d) : new THREE.Vector3(d[0], d[2], -d[1]);
+          if (coordInv) n.applyMatrix4(coordInv.clone().invert());
+          const w = holder.localToWorld(n).project(camera);
+          const r = canvas.getBoundingClientRect();
+          return { x: r.left + ((w.x + 1) / 2) * r.width, y: r.top + ((1 - w.y) / 2) * r.height };
+        },
+        /** Lleva la cámara a mirar un punto «de obra» desde una dirección (para las pruebas). */
+        look(d, dir, distance) {
+          const n = upZ ? new THREE.Vector3(...d) : new THREE.Vector3(d[0], d[2], -d[1]);
+          if (coordInv) n.applyMatrix4(coordInv.clone().invert());
+          const t = holder.localToWorld(n);
+          const dv = upZ ? new THREE.Vector3(...dir) : new THREE.Vector3(dir[0], dir[2], -dir[1]);
+          camera.position.copy(t).addScaledVector(dv.normalize(), distance);
+          controls.target.copy(t);
+          controls.update();
+          render();
+        },
+      },
     };
   }
 

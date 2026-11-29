@@ -64,7 +64,7 @@ const waitViewer = (page) =>
 
 /** Toca el centro del lienzo (táctil). */
 async function tapCenter(page) {
-  const box = await page.locator('.m3d canvas').boundingBox();
+  const box = await page.locator('.m3d canvas[data-engine]').boundingBox();
   await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
 }
 
@@ -74,7 +74,11 @@ test('modelos 3D: subir GLB e IFC, ver propiedades, capas, corte, vistas, enlace
   const pid = await loadDemo(page);
   const models = () => page.evaluate(async (p) => (await import('/js/db.js')).db.byProject('models', p), pid);
 
-  // Sección vacía con las instrucciones de exportación
+  // Sección vacía con las instrucciones de exportación (se quita la casa que trae el proyecto de ejemplo)
+  await page.evaluate(async (p) => {
+    const { db } = await import('/js/db.js');
+    for (const m of await db.byProject('models', p)) await db.del('models', m.id);
+  }, pid);
   await page.goto(`${server.url}#/p/${pid}/models`);
   await page.waitForSelector('.model-empty');
   assert.match(await page.locator('.model-empty').innerText(), /Navisworks[\s\S]*FBX[\s\S]*Revit[\s\S]*IFC/);

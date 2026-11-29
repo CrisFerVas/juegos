@@ -144,7 +144,18 @@ export const TUTORIALS = [
       { title: 'Moverte', text: '<b>1 dedo</b> gira, <b>2 dedos</b> mueven y hacen zoom hacia donde apuntas. <b>Doble toque</b> sobre un elemento centra el giro en él. En PC: arrastrar, botón derecho y rueda.' },
       { title: 'Elegir un elemento', text: 'Un toque lo resalta en naranja y muestra su nombre, tipo, tamaño y propiedades (en IFC, todas las de Revit). Puedes <b>Centrar</b>, <b>Ocultar</b> o <b>Aislar</b>.' },
       { title: 'Corte y capas', text: 'El <b>plano de corte</b> secciona el modelo en planta o en alzado para ver el interior. En <b>Capas</b> ocultas especialidades o tipos de elemento.' },
+      { title: 'Medir', text: 'El botón de la <b>regla</b> abre las mediciones: distancias, ángulos, áreas, distancia mínima entre dos objetos y coordenadas.' },
       { title: 'Vistas', text: 'Planta, alzados y 3D en un toque. <b>Guardar la vista actual</b> recuerda la cámara y el corte. Si el modelo sale tumbado, cambia el <b>eje vertical</b>.' },
+    ],
+  },
+  {
+    id: 'medir3d', icon: 'ruler', title: 'Medir en el modelo 3D', summary: 'Distancias, ángulos, áreas y distancia mínima entre objetos',
+    steps: [
+      { title: 'Herramientas', text: '<b>Distancia</b> (2 puntos), <b>Varios puntos</b> (desde un origen), <b>Acumulado</b> (recorrido), <b>Ángulo</b>, <b>Área</b>, <b>Distancia mínima</b> entre dos objetos y <b>Coordenadas</b> de un punto.' },
+      { title: 'Precisión con el dedo', text: 'Un toque coloca el punto. <b>Mantén pulsado</b> y aparece una retícula por encima del dedo con lupa: muévela y suelta para colocarlo. El <b>imán</b> se engancha a vértices (□) y aristas (△).' },
+      { title: 'Bloqueos y componentes', text: 'Bloquea la medida a <b>X, Y o Z</b>, <b>perpendicular</b> o <b>paralela</b> a la superficie del primer punto. Cada distancia muestra ΔX, ΔY y ΔZ con líneas de colores.' },
+      { title: 'Unidades y vistas', text: 'Elige mostrar en m, cm, mm, pies o pulgadas. Al <b>guardar una vista</b> se guardan también las mediciones.' },
+      { title: 'En PC', text: '<b>M</b> mide, <b>1–7</b> eligen herramienta, <b>X/Y/Z/P/L</b> bloquean, <b>S</b> imán, <b>Intro</b> termina, <b>Retroceso</b> quita el último punto, <b>Supr</b> borra todo y <b>Esc</b> sale.', desk: true },
     ],
   },
   {

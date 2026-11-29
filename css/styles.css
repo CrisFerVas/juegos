@@ -2495,3 +2495,60 @@ body.m3d-open { overflow: hidden; }
   @keyframes m3d-sheet { from { opacity: 0; transform: translateX(16px) scale(.97); } }
 }
 @media (prefers-reduced-motion: reduce) { .m3d, .m3d-pop, .m3d-info, .model-card { animation: none; } }
+
+/* ---------- Mediciones 3D (nº 87) ---------- */
+.m3d-svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.m3d-svg line { stroke-linecap: round; }
+.m3d-svg .m3d-halo { stroke: rgba(255, 255, 255, .85); }
+.m3d-tag rect { fill: #1d2330; stroke: rgba(255, 255, 255, .9); stroke-width: 1.2; }
+.m3d-tag text { fill: #fff; font: 600 12px/1 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-variant-numeric: tabular-nums; }
+.m3d-tag-main rect { fill: #ff6a00; }
+.m3d-tag-bad rect { fill: #e5484d; }
+.m3d-tag-sm text { font-size: 11px; font-weight: 500; }
+.m3d-tag-ghost rect { fill: rgba(29, 35, 48, .72); }
+.m3d-area { fill: rgba(255, 106, 0, .18); stroke: none; }
+.m3d-snap { fill: none; stroke: #ff6a00; stroke-width: 2.5; filter: drop-shadow(0 0 2px #fff); }
+.m3d-reticle { filter: drop-shadow(0 0 1.5px #fff) drop-shadow(0 0 1px rgba(0, 0, 0, .5)); }
+.m3d-reticle circle { fill: none; stroke: #ff6a00; stroke-width: 2; }
+.m3d-reticle path { stroke: #ff6a00; stroke-width: 2; }
+.m3d-loupe {
+  position: absolute; left: 0; top: 0; width: 130px; height: 130px; border-radius: 50%; pointer-events: none; z-index: 5;
+  border: 3px solid #fff; box-shadow: 0 10px 30px rgba(0, 0, 0, .45), 0 0 0 1px rgba(0, 0, 0, .2);
+}
+.m3d-tool[data-act=measure].active { background: #ff6a00; color: #fff; }
+.m3d-measure {
+  position: absolute; z-index: 4; left: 50%; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%);
+  width: min(560px, calc(100vw - 20px)); max-height: 46%; overflow: auto; overscroll-behavior: contain; padding: 10px; border-radius: 20px;
+  display: grid; gap: 8px; touch-action: pan-x pan-y;
+  background: var(--pane-bg-strong, var(--surface)); -webkit-backdrop-filter: var(--pane-filter); backdrop-filter: var(--pane-filter);
+  border: 1px solid var(--pane-edge, var(--border)); box-shadow: var(--pane-shine), 0 24px 60px -18px rgba(0, 0, 0, .55);
+  animation: m3d-sheet .3s var(--ease-spring, ease) both;
+}
+.m3d-mtools { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+.m3d-mtools::-webkit-scrollbar { display: none; }
+.m3d-chip {
+  flex: none; border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: 999px;
+  padding: 7px 12px; font: inherit; font-size: .84rem; cursor: pointer; white-space: nowrap;
+}
+.m3d-chip.active { background: #ff6a00; border-color: #ff6a00; color: #fff; }
+.m3d-chip-sm { padding: 4px 9px; font-size: .78rem; }
+.m3d-mresult { display: grid; gap: 2px; min-height: 30px; align-content: center; padding: 0 4px; }
+.m3d-mvalue { font-size: 1.15rem; font-variant-numeric: tabular-nums; color: var(--text); overflow-wrap: anywhere; }
+.m3d-deltas { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: .8rem; font-variant-numeric: tabular-nums; }
+.m3d-deltas .dx { color: #d93d42; } .m3d-deltas .dy { color: #24865a; } .m3d-deltas .dz { color: #3654c4; }
+.m3d-mopts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font-size: .84rem; }
+.m3d-locks { display: flex; flex-wrap: wrap; gap: 4px; }
+.m3d-opt { display: inline-flex; align-items: center; gap: 6px; color: var(--text); white-space: nowrap; }
+.m3d-opt input { width: 18px; height: 18px; accent-color: #ff6a00; }
+.m3d-opt select { padding: 4px 6px; border-radius: 8px; font-size: .84rem; }
+.m3d-mactions { display: flex; flex-wrap: wrap; gap: 6px; }
+.m3d.measuring .m3d-hint { display: none; }
+@media (orientation: landscape) and (max-height: 540px) {
+  .m3d-measure { left: calc(10px + env(safe-area-inset-left, 0px)); transform: none; width: min(400px, 52vw); max-height: calc(100% - 20px); }
+}
+@media (min-width: 901px) {
+  .m3d-measure { left: auto; right: 84px; transform: none; bottom: 16px; width: 400px; max-height: calc(100% - 32px); }
+}
+@media (hover: hover) and (pointer: fine) { .m3d-chip:not(.active):hover { background: color-mix(in srgb, var(--text) 8%, var(--surface)); } }
+.model-empty-actions { justify-content: center; }
+.model-sample-btn { margin-top: 14px; }

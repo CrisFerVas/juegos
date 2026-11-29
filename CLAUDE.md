@@ -53,7 +53,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   un teléfono vacío, migración desde una base v1, registro de errores/Diagnóstico, pantalla de rescate, aviso de copia,
   y desde la v63: filtro por color, selector de planos, visor en horizontal, avisos sin repetir, dibujo dentro de la hoja,
   búsqueda de texto en PDF, línea múltiple, resaltar zona, copiar, Panel desplegable y atajos de teclado, y modelos 3D
-  (`model3d.test.mjs`).
+  (`model3d.test.mjs`) con la casa de ejemplo y las mediciones (`measure3d.test.mjs`).
 - CI: `.github/workflows/ci.yml` (Node 22, `npm ci`, `playwright install --with-deps chromium`, check + servidor + e2e).
 
 ## Módulos clave
@@ -90,6 +90,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 | `js/plantext.js` | Índice del texto de los PDF (posición de cada palabra) y búsqueda en los planos (nº 70) |
 | `js/tutorials.js` | Tutoriales en pasos de cada función: catálogo, `maybeTutorial` (la primera vez), `openTutorial` (nº 84) |
 | `js/model3d.js`, `js/views/models.js` | Visor 3D (three.js + web-ifc bajo demanda; FBX, IFC, GLB, OBJ) y sección «Modelos 3D» (nº 86) |
+| `js/measure3d.js`, `js/samplehouse.js` | Mediciones 3D al estilo Navisworks y casa de ejemplo generada en IFC y GLB (nº 87) |
 | `js/theme.js` | Temas (nº 51): modo claro/oscuro/sistema + 4 temas con paleta clara y oscura y degradado (`THEMES`), hoja `<style id="theme-vars">` |
 
 ## Funcionalidades hechas (en orden)
@@ -732,8 +733,40 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     `/npm/(three|web-ifc)@x/<ruta>` desde `node_modules`. Trampa: con el contexto WebGL perdido (al cerrar) `render` no debe
     dibujar (three lanza «reading 'trim'» al compilar). **Pendiente de probar con un FBX real de Navisworks** en el teléfono
     (tamaño, memoria y orientación); ideas siguientes: medir distancias en 3D, árbol de objetos, cortes en caja.
+87. **Casa de ejemplo 3D y mediciones al estilo Navisworks** (encargo del usuario programado para la 1:01 pm de Perú; el usuario
+    tiene Navisworks Freedom, que no exporta, y el .nwc no lo abre ni el Freedom: se le propuso pedir FBX/IFC a quien lo
+    genera o, más adelante, convertir con Autodesk Platform Services + un servidor propio).
+    **Casa** (`js/samplehouse.js`, sin dependencias ni DOM): vivienda de 2 plantas 10 × 8 m generada por código →
+    `houseIfc()` (IFC4 con proyecto, parcela, edificio, 4 plantas, 62 elementos: cimentación, muros con huecos reales
+    `IfcOpeningElement`, forjado con hueco de escalera, cubierta a dos aguas, hastiales, escalera, barandilla, 7 puertas,
+    14 ventanas con marco y vidrio, muebles, unidad de conductos, conducto, difusores, unidad exterior y tuberías; colores con
+    `IFCSURFACESTYLESHADING`, materiales, *property sets* y cantidades en español; textos no ASCII codificados `\X2\…\X0\`)
+    y `houseGlb()` (mismo modelo, Y arriba, muros troceados alrededor de los huecos con `carve`, nodos por grupo y
+    propiedades en `extras`). Prisma genérico (polígono convexo en u-v extruido) y cilindros. El proyecto de ejemplo trae la
+    casa en IFC (`addSampleHouse` en `views/models.js`); en «Modelos 3D» el botón «Probar con la casa de ejemplo» /
+    «Añadir la casa de ejemplo en GLB» (`sample: true`). Medidas conocidas (las usan las pruebas): hueco de V-01 1,50 × 1,20,
+    conducto ↔ forjado 0,10, sofá ↔ muro sur 0,35, esquina SE (10, 0, 0).
+    **Mediciones** (`js/measure3d.js`, botón de regla en `.m3d-rail`, tecla **M**): punto a punto, varios puntos (desde un
+    origen), acumulado, ángulo, área (Newell; tocar cerca del primer punto cierra), **distancia mínima entre dos objetos**
+    (`meshDistance`: triángulos en coordenadas del mundo, cota inicial por muestreo, barrido ordenado por X con poda por
+    cajas, triángulo-triángulo exacto —Ericson: punto-triángulo, segmento-segmento y cortes—, cede el hilo; 0 = interferencia,
+    p. ej. el conducto atraviesa el tabique) y coordenadas. **Imán** a vértices del triángulo tocado y a **aristas reales**
+    (`featureEdgesLocal` en `model3d.js`: una arista compartida con un triángulo coplanario es una diagonal y no cuenta; caché
+    por triángulo; > 80 000 triángulos → todas), punto de arista corregido con el rayo de la vista. **Bloqueos** X/Y/Z,
+    ⟂ y ∥ a la superficie del primer punto. ΔX/ΔY/ΔZ (texto y líneas de colores), unidades de presentación (m, cm, mm, ft,
+    in; `obraplan.m3dUnit`) y, en formatos sin unidad, «Modelo en» (`model.unit`). Coordenadas «de obra» (X, Y en planta,
+    Z arriba; en IFC las del archivo original deshaciendo `GetCoordinationMatrix`). Cotas en una capa **SVG** (`.m3d-svg`)
+    redibujada tras cada render (`afterRender`), etiquetas dentro de la pantalla. **Dedo**: toque = punto; mantener 380 ms
+    = retícula 80 px por encima del dedo + **lupa** 2,5× (copia del lienzo justo después de dibujar; `controls.enabled =
+    false` mientras tanto; al soltar se coloca). **Ratón**: imán y línea de vista previa al pasar. Teclado: 1–7 herramienta,
+    X/Y/Z/P/L bloqueos, S imán, Intro terminar, Retroceso quitar punto, Supr borrar todo, Esc cancelar/salir. Las vistas
+    guardadas incluyen las mediciones (`measures`, en coordenadas del modelo). En IFC se muestra también el **Material**.
+    Tutorial `medir3d`. Pruebas: `tests/e2e/measure3d.test.mjs` (coordenadas, 1,500 m y ΔX/ΔY/ΔZ, cm, área 1,8 m², 90°,
+    retícula con CDP táctil, bloqueo Z 1,20, distancias mínimas 0,10 y 0,35, vistas con cotas, teclado y la casa en GLB);
+    `_debug.screenOf/look` del visor sirven para tocar puntos conocidos. Trampa de las pruebas: tocar una esquina de un hueco
+    con un pequeño desvío hacia dentro engancha el marco de la ventana (está retranqueado), no el muro.
 ## Estado actual (para retomar)
-- Última versión publicada: **v91** (`CACHE` en `sw.js`; visor de modelos 3D, nº 86), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v93** (`CACHE` en `sw.js`; casa de ejemplo 3D y mediciones, nº 87), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
   `GOOGLE_CLIENT_ID` de `js/drivebackup.js`, subir `CACHE`, publicar y explicarle «Conectar Google Drive»).

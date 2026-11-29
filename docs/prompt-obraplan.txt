@@ -161,6 +161,9 @@ numeradas y dime en qué orden van. Todo el texto de la interfaz y los comentari
   demanda): girar/mover/zoom táctil y con ratón, doble toque para centrar, tocar un elemento para ver nombre, tipo y
   propiedades (IFC: property sets), ocultar/aislar, capas por tipo, plano de corte en planta o alzado, vistas estándar y
   vistas guardadas, eje vertical Y/Z, miniatura. Enlazar un modelo desde un punto del plano.
+- Mediciones como Navisworks: punto a punto, varios puntos, acumulado, ángulo, área, distancia mínima entre dos objetos y
+  coordenadas; imán a vértices y aristas, bloqueos X/Y/Z/perpendicular/paralelo, ΔX/ΔY/ΔZ, unidades, retícula con lupa
+  para el dedo, atajos de teclado en PC; se guardan con las vistas. Casa de ejemplo (IFC con propiedades y GLB) para probar.
 
 9. EQUIPO, CUENTAS Y ROLES (modo equipo)
 ----------------------------------------
