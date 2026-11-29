@@ -82,7 +82,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 | `js/drivebackup.js`, `js/backupui.js` | Copia incremental en Google Drive (API REST + Google Identity Services) y su aviso diario |
 | `js/devicebackup.js` | Copia en el dispositivo: .zip (datos.json + archivos/) en Descargas o en una carpeta elegida; restaurar |
 | `js/views/appsettings.js`, `js/prefs.js` | Configuración de la app (`#/config/<sección>`, menú ⚙) y preferencias del usuario (sincronizar, restablecer) |
-| `js/views/trash.js`, `js/trashitems.js` | Papelera del proyecto (`#/p/:id/trash`): planos, tareas, fotos, adjuntos y enlaces; restaurar, eliminar definitivamente, vaciar, caducidad 30 días |
+| `js/views/trash.js`, `js/trashitems.js`, `js/trashpreview.js` | Papelera del proyecto (`#/p/:id/trash`): planos, tareas, fotos, adjuntos, enlaces y modelos; vista previa, restaurar, eliminar definitivamente, vaciar, caducidad 30 días |
 | `js/errorlog.js` | Registro de errores (script clásico, antes que la app): `self.ObraErrors` (`log/list/clear/report/onError`), localStorage `obraplan.errorLog` (60), pantalla de rescate |
 | `js/errors.js`, `js/views/diagnostics.js` | `logError('Contexto')` para `.catch`; ⚙ › Diagnóstico (estado, errores, «Copiar informe») y `lastBackupAt()` |
 | `js/progresschart.js` | Gráfico «Avance de la obra» del Panel (curva, pendientes, ritmo, categorías; tabla) |
@@ -915,8 +915,16 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     textos con `--text`/`--muted`; tarjetas de proyecto, aviso de copia y pantalla vacía con degradado suave del tema
     (`--grad-a` 14 % → `--grad-b` 24 % sobre blanco), borde y sombra teñidos; botón principal y `.fab` vuelven al degradado del
     tema; botón de importar y buscador teñidos. En oscuro no cambia nada (sigue el degradado hundido del nº 64).
+106. **Vista previa en la Papelera** (petición del usuario, PC y Android). `js/trashpreview.js` → `openTrashPreview(ctx, item,
+    { onRestore, onPurge })`: ventana con el contenido de lo eliminado y, abajo, quién y cuándo lo eliminó, los días que le quedan
+    y **Restaurar** / **Eliminar definitivamente** (los mismos pasos que en la lista, con confirmación). Se abre tocando la
+    miniatura (con un ojo encima), el nombre o el botón **Ver** de cada elemento (los seguidores, solo con «Ver»). Por tipo
+    (`entry.preview` en `views/trash.js`): planos y documentos → imagen con zoom de cada página (‹ 1 / N ›, deslizar); fotos del
+    plano → las fotos con zoom; tarea → estado, responsable, categoría, vencimiento, plano, autor, descripción, lista y fotos;
+    adjuntos → imágenes con zoom, videos, «Ver en 3D» o «Abrir»; enlace → plano o modelo destino con su miniatura; modelo 3D →
+    miniatura y «Ver el modelo en 3D» (visor sin edición). Pruebas e2e «papelera: vista previa…» en teléfono y PC.
 ## Estado actual (para retomar)
-- Última versión publicada: **v111** (`CACHE` en `sw.js`; inicio claro con tarjetas del color del tema, nº 105), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v112** (`CACHE` en `sw.js`; vista previa en la Papelera, nº 106), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
   `GOOGLE_CLIENT_ID` de `js/drivebackup.js`, subir `CACHE`, publicar y explicarle «Conectar Google Drive»).

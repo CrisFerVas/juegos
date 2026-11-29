@@ -8,6 +8,7 @@ import { prettyPath, normPath } from '../folders.js';
 import { purgeSheet, restoreSheet } from './plans.js';
 import { restoreTask, purgeTask, restorePin, purgePin } from '../trashitems.js';
 import { restoreModel, purgeModel } from './models.js';
+import { openTrashPreview } from '../trashpreview.js';
 
 export const TRASH_DAYS = 30;
 const DAY = 86400000;
@@ -66,6 +67,7 @@ export async function renderTrash(view, ctx) {
     entries.push({
       section: 'Planos', key: g.key, name: g.name, sub: prettyPath(normPath(s.folder)), at: s.trashedAt, by: s.trashedBy, left: daysLeft(s),
       thumb: () => fileUrl(s.thumbId || s.fileId), badge: g.doc ? `${g.sheets.length} págs.` : '',
+      preview: { kind: 'pages', note: prettyPath(normPath(s.folder)), images: [...g.sheets].sort((a, b) => (a.docPage || 0) - (b.docPage || 0)).map((x) => ({ id: x.fileId, label: g.doc ? `Página ${x.docPage || ''} · ${x.name}` : x.name })) },
       restore: async () => {
         for (const x of g.sheets) await restoreSheet(x.id);
         toast(`«${g.name}» vuelve a Planos · ${prettyPath(normPath(s.folder))}`, 'ok', { title: 'Restaurado', action: { label: 'Abrir', run: () => (location.hash = `#/p/${ctx.project.id}/plans/${s.id}`) } });
@@ -81,6 +83,7 @@ export async function renderTrash(view, ctx) {
     entries.push({
       section: 'Tareas', key: `task:${t.id}`, name: `#${t.number} ${t.title}`, sub: t.sheetId ? `${sheetName(t.sheetId)}${sheetTrashed(t.sheetId) ? ' (en la papelera)' : ''}` : 'Sin plano', at: t.trashedAt, by: t.trashedBy, left: daysLeft(t),
       thumb: () => (t.photoIds?.[0] ? fileUrl(t.photoIds[0]) : null), icon: 'tasks',
+      preview: { kind: 'task', task: t, sheetName: t.sheetId ? sheetName(t.sheetId) : 'Sin plano' },
       restore: async () => {
         await restoreTask(t);
         toast(`Tarea #${t.number} restaurada`, 'ok', { title: 'Restaurada', action: { label: 'Abrir', run: () => (location.hash = `#/p/${ctx.project.id}/tasks?task=${t.id}`) } });
@@ -96,6 +99,9 @@ export async function renderTrash(view, ctx) {
       name: m.type === 'link' ? `${PIN_LABEL.link}${m.label ? ` · ${m.label}` : ''}` : `${PIN_LABEL[m.type]}${n > 1 ? ` · ${n} archivos` : ''}`,
       sub: `${sheetName(m.sheetId)}${sheetTrashed(m.sheetId) ? ' (en la papelera)' : ''}`, at: m.trashedAt, by: m.trashedBy, left: daysLeft(m),
       thumb: () => (m.type === 'photo' && m.photoIds?.[0] ? fileUrl(m.photoIds[0]) : null), icon: m.type === 'photo' ? 'camera' : m.type === 'link' ? 'open' : 'layers',
+      preview: m.type === 'photo' ? { kind: 'pages', images: (m.photoIds || []).map((id, k) => ({ id, label: `Foto ${k + 1}${m.caption ? ` · ${m.caption}` : ''}` })) }
+        : m.type === 'link' ? { kind: 'link', sheetName: sheetName(m.sheetId), target: ctx.sheet(m.targetSheetId) || (ctx.trash || []).find((x) => x.id === m.targetSheetId), model: m.targetModelId ? (ctx.models || []).find((x) => x.id === m.targetModelId) || { name: 'Modelo 3D' } : null }
+        : { kind: 'files', fileIds: m.fileIds || [], caption: m.caption },
       restore: async () => {
         await restorePin(m);
         toast(sheetTrashed(m.sheetId) ? 'Restaurado: se verá cuando restaures también su plano' : 'Restaurado en su sitio del plano', 'ok', {
@@ -111,6 +117,7 @@ export async function renderTrash(view, ctx) {
     entries.push({
       section: 'Modelos 3D', key: `model:${m.id}`, name: m.name, sub: `${(m.format || '').toUpperCase()}`, at: m.trashedAt, by: m.trashedBy, left: daysLeft(m),
       thumb: () => (m.thumbId ? fileUrl(m.thumbId) : null), icon: 'cube',
+      preview: { kind: 'model', model: m },
       restore: async () => {
         await restoreModel(m);
         toast(`«${m.name}» vuelve a Modelos 3D`, 'ok', { title: 'Restaurado', action: { label: 'Abrir', run: () => (location.hash = `#/p/${ctx.project.id}/models`) } });
@@ -124,18 +131,20 @@ export async function renderTrash(view, ctx) {
 
   const item = (e) => `
           <article class="trash-item" data-key="${esc(e.key)}">
-            <div class="trash-thumb${thumbs[e.key] ? '' : ' trash-thumb-ico'}">${thumbs[e.key] ? `<img src="${thumbs[e.key]}" alt="" loading="lazy" />` : icon(e.icon || 'trash', 28)}${e.badge ? `<span class="doc-pages">${e.badge}</span>` : ''}</div>
+            <button type="button" class="trash-thumb${thumbs[e.key] ? '' : ' trash-thumb-ico'}" data-preview="${esc(e.key)}" aria-label="Ver ${esc(e.name)}">${thumbs[e.key] ? `<img src="${thumbs[e.key]}" alt="" loading="lazy" />` : icon(e.icon || 'trash', 28)}${e.badge ? `<span class="doc-pages">${e.badge}</span>` : ''}<span class="trash-eye">${icon('eye', 16)}</span></button>
             <div class="trash-info">
-              <strong title="${esc(e.name)}">${esc(e.name)}</strong>
+              <button type="button" class="trash-name" data-preview="${esc(e.key)}" title="Ver ${esc(e.name)}"><strong>${esc(e.name)}</strong></button>
               <small class="muted">${esc(e.sub)}</small>
               <small class="muted">Eliminado ${esc(fmtDateTime(e.at))}${e.by ? ` · ${esc(e.by)}` : ''}</small>
               <small class="${e.left <= 3 ? 'text-danger' : 'muted'}">${e.left === 0 ? 'Se borrará hoy' : `Se borrará en ${e.left} día${e.left === 1 ? '' : 's'}`}</small>
             </div>
             ${editable ? `
             <div class="trash-actions">
+              <button class="btn btn-sm" data-preview="${esc(e.key)}" aria-label="Ver">${icon('eye', 16)}<span class="btn-label">Ver</span></button>
               <button class="btn btn-sm btn-primary" data-restore="${esc(e.key)}">${icon('restore', 16)} Restaurar</button>
               <button class="btn btn-sm" data-purge="${esc(e.key)}" aria-label="Eliminar definitivamente">${icon('close', 16)}<span class="btn-label">Eliminar</span></button>
-            </div>` : ''}
+            </div>` : `
+            <div class="trash-actions"><button class="btn btn-sm" data-preview="${esc(e.key)}">${icon('eye', 16)} Ver</button></div>`}
           </article>`;
 
   view.innerHTML = `
@@ -166,19 +175,24 @@ export async function renderTrash(view, ctx) {
     await ctx.reload();
     ctx.rerender();
   };
-  view.querySelectorAll('[data-restore]').forEach((b) => b.addEventListener('click', async () => {
-    const e = byKey.get(b.dataset.restore);
+  const doRestore = async (e) => {
     await leave(e.key, 'restoring');
     await e.restore();
     await refresh();
-  }));
-  view.querySelectorAll('[data-purge]').forEach((b) => b.addEventListener('click', async () => {
-    const e = byKey.get(b.dataset.purge);
+  };
+  const doPurge = async (e) => {
     if (!(await confirmDialog(e.purgeMsg(), { okLabel: 'Eliminar definitivamente' }))) return;
     await leave(e.key, 'purging');
     await e.purge();
     toast('Eliminado definitivamente', 'ok');
     await refresh();
+  };
+  view.querySelectorAll('[data-restore]').forEach((b) => b.addEventListener('click', () => doRestore(byKey.get(b.dataset.restore))));
+  view.querySelectorAll('[data-purge]').forEach((b) => b.addEventListener('click', () => doPurge(byKey.get(b.dataset.purge))));
+  // Vista previa (nº 106): miniatura, nombre o «Ver»; desde ella también se restaura o se elimina
+  view.querySelectorAll('[data-preview]').forEach((b) => b.addEventListener('click', () => {
+    const e = byKey.get(b.dataset.preview);
+    openTrashPreview(ctx, e, editable ? { onRestore: () => doRestore(e), onPurge: () => doPurge(e) } : {});
   }));
   view.querySelector('#empty-trash')?.addEventListener('click', async () => {
     const n = entries.length;

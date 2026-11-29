@@ -872,6 +872,59 @@ test('papelera: tareas y fotos del plano van a la papelera, se restauran y se el
   await context.close();
 });
 
+for (const desktop of [false, true]) {
+  test(`papelera: vista previa de planos, tareas y fotos antes de restaurar o eliminar (${desktop ? 'PC' : 'teléfono'})`, async () => {
+    const { page, context, errors } = await newPhone(browser, { desktop });
+    await openApp(page, server.url);
+    const pid = await loadDemo(page);
+    const { taskId, sid } = await page.evaluate(async (p) => {
+      const { db, saveFile } = await import('/js/db.js');
+      const sheets = (await db.byProject('sheets', p)).sort((a, b) => a.name.localeCompare(b.name));
+      const task = (await db.byProject('tasks', p)).sort((a, b) => a.number - b.number)[0];
+      const c = document.createElement('canvas'); c.width = 40; c.height = 30;
+      const g = c.getContext('2d'); g.fillStyle = '#c00'; g.fillRect(0, 0, 40, 30);
+      const blob = await new Promise((r) => c.toBlob(r, 'image/png'));
+      const ids = [await saveFile(p, blob, 'a.png'), await saveFile(p, blob, 'b.png')];
+      const now = Date.now();
+      await db.put('markups', { id: 'foto-tp', projectId: p, sheetId: sheets[0].id, type: 'photo', points: [[0.2, 0.2]], photoIds: ids, createdAt: now, trashedAt: now, trashedBy: 'Yo' });
+      await db.put('tasks', { ...task, description: 'Revisar la rejilla', trashedAt: now, trashedBy: 'Yo' });
+      await db.put('sheets', { ...sheets[1], trashedAt: now, trashedBy: 'Yo' });
+      return { taskId: task.id, sid: sheets[1].id };
+    }, pid);
+    await page.goto(`${server.url}#/p/${pid}/trash`);
+    await page.reload();
+    await page.waitForSelector('.trash-item');
+
+    // Plano: tocar la miniatura → imagen con zoom; cerrar
+    await page.click(`.trash-thumb[data-preview="${sid}"]`);
+    await page.waitForSelector('.trash-preview .tp-photo img');
+    assert.match(await page.locator('.trash-preview').innerText(), /Restaurar[\s\S]*Eliminar definitivamente/);
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('.trash-preview', { state: 'detached' });
+
+    // Fotos: «Ver» → 1 / 2, pasar a la siguiente
+    await page.click('.trash-actions [data-preview="pin:foto-tp"]');
+    await page.waitForSelector('.trash-preview .tp-photo img');
+    assert.match(await page.locator('.tp-count').innerText(), /1 \/ 2/);
+    await page.click('.tp-nav [data-nav="1"]');
+    await page.waitForFunction(() => /2 \/ 2/.test(document.querySelector('.tp-count')?.textContent || ''));
+    // Eliminar definitivamente desde la vista previa (pide confirmación)
+    await page.click('[data-tp=purge]');
+    await page.click('.modal [type=submit]');
+    await until(page, () => import('/js/db.js').then((m) => m.db.get('markups', 'foto-tp')).then((d) => !d));
+
+    // Tarea: tocar el nombre → datos y descripción; restaurar desde la vista previa
+    await page.waitForSelector(`.trash-name[data-preview="task:${taskId}"]`);
+    await page.click(`.trash-name[data-preview="task:${taskId}"]`);
+    await page.waitForSelector('.trash-preview .tp-dl');
+    assert.match(await page.locator('.trash-preview').innerText(), /Revisar la rejilla/);
+    await page.click('[data-tp=restore]');
+    await until(page, (id) => import('/js/db.js').then((m) => m.db.get('tasks', id)).then((t) => t && !t.trashedAt), taskId);
+    await expectNoErrors(page, errors);
+    await context.close();
+  });
+}
+
 test('tutoriales: salen la primera vez (se pueden omitir) y están en Configuración › Tutoriales', async () => {
   const { page, context, errors } = await newPhone(browser);
   await page.goto(`${server.url}icons/icon-64.png`);

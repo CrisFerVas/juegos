@@ -2714,3 +2714,36 @@ html:not([data-theme="dark"]) body.home-screen .home-search {
   border: 1px solid color-mix(in srgb, var(--grad-b, var(--accent)) 22%, #fff);
 }
 }
+/* ---------- Vista previa de la papelera (nº 106) ---------- */
+.trash-thumb { border: 0; padding: 0; cursor: pointer; font: inherit; color: var(--muted); }
+.trash-thumb .trash-eye {
+  position: absolute; right: 4px; bottom: 4px; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%;
+  background: rgba(10, 14, 22, .62); color: #fff; opacity: .9; transition: transform .15s;
+}
+.trash-thumb:hover .trash-eye, .trash-thumb:focus-visible .trash-eye { transform: scale(1.12); opacity: 1; }
+.trash-name { border: 0; background: none; padding: 0; margin: 0; text-align: left; font: inherit; color: var(--text); cursor: pointer; min-width: 0; display: flex; }
+.trash-name strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 550; }
+@media (hover: hover) and (pointer: fine) { .trash-name:hover strong { color: var(--accent); text-decoration: underline; } }
+.trash-preview .tp { display: flex; flex-direction: column; gap: 12px; }
+.tp-pager { display: flex; flex-direction: column; gap: 8px; }
+.tp-photo { border-radius: 12px; }
+.tp-nav { display: flex; align-items: center; justify-content: center; gap: 12px; }
+.tp-nav .btn { min-width: 44px; font-size: 1.1rem; }
+.tp-count { font-variant-numeric: tabular-nums; color: var(--muted); }
+.tp-label { margin: 0; text-align: center; overflow-wrap: anywhere; }
+.tp-dl { display: grid; grid-template-columns: minmax(90px, 32%) 1fr; gap: 6px 12px; margin: 0; }
+.tp-dl dt { color: var(--muted); }
+.tp-dl dd { margin: 0; overflow-wrap: anywhere; }
+.tp-status { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+.tp-status::before { content: ''; width: 10px; height: 10px; border-radius: 50%; background: var(--c); }
+.tp-desc { margin: 0; white-space: pre-wrap; padding: 10px 12px; border-radius: 10px; background: var(--surface-2); }
+.tp-check { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.tp-check .done { color: var(--muted); text-decoration: line-through; }
+.tp-link-thumb { display: block; width: 100%; max-height: 50vh; object-fit: contain; border-radius: 12px; background: #fff; }
+.tp-model-ico { display: grid; place-items: center; height: 160px; border-radius: 12px; background: var(--surface-2); color: var(--muted); }
+.tp-foot { display: flex; flex-direction: column; gap: 10px; border-top: 1px solid var(--border); padding-top: 12px; }
+.tp-foot p { margin: 0; }
+.tp-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.tp-actions .btn { flex: 1 1 160px; justify-content: center; }
+@media (max-width: 900px) { .trash-preview .att-photo { height: min(52vh, 440px); } }
+.trash-preview .tp-photo { background: var(--surface-2); }
