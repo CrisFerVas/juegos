@@ -101,6 +101,18 @@ for (const m of html.matchAll(/(?:src|href)="([^"#:]+)"/g)) {
   if (!existsSync(join(ROOT, dirname('index.html'), m[1]))) fail(`index.html carga «${m[1]}», que no existe`);
 }
 
+// ---------- 6. Manifiesto: lo que Chrome Android necesita para instalar la app ----------
+try {
+  const man = JSON.parse(read('manifest.webmanifest'));
+  for (const ic of man.icons || []) if (!existsSync(join(ROOT, ic.src))) fail(`manifest.webmanifest: no existe el icono ${ic.src}`);
+  const png = (size) => (man.icons || []).some((ic) => ic.type === 'image/png' && String(ic.sizes).split(' ').includes(size));
+  if (!png('192x192') || !png('512x512')) fail('manifest.webmanifest: faltan iconos PNG de 192x192 y 512x512 (sin ellos Android no instala la app)');
+  if (!(man.icons || []).some((ic) => /maskable/.test(ic.purpose || ''))) fail('manifest.webmanifest: falta un icono «maskable»');
+  for (const k of ['name', 'short_name', 'start_url', 'display', 'id']) if (!man[k]) fail(`manifest.webmanifest: falta «${k}»`);
+} catch (err) {
+  fail(`manifest.webmanifest no es JSON válido: ${err.message}`);
+}
+
 if (problems.length) {
   console.error(`✗ ${problems.length} problema(s):\n\n${problems.map((p) => `• ${p}`).join('\n\n')}`);
   process.exit(1);

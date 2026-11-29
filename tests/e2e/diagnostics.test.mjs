@@ -75,3 +75,23 @@ test('aviso de copia de seguridad en la pantalla de inicio: aparece sin copia y 
   assert.equal(await page.locator('#backup-warning').count(), 0);
   await context.close();
 });
+
+test('la app es instalable en Android (manifiesto, iconos PNG y service worker)', async () => {
+  const { page, context } = await newPhone(browser, { serviceWorkers: 'allow' });
+  await page.goto(server.url);
+  await page.waitForFunction(() => navigator.serviceWorker?.controller || navigator.serviceWorker?.ready.then(() => true), null, { timeout: 15000 });
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  const cdp = await context.newCDPSession(page);
+  let errs = [];
+  for (let i = 0; i < 10; i++) {
+    ({ installabilityErrors: errs } = await cdp.send('Page.getInstallabilityErrors'));
+    if (!errs.length) break;
+    await page.waitForTimeout(500);
+  }
+  assert.deepEqual(errs.map((e) => e.errorId), []);
+  const { url, data } = await cdp.send('Page.getAppManifest');
+  assert.match(url, /manifest\.webmanifest$/);
+  const man = JSON.parse(data);
+  assert.ok(man.icons.some((i) => i.sizes === '512x512' && i.type === 'image/png'));
+  await context.close();
+});

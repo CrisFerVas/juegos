@@ -425,9 +425,16 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     `--inv = pinScaleFor(lado mayor del plano en px) / state.scale`; `pinScaleFor` (exportada en `viewer.js`) = 40 % con el
     plano pequeño, proporcional, 100 % desde 1600 px. Con escala < 0,7 el escenario lleva `.pins-compact` (se ocultan las
     etiquetas de los enlaces y la sombra es menor). Prueba e2e «iconos del plano».
+53. **Instalación en Android**: en otro teléfono «Instalar app» se quedaba colgado. El manifiesto solo tenía un icono SVG
+    (`purpose: "any maskable"`); Chrome Android genera la app instalada (WebAPK, en servidores de Google) con iconos PNG.
+    Ahora: `icons/icon-192.png`, `icon-512.png` y `icon-maskable-512.png` (fondo a sangre, dibujo en la zona segura;
+    generados con Playwright desde el SVG), y `id`, `scope`, `lang`, `description`; `apple-touch-icon` en `index.html`.
+    `check.mjs` exige PNG 192/512, un maskable y los campos básicos; prueba e2e «instalable» (CDP
+    `Page.getInstallabilityErrors`). Si vuelve a pasar: Chrome actualizado, Servicios de Google Play, o «Añadir a pantalla
+    de inicio» › «Crear acceso directo» (teléfonos sin Google, p. ej. Huawei, no generan WebAPK).
 
 ## Estado actual (para retomar)
-- Última versión publicada: **v52** (`CACHE` en `sw.js`), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v53** (`CACHE` en `sw.js`), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
   `GOOGLE_CLIENT_ID` de `js/drivebackup.js`, subir `CACHE`, publicar y explicarle «Conectar Google Drive»).

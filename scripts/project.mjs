@@ -7,7 +7,7 @@ export const ROOT = fileURLToPath(new URL('..', import.meta.url));
 export const read = (p) => readFileSync(join(ROOT, p), 'utf8');
 
 /** Archivos que el service worker guarda para funcionar sin conexión (además de todos los js/). */
-export const STATIC_SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon.svg', 'css/styles.css'];
+export const STATIC_SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'css/styles.css'];
 
 /** Todos los .js de la app (rutas relativas con «/»), ordenados. */
 export function appScripts() {
