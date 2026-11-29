@@ -138,6 +138,13 @@ export function schemeVars(theme, scheme) {
     '--card-shadow': dark
       ? 'inset 0 1px 0 rgba(255, 255, 255, .07), 0 1px 2px rgba(0, 0, 0, .5), 0 12px 28px -10px rgba(0, 0, 0, .75)'
       : 'var(--shadow-3d, var(--shadow))',
+    // Pantalla de inicio en oscuro: el degradado del tema hundido hacia el fondo, con viñeta y tarjetas que flotan
+    '--home-a': dark ? mix(g1, p.bg, 58) : g1,
+    '--home-b': dark ? mix(g2, '#000', 62) : g2,
+    '--home-vignette': dark ? 'rgba(0, 0, 0, .55)' : 'transparent',
+    '--home-card-shadow': dark
+      ? 'inset 0 1px 0 rgba(255, 255, 255, .08), 0 2px 4px rgba(0, 0, 0, .35), 0 18px 40px -12px rgba(0, 0, 0, .8)'
+      : '0 6px 22px rgba(0, 0, 0, .22)',
     '--grad-a': g1,
     '--grad-b': g2,
     '--grad': `linear-gradient(135deg, ${g1}, ${g2})`,

@@ -1486,18 +1486,18 @@ a.plan-ref > div:last-child { display: flex; flex-direction: column; gap: 4px; }
 
 /* Pantalla de inicio (lista de proyectos): fondo del color del tema para distinguirla del resto */
 body.home-screen {
-  background: linear-gradient(165deg, var(--grad-a, var(--accent)) 0%, var(--grad-b, color-mix(in srgb, var(--accent) 72%, #000)) 100%) no-repeat;
+  background: linear-gradient(165deg, var(--home-a, var(--grad-a, var(--accent))) 0%, var(--home-b, var(--grad-b, color-mix(in srgb, var(--accent) 72%, #000))) 100%) no-repeat;
   min-height: 100vh;
 }
 /* Al estirar la página más allá del final, el color sigue siendo el del tema */
-html:has(body.home-screen) { background: var(--grad-b, color-mix(in srgb, var(--accent) 72%, #000)); }
+html:has(body.home-screen) { background: var(--home-b, var(--grad-b, color-mix(in srgb, var(--accent) 72%, #000))); }
 body.home-screen .page-head .muted,
 body.home-screen .page-head .sec-title,
 body.home-screen #view > .muted,
 body.home-screen #view > .muted .link { color: var(--on-accent, #fff); }
 body.home-screen .page-head .muted { opacity: .9; }
 body.home-screen #view > .muted .link { text-decoration: underline; font-weight: 600; }
-body.home-screen .project-card { border-color: transparent; box-shadow: 0 6px 22px rgba(0, 0, 0, .22); }
+body.home-screen .project-card { border-color: transparent; box-shadow: var(--home-card-shadow, 0 6px 22px rgba(0, 0, 0, .22)); }
 body.home-screen .project-card:hover { border-color: var(--on-accent, #fff); }
 body.home-screen .empty { border-color: transparent; box-shadow: 0 6px 22px rgba(0, 0, 0, .22); }
 body.home-screen .fab { background: var(--surface); color: var(--accent); box-shadow: 0 6px 20px rgba(0, 0, 0, .35); }
@@ -2070,3 +2070,9 @@ body:not(.home-screen)::after {
   }
 }
 .folder-body { background: color-mix(in srgb, var(--bg-edge, var(--bg)) 35%, transparent); }
+/* Inicio en oscuro (nº 64): viñeta fija que oscurece los bordes (transparente en claro) */
+body.home-screen { isolation: isolate; }
+body.home-screen::after {
+  content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background: radial-gradient(120% 80% at 50% 0%, transparent 35%, var(--home-vignette, transparent) 100%);
+}

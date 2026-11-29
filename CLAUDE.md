@@ -511,8 +511,12 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     (sombra fuerte con línea de luz arriba). Al final de `styles.css`: viñeta fija `body:not(.home-screen)::after`
     (z −2), tarjetas/carpetas con degradado `--card-top → --surface` y `.folder-body` como bandeja más oscura.
 
+64. **Inicio en oscuro con la misma profundidad** (el usuario aprobó el nº 63): `schemeVars` añade `--home-a/--home-b`
+    (en oscuro, el degradado del tema hundido: `grad-a` 58 % hacia `bg`, `grad-b` 62 % hacia negro; en claro = `--grad-a/-b`),
+    `--home-vignette` (viñeta fija `body.home-screen::after`, transparente en claro) y `--home-card-shadow` (tarjetas de
+    proyecto con línea de luz y sombra fuerte).
 ## Estado actual (para retomar)
-- Última versión publicada: **v63** (`CACHE` en `sw.js`), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v64** (`CACHE` en `sw.js`), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
   `GOOGLE_CLIENT_ID` de `js/drivebackup.js`, subir `CACHE`, publicar y explicarle «Conectar Google Drive»).
