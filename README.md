@@ -131,7 +131,7 @@ El servidor comprueba el rol de cada cambio, guarda la versión más reciente de
 comentarios e historial) y renumera tareas con número repetido. Los planos y fotos se suben aparte (`PUT /api/files/:id`) y
 los demás dispositivos los descargan cuando los necesitan.
 
-Los PDF se procesan con [pdf.js](https://mozilla.github.io/pdf.js/), que se carga desde cdnjs la primera vez que se sube un PDF.
+Los PDF se procesan con [pdf.js](https://mozilla.github.io/pdf.js/), que se carga desde jsDelivr (versión 4.10.38) la primera vez que se abre o se sube un PDF.
 
 ## Limitaciones actuales y próximos pasos
 

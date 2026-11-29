@@ -393,8 +393,8 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     **Fallos reales encontrados por las pruebas y corregidos**: (1) proyectos/tareas de versiones antiguas sin `categories`,
     `checklist`, `photoIds`… rompían Tareas → `db.get/all/byProject` completan esos campos al leer (`normalize` en `db.js`);
     (2) `ctx.rerender()` tras cambiar de pantalla repintaba la pantalla anterior encima → comprueba `renderToken`.
-    **Seguridad**: pdf.js 3.11.174 tiene la vulnerabilidad CVE-2024-4367 (JS arbitrario al abrir un PDF malicioso):
-    todas las llamadas a `getDocument` llevan `isEvalSupported: false` (mitigación oficial). Pendiente: actualizar pdf.js a 4.x+.
+    **Seguridad**: pdf.js 3.11.174 tenía la vulnerabilidad CVE-2024-4367 (JS arbitrario al abrir un PDF malicioso):
+    todas las llamadas a `getDocument` llevan `isEvalSupported: false`. Resuelto en la v80 (pdf.js 4.10.38, nº 79).
 48. **Iconos de colores en la Configuración de la app** (petición del usuario con una imagen de referencia): `js/appicons.js`
     → `appIcon(id, size)` = baldosa redondeada con degradado (`--c1` claro → `--c2` oscuro) y dibujo SVG propio en blanco
     (detalles en `currentColor` = tono oscuro). Ids = los de `CONFIG_SECTIONS` (perfil, apariencia, fotos, avisos, copia,
@@ -623,8 +623,15 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     calentamiento. `db.metaDel` y `db.metaKeys(prefijo)` nuevos. (c) Texto alternativo en las imágenes de los informes de
     tareas y partes. **No hecho**: comprimir los iconos PNG (~460 KB): sin `pngquant` (instalarlo no se permitió) la
     cuantización de Pillow deja ruido visible en el degradado del icono; se dejaron como están.
+79. **pdf.js 3.11.174 → 4.10.38** (auditoría: corrige la CVE-2024-4367; se mantiene `isEvalSupported: false`).
+    `loadPdfJs` (`media.js`) hace `import()` del build `legacy` (navegadores algo más antiguos) desde jsDelivr y deja la
+    librería en `window.pdfjsLib`; worker de módulo desde un blob (`import '…/pdf.worker.min.mjs'`). La API usada
+    (`getDocument`, `render` con `transform`, `getTextContent`, `Util.transform`) no cambió. `sw.js` cachea también
+    `cdn.jsdelivr.net`. Comprobado: subir PDF (normal y girado), búsqueda de texto, redibujado nítido al hacer zoom y
+    exportar a PDF, sin errores ni «fake worker». **Confirmar en el teléfono** que los PDF siguen abriendo (la 1.ª vez
+    descarga el lector nuevo, ~1,5 MB).
 ## Estado actual (para retomar)
-- Última versión publicada: **v79** (`CACHE` en `sw.js`), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v80** (`CACHE` en `sw.js`), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
   `GOOGLE_CLIENT_ID` de `js/drivebackup.js`, subir `CACHE`, publicar y explicarle «Conectar Google Drive»).
@@ -655,12 +662,11 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 - CI de GitHub Actions desde la v47 (la primera ejecución pasó en verde).
 
 ## Pendiente / ideas
-- **Auditoría v78, pendiente** (orden acordado con el usuario): pdf.js 4.x → dividir `viewer.js` y unificar `styles.css`
+- **Auditoría v78, pendiente** (orden acordado con el usuario): dividir `viewer.js` y unificar `styles.css`
   (24 `!important`) → papelera de tareas/fotos/adjuntos → el responsable o el admin cambian el estado de tareas ajenas →
   pantalla «Novedades» con «Funciona / No funciona» → copia en Drive (falta el ID de Google).
 - Fases 3 y 4 de la auditoría: «Novedades» por versión con casillas Funciona / No funciona; dividir `viewer.js` y
   unificar los estilos sobrescritos de `styles.css` (con las pruebas e2e como red).
-- Actualizar pdf.js a 4.x o superior (hoy 3.11.174 mitigado con `isEvalSupported: false`); revisar API de `hires.js`/`media.js`.
 - Papelera para tareas, fotos y adjuntos (hoy solo planos y documentos).
 - **Paso 2 del recorte**: dentro del recuadro, detectar automáticamente los bordes del ducto (render del PDF de
   esa zona, relleno desde el trazo hasta las líneas, cerrar huecos, ignorar textos) y recortar a esa forma.
@@ -689,8 +695,11 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 - Capas del plano (z-index): imagen base < `.hires` < comparación < `.markups` < `.pins`. Encima del lienzo: barras
   `.tool-rail`/`.markup-layer`/`.version-chip` (z 4) y menús de la barra superior (z 10).
 - La clase `.markup-bar` la comparte el editor de fotos (`photoannotate.js`): no cambiarla para el visor.
-- pdf.js 3.11.174 desde cdnjs, worker creado desde un blob. En el contenedor de pruebas cdnjs está bloqueado:
-  las pruebas sirven pdf.js local (npm `pdfjs-dist@3.11.174`) y pdf-lib (npm `pdf-lib@1.17.1`) interceptando la URL.
+- pdf.js **4.10.38** (build `legacy`, módulo ES) desde **jsDelivr** (`cdn.jsdelivr.net/npm/pdfjs-dist@…/legacy/build/pdf.min.mjs`,
+  cargado con `import()`; worker de módulo desde un blob que hace `import` del worker del CDN). pdf-lib sigue en cdnjs. En el
+  contenedor de pruebas ambos CDN están bloqueados: `helpers.mjs` sirve los archivos de `node_modules` (npm
+  `pdfjs-dist@4.10.38`, `pdf-lib@1.17.1`) con `Access-Control-Allow-Origin: *` (el `import()` de otro origen lo exige).
+  El SW guarda en caché lo que viene de cdnjs y de jsDelivr.
 - En la vista previa de Claude: sin cámara, sin descargas, sin `window.open`/imprimir.
 - Nombres de descarga solo en ASCII (`safeName` en `exportplan.js`): Chrome sin interfaz descarta el nombre
   si lleva tildes o «–» y guarda como «download». La fuente del PDF exportado es Helvetica estándar (WinAnsi):

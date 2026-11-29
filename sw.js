@@ -1,7 +1,7 @@
 // Service worker: permite usar la app sin conexión (los datos ya viven en IndexedDB)
 // y muestra los avisos de tareas pendientes (sincronización periódica en segundo plano).
 importScripts('js/reminders-core.js');
-const CACHE = 'obraplan-v79';
+const CACHE = 'obraplan-v80';
 const SHELL = [
   './',
   'index.html',
@@ -76,7 +76,7 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(request.url);
   // La API (datos y archivos de cada usuario) nunca se guarda en caché.
   if (url.pathname.includes('/api/')) return;
-  const cacheable = url.origin === self.location.origin || url.hostname === 'cdnjs.cloudflare.com';
+  const cacheable = url.origin === self.location.origin || (url.hostname === 'cdnjs.cloudflare.com' || url.hostname === 'cdn.jsdelivr.net');
   if (!cacheable) return;
   // Archivos de la app: siempre se pregunta al servidor si hay versión nueva (GitHub Pages permite
   // guardarlos 10 min en la caché del navegador y las actualizaciones tardaban en llegar).

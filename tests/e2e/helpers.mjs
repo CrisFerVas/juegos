@@ -42,8 +42,8 @@ export function serveApp(overrides = {}) {
 }
 
 const CDN = {
-  'pdf.min.js': 'node_modules/pdfjs-dist/build/pdf.min.js',
-  'pdf.worker.min.js': 'node_modules/pdfjs-dist/build/pdf.worker.min.js',
+  'pdf.min.mjs': 'node_modules/pdfjs-dist/legacy/build/pdf.min.mjs',
+  'pdf.worker.min.mjs': 'node_modules/pdfjs-dist/legacy/build/pdf.worker.min.mjs',
   'pdf-lib.min.js': 'node_modules/pdf-lib/dist/pdf-lib.min.js',
 };
 
@@ -58,10 +58,11 @@ export async function launch() {
 export async function newPhone(browser, { serviceWorkers = 'block' } = {}) {
   const context = await browser.newContext({ ...devices['Pixel 7'], deviceScaleFactor: 1, serviceWorkers, locale: 'es-ES' });
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-  await context.route(/cdnjs\.cloudflare\.com/, async (route) => {
+  // pdf.js (jsDelivr) y pdf-lib (cdnjs) se sirven desde node_modules; pdf.js es un módulo ES: necesita CORS
+  await context.route(/cdnjs\.cloudflare\.com|cdn\.jsdelivr\.net/, async (route) => {
     const name = new URL(route.request().url()).pathname.split('/').pop();
     if (!CDN[name]) return route.abort();
-    route.fulfill({ body: await readFile(join(ROOT, CDN[name])), contentType: 'text/javascript' });
+    route.fulfill({ body: await readFile(join(ROOT, CDN[name])), contentType: 'text/javascript', headers: { 'Access-Control-Allow-Origin': '*' } });
   });
   await context.route(/fonts\.googleapis|accounts\.google\.com|googleapis\.com/, (route) => route.abort());
   const page = await context.newPage();

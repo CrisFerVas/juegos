@@ -2,29 +2,29 @@
 
 import { saveFile } from './db.js';
 
-const PDFJS_VERSION = '3.11.174';
-const PDFJS_BASE = `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${PDFJS_VERSION}`;
+// pdf.js 4.x (versión «legacy», compatible con navegadores algo más antiguos). Desde la 4.2 corrige la vulnerabilidad
+// CVE-2024-4367; se mantiene además `isEvalSupported: false` en cada getDocument. Es un módulo ES: se carga con import().
+// jsDelivr sirve exactamente los archivos del paquete de npm (el service worker los guarda tras el primer uso).
+export const PDFJS_VERSION = '4.10.38';
+const PDFJS_BASE = `https://cdn.jsdelivr.net/npm/pdfjs-dist@${PDFJS_VERSION}/legacy/build`;
 let pdfjsPromise;
 
 export function loadPdfJs() {
   if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
   if (pdfjsPromise) return pdfjsPromise;
-  pdfjsPromise = new Promise((resolve, reject) => {
-    const s = document.createElement('script');
-    s.src = `${PDFJS_BASE}/pdf.min.js`;
-    s.onload = () => {
-      // El worker se crea desde un blob local que importa el script del CDN: evita el bloqueo
-      // de workers de otro origen (si aun así falla, pdf.js usa su modo sin worker).
-      const shim = new Blob([`importScripts('${PDFJS_BASE}/pdf.worker.min.js');`], { type: 'text/javascript' });
-      window.pdfjsLib.GlobalWorkerOptions.workerSrc = URL.createObjectURL(shim);
-      resolve(window.pdfjsLib);
-    };
-    s.onerror = () => {
+  pdfjsPromise = import(/* @vite-ignore */ `${PDFJS_BASE}/pdf.min.mjs`)
+    .then((lib) => {
+      // El worker (módulo) se crea desde un blob local que importa el del CDN: evita el bloqueo de workers de otro
+      // origen (si aun así falla, pdf.js usa su modo sin worker).
+      const shim = new Blob([`import '${PDFJS_BASE}/pdf.worker.min.mjs';`], { type: 'text/javascript' });
+      lib.GlobalWorkerOptions.workerSrc = URL.createObjectURL(shim);
+      window.pdfjsLib = lib;
+      return lib;
+    })
+    .catch((err) => {
       pdfjsPromise = null;
-      reject(new Error('No se pudo cargar el lector de PDF (¿sin conexión?)'));
-    };
-    document.head.appendChild(s);
-  });
+      throw new Error(`No se pudo cargar el lector de PDF (¿sin conexión?): ${err?.message || err}`);
+    });
   return pdfjsPromise;
 }
 
