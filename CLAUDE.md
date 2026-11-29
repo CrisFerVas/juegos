@@ -832,6 +832,16 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     (`sampleFailedDialog`): explica la causa (en la vista previa lo dice expresamente, por `location.hostname`), enlace
     «Descargar el archivo», «Copiar el enlace» y «Subir el archivo descargado» (abre la subida). Un `snowdon-towers.ifc.gz`
     subido a mano con el tamaño exacto cuenta como el ejemplo (`sample: true`). Prueba e2e con la descarga abortada.
+94. **(Pendiente, no hecho) IFC en la vista previa de Claude** (informe del usuario con captura, v99): subió a mano el
+    `snowdon-towers.ifc.gz` (la subida funcionó) pero al abrirlo sale «No se pudo abrir el modelo: Aborted(both async and sync
+    fetching of the wasm failed)» y un aviso «Algo ha fallado» (`logError('Visor 3D: abrir modelo')`, ×2). Causa: la vista
+    previa bloquea la descarga del wasm de web-ifc (ver «Lecciones»). Arreglo propuesto (el usuario interrumpió antes de
+    hacerlo y pidió actualizar la memoria): en `openModelViewer`, si falla la carga de web-ifc (o three.js) por red/bloqueo,
+    no registrarlo como error de la app y mostrar un mensaje claro («La vista previa de Claude no permite cargar el lector de
+    IFC: ábrelo en la app de GitHub Pages»; fuera de la vista previa: «sin conexión la primera vez se necesita internet»),
+    con prueba e2e abortando `web-ifc.wasm`. Alternativa: servir el wasm desde el propio sitio (copiarlo al repo, ~1,3 MB, y
+    `SetWasmPath` relativo) para que funcione también allí y sin depender de jsDelivr; habría que comprobar si la vista
+    previa deja cargar un .wasm propio (`files` del artefacto).
 ## Estado actual (para retomar)
 - Última versión publicada: **v99** (`CACHE` en `sw.js`; descarga del ejemplo bloqueada, nº 93), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
@@ -918,6 +928,9 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   El SW guarda en caché lo que viene de cdnjs y de jsDelivr.
 - En la vista previa de Claude: sin cámara, sin descargas, sin `window.open`/imprimir y **sin conexión a otras webs** (p. ej.
   `raw.githubusercontent.com`: «Failed to fetch»). Los informes cuya dirección es `*.claudeusercontent.com` vienen de ahí.
+  **Tampoco abre IFC**: los scripts de jsDelivr sí cargan (three.js, `web-ifc-api.js`), pero la descarga del `.wasm` de
+  web-ifc falla → «RuntimeError: Aborted(both async and sync fetching of the wasm failed)» en `IfcAPI.Init` (informe del
+  usuario, 29/11/2026, app de escritorio de Claude en Windows, v99). GLB/FBX/OBJ no usan wasm. En GitHub Pages funciona.
 - Nombres de descarga solo en ASCII (`safeName` en `exportplan.js`): Chrome sin interfaz descarta el nombre
   si lleva tildes o «–» y guarda como «download». La fuente del PDF exportado es Helvetica estándar (WinAnsi):
   símbolos fuera de ese juego se sustituyen (→ por ->) o salen como «?».
