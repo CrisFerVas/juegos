@@ -7,6 +7,7 @@ import { canEdit } from '../sync.js';
 import { prettyPath, normPath } from '../folders.js';
 import { purgeSheet, restoreSheet } from './plans.js';
 import { restoreTask, purgeTask, restorePin, purgePin } from '../trashitems.js';
+import { restoreModel, purgeModel } from './models.js';
 
 export const TRASH_DAYS = 30;
 const DAY = 86400000;
@@ -20,11 +21,14 @@ export async function purgeExpired(ctx) {
   for (const t of oldTasks) await purgeTask(ctx, t);
   const oldPins = (ctx.trashPins || []).filter((m) => m.trashedAt < limit);
   for (const m of oldPins) await purgePin(ctx, m);
+  const oldModels = (ctx.trashModels || []).filter((m) => m.trashedAt < limit);
+  for (const m of oldModels) await purgeModel(m);
+  if (oldModels.length) ctx.trashModels = ctx.trashModels.filter((m) => !oldModels.includes(m));
   if (oldTasks.length || oldPins.length) {
     ctx.trashTasks = ctx.trashTasks.filter((t) => !oldTasks.includes(t));
     ctx.trashPins = ctx.trashPins.filter((m) => !oldPins.includes(m));
   }
-  return old.length + oldTasks.length + oldPins.length;
+  return old.length + oldTasks.length + oldPins.length + oldModels.length;
 }
 
 /** Agrupa las páginas de un mismo documento en un solo elemento. */
@@ -103,8 +107,20 @@ export async function renderTrash(view, ctx) {
       purge: () => purgePin(ctx, m),
     });
   }
+  for (const m of ctx.trashModels || []) {
+    entries.push({
+      section: 'Modelos 3D', key: `model:${m.id}`, name: m.name, sub: `${(m.format || '').toUpperCase()}`, at: m.trashedAt, by: m.trashedBy, left: daysLeft(m),
+      thumb: () => (m.thumbId ? fileUrl(m.thumbId) : null), icon: 'cube',
+      restore: async () => {
+        await restoreModel(m);
+        toast(`«${m.name}» vuelve a Modelos 3D`, 'ok', { title: 'Restaurado', action: { label: 'Abrir', run: () => (location.hash = `#/p/${ctx.project.id}/models`) } });
+      },
+      purgeMsg: () => `¿Eliminar definitivamente el modelo «${m.name}» y sus vistas guardadas? No se puede deshacer.`,
+      purge: () => purgeModel(m),
+    });
+  }
   const thumbs = Object.fromEntries(await Promise.all(entries.map(async (e) => [e.key, await Promise.resolve(e.thumb()).catch(() => null)])));
-  const sections = ['Planos', 'Tareas', 'Fotos y adjuntos'].map((title) => ({ title, list: entries.filter((e) => e.section === title) })).filter((x) => x.list.length);
+  const sections = ['Planos', 'Tareas', 'Fotos y adjuntos', 'Modelos 3D'].map((title) => ({ title, list: entries.filter((e) => e.section === title) })).filter((x) => x.list.length);
 
   const item = (e) => `
           <article class="trash-item" data-key="${esc(e.key)}">
@@ -126,7 +142,7 @@ export async function renderTrash(view, ctx) {
     <div class="page-head">
       <div>
         <h1 class="sec-title">Papelera</h1>
-        <p class="muted">Los planos, tareas, fotos y adjuntos eliminados se guardan aquí ${TRASH_DAYS} días. Después se borran solos.</p>
+        <p class="muted">Los planos, tareas, fotos, adjuntos y modelos 3D eliminados se guardan aquí ${TRASH_DAYS} días. Después se borran solos.</p>
       </div>
       ${entries.length && editable ? `<div class="actions"><button class="btn btn-danger" id="empty-trash">${icon('trash', 18)} Vaciar papelera</button></div>` : ''}
     </div>

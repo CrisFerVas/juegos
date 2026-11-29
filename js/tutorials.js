@@ -131,6 +131,23 @@ export const TUTORIALS = [
     ],
   },
   {
+    id: 'modelos3d', icon: 'cube', title: 'Modelos 3D', summary: 'Subir el modelo de Navisworks o Revit y verlo en el teléfono',
+    steps: [
+      { title: 'Qué formatos', text: 'PlanMark abre <b>FBX</b> (Navisworks: Archivo › Exportar › FBX), <b>IFC</b> (Revit: Archivo › Exportar › IFC), <b>GLB</b> y <b>OBJ</b>. Los .nwd/.nwc de Navisworks son cerrados: hay que exportarlos.' },
+      { title: 'Subir', text: 'Pulsa <b>Subir modelo</b>. El archivo se guarda en el teléfono y entra en las copias de seguridad, como los planos.' },
+      { title: 'Enlazar desde un plano', text: 'En el visor del plano, <b>🔗 › Enlace</b> también permite elegir un modelo 3D: tocar el punto lo abre. Un FBX/IFC adjunto en el plano se abre con <b>Ver en 3D</b>.' },
+    ],
+  },
+  {
+    id: 'modelos3d-visor', icon: 'cube', title: 'Recorrer un modelo 3D', summary: 'Girar, cortar, capas, propiedades y vistas guardadas',
+    steps: [
+      { title: 'Moverte', text: '<b>1 dedo</b> gira, <b>2 dedos</b> mueven y hacen zoom hacia donde apuntas. <b>Doble toque</b> sobre un elemento centra el giro en él. En PC: arrastrar, botón derecho y rueda.' },
+      { title: 'Elegir un elemento', text: 'Un toque lo resalta en naranja y muestra su nombre, tipo, tamaño y propiedades (en IFC, todas las de Revit). Puedes <b>Centrar</b>, <b>Ocultar</b> o <b>Aislar</b>.' },
+      { title: 'Corte y capas', text: 'El <b>plano de corte</b> secciona el modelo en planta o en alzado para ver el interior. En <b>Capas</b> ocultas especialidades o tipos de elemento.' },
+      { title: 'Vistas', text: 'Planta, alzados y 3D en un toque. <b>Guardar la vista actual</b> recuerda la cámara y el corte. Si el modelo sale tumbado, cambia el <b>eje vertical</b>.' },
+    ],
+  },
+  {
     id: 'papelera', icon: 'trash', title: 'Papelera', summary: 'Recuperar lo eliminado durante 30 días',
     steps: [
       { title: 'Qué guarda', text: 'Planos, tareas, fotos del plano, adjuntos y enlaces eliminados. Cada elemento indica quién lo eliminó y cuántos días le quedan.' },

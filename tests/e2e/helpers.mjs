@@ -60,7 +60,16 @@ export async function newPhone(browser, { serviceWorkers = 'block' } = {}) {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   // pdf.js (jsDelivr) y pdf-lib (cdnjs) se sirven desde node_modules; pdf.js es un módulo ES: necesita CORS
   await context.route(/cdnjs\.cloudflare\.com|cdn\.jsdelivr\.net/, async (route) => {
-    const name = new URL(route.request().url()).pathname.split('/').pop();
+    const path = new URL(route.request().url()).pathname;
+    // Visor 3D: three.js y web-ifc (cualquier archivo del paquete, con su versión exacta)
+    const pkg = path.match(/^\/npm\/(three|web-ifc)@[\d.]+\/(.+)$/);
+    if (pkg) {
+      const file = join(ROOT, 'node_modules', pkg[1], pkg[2]);
+      const body = await readFile(file).catch(() => null);
+      if (!body) return route.fulfill({ status: 404, body: '' });
+      return route.fulfill({ body, contentType: file.endsWith('.wasm') ? 'application/wasm' : 'text/javascript', headers: { 'Access-Control-Allow-Origin': '*' } });
+    }
+    const name = path.split('/').pop();
     if (!CDN[name]) return route.abort();
     route.fulfill({ body: await readFile(join(ROOT, CDN[name])), contentType: 'text/javascript', headers: { 'Access-Control-Allow-Origin': '*' } });
   });

@@ -1,0 +1,222 @@
+// Modelos 3D (nº 86): subir GLB e IFC, abrir el visor (three.js / web-ifc desde node_modules), elegir un elemento,
+// capas, corte, vista guardada, miniatura, enlace desde un plano y papelera.
+// Ejecutar: npm run test:e2e
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { serveApp, launch, newPhone, openApp, loadDemo, expectNoErrors, until, settle } from './helpers.mjs';
+
+let server;
+let browser;
+before(async () => {
+  server = await serveApp();
+  browser = await launch();
+});
+after(async () => {
+  await browser?.close();
+  await server?.close();
+});
+
+/** GLB mínimo: un cubo (8 vértices) usado por varios nodos con nombre, posición y escala. */
+function makeGlb(nodes) {
+  const pos = new Float32Array([-0.5, -0.5, -0.5, 0.5, -0.5, -0.5, 0.5, 0.5, -0.5, -0.5, 0.5, -0.5, -0.5, -0.5, 0.5, 0.5, -0.5, 0.5, 0.5, 0.5, 0.5, -0.5, 0.5, 0.5]);
+  const idx = new Uint16Array([0, 2, 1, 0, 3, 2, 4, 5, 6, 4, 6, 7, 0, 1, 5, 0, 5, 4, 2, 3, 7, 2, 7, 6, 1, 2, 6, 1, 6, 5, 0, 4, 7, 0, 7, 3]);
+  const bin = Buffer.concat([Buffer.from(pos.buffer), Buffer.from(idx.buffer)]);
+  const binPadded = Buffer.concat([bin, Buffer.alloc((4 - (bin.length % 4)) % 4)]);
+  const json = {
+    asset: { version: '2.0' },
+    scene: 0,
+    scenes: [{ nodes: nodes.map((_, i) => i) }],
+    nodes: nodes.map((n) => ({ name: n.name, mesh: 0, translation: n.t, scale: n.s })),
+    meshes: [{ primitives: [{ attributes: { POSITION: 0 }, indices: 1, material: 0 }] }],
+    materials: [{ name: 'Hormigón', pbrMetallicRoughness: { baseColorFactor: [0.7, 0.72, 0.75, 1], metallicFactor: 0, roughnessFactor: 1 } }],
+    buffers: [{ byteLength: binPadded.length }],
+    bufferViews: [{ buffer: 0, byteOffset: 0, byteLength: pos.byteLength }, { buffer: 0, byteOffset: pos.byteLength, byteLength: idx.byteLength }],
+    accessors: [
+      { bufferView: 0, componentType: 5126, count: 8, type: 'VEC3', min: [-0.5, -0.5, -0.5], max: [0.5, 0.5, 0.5] },
+      { bufferView: 1, componentType: 5123, count: idx.length, type: 'SCALAR' },
+    ],
+  };
+  let js = Buffer.from(JSON.stringify(json));
+  js = Buffer.concat([js, Buffer.alloc((4 - (js.length % 4)) % 4, 0x20)]);
+  const header = Buffer.alloc(12);
+  header.writeUInt32LE(0x46546c67, 0);
+  header.writeUInt32LE(2, 4);
+  header.writeUInt32LE(12 + 8 + js.length + 8 + binPadded.length, 8);
+  const chunk = (type, data) => {
+    const h = Buffer.alloc(8);
+    h.writeUInt32LE(data.length, 0);
+    h.writeUInt32LE(type, 4);
+    return Buffer.concat([h, data]);
+  };
+  return Buffer.concat([header, chunk(0x4e4f534a, js), chunk(0x004e4942, binPadded)]);
+}
+
+async function upload(page, files) {
+  const chooser = page.waitForEvent('filechooser');
+  await page.locator('#add-model-empty, #models-fab').first().click();
+  await (await chooser).setFiles(files);
+}
+
+/** Espera a que el visor tenga el modelo cargado. */
+const waitViewer = (page) =>
+  page.waitForFunction(() => document.querySelector('.m3d canvas') && !document.querySelector('.m3d-loading') && document.querySelector('.m3d')._m3d(), null, { timeout: 30000 });
+
+/** Toca el centro del lienzo (táctil). */
+async function tapCenter(page) {
+  const box = await page.locator('.m3d canvas').boundingBox();
+  await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+}
+
+test('modelos 3D: subir GLB e IFC, ver propiedades, capas, corte, vistas, enlace desde un plano y papelera', async () => {
+  const { page, context, errors } = await newPhone(browser);
+  await openApp(page, server.url);
+  const pid = await loadDemo(page);
+  const models = () => page.evaluate(async (p) => (await import('/js/db.js')).db.byProject('models', p), pid);
+
+  // Sección vacía con las instrucciones de exportación
+  await page.goto(`${server.url}#/p/${pid}/models`);
+  await page.waitForSelector('.model-empty');
+  assert.match(await page.locator('.model-empty').innerText(), /Navisworks[\s\S]*FBX[\s\S]*Revit[\s\S]*IFC/);
+
+  // Un .nwd se rechaza explicando que hay que exportarlo
+  await upload(page, [{ name: 'obra.nwd', mimeType: 'application/octet-stream', buffer: Buffer.from('x') }]);
+  await page.waitForSelector('.toast', { timeout: 5000 });
+  assert.match(await page.locator('#toast-root').innerText(), /Exportar › FBX/);
+  assert.equal((await models()).length, 0);
+
+  // GLB con dos piezas
+  const glb = makeGlb([{ name: 'Losa', t: [0, -0.1, 0], s: [6, 0.2, 4] }, { name: 'Pilar P1', t: [0, 1.5, 0], s: [0.4, 3, 0.4] }]);
+  await upload(page, [{ name: 'Estructura.glb', mimeType: 'model/gltf-binary', buffer: glb }]);
+  await page.waitForSelector('.model-card');
+  const [m1] = await models();
+  assert.equal(m1.format, 'glb');
+  assert.equal(m1.name, 'Estructura');
+
+  // Abrir: el visor carga, la primera vez el tutorial no estorba (webdriver) y se ve la ayuda de gestos
+  await page.click(`[data-open="${m1.id}"]`);
+  await waitViewer(page);
+  assert.ok(await page.locator('.m3d-hint').isVisible(), 'pista de gestos la primera vez');
+  // Se genera una miniatura
+  await until(page, ([p, id]) => import('/js/db.js').then((m) => m.db.get('models', id)).then((d) => !!d?.thumbId), [pid, m1.id]);
+
+  // Vista en planta y toque en el centro → el pilar (está encima de la losa) con sus datos
+  await page.click('[data-pop=views]');
+  await page.click('[data-view=top]');
+  await page.waitForTimeout(600);
+  await tapCenter(page);
+  await page.waitForSelector('.m3d-info:not(.hidden) .m3d-props dl');
+  const info = await page.locator('.m3d-info').innerText();
+  assert.match(info, /Pilar P1/);
+  assert.match(info, /Hormigón/);
+  assert.match(info, /Tamaño/);
+  // Ocultar el pilar → al tocar el mismo punto sale la losa
+  await page.click('[data-info=hide]');
+  await page.waitForSelector('.m3d-info.hidden', { state: 'attached' });
+  await tapCenter(page);
+  await page.waitForFunction(() => /Losa/.test(document.querySelector('.m3d-info')?.innerText || ''));
+  await page.click('[data-info=close]');
+
+  // Capas: dos; ocultar la losa y volver a mostrar todo
+  await page.click('[data-pop=layers]');
+  assert.equal(await page.locator('.m3d-layer').count(), 2);
+  assert.match(await page.locator('.m3d-layers').innerText(), /Pilar P1/);
+  await page.click('[data-showall]'); // vuelve a mostrar el pilar oculto
+  await page.locator('.m3d-layer input').first().uncheck();
+  assert.equal(await page.evaluate(() => document.querySelector('.m3d')._m3d()._debug.root.children.filter((c) => c.visible).length), 1);
+  await page.click('[data-layers=all]');
+
+  // Corte horizontal
+  await page.click('[data-pop=section]');
+  await page.check('[data-clip-on]');
+  await page.locator('[data-clip-val]').fill('300');
+  const clip = await page.evaluate(() => ({ ...document.querySelector('.m3d')._m3d()._debug.clip }));
+  assert.equal(clip.on, true);
+  assert.equal(clip.value, 0.3);
+
+  // Guardar la vista (cámara + corte) y cambiar el eje vertical
+  await page.click('[data-pop=views]');
+  await page.click('[data-saveview]');
+  await page.fill('.modal input[name=name]', 'Planta con corte');
+  await page.click('.modal [type=submit]');
+  await until(page, (id) => import('/js/db.js').then((m) => m.db.get('models', id)).then((d) => d?.views?.[0]?.name === 'Planta con corte' && d.views[0].clip?.on), m1.id);
+  await page.click('[data-pop=views]');
+  await page.click('[data-up=z]');
+  await until(page, (id) => import('/js/db.js').then((m) => m.db.get('models', id)).then((d) => d?.upZ === true), m1.id);
+
+  // Esc cierra el menú y luego el visor
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('.m3d', { state: 'detached' });
+
+  // IFC (como el que exporta Revit): un muro y una losa, con propiedades y tildes
+  await page.reload();
+  await page.waitForSelector('.model-card');
+  await upload(page, [{ name: 'Muro.ifc', mimeType: 'application/octet-stream', buffer: await readFile(new URL('./fixtures/muro.ifc', import.meta.url)) }]);
+  await page.waitForFunction(() => document.querySelectorAll('.model-card').length === 2);
+  const m2 = (await models()).find((m) => m.format === 'ifc');
+  await page.click(`[data-open="${m2.id}"]`);
+  await waitViewer(page);
+  await page.click('[data-pop=layers]');
+  const layers = await page.locator('.m3d-layers').innerText();
+  assert.match(layers, /Muros/);
+  assert.match(layers, /Losas y forjados/);
+  // Aislar el muro desde la selección: se busca un punto del muro con el raycaster
+  await page.click('[data-pop=layers]');
+  const hitWall = await page.evaluate(() => {
+    const v = document.querySelector('.m3d')._m3d();
+    const c = document.querySelector('.m3d canvas').getBoundingClientRect();
+    for (let y = 0.1; y < 0.9; y += 0.04) for (let x = 0.1; x < 0.9; x += 0.04) {
+      const h = v._debug.pickAt(c.left + c.width * x, c.top + c.height * y);
+      if (h?.sel.id === 30) return { x: c.left + c.width * x, y: c.top + c.height * y };
+    }
+    return null;
+  });
+  assert.ok(hitWall, 'el muro se ve en la vista 3D');
+  await page.touchscreen.tap(hitWall.x, hitWall.y);
+  await page.waitForFunction(() => /EI 120/.test(document.querySelector('.m3d-info')?.innerText || ''));
+  const wall = await page.locator('.m3d-info').innerText();
+  assert.match(wall, /Muro de prueba M-01/);
+  assert.match(wall, /Muro básico 20 cm/);
+  assert.match(wall, /Pset_WallCommon/i);
+  assert.match(wall, /Resistencia al fuego[\s\S]*EI 120/);
+  await page.click('[data-info=isolate]');
+  assert.equal(await page.evaluate(() => document.querySelector('.m3d')._m3d()._debug.hiddenIfc.size), 1, 'la losa queda oculta');
+  await page.click('[data-act=close]');
+  await page.waitForSelector('.m3d', { state: 'detached' });
+
+  // Enlace desde un plano al modelo: el punto abre el visor
+  const sid = await page.evaluate(async (p) => {
+    const { db } = await import('/js/db.js');
+    const sheet = (await db.byProject('sheets', p)).sort((a, b) => a.name.localeCompare(b.name))[0];
+    return sheet.id;
+  }, pid);
+  await page.evaluate(async ([p, s, mid]) => {
+    const { db } = await import('/js/db.js');
+    await db.put('markups', { id: 'enlace-3d', projectId: p, sheetId: s, type: 'link', points: [[0.5, 0.5]], targetModelId: mid, label: 'Estructura', createdAt: Date.now() });
+  }, [pid, sid, m1.id]);
+  await page.goto(`${server.url}#/p/${pid}/plans/${sid}`);
+  await page.waitForSelector('[data-link-pin="enlace-3d"]', { timeout: 15000 });
+  await settle(page);
+  assert.match(await page.locator('[data-link-pin="enlace-3d"]').textContent(), /Estructura/);
+  await page.locator('[data-link-pin="enlace-3d"]').click();
+  await waitViewer(page);
+  assert.match(await page.locator('.m3d-title').innerText(), /Estructura/);
+  await page.click('[data-act=close]');
+  await page.waitForSelector('.m3d', { state: 'detached' });
+
+  // Papelera: eliminar el IFC, aparece en «Modelos 3D» y se restaura
+  await page.goto(`${server.url}#/p/${pid}/models`);
+  await page.waitForSelector(`[data-more="${m2.id}"]`);
+  await page.click(`[data-more="${m2.id}"]`);
+  await page.locator('.modal .action-item', { hasText: 'Eliminar' }).click();
+  await page.click('.modal [type=submit]');
+  await until(page, (id) => import('/js/db.js').then((m) => m.db.get('models', id)).then((d) => !!d?.trashedAt), m2.id);
+  await page.goto(`${server.url}#/p/${pid}/trash`);
+  await page.waitForSelector(`[data-restore="model:${m2.id}"]`);
+  assert.match(await page.locator('#view').innerText(), /Modelos 3D/i);
+  await page.click(`[data-restore="model:${m2.id}"]`);
+  await until(page, (id) => import('/js/db.js').then((m) => m.db.get('models', id)).then((d) => d && !d.trashedAt), m2.id);
+  await expectNoErrors(page, errors);
+  await context.close();
+});

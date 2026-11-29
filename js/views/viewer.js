@@ -15,7 +15,7 @@ import { createLoupe } from '../loupe.js';
 import { icon } from '../icons.js';
 import { openSheetPicker } from './sheetpicker.js';
 import { viewerHTML, TOOL } from './viewertpl.js';
-import { loadLinkPins, linkPinsHTML, addLinkPin, addAttachPin, openAttachViewer, linkPinMenu, deleteLinkPin } from '../linkpins.js';
+import { loadLinkPins, linkPinsHTML, addLinkPin, addAttachPin, openAttachViewer, linkPinMenu, deleteLinkPin, openLinkTarget } from '../linkpins.js';
 
 const MIN_SCALE = 0.05;
 /** Escala de los iconos del plano según el lado mayor del plano en pantalla (px): 40 % con el plano pequeño, 100 % desde 1600 px. */
@@ -784,8 +784,7 @@ export async function renderViewer(view, ctx, sheetId, params) {
     }
     if (state.mode === 'view' && g.linkId) {
       const doc = linkPins.find((x) => x.id === g.linkId);
-      if (doc && ctx.sheet(doc.targetSheetId)) location.hash = `#/p/${ctx.project.id}/plans/${doc.targetSheetId}`;
-      else if (doc) toast('El plano enlazado ya no existe', 'error');
+      if (doc) openLinkTarget(ctx, doc);
       return;
     }
     if (state.mode === 'view' && g.attachId) {
@@ -1076,7 +1075,7 @@ export async function renderViewer(view, ctx, sheetId, params) {
   }
   function openLinkMenu(doc) {
     linkPinMenu(doc, {
-      open: () => (doc.type === 'link' ? ctx.sheet(doc.targetSheetId) && (location.hash = `#/p/${ctx.project.id}/plans/${doc.targetSheetId}`) : showAttachments(doc)),
+      open: () => (doc.type === 'link' ? openLinkTarget(ctx, doc) : showAttachments(doc)),
       retarget: async () => {
         if (await addLinkPin(ctx, sheet, null, doc)) {
           await reloadLinks();

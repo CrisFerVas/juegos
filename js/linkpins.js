@@ -1,6 +1,7 @@
 // Enlaces a otros planos y archivos adjuntos (videos, documentos...) colocados sobre el plano.
 // Son documentos del almacén "markups" (se sincronizan como el resto):
 //   { type: 'link',   points: [[x, y]], targetSheetId, label }   → al tocarlo se abre ese plano
+//   { type: 'link',   points: [[x, y]], targetModelId, label }   → al tocarlo se abre ese modelo 3D (nº 86)
 //   { type: 'attach', points: [[x, y]], fileIds: [...], caption } → al tocarlo se ven o descargan los archivos
 // Los videos se reducen a 720p / 30 fps antes de guardarlos (video.js).
 
@@ -10,6 +11,8 @@ import { icon } from './icons.js';
 import { normPath, prettyPath } from './folders.js';
 import { mountAnnotatedPhoto } from './photoannotate.js';
 import { trashPin, trashPart, restorePin } from './trashitems.js';
+import { openModel } from './views/models.js';
+import { openModelViewer, modelFormat } from './model3d.js';
 import { isVideo, needsCompression, compressVideo, canCompressVideo, MAX_SHORT, FPS } from './video.js';
 
 export const ICON_LINK = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>';
@@ -28,6 +31,12 @@ export function linkPinsHTML(pins, ctx, W, H) {
   return pins
     .map((p) => {
       const pos = `left:${p.points[0][0] * W}px;top:${p.points[0][1] * H}px`;
+      if (p.type === 'link' && p.targetModelId) {
+        const target = (ctx.models || []).find((m) => m.id === p.targetModelId);
+        const label = target?.name || p.label || 'Modelo eliminado';
+        return `<button class="link-pin link-pin-3d ${target ? '' : 'broken'}" data-link-pin="${esc(p.id)}" style="${pos}" title="Abrir el modelo 3D ${esc(label)}" aria-label="Enlace al modelo 3D ${esc(label)}">
+          <span class="link-dot">${icon('cube', 20)}</span><span class="link-label">${esc(label)}</span></button>`;
+      }
       if (p.type === 'link') {
         const target = ctx.sheet(p.targetSheetId);
         const label = sheetLabel(target) || p.label || 'Plano eliminado';
@@ -43,7 +52,7 @@ export function linkPinsHTML(pins, ctx, W, H) {
 // ---------- Enlaces a planos ----------
 
 /** Selector de plano destino (agrupado por carpeta, sin el plano actual). */
-function sheetPicker(ctx, excludeId, selectedId = '') {
+function sheetPicker(ctx, excludeId, selectedId = '', selectedModel = '') {
   const groups = new Map();
   for (const s of ctx.sheets) {
     if (s.id === excludeId) continue;
@@ -52,35 +61,48 @@ function sheetPicker(ctx, excludeId, selectedId = '') {
     groups.get(f).push(s);
   }
   const opt = (s) => `<option value="${s.id}" ${s.id === selectedId ? 'selected' : ''}>${esc(sheetLabel(s))}</option>`;
-  return `<select name="target" required size="1"><option value="">Elige un plano...</option>${[...groups.entries()]
+  const models = (ctx.models || []).map((m) => `<option value="model:${m.id}" ${m.id === selectedModel ? 'selected' : ''}>${esc(m.name)}</option>`).join('');
+  return `<select name="target" required size="1"><option value="">Elige un plano${models ? ' o un modelo 3D' : ''}...</option>${[...groups.entries()]
     .sort(([a], [b]) => a.localeCompare(b, 'es', { numeric: true }))
     .map(([f, list]) => `<optgroup label="${esc(prettyPath(f))}">${list.map(opt).join('')}</optgroup>`)
-    .join('')}</select>`;
+    .join('')}${models ? `<optgroup label="Modelos 3D">${models}</optgroup>` : ''}</select>`;
 }
 
 /** Pide el plano destino y guarda el enlace en ese punto. Devuelve el documento o null. */
 export function addLinkPin(ctx, sheet, point, existing = null) {
-  if (ctx.sheets.length < 2) {
-    toast('Sube al menos otro plano para poder enlazarlo', 'error');
+  if (ctx.sheets.length < 2 && !ctx.models?.length) {
+    toast('Sube al menos otro plano (o un modelo 3D) para poder enlazarlo', 'error');
     return Promise.resolve(null);
   }
   return new Promise((resolve) => {
     let saved = null;
     const { el } = modal({
-      title: existing ? 'Cambiar el plano enlazado' : 'Enlace a otro plano',
+      title: existing ? 'Cambiar el enlace' : ctx.models?.length ? 'Enlace a otro plano o a un modelo 3D' : 'Enlace a otro plano',
       sheet: true,
       body: `
-        <label class="field"><span>Plano que se abrirá al tocar el enlace *</span>${sheetPicker(ctx, sheet.id, existing?.targetSheetId)}</label>
-        <p class="muted small">En el plano se verá un punto con el nombre del plano enlazado. Tócalo para abrirlo.</p>`,
+        <label class="field"><span>${ctx.models?.length ? 'Plano o modelo 3D' : 'Plano'} que se abrirá al tocar el enlace *</span>${sheetPicker(ctx, sheet.id, existing?.targetSheetId, existing?.targetModelId)}</label>
+        <p class="muted small">En el plano se verá un punto con el nombre de lo enlazado. Tócalo para abrirlo.</p>`,
       submitLabel: existing ? 'Guardar' : 'Crear enlace',
       onSubmit: async (v) => {
+        if (String(v.target).startsWith('model:')) {
+          const model = (ctx.models || []).find((m) => m.id === v.target.slice(6));
+          if (!model) return false;
+          const { targetSheetId, ...base } = existing || {};
+          saved = existing
+            ? { ...base, targetModelId: model.id, label: model.name }
+            : { id: uid(), projectId: ctx.project.id, sheetId: sheet.id, type: 'link', points: [[point.x, point.y]], targetModelId: model.id, label: model.name, author: userName(), createdAt: Date.now() };
+          await db.put('markups', saved);
+          toast(existing ? 'Enlace actualizado' : `Enlace al modelo «${model.name}» creado`);
+          return;
+        }
         const target = ctx.sheet(v.target);
         if (!target) {
           toast('Elige el plano que quieres enlazar', 'error');
           return false;
         }
+        const { targetModelId, ...prev } = existing || {};
         saved = existing
-          ? { ...existing, targetSheetId: target.id, label: sheetLabel(target) }
+          ? { ...prev, targetSheetId: target.id, label: sheetLabel(target) }
           : {
               id: uid(),
               projectId: ctx.project.id,
@@ -234,7 +256,8 @@ export async function openAttachViewer(ctx, pin, { canEdit, onChange }) {
             <div class="att-meta">
               <span class="att-icon">${type.startsWith('video/') ? ICON_VIDEO : ICON_FILE}</span>
               <span class="att-name"><strong>${esc(name)}</strong><small class="muted">${size ? mb(size) : ''}</small></span>
-              ${url ? `<a class="btn btn-sm" href="${url}" target="_blank" rel="noopener">Abrir</a><a class="btn btn-sm" href="${url}" download="${esc(name)}">${icon('download', 16)}</a>` : ''}
+              ${url && modelFormat(name) ? `<button type="button" class="btn btn-sm btn-primary" data-model3d="${id}">${icon('cube', 16)} Ver en 3D</button>` : ''}
+              ${url && !modelFormat(name) ? `<a class="btn btn-sm" href="${url}" target="_blank" rel="noopener">Abrir</a>` : ''}${url ? `<a class="btn btn-sm" href="${url}" download="${esc(name)}">${icon('download', 16)}</a>` : ''}
               ${canEdit ? `<button type="button" class="icon-btn icon-btn-sm" data-del="${id}" aria-label="Quitar ${esc(name)}">✕</button>` : ''}
             </div>
           </article>`;
@@ -242,6 +265,15 @@ export async function openAttachViewer(ctx, pin, { canEdit, onChange }) {
       ${canEdit ? `<div class="row-gap"><button type="button" class="btn" id="att-add">＋ Añadir archivos</button><button type="button" class="btn btn-danger" id="att-del-all">Eliminar punto</button></div>` : ''}`;
     // Imágenes con zoom (pellizco, doble toque, Ctrl + rueda), como las fotos del plano
     root.querySelectorAll('[data-photo]').forEach((box) => mountAnnotatedPhoto(box, ctx, box.dataset.photo, { zoomable: true }));
+    root.querySelectorAll('[data-model3d]').forEach((b) =>
+      b.addEventListener('click', async () => {
+        const f = files.find((x) => x.id === b.dataset.model3d);
+        const blob = f?.meta?.blob;
+        if (!blob) return toast('El archivo no está disponible en este dispositivo', 'error');
+        close(); // el visor 3D va por debajo de los diálogos
+        openModelViewer({ blob, name: f.meta.name });
+      })
+    );
     root.querySelector('#att-caption')?.addEventListener('change', async (e) => {
       pin.caption = e.target.value.trim();
       await db.put('markups', pin);
@@ -283,6 +315,18 @@ export async function openAttachViewer(ctx, pin, { canEdit, onChange }) {
   draw();
 }
 
+/** Abre lo que señala un enlace: otro plano o un modelo 3D. */
+export function openLinkTarget(ctx, doc) {
+  if (doc.targetModelId) {
+    const model = (ctx.models || []).find((m) => m.id === doc.targetModelId);
+    if (model) openModel(ctx, model);
+    else toast('El modelo 3D enlazado ya no existe', 'error');
+    return;
+  }
+  if (ctx.sheet(doc.targetSheetId)) location.hash = `#/p/${ctx.project.id}/plans/${doc.targetSheetId}`;
+  else toast('El plano enlazado ya no existe', 'error');
+}
+
 /** Elimina un enlace o un punto de adjuntos (con sus archivos) tras confirmar. */
 export async function deleteLinkPin(ctx, pin) {
   const msg = pin.type === 'link' ? '¿Eliminar este enlace del plano? El plano enlazado no se borra.'
@@ -296,7 +340,7 @@ export async function deleteLinkPin(ctx, pin) {
 /** Menú por pulsación larga: abrir, mover, cambiar destino o eliminar. */
 export function linkPinMenu(pin, acts) {
   const items = pin.type === 'link'
-    ? [['open', 'Abrir el plano enlazado'], ['retarget', 'Cambiar el plano enlazado'], ['move', 'Mover'], ['remove', 'Eliminar enlace']]
+    ? [['open', pin.targetModelId ? 'Abrir el modelo 3D' : 'Abrir el plano enlazado'], ['retarget', 'Cambiar el enlace'], ['move', 'Mover'], ['remove', 'Eliminar enlace']]
     : [['open', 'Ver archivos'], ['move', 'Mover'], ['remove', 'Eliminar punto y archivos']];
   const { el, close } = modal({
     title: pin.type === 'link' ? 'Enlace' : 'Archivos adjuntos',

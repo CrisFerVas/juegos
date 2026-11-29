@@ -14,6 +14,7 @@ import { renderTasks } from './views/tasks.js';
 import { renderTeam } from './views/team.js';
 import { renderSettings } from './views/settings.js';
 import { renderTrash } from './views/trash.js';
+import { renderModels } from './views/models.js';
 import { renderAppSettings, appMenuHTML } from './views/appsettings.js';
 import { startPrefsSync } from './prefs.js';
 import { renderForms } from './views/forms.js';
@@ -31,6 +32,7 @@ const NAV = [
   { id: 'dashboard', label: 'Panel', icon: 'dashboard' },
   { id: 'plans', label: 'Planos', icon: 'plans' },
   { id: 'tasks', label: 'Tareas', icon: 'tasks' },
+  { id: 'models', label: 'Modelos 3D', icon: 'cube' },
   { id: 'forms', label: 'Partes e inspecciones', short: 'Partes', icon: 'forms' },
   { id: 'team', label: 'Equipo', icon: 'team' },
   { id: 'settings', label: 'Ajustes', icon: 'settings' },
@@ -95,12 +97,13 @@ export function navigate(hash) {
 async function loadContext(projectId) {
   const project = await db.get('projects', projectId);
   if (!project) return null;
-  const [members, allSheets, allTasks, folders, markups] = await Promise.all([
+  const [members, allSheets, allTasks, folders, markups, allModels] = await Promise.all([
     db.byProject('members', projectId),
     db.byProject('sheets', projectId),
     db.byProject('tasks', projectId),
     db.byProject('folders', projectId),
     db.byProject('markups', projectId),
+    db.byProject('models', projectId),
   ]);
   // Tareas, fotos, adjuntos y enlaces en la papelera (nº 81): solo se ven en la Papelera
   const tasks = allTasks.filter((t) => !t.trashedAt);
@@ -119,7 +122,9 @@ async function loadContext(projectId) {
     trash,
     trashTasks,
     trashPins,
-    trashTotal() { return this.trash.length + this.trashTasks.length + this.trashPins.length; },
+    models: allModels.filter((m) => !m.trashedAt),
+    trashModels: allModels.filter((m) => m.trashedAt).sort((a, b) => b.trashedAt - a.trashedAt),
+    trashTotal() { return this.trash.length + this.trashTasks.length + this.trashPins.length + this.trashModels.length; },
     tasks,
     folders,
     member: (id) => members.find((m) => m.id === id),
@@ -235,7 +240,7 @@ async function route() {
 
   current = { ctx };
   // Lo que lleva más de 30 días en la papelera se borra definitivamente (en segundo plano)
-  if ([...ctx.trash, ...ctx.trashTasks, ...ctx.trashPins].some((t) => t.trashedAt < Date.now() - 30 * 86400000)) import('./views/trash.js').then((m) => m.purgeExpired(ctx)).catch(logError('Papelera: borrar caducados'));
+  if ([...ctx.trash, ...ctx.trashTasks, ...ctx.trashPins, ...ctx.trashModels].some((t) => t.trashedAt < Date.now() - 30 * 86400000)) import('./views/trash.js').then((m) => m.purgeExpired(ctx)).catch(logError('Papelera: borrar caducados'));
   const readonly = !canEdit(projectId);
   document.body.classList.toggle('readonly', readonly);
   const fullBleed = section === 'plans' && rest[0];
@@ -308,6 +313,7 @@ async function route() {
     team: () => renderTeam(view, ctx),
     settings: () => renderSettings(view, ctx),
     trash: () => renderTrash(view, ctx),
+    models: () => renderModels(view, ctx),
   };
   const render = renderers[section] || renderers.plans;
   ctx.rerender = async () => {
@@ -319,7 +325,7 @@ async function route() {
   };
   await render();
   // Tutorial de la sección la primera vez que se abre (nº 84); el visor lanza los suyos
-  const TUT = { plans: rest[0] ? null : 'planos', tasks: 'tareas', dashboard: 'panel', forms: 'partes', trash: 'papelera' };
+  const TUT = { plans: rest[0] ? null : 'planos', tasks: 'tareas', dashboard: 'panel', forms: 'partes', trash: 'papelera', models: 'modelos3d' };
   if (token === renderToken && TUT[section]) maybeTutorial(TUT[section]);
 }
 

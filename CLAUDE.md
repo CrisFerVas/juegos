@@ -27,8 +27,8 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 - **Servidor** (`server/`): Node ≥ 22.5, sin dependencias, SQLite integrado (`node:sqlite`).
   `npm start` (PORT, HOST, DATA_DIR=./data), `npm run test:server` (20 tests de la API: `api.test.js`, `account.test.js`),
   `npm run admin -- reset-password <email>` / `users` (`server/admin.js`). `Dockerfile` incluido (no probado).
-- **Datos** (`js/db.js`, IndexedDB versión 5). Almacenes sincronizados:
-  `projects, members, sheets, tasks, files, markups, forms, templates, folders`. Internos: `outbox`, `meta`.
+- **Datos** (`js/db.js`, IndexedDB versión 6). Almacenes sincronizados:
+  `projects, members, sheets, tasks, files, markups, forms, templates, folders, models`. Internos: `outbox`, `meta`.
   Al añadir un almacén: subir `VERSION` en `js/db.js`, añadirlo a `STORES`, a `SYNCED_STORES`
   en `server/store.js`, a exportar/importar en `db.js` y, si hace falta, a `sw.js`.
 - **Sincronización**: local primero. Cada `db.put/del` crea una entrada en `outbox`; `syncNow()` envía a
@@ -52,7 +52,8 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   Cubren: recorrer todas las pantallas, tarea en plano + anotar + deshacer/rehacer, papelera, copia .zip y restaurar en
   un teléfono vacío, migración desde una base v1, registro de errores/Diagnóstico, pantalla de rescate, aviso de copia,
   y desde la v63: filtro por color, selector de planos, visor en horizontal, avisos sin repetir, dibujo dentro de la hoja,
-  búsqueda de texto en PDF, línea múltiple, resaltar zona, copiar, Panel desplegable y atajos de teclado (26 en total).
+  búsqueda de texto en PDF, línea múltiple, resaltar zona, copiar, Panel desplegable y atajos de teclado, y modelos 3D
+  (`model3d.test.mjs`).
 - CI: `.github/workflows/ci.yml` (Node 22, `npm ci`, `playwright install --with-deps chromium`, check + servidor + e2e).
 
 ## Módulos clave
@@ -88,6 +89,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 | `js/fx.js` | Efectos de escritorio: inclinación 3D de tarjetas con reflejo que sigue al ratón |
 | `js/plantext.js` | Índice del texto de los PDF (posición de cada palabra) y búsqueda en los planos (nº 70) |
 | `js/tutorials.js` | Tutoriales en pasos de cada función: catálogo, `maybeTutorial` (la primera vez), `openTutorial` (nº 84) |
+| `js/model3d.js`, `js/views/models.js` | Visor 3D (three.js + web-ifc bajo demanda; FBX, IFC, GLB, OBJ) y sección «Modelos 3D» (nº 86) |
 | `js/theme.js` | Temas (nº 51): modo claro/oscuro/sistema + 4 temas con paleta clara y oscura y degradado (`THEMES`), hoja `<style id="theme-vars">` |
 
 ## Funcionalidades hechas (en orden)
@@ -701,8 +703,37 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     Resultado: de 63 avisos reales a 0 (quedan las baldosas de color de los iconos de Configuración, decorativas, y
     3 casos justo en 3:1). Regla: **texto sobre cristal/superficie → `--text`/`--muted`; sobre `--bar` → `--bar-text`;
     sobre `--accent`/`--grad` → `--on-accent`**.
+86. **Visor de modelos 3D** (el usuario pidió ver modelos de Navisworks; los .nwd/.nwc son un formato cerrado de Autodesk,
+    así que se eligió un visor propio de formatos abiertos que se exportan desde sus programas). Sección **Modelos 3D**
+    (`#/p/:id/models`, `js/views/models.js`, icono `cube`): subir **FBX** (Navisworks: Archivo › Exportar › FBX), **IFC**
+    (Revit), **GLB**/glTF de un archivo y **OBJ** (máx. 400 MB; un .nwd/.nwc se rechaza explicando cómo exportarlo; el
+    selector usa `*/*` porque Android oculta .fbx/.ifc si se filtra), renombrar, descargar, papelera (apartado «Modelos 3D»,
+    `trashModel/restoreModel/purgeModel`, 30 días). Almacén nuevo **`models`** (IndexedDB **versión 6**, `SYNCED_STORES`,
+    exportar/importar con `fileId` y `targetModelId` reasignados; las copias .zip/Drive lo incluyen solas por `STORES`):
+    `{ id, projectId, name, format, fileId, size, thumbId, views: [{ id, name, pos, target, clip }], upZ, author }`.
+    **Visor** (`js/model3d.js`, `openModelViewer({ model | blob+name, canEdit, onChange })`, capa `.m3d` a pantalla completa
+    con z 58 —debajo de los diálogos— y `trackOverlay`): three.js **0.170.0** con **import map** en `index.html`
+    (`three` y `three/addons/` → jsDelivr; los complementos importan «three»), cargado con `import()` solo al abrir un modelo;
+    IFC con **web-ifc 0.0.77** (`IFC_BASE` en jsDelivr, wasm de un hilo: GitHub Pages no tiene `crossOriginIsolated`).
+    El IFC se convierte en **pocas mallas** (juntadas por tipo IFC y color) con tramos de índices por elemento
+    (`ranges`, `ifcIdAt` con búsqueda binaria; ocultar = rehacer el índice, `rebuildIfcBucket`); espacios y huecos ocultos
+    al empezar. OrbitControls (1 dedo gira, 2 dedos mueven/zoom, `zoomToCursor`), render **bajo demanda**, near/far según la
+    distancia. Toque = seleccionar (resalte naranja; panel con nombre, tipo, tamaño, material y, en IFC, atributos y
+    *property sets* del elemento y de su tipo —la API de web-ifc los da por separado—; Centrar, Ocultar, Aislar, Mostrar
+    todo); doble toque = centrar el giro en ese punto. Barra `.m3d-rail`: Ajustar (F), Vistas (3D, planta, 4 alzados,
+    **vistas guardadas** con cámara y corte, **eje vertical Y/Z** guardado en el modelo), Capas (IFC por tipo con nombres
+    en español `IFC_NAMES`; otros formatos, los hijos del primer nivel con nombre original `userData.name`), **Plano de
+    corte** (planta / alzado X / Z, barra, ver el otro lado; `renderer.clippingPlanes`; la selección ignora lo cortado).
+    Miniatura 480×300 al abrirlo la 1.ª vez (render aparte en 16:10). En horizontal la barra va abajo a la derecha; en PC
+    el panel de propiedades a la derecha, Esc cierra menú/selección/visor. **Enlaces**: el enlace del plano (🔗) permite
+    elegir un modelo 3D (`targetModelId`, punto morado con cubo; `openLinkTarget` en `linkpins.js`); un FBX/IFC/GLB adjunto
+    en el plano tiene «Ver en 3D». Tutoriales `modelos3d` y `modelos3d-visor`. Pruebas: `tests/e2e/model3d.test.mjs`
+    (GLB generado en la prueba + `tests/e2e/fixtures/muro.ifc` con muro, losa y Pset); `helpers.mjs` sirve
+    `/npm/(three|web-ifc)@x/<ruta>` desde `node_modules`. Trampa: con el contexto WebGL perdido (al cerrar) `render` no debe
+    dibujar (three lanza «reading 'trim'» al compilar). **Pendiente de probar con un FBX real de Navisworks** en el teléfono
+    (tamaño, memoria y orientación); ideas siguientes: medir distancias en 3D, árbol de objetos, cortes en caja.
 ## Estado actual (para retomar)
-- Última versión publicada: **v90** (`CACHE` en `sw.js`), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v91** (`CACHE` en `sw.js`; visor de modelos 3D, nº 86), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
   `GOOGLE_CLIENT_ID` de `js/drivebackup.js`, subir `CACHE`, publicar y explicarle «Conectar Google Drive»).

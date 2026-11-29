@@ -1,6 +1,6 @@
 {
   "name": "obraplan",
-  "version": "0.90.0",
+  "version": "0.91.0",
   "description": "Gestión de obra: planos, tareas en plano, equipo y sincronización multiusuario.",
   "private": true,
   "type": "module",
@@ -19,6 +19,8 @@
   "devDependencies": {
     "pdf-lib": "1.17.1",
     "pdfjs-dist": "4.10.38",
-    "playwright": "1.63.0"
+    "playwright": "1.63.0",
+    "three": "0.170.0",
+    "web-ifc": "0.0.77"
   }
 }

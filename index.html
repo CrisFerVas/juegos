@@ -37,6 +37,10 @@
   <div id="modal-root"></div>
   <div id="toast-root"></div>
   <script src="js/errorlog.js"></script>
+  <!-- Visor 3D (nº 86): three.js y sus complementos se cargan bajo demanda; los complementos importan «three» -->
+  <script type="importmap">
+    { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
+  </script>
   <script type="module" src="js/app.js"></script>
 </body>
 </html>

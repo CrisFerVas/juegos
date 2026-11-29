@@ -1,0 +1,1010 @@
+// Visor de modelos 3D (nº 86): formatos abiertos que exportan Navisworks (FBX), Revit (IFC) y otros programas (GLB/glTF,
+// OBJ). Navisworks guarda sus .nwd/.nwc en un formato cerrado: hay que exportarlos antes (Archivo › Exportar › FBX).
+// three.js 0.170 y web-ifc 0.0.77 se descargan de jsDelivr solo al abrir el primer modelo (el SW los guarda para usarlos
+// sin conexión). Todo ocurre en el teléfono: el archivo no sale del dispositivo.
+//
+// Vista: girar (1 dedo / botón izquierdo), desplazar (2 dedos / botón derecho), zoom (pellizco / rueda, hacia el punto),
+// doble toque = centrar el giro en ese punto, toque = seleccionar un elemento (nombre, tipo y propiedades).
+// Herramientas: ajustar, vistas (3D, planta, alzados, vistas guardadas, eje vertical), capas, plano de corte.
+
+import { esc, toast, trackOverlay, modal, confirmDialog, logError } from './ui.js';
+import { icon } from './icons.js';
+import { db, uid, fileBlob, saveFile } from './db.js';
+
+export const IFC_BASE = 'https://cdn.jsdelivr.net/npm/web-ifc@0.0.77/';
+export const MODEL_EXT = ['glb', 'gltf', 'fbx', 'obj', 'ifc'];
+export const FORMAT_LABEL = { glb: 'GLB', gltf: 'glTF', fbx: 'FBX', obj: 'OBJ', ifc: 'IFC' };
+/** Formato por la extensión del nombre ('glb', 'ifc'...) o null si no es un modelo 3D. */
+export const modelFormat = (name = '') => {
+  const ext = String(name).split('.').pop().toLowerCase();
+  return MODEL_EXT.includes(ext) ? ext : null;
+};
+
+// ---------- Librerías (bajo demanda) ----------
+let libsP = null;
+function loadThree() {
+  libsP ||= Promise.all([import('three'), import('three/addons/controls/OrbitControls.js')]).then(([THREE, oc]) => ({ THREE, OrbitControls: oc.OrbitControls }));
+  libsP.catch(() => (libsP = null));
+  return libsP;
+}
+
+let ifcApiP = null;
+function loadIfcApi() {
+  ifcApiP ||= (async () => {
+    const WebIFC = await import(`${IFC_BASE}web-ifc-api.js`);
+    const api = new WebIFC.IfcAPI();
+    api.SetWasmPath(IFC_BASE, true);
+    await api.Init(undefined, true); // un solo hilo: GitHub Pages no permite crossOriginIsolated
+    return api;
+  })();
+  ifcApiP.catch(() => (ifcApiP = null));
+  return ifcApiP;
+}
+
+// ---------- IFC ----------
+const IFC_NAMES = {
+  IFCWALL: 'Muros', IFCWALLSTANDARDCASE: 'Muros', IFCCURTAINWALL: 'Muros cortina', IFCSLAB: 'Losas y forjados', IFCROOF: 'Cubiertas',
+  IFCBEAM: 'Vigas', IFCCOLUMN: 'Pilares', IFCMEMBER: 'Perfiles', IFCPLATE: 'Placas', IFCFOOTING: 'Cimentación', IFCPILE: 'Pilotes',
+  IFCDOOR: 'Puertas', IFCWINDOW: 'Ventanas', IFCSTAIR: 'Escaleras', IFCSTAIRFLIGHT: 'Tramos de escalera', IFCRAMP: 'Rampas',
+  IFCRAMPFLIGHT: 'Tramos de rampa', IFCRAILING: 'Barandillas', IFCCOVERING: 'Revestimientos y falsos techos',
+  IFCFURNISHINGELEMENT: 'Mobiliario', IFCFURNITURE: 'Mobiliario', IFCBUILDINGELEMENTPROXY: 'Otros elementos', IFCSPACE: 'Espacios',
+  IFCDUCTSEGMENT: 'Conductos', IFCDUCTFITTING: 'Accesorios de conductos', IFCAIRTERMINAL: 'Rejillas y difusores',
+  IFCAIRTERMINALBOX: 'Cajas de terminal', IFCDAMPER: 'Compuertas', IFCFAN: 'Ventiladores', IFCUNITARYEQUIPMENT: 'Equipos',
+  IFCAIRTOAIRHEATRECOVERY: 'Recuperadores', IFCCHILLER: 'Enfriadoras', IFCCOIL: 'Baterías', IFCPUMP: 'Bombas', IFCBOILER: 'Calderas',
+  IFCPIPESEGMENT: 'Tuberías', IFCPIPEFITTING: 'Accesorios de tubería', IFCVALVE: 'Válvulas', IFCTANK: 'Depósitos',
+  IFCSANITARYTERMINAL: 'Aparatos sanitarios', IFCFLOWSEGMENT: 'Tramos (conductos y tuberías)', IFCFLOWFITTING: 'Accesorios',
+  IFCFLOWTERMINAL: 'Terminales', IFCFLOWCONTROLLER: 'Válvulas y compuertas', IFCFLOWMOVINGDEVICE: 'Bombas y ventiladores',
+  IFCENERGYCONVERSIONDEVICE: 'Equipos de climatización', IFCFLOWSTORAGEDEVICE: 'Depósitos', IFCFLOWTREATMENTDEVICE: 'Filtros',
+  IFCDISTRIBUTIONCONTROLELEMENT: 'Control', IFCCABLECARRIERSEGMENT: 'Bandejas de cables', IFCCABLECARRIERFITTING: 'Accesorios de bandeja',
+  IFCCABLESEGMENT: 'Cables', IFCLIGHTFIXTURE: 'Luminarias', IFCLAMP: 'Lámparas', IFCOUTLET: 'Tomas', IFCSWITCHINGDEVICE: 'Mecanismos',
+  IFCELECTRICAPPLIANCE: 'Aparatos eléctricos', IFCDISTRIBUTIONBOARD: 'Cuadros eléctricos', IFCFIRESUPPRESSIONTERMINAL: 'Rociadores',
+  IFCALARM: 'Alarmas', IFCSENSOR: 'Sensores', IFCTRANSPORTELEMENT: 'Ascensores', IFCREINFORCINGBAR: 'Armaduras', IFCSITE: 'Terreno',
+};
+const ifcTypeLabel = (code) => IFC_NAMES[String(code || '').toUpperCase()] || code || 'Elementos';
+
+/** Textos IFC codificados (\X2\00F3\X0\ = «ó», \X\E9, \S\i). */
+export function decodeIfc(s) {
+  if (typeof s !== 'string') return s;
+  return s
+    .replace(/\\X2\\([0-9A-F]+)\\X0\\/gi, (_, hex) => (hex.match(/.{4}/g) || []).map((h) => String.fromCharCode(parseInt(h, 16))).join(''))
+    .replace(/\\X\\([0-9A-F]{2})/gi, (_, h) => String.fromCharCode(parseInt(h, 16)))
+    .replace(/\\S\\(.)/g, (_, c) => String.fromCharCode(c.charCodeAt(0) + 128));
+}
+const ifcVal = (v) => {
+  if (v == null) return '';
+  if (typeof v === 'object' && 'value' in v) v = v.value;
+  if (typeof v === 'number') return Number.isInteger(v) ? String(v) : String(Math.round(v * 1000) / 1000).replace('.', ',');
+  if (typeof v === 'boolean') return v ? 'Sí' : 'No';
+  if (v === '.T.') return 'Sí';
+  if (v === '.F.') return 'No';
+  return decodeIfc(String(v));
+};
+
+/**
+ * Convierte un IFC en mallas de three.js. Para que un modelo con miles de elementos se mueva con fluidez en el móvil,
+ * las geometrías se juntan por tipo y color (pocas mallas); cada malla guarda qué tramo de triángulos es de cada elemento
+ * (para seleccionar, resaltar y ocultar elementos sueltos).
+ */
+async function parseIfc(THREE, buf) {
+  const api = await loadIfcApi();
+  const modelID = api.OpenModel(new Uint8Array(buf), { COORDINATE_TO_ORIGIN: true });
+  const buckets = new Map();
+  const elements = new Map(); // expressID -> { type, parts: [{ bucket, start, count }] }
+  const m4 = new THREE.Matrix4(), n3 = new THREE.Matrix3(), v = new THREE.Vector3();
+  api.StreamAllMeshes(modelID, (flat) => {
+    const id = flat.expressID;
+    const type = api.GetNameFromTypeCode(api.GetLineType(modelID, id)) || '';
+    const el = elements.get(id) || { type, parts: [] };
+    elements.set(id, el);
+    const placed = flat.geometries;
+    for (let i = 0; i < placed.size(); i++) {
+      const pg = placed.get(i);
+      const geo = api.GetGeometry(modelID, pg.geometryExpressID);
+      const verts = api.GetVertexArray(geo.GetVertexData(), geo.GetVertexDataSize());
+      const idx = api.GetIndexArray(geo.GetIndexData(), geo.GetIndexDataSize());
+      const c = pg.color;
+      const key = `${type}|${c.x.toFixed(3)},${c.y.toFixed(3)},${c.z.toFixed(3)},${c.w.toFixed(2)}`;
+      let b = buckets.get(key);
+      if (!b) buckets.set(key, (b = { key, type, color: c, pos: [], nor: [], idx: [], ranges: [] }));
+      m4.fromArray(pg.flatTransformation);
+      n3.getNormalMatrix(m4);
+      const base = b.pos.length / 3;
+      for (let k = 0; k < verts.length; k += 6) {
+        v.set(verts[k], verts[k + 1], verts[k + 2]).applyMatrix4(m4);
+        b.pos.push(v.x, v.y, v.z);
+        v.set(verts[k + 3], verts[k + 4], verts[k + 5]).applyMatrix3(n3).normalize();
+        b.nor.push(v.x, v.y, v.z);
+      }
+      const start = b.idx.length;
+      for (let k = 0; k < idx.length; k++) b.idx.push(idx[k] + base);
+      b.ranges.push({ id, start, count: idx.length });
+      el.parts.push({ bucket: b, start, count: idx.length });
+      geo.delete();
+    }
+  });
+  const root = new THREE.Group();
+  root.name = 'IFC';
+  const groups = new Map();
+  for (const b of buckets.values()) {
+    if (!b.idx.length) continue;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(b.pos, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(b.nor, 3));
+    b.fullIndex = new Uint32Array(b.idx);
+    g.setIndex(new THREE.BufferAttribute(b.fullIndex.slice(), 1));
+    b.visRanges = b.ranges.map((r) => ({ ...r, vstart: r.start }));
+    b.pos = b.nor = b.idx = null;
+    const transparent = b.color.w < 0.99;
+    const mat = new THREE.MeshLambertMaterial({ color: new THREE.Color(b.color.x, b.color.y, b.color.z), transparent, opacity: b.color.w, side: THREE.DoubleSide, depthWrite: !transparent });
+    const mesh = new THREE.Mesh(g, mat);
+    mesh.userData.ifcBucket = b;
+    b.mesh = mesh;
+    if (!groups.has(b.type)) {
+      const grp = new THREE.Group();
+      grp.userData.layerName = ifcTypeLabel(b.type);
+      grp.userData.ifcType = b.type;
+      groups.set(b.type, grp);
+      root.add(grp);
+    }
+    groups.get(b.type).add(mesh);
+  }
+  // Los espacios (habitaciones) tapan todo: empiezan ocultos
+  for (const [type, grp] of groups) if (/^IFC(SPACE|OPENINGELEMENT)$/i.test(type)) grp.visible = false;
+  for (const grp of groups.values()) grp.userData.count = new Set(grp.children.flatMap((m) => m.userData.ifcBucket.ranges.map((r) => r.id))).size;
+  return { root, ifc: { api, modelID, elements } };
+}
+
+/** Elemento IFC al que pertenece un triángulo tocado. */
+function ifcIdAt(bucket, faceIndex) {
+  const at = faceIndex * 3;
+  const rs = bucket.visRanges;
+  let lo = 0, hi = rs.length - 1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    const r = rs[mid];
+    if (at < r.vstart) hi = mid - 1;
+    else if (at >= r.vstart + r.count) lo = mid + 1;
+    else return r.id;
+  }
+  return null;
+}
+
+/** Rehace el índice de una malla IFC sin los elementos ocultos. */
+function rebuildIfcBucket(THREE, b, hidden) {
+  const keep = b.ranges.filter((r) => !hidden.has(r.id));
+  const total = keep.reduce((s, r) => s + r.count, 0);
+  const out = new Uint32Array(total);
+  let o = 0;
+  b.visRanges = keep.map((r) => {
+    out.set(b.fullIndex.subarray(r.start, r.start + r.count), o);
+    const vr = { ...r, vstart: o };
+    o += r.count;
+    return vr;
+  });
+  b.mesh.geometry.setIndex(new THREE.BufferAttribute(out, 1));
+  b.mesh.geometry.computeBoundingSphere();
+  b.mesh.geometry.computeBoundingBox();
+}
+
+// ---------- Otros formatos ----------
+async function parseModel(THREE, format, buf) {
+  if (format === 'ifc') return parseIfc(THREE, buf);
+  let root;
+  if (format === 'glb' || format === 'gltf') {
+    const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
+    const gltf = await new Promise((res, rej) => new GLTFLoader().parse(buf, '', res, rej));
+    root = gltf.scene;
+  } else if (format === 'fbx') {
+    const { FBXLoader } = await import('three/addons/loaders/FBXLoader.js');
+    root = new FBXLoader().parse(buf, '');
+  } else if (format === 'obj') {
+    const { OBJLoader } = await import('three/addons/loaders/OBJLoader.js');
+    root = new OBJLoader().parse(new TextDecoder().decode(buf));
+  } else throw new Error('Formato no admitido');
+  root.traverse((o) => {
+    if (!o.isMesh) return;
+    for (const m of [].concat(o.material)) if (m) m.side = THREE.DoubleSide;
+  });
+  return { root };
+}
+
+/** Capas de un modelo que no es IFC: los hijos del primer nivel con más de un hijo. */
+function defaultLayers(root) {
+  let node = root;
+  while (node.children.length === 1 && !node.children[0].isMesh) node = node.children[0];
+  return node.children.map((c, i) => {
+    c.userData.layerName ||= nameOf(c) || `Objeto ${i + 1}`;
+    let n = 0;
+    c.traverse((o) => o.isMesh && n++);
+    c.userData.count = n;
+    return c;
+  });
+}
+
+const nameOf = (o) => (typeof o?.userData?.name === 'string' && o.userData.name) || o?.name || '';
+const fmtNum = (n) => (Math.round(n * 100) / 100).toLocaleString('es-ES', { maximumFractionDigits: 2 });
+const mb = (n) => (n >= 1048576 ? `${(n / 1048576).toFixed(1).replace('.', ',')} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
+
+const STD_VIEWS = [
+  { id: 'iso', label: 'Vista 3D', dir: [1, 0.8, 1] },
+  { id: 'top', label: 'Planta (desde arriba)', dir: [0, 1, 0.0001] },
+  { id: 'front', label: 'Alzado frontal', dir: [0, 0, 1] },
+  { id: 'back', label: 'Alzado posterior', dir: [0, 0, -1] },
+  { id: 'left', label: 'Alzado izquierdo', dir: [-1, 0, 0] },
+  { id: 'right', label: 'Alzado derecho', dir: [1, 0, 0] },
+];
+
+/**
+ * Abre el visor 3D a pantalla completa.
+ * - `model`: documento del almacén `models` ({ id, name, format, fileId, size, views, upZ, thumbId }) o
+ * - `blob` + `name`: un archivo suelto (p. ej. un adjunto del plano), sin vistas guardadas.
+ * `canEdit`: permite guardar vistas y el eje vertical. Devuelve una promesa que se resuelve al cerrarlo.
+ */
+export function openModelViewer({ model = null, blob = null, name = '', canEdit = false, onChange } = {}) {
+  const title = model?.name || name || 'Modelo 3D';
+  const format = model?.format || modelFormat(name);
+  const wrap = document.createElement('div');
+  wrap.className = 'm3d';
+  wrap.setAttribute('role', 'dialog');
+  wrap.setAttribute('aria-label', `Modelo 3D ${title}`);
+  wrap.innerHTML = `
+    <header class="m3d-bar">
+      <button type="button" class="icon-btn" data-act="close" aria-label="Cerrar el modelo">${icon('back')}</button>
+      <div class="m3d-title"><strong>${esc(title)}</strong><small>${esc(FORMAT_LABEL[format] || '')}${model?.size ? ` · ${mb(model.size)}` : ''}</small></div>
+      <button type="button" class="icon-btn" data-act="help" aria-label="Cómo moverse por el modelo">${icon('info')}</button>
+    </header>
+    <div class="m3d-stage">
+      <div class="m3d-loading"><span class="m3d-spin"></span><span class="m3d-msg">Preparando el visor 3D...</span></div>
+    </div>
+    <nav class="m3d-rail" aria-label="Herramientas del modelo">
+      <button type="button" class="m3d-tool" data-act="fit" title="Ajustar (F)" aria-label="Ajustar el modelo a la pantalla">${icon('fit')}</button>
+      <button type="button" class="m3d-tool" data-pop="views" title="Vistas" aria-label="Vistas">${icon('views')}</button>
+      <button type="button" class="m3d-tool" data-pop="layers" title="Capas" aria-label="Capas">${icon('layers')}</button>
+      <button type="button" class="m3d-tool" data-pop="section" title="Plano de corte" aria-label="Plano de corte">${icon('section')}</button>
+    </nav>
+    <div class="m3d-pop hidden" role="dialog"></div>
+    <div class="m3d-info hidden" aria-live="polite"></div>
+    <div class="m3d-hint hidden"></div>`;
+  document.body.appendChild(wrap);
+  document.body.classList.add('m3d-open');
+
+  const stage = wrap.querySelector('.m3d-stage');
+  const pop = wrap.querySelector('.m3d-pop');
+  const info = wrap.querySelector('.m3d-info');
+  const msg = (t) => (wrap.querySelector('.m3d-msg').textContent = t);
+  let closed = false;
+  let done;
+  const finished = new Promise((r) => (done = r));
+  let cleanup = () => {};
+
+  const close = () => {
+    if (closed) return;
+    closed = true;
+    document.removeEventListener('keydown', onKey);
+    try {
+      cleanup();
+    } catch (e) {
+      logError('Visor 3D: cerrar')(e);
+    }
+    document.body.classList.remove('m3d-open');
+    wrap.classList.add('closing');
+    setTimeout(() => wrap.remove(), 180);
+    done();
+  };
+  trackOverlay(wrap, close);
+  wrap.querySelector('[data-act=close]').addEventListener('click', close);
+
+  // Teclado (PC): Esc cierra el menú/selección/visor; F ajusta
+  let api = null;
+  function onKey(e) {
+    if (e.target.closest?.('input, textarea, select') || document.querySelector('.modal-backdrop')) return;
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      if (!pop.classList.contains('hidden')) return closePop();
+      if (api?.selected()) return api.select(null);
+      close();
+    } else if (api && (e.key === 'f' || e.key === 'F') && !e.ctrlKey && !e.metaKey) {
+      api.fit();
+    }
+  }
+  document.addEventListener('keydown', onKey);
+
+  const closePop = () => {
+    pop.classList.add('hidden');
+    wrap.querySelectorAll('[data-pop]').forEach((b) => b.classList.remove('active'));
+  };
+
+  wrap.querySelector('[data-act=help]').addEventListener('click', () => showHelp());
+
+  (async () => {
+    let libs;
+    try {
+      libs = await loadThree();
+    } catch (e) {
+      logError('Visor 3D: cargar three.js')(e);
+      msg(navigator.onLine ? 'No se pudo cargar el visor 3D. Inténtalo de nuevo.' : 'Sin conexión: la primera vez se necesita internet para descargar el visor 3D.');
+      wrap.querySelector('.m3d-spin')?.remove();
+      return;
+    }
+    if (closed) return;
+    msg('Leyendo el archivo...');
+    const file = blob || (model ? await fileBlob(model.fileId) : null);
+    if (!file) {
+      msg('El archivo del modelo no está disponible en este dispositivo.');
+      wrap.querySelector('.m3d-spin')?.remove();
+      return;
+    }
+    const buf = await file.arrayBuffer();
+    if (closed) return;
+    msg(format === 'ifc' ? 'Abriendo el IFC (la primera vez descarga el lector, ~1,5 MB)...' : 'Abriendo el modelo...');
+    await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 30)));
+    let parsed;
+    try {
+      parsed = await parseModel(libs.THREE, format, buf);
+    } catch (e) {
+      logError('Visor 3D: abrir modelo')(e);
+      msg(format === 'gltf'
+        ? 'No se pudo abrir el glTF. Si usa archivos aparte (.bin, texturas), expórtalo como GLB (un solo archivo).'
+        : `No se pudo abrir el modelo: ${e?.message || e}`);
+      wrap.querySelector('.m3d-spin')?.remove();
+      return;
+    }
+    if (closed) {
+      parsed.ifc?.api.CloseModel(parsed.ifc.modelID);
+      return;
+    }
+    api = mountScene(libs, parsed);
+    wrap.querySelector('.m3d-loading').remove();
+    if (model && !model.thumbId && canEdit) api.saveThumb().catch(logError('Visor 3D: miniatura'));
+    if (!localStorage.getItem('obraplan.m3dHint')) showHint();
+  })();
+
+  function showHint() {
+    const touch = matchMedia('(pointer: coarse)').matches;
+    const h = wrap.querySelector('.m3d-hint');
+    h.innerHTML = touch
+      ? '<strong>1 dedo</strong> girar · <strong>2 dedos</strong> mover y zoom · <strong>toque</strong> elegir · <strong>doble toque</strong> centrar'
+      : '<strong>Arrastrar</strong> girar · <strong>botón derecho</strong> mover · <strong>rueda</strong> zoom · <strong>clic</strong> elegir · <strong>doble clic</strong> centrar';
+    h.classList.remove('hidden');
+    setTimeout(() => h.classList.add('hidden'), 6000);
+    h.addEventListener('click', () => h.classList.add('hidden'));
+    try {
+      localStorage.setItem('obraplan.m3dHint', '1');
+    } catch {
+      /* sin almacenamiento */
+    }
+  }
+
+  function showHelp() {
+    modal({
+      title: 'Moverse por el modelo',
+      sheet: true,
+      body: `
+        <ul class="m3d-help">
+          <li><strong>Girar</strong>: arrastra con un dedo (o con el ratón).</li>
+          <li><strong>Mover</strong>: arrastra con dos dedos (o con el botón derecho).</li>
+          <li><strong>Acercar</strong>: pellizca (o usa la rueda): se acerca hacia donde apuntas.</li>
+          <li><strong>Centrar</strong>: doble toque sobre un elemento para girar alrededor de él.</li>
+          <li><strong>Elegir</strong>: un toque muestra el nombre, el tipo y las propiedades; puedes ocultarlo o aislarlo.</li>
+          <li><strong>Corte</strong>: secciona el modelo en planta o en alzado para ver el interior.</li>
+        </ul>
+        <p class="muted small">Formatos: FBX (Navisworks: Archivo › Exportar › FBX), IFC (Revit: Archivo › Exportar › IFC), GLB y OBJ.
+        Los archivos .nwd/.nwc de Navisworks son cerrados y no se pueden abrir directamente.</p>`,
+    });
+  }
+
+  // ---------- Escena ----------
+  function mountScene({ THREE, OrbitControls }, { root, ifc }) {
+    const renderer = new THREE.WebGLRenderer({ antialias: (window.devicePixelRatio || 1) < 2, alpha: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    stage.appendChild(renderer.domElement);
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(50, 1, 0.01, 1000);
+    // Luz de cielo + sol + contraluz: cada cara del modelo con un tono distinto (se leen las aristas sin dibujarlas)
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x5d6470, 1.5));
+    const sun = new THREE.DirectionalLight(0xffffff, 2.2);
+    sun.position.set(0.5, 1, 0.75);
+    scene.add(sun);
+    const fill = new THREE.DirectionalLight(0xdfe8ff, 0.7);
+    fill.position.set(-0.8, 0.3, -0.6);
+    scene.add(fill);
+    const holder = new THREE.Group(); // gira el modelo si su eje vertical es Z
+    holder.add(root);
+    scene.add(holder);
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.screenSpacePanning = true;
+    controls.zoomToCursor = true;
+    controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
+
+    let upZ = !!model?.upZ;
+    holder.rotation.x = upZ ? -Math.PI / 2 : 0;
+
+    // Render bajo demanda (no se dibuja si nada cambia: ahorra batería)
+    let queued = false;
+    const render = () => {
+      queued = false;
+      if (closed || renderer.getContext().isContextLost()) return; // ya cerrado (o el sistema retiró el contexto)
+      const dist = camera.position.distanceTo(controls.target);
+      camera.near = Math.max(size * 1e-5, dist * 0.002);
+      camera.far = dist + size * 6;
+      camera.updateProjectionMatrix();
+      renderer.render(scene, camera);
+    };
+    const requestRender = () => {
+      if (queued || closed) return;
+      queued = true;
+      requestAnimationFrame(render);
+    };
+    controls.addEventListener('change', requestRender);
+
+    const resize = () => {
+      const w = stage.clientWidth || 1, h = stage.clientHeight || 1;
+      renderer.setSize(w, h, false);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      requestRender();
+    };
+    const ro = new ResizeObserver(resize);
+    ro.observe(stage);
+
+    // Tamaño y centro del modelo
+    const box = new THREE.Box3();
+    let size = 1;
+    const measure = () => {
+      holder.updateMatrixWorld(true);
+      box.makeEmpty();
+      root.traverseVisible((o) => {
+        if (!o.isMesh || o.userData.isHighlight) return;
+        const g = o.geometry;
+        if (!g.boundingBox) g.computeBoundingBox();
+        if (g.index && !g.index.count) return;
+        box.union(g.boundingBox.clone().applyMatrix4(o.matrixWorld));
+      });
+      if (box.isEmpty()) box.set(new THREE.Vector3(-1, -1, -1), new THREE.Vector3(1, 1, 1));
+      size = box.getSize(new THREE.Vector3()).length() || 1;
+    };
+    measure();
+
+    // Movimiento suave de la cámara
+    let anim = 0;
+    const flyTo = (pos, target, ms = 420) => {
+      cancelAnimationFrame(anim);
+      const p0 = camera.position.clone(), t0 = controls.target.clone();
+      const start = performance.now();
+      const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const step = (now) => {
+        const k = reduce ? 1 : Math.min(1, (now - start) / ms);
+        const e = 1 - Math.pow(1 - k, 3);
+        camera.position.lerpVectors(p0, pos, e);
+        controls.target.lerpVectors(t0, target, e);
+        controls.update();
+        render();
+        if (k < 1) anim = requestAnimationFrame(step);
+      };
+      anim = requestAnimationFrame(step);
+    };
+    const viewFrom = (dir, animate = true) => {
+      measure();
+      const center = box.getCenter(new THREE.Vector3());
+      const radius = size / 2;
+      const fov = (camera.fov * Math.PI) / 180;
+      const dist = (radius / Math.sin(Math.min(fov, fov * camera.aspect) / 2)) * 0.88; // la esfera envolvente sobra: se acerca un poco
+      const d = new THREE.Vector3(...dir).normalize();
+      const pos = center.clone().addScaledVector(d, dist);
+      if (animate) flyTo(pos, center);
+      else {
+        camera.position.copy(pos);
+        controls.target.copy(center);
+        controls.update();
+        requestRender();
+      }
+    };
+    const fit = () => {
+      const dir = camera.position.clone().sub(controls.target);
+      viewFrom(dir.lengthSq() > 0 ? dir.toArray() : STD_VIEWS[0].dir);
+    };
+
+    // ---------- Selección ----------
+    const raycaster = new THREE.Raycaster();
+    const hlMat = new THREE.MeshBasicMaterial({ color: 0xff8a1f, transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthTest: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    const hlMeshes = [];
+    const hiddenIfc = new Set(); // elementos IFC ocultos
+    const hiddenObjs = new Set(); // mallas ocultas (otros formatos)
+    let sel = null; // { key, kind: 'ifc'|'obj', id?, obj? }
+    let lastTap = { t: -Infinity, x: 0, y: 0 }; // para reconocer el doble toque
+
+    const visibleChain = (o) => {
+      for (let x = o; x; x = x.parent) if (!x.visible) return false;
+      return true;
+    };
+    const pickAt = (clientX, clientY) => {
+      const r = renderer.domElement.getBoundingClientRect();
+      const ndc = new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
+      raycaster.setFromCamera(ndc, camera);
+      const hits = raycaster.intersectObject(root, true);
+      for (const h of hits) {
+        if (!h.object.isMesh || h.object.userData.isHighlight || !visibleChain(h.object)) continue;
+        if (clip.on && clipPlane.distanceToPoint(h.point) < 0) continue; // parte cortada
+        const b = h.object.userData.ifcBucket;
+        if (b) {
+          const id = ifcIdAt(b, h.faceIndex);
+          if (id == null || hiddenIfc.has(id)) continue;
+          return { hit: h, sel: { kind: 'ifc', id, key: `ifc:${id}` } };
+        }
+        return { hit: h, sel: { kind: 'obj', obj: h.object, key: h.object.uuid } };
+      }
+      return null;
+    };
+
+    const clearHighlight = () => {
+      for (const m of hlMeshes.splice(0)) {
+        m.parent?.remove(m);
+        if (m.userData.ownGeometry) m.geometry.dispose();
+      }
+    };
+    const highlight = (s) => {
+      clearHighlight();
+      if (!s) return;
+      if (s.kind === 'obj') {
+        const m = new THREE.Mesh(s.obj.geometry, hlMat);
+        m.userData.isHighlight = true;
+        s.obj.add(m);
+        hlMeshes.push(m);
+        return;
+      }
+      const byBucket = new Map();
+      for (const p of ifc.elements.get(s.id)?.parts || []) {
+        if (!byBucket.has(p.bucket)) byBucket.set(p.bucket, []);
+        byBucket.get(p.bucket).push(p);
+      }
+      for (const [b, parts] of byBucket) {
+        const n = parts.reduce((t, p) => t + p.count, 0);
+        const idx = new Uint32Array(n);
+        let o = 0;
+        for (const p of parts) {
+          idx.set(b.fullIndex.subarray(p.start, p.start + p.count), o);
+          o += p.count;
+        }
+        const g = new THREE.BufferGeometry();
+        const pos = b.mesh.geometry.getAttribute('position');
+        g.setAttribute('position', pos);
+        g.setIndex(new THREE.BufferAttribute(idx, 1));
+        // La caja de la geometría compartida sería la de toda la malla: se calcula solo con los vértices del elemento
+        const bb = new THREE.Box3(), v = new THREE.Vector3();
+        for (let k = 0; k < idx.length; k++) bb.expandByPoint(v.fromBufferAttribute(pos, idx[k]));
+        g.boundingBox = bb;
+        g.boundingSphere = bb.getBoundingSphere(new THREE.Sphere());
+        const m = new THREE.Mesh(g, hlMat);
+        m.userData.isHighlight = true;
+        m.userData.ownGeometry = true;
+        b.mesh.parent.add(m);
+        hlMeshes.push(m);
+      }
+    };
+
+    const objPath = (o) => {
+      const names = [];
+      for (let x = o.parent; x && x !== root; x = x.parent) if (nameOf(x)) names.unshift(nameOf(x));
+      return names.join(' › ');
+    };
+    const objSize = (objs) => {
+      const bb = new THREE.Box3();
+      for (const o of objs) {
+        o.updateMatrixWorld(true);
+        if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+        bb.union(o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld));
+      }
+      const s = bb.getSize(new THREE.Vector3());
+      return `${fmtNum(s.x)} × ${fmtNum(s.y)} × ${fmtNum(s.z)}${ifc ? ' m' : ''}`;
+    };
+
+    async function describe(s) {
+      if (s.kind === 'obj') {
+        const o = s.obj;
+        const rows = [['Nombre', nameOf(o) || '(sin nombre)']];
+        const path = objPath(o);
+        if (path) rows.push(['Dentro de', path]);
+        const mats = [].concat(o.material).map((m) => m?.name).filter(Boolean);
+        if (mats.length) rows.push(['Material', mats.join(', ')]);
+        rows.push(['Tamaño', objSize([o])]);
+        for (const [k, v] of Object.entries(o.userData || {})) if (v != null && typeof v !== 'object' && !/^(layerName|count|name)$/.test(k)) rows.push([k, String(v)]);
+        return { title: nameOf(o) || nameOf(o.parent) || 'Elemento', subtitle: path.split(' › ').pop() || '', sections: [{ title: '', rows }] };
+      }
+      const { api: ia, modelID } = ifc;
+      const line = ia.GetLine(modelID, s.id, false) || {};
+      const type = ifc.elements.get(s.id)?.type || '';
+      const base = [
+        ['Nombre', ifcVal(line.Name)],
+        ['Tipo', ifcVal(line.ObjectType)],
+        ['Categoría IFC', `${ifcTypeLabel(type)} (${type})`],
+        ['Marca', ifcVal(line.Tag)],
+        ['Descripción', ifcVal(line.Description)],
+        ['Tipo predefinido', ifcVal(line.PredefinedType)],
+        ['GlobalId', ifcVal(line.GlobalId)],
+        ['Tamaño', objSize(hlMeshes)],
+      ].filter(([, v]) => v);
+      const sections = [{ title: '', rows: base }];
+      try {
+        // Propiedades del elemento y las de su tipo (la API las devuelve por separado)
+        const own = await ia.properties.getPropertySets(modelID, s.id, true);
+        const fromType = await ia.properties.getPropertySets(modelID, s.id, true, true).catch(() => []);
+        const seen = new Set();
+        const psets = [...(own || []), ...(fromType || [])].filter((p) => p && !seen.has(p.expressID) && seen.add(p.expressID));
+        for (const ps of psets) {
+          const props = ps.HasProperties || ps.Quantities || [];
+          const rows = props
+            .map((p) => [ifcVal(p?.Name), ifcVal(p?.NominalValue ?? p?.LengthValue ?? p?.AreaValue ?? p?.VolumeValue ?? p?.CountValue ?? p?.WeightValue ?? p?.TimeValue)])
+            .filter(([k, v]) => k && v !== '');
+          if (rows.length) sections.push({ title: ifcVal(ps.Name) || 'Propiedades', rows });
+        }
+      } catch (e) {
+        logError('Visor 3D: propiedades IFC')(e);
+      }
+      return { title: ifcVal(line.Name) || ifcTypeLabel(type), subtitle: ifcTypeLabel(type), sections };
+    }
+
+    let selToken = 0;
+    async function select(s) {
+      sel = s;
+      highlight(s);
+      requestRender();
+      const tok = ++selToken;
+      if (!s) {
+        info.classList.add('hidden');
+        return;
+      }
+      info.classList.remove('hidden');
+      info.innerHTML = '<p class="muted small">Leyendo propiedades...</p>';
+      const d = await describe(s);
+      if (tok !== selToken) return;
+      info.innerHTML = `
+        <div class="m3d-info-head">
+          <div><strong>${esc(d.title)}</strong>${d.subtitle ? `<small>${esc(d.subtitle)}</small>` : ''}</div>
+          <button type="button" class="icon-btn icon-btn-sm" data-info="close" aria-label="Cerrar">✕</button>
+        </div>
+        <div class="m3d-props">
+          ${d.sections.map((sec) => `
+            ${sec.title ? `<h4>${esc(sec.title)}</h4>` : ''}
+            <dl>${sec.rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`).join('')}
+        </div>
+        <div class="m3d-info-actions">
+          <button type="button" class="btn btn-sm" data-info="focus">Centrar</button>
+          <button type="button" class="btn btn-sm" data-info="hide">Ocultar</button>
+          <button type="button" class="btn btn-sm" data-info="isolate">Aislar</button>
+          ${hiddenIfc.size || hiddenObjs.size ? '<button type="button" class="btn btn-sm" data-info="showall">Mostrar todo</button>' : ''}
+        </div>`;
+    }
+    info.addEventListener('click', (e) => {
+      lastTap.t = -Infinity; // el siguiente toque en el modelo no cuenta como doble toque
+      const act = e.target.closest('[data-info]')?.dataset.info;
+      if (!act) return;
+      if (act === 'close') select(null);
+      else if (act === 'focus') focusOn(hlMeshes);
+      else if (act === 'hide') {
+        hideSel([sel]);
+        select(null);
+        toast('Elemento oculto', 'info', { key: 'm3d-hide', action: { label: 'Mostrar todo', run: showAll } });
+      } else if (act === 'isolate') isolate(sel);
+      else if (act === 'showall') showAll();
+    });
+
+    const meshesOf = () => {
+      const out = [];
+      root.traverse((o) => o.isMesh && !o.userData.isHighlight && out.push(o));
+      return out;
+    };
+    function applyIfcHidden() {
+      const touched = new Set();
+      for (const el of ifc.elements.values()) for (const p of el.parts) touched.add(p.bucket);
+      for (const b of touched) if (b.mesh) rebuildIfcBucket(THREE, b, hiddenIfc);
+    }
+    function hideSel(list) {
+      for (const s of list) {
+        if (s.kind === 'ifc') hiddenIfc.add(s.id);
+        else {
+          s.obj.visible = false;
+          hiddenObjs.add(s.obj);
+        }
+      }
+      if (ifc) applyIfcHidden();
+      requestRender();
+    }
+    function isolate(s) {
+      if (s.kind === 'ifc') {
+        for (const id of ifc.elements.keys()) if (id !== s.id) hiddenIfc.add(id);
+        applyIfcHidden();
+      } else {
+        for (const m of meshesOf()) if (m !== s.obj) {
+          m.visible = false;
+          hiddenObjs.add(m);
+        }
+        // Los grupos que contienen la malla deben verse
+        for (let x = s.obj; x; x = x.parent) x.visible = true;
+      }
+      select(s);
+      focusOn(hlMeshes);
+      toast('Elemento aislado', 'info', { key: 'm3d-hide', action: { label: 'Mostrar todo', run: showAll } });
+    }
+    function showAll() {
+      hiddenIfc.clear();
+      for (const o of hiddenObjs) o.visible = true;
+      hiddenObjs.clear();
+      if (ifc) applyIfcHidden();
+      if (sel) select(sel);
+      requestRender();
+    }
+    function focusOn(objs) {
+      const bb = new THREE.Box3();
+      for (const o of objs) {
+        o.updateMatrixWorld(true);
+        if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+        bb.union(o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld));
+      }
+      if (bb.isEmpty()) return;
+      const c = bb.getCenter(new THREE.Vector3());
+      const r = Math.max(bb.getSize(new THREE.Vector3()).length() / 2, size * 0.01);
+      const dir = camera.position.clone().sub(controls.target).normalize();
+      const fov = (camera.fov * Math.PI) / 180;
+      flyTo(c.clone().addScaledVector(dir, (r / Math.sin(Math.min(fov, fov * camera.aspect) / 2)) * 1.3), c);
+    }
+
+    // Toque = elegir; doble toque = centrar el giro en ese punto
+    const canvas = renderer.domElement;
+    let down = null;
+    let touches = 0;
+    canvas.addEventListener('pointerdown', (e) => {
+      touches++;
+      closePop();
+      down = touches === 1 ? { x: e.clientX, y: e.clientY, t: performance.now() } : null;
+    });
+    const endPointer = (e) => {
+      touches = Math.max(0, touches - 1);
+      if (!down || e.type === 'pointercancel') return (down = null);
+      const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y);
+      const long = performance.now() - down.t > 600;
+      down = null;
+      if (moved > 8 || long || e.button > 0) return;
+      const now = performance.now();
+      const dbl = now - lastTap.t < 320 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 30;
+      lastTap = { t: now, x: e.clientX, y: e.clientY };
+      const hit = pickAt(e.clientX, e.clientY);
+      if (dbl) {
+        if (hit) {
+          const offset = camera.position.clone().sub(controls.target);
+          flyTo(hit.hit.point.clone().add(offset.multiplyScalar(0.6)), hit.hit.point.clone());
+        }
+        return;
+      }
+      select(hit ? (sel?.key === hit.sel.key ? null : hit.sel) : null);
+    };
+    canvas.addEventListener('pointerup', endPointer);
+    canvas.addEventListener('pointercancel', endPointer);
+    canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+    // ---------- Plano de corte ----------
+    const clipPlane = new THREE.Plane(new THREE.Vector3(0, -1, 0), 0);
+    const clip = { on: false, axis: 'y', value: 0.5, flip: false };
+    const AXES = { y: { label: 'Horizontal (planta)', v: [0, 1, 0] }, x: { label: 'Vertical X', v: [1, 0, 0] }, z: { label: 'Vertical Z', v: [0, 0, 1] } };
+    const applyClip = () => {
+      if (!clip.on) {
+        renderer.clippingPlanes = [];
+        requestRender();
+        return;
+      }
+      measure();
+      const n = new THREE.Vector3(...AXES[clip.axis].v);
+      const lo = box.min.dot(n), hi = box.max.dot(n);
+      const at = lo + (hi - lo) * clip.value;
+      // Se ve lo que queda por debajo / detrás del plano (o lo contrario con «Invertir»)
+      const normal = clip.flip ? n : n.clone().negate();
+      clipPlane.normal.copy(normal);
+      clipPlane.constant = clip.flip ? -at : at;
+      renderer.clippingPlanes = [clipPlane];
+      requestRender();
+    };
+
+    // ---------- Menús ----------
+    const views = () => (model?.views || []);
+    const openPop = (kind, btn) => {
+      const wasOpen = !pop.classList.contains('hidden') && pop.dataset.kind === kind;
+      closePop();
+      if (wasOpen) return;
+      pop.dataset.kind = kind;
+      btn.classList.add('active');
+      drawPop(kind);
+      pop.classList.remove('hidden');
+    };
+    function drawPop(kind) {
+      if (kind === 'views') {
+        pop.innerHTML = `
+          <h3 class="pop-title">Vistas</h3>
+          ${STD_VIEWS.map((v) => `<button type="button" class="m3d-row" data-view="${v.id}">${esc(v.label)}</button>`).join('')}
+          ${views().length ? '<h3 class="pop-title">Guardadas</h3>' : ''}
+          ${views().map((v) => `<div class="m3d-row-wrap"><button type="button" class="m3d-row" data-saved="${esc(v.id)}">${esc(v.name)}</button>${canEdit ? `<button type="button" class="icon-btn icon-btn-sm" data-delview="${esc(v.id)}" aria-label="Eliminar la vista ${esc(v.name)}">✕</button>` : ''}</div>`).join('')}
+          ${model && canEdit ? '<button type="button" class="m3d-row m3d-add" data-saveview>＋ Guardar la vista actual</button>' : ''}
+          <h3 class="pop-title">Eje vertical del modelo</h3>
+          <div class="seg-toggle m3d-seg"><button type="button" data-up="y" class="${upZ ? '' : 'active'}">Y arriba</button><button type="button" data-up="z" class="${upZ ? 'active' : ''}">Z arriba</button></div>
+          <p class="muted small">Si el modelo sale tumbado, cambia el eje.</p>`;
+      } else if (kind === 'layers') {
+        const layers = ifc ? root.children : defaultLayers(root);
+        pop.innerHTML = `
+          <h3 class="pop-title">Capas <small>(${layers.length})</small></h3>
+          <div class="m3d-layer-actions"><button type="button" class="btn btn-sm" data-layers="all">Mostrar todas</button><button type="button" class="btn btn-sm" data-layers="none">Ocultar todas</button></div>
+          <div class="m3d-layers">
+            ${layers.map((l, i) => `
+              <label class="m3d-layer"><input type="checkbox" data-layer="${i}" ${l.visible ? 'checked' : ''} />
+                <span>${esc(l.userData.layerName || l.name || `Capa ${i + 1}`)}</span><small>${l.userData.count || ''}</small></label>`).join('')}
+          </div>
+          ${hiddenIfc.size || hiddenObjs.size ? '<button type="button" class="m3d-row" data-showall>Mostrar los elementos ocultos</button>' : ''}`;
+        pop._layers = layers;
+      } else if (kind === 'section') {
+        pop.innerHTML = `
+          <h3 class="pop-title">Plano de corte</h3>
+          <label class="m3d-switch"><input type="checkbox" data-clip-on ${clip.on ? 'checked' : ''} /> <span>Cortar el modelo</span></label>
+          <div class="seg-toggle m3d-seg">${Object.entries(AXES).map(([k, a]) => `<button type="button" data-axis="${k}" class="${clip.axis === k ? 'active' : ''}">${k === 'y' ? 'Planta' : `Alzado ${k.toUpperCase()}`}</button>`).join('')}</div>
+          <input type="range" min="0" max="1000" value="${Math.round(clip.value * 1000)}" data-clip-val aria-label="Posición del corte" />
+          <button type="button" class="m3d-row" data-clip-flip>⇅ Ver el otro lado</button>
+          <p class="muted small">${esc(AXES[clip.axis].label)}: mueve la barra para recorrer el modelo.</p>`;
+      }
+    }
+    wrap.querySelectorAll('[data-pop]').forEach((b) => b.addEventListener('click', () => openPop(b.dataset.pop, b)));
+    wrap.querySelector('[data-act=fit]').addEventListener('click', () => {
+      closePop();
+      fit();
+    });
+    pop.addEventListener('click', async (e) => {
+      const t = e.target.closest('button');
+      if (!t) return;
+      if (t.dataset.view) {
+        viewFrom(STD_VIEWS.find((v) => v.id === t.dataset.view).dir);
+        closePop();
+      } else if (t.dataset.saved) {
+        const v = views().find((x) => x.id === t.dataset.saved);
+        if (!v) return;
+        if (v.clip) Object.assign(clip, v.clip);
+        else clip.on = false;
+        applyClip();
+        flyTo(new THREE.Vector3(...v.pos), new THREE.Vector3(...v.target));
+        closePop();
+      } else if (t.dataset.delview) {
+        if (!(await confirmDialog('¿Eliminar esta vista guardada?'))) return;
+        model.views = views().filter((x) => x.id !== t.dataset.delview);
+        await db.put('models', model);
+        onChange?.();
+        drawPop('views');
+      } else if ('saveview' in t.dataset) {
+        closePop();
+        modal({
+          title: 'Guardar la vista',
+          sheet: true,
+          body: '<label class="field"><span>Nombre *</span><input name="name" required maxlength="60" placeholder="p. ej. Sala de máquinas" /></label><p class="muted small">Guarda la posición de la cámara y el corte.</p>',
+          submitLabel: 'Guardar',
+          onSubmit: async (v) => {
+            model.views = [...views(), { id: uid(), name: v.name.trim(), pos: camera.position.toArray(), target: controls.target.toArray(), clip: clip.on ? { ...clip } : null }];
+            await db.put('models', model);
+            onChange?.();
+            toast(`Vista «${v.name.trim()}» guardada`);
+          },
+        });
+      } else if (t.dataset.up) {
+        upZ = t.dataset.up === 'z';
+        holder.rotation.x = upZ ? -Math.PI / 2 : 0;
+        if (model && canEdit && !!model.upZ !== upZ) {
+          model.upZ = upZ;
+          await db.put('models', model);
+          onChange?.();
+        }
+        viewFrom(STD_VIEWS[0].dir);
+        applyClip();
+        drawPop('views');
+      } else if (t.dataset.layers) {
+        for (const l of pop._layers) l.visible = t.dataset.layers === 'all';
+        requestRender();
+        drawPop('layers');
+      } else if ('showall' in t.dataset) {
+        showAll();
+        drawPop('layers');
+      } else if (t.dataset.axis) {
+        clip.axis = t.dataset.axis;
+        clip.on = true;
+        applyClip();
+        drawPop('section');
+      } else if ('clipFlip' in t.dataset) {
+        clip.flip = !clip.flip;
+        clip.on = true;
+        applyClip();
+        drawPop('section');
+      }
+    });
+    pop.addEventListener('change', (e) => {
+      const t = e.target;
+      if (t.dataset.layer != null) {
+        pop._layers[+t.dataset.layer].visible = t.checked;
+        if (sel && !t.checked) select(null);
+        requestRender();
+      } else if ('clipOn' in t.dataset) {
+        clip.on = t.checked;
+        applyClip();
+      }
+    });
+    pop.addEventListener('input', (e) => {
+      if (!('clipVal' in e.target.dataset)) return;
+      clip.value = +e.target.value / 1000;
+      if (!clip.on) {
+        clip.on = true;
+        pop.querySelector('[data-clip-on]').checked = true;
+      }
+      applyClip();
+    });
+
+    resize();
+    viewFrom(STD_VIEWS[0].dir, false);
+
+    cleanup = () => {
+      cancelAnimationFrame(anim);
+      ro.disconnect();
+      controls.dispose();
+      clearHighlight();
+      hlMat.dispose();
+      root.traverse((o) => {
+        if (!o.isMesh) return;
+        o.geometry?.dispose();
+        for (const m of [].concat(o.material)) {
+          if (!m) continue;
+          for (const v of Object.values(m)) if (v?.isTexture) v.dispose();
+          m.dispose();
+        }
+      });
+      renderer.dispose();
+      renderer.forceContextLoss?.();
+      if (ifc) ifc.api.CloseModel(ifc.modelID);
+    };
+
+    return {
+      fit,
+      select,
+      selected: () => sel,
+      async saveThumb() {
+        await new Promise((r) => setTimeout(r, 120));
+        if (closed) return;
+        // Se dibuja aparte en 16:10 con la vista 3D completa y luego se deja la cámara como estaba
+        const W = 480, H = 300;
+        const keep = { pos: camera.position.clone(), target: controls.target.clone(), aspect: camera.aspect };
+        const sizeNow = renderer.getSize(new THREE.Vector2());
+        renderer.setSize(W, H, false);
+        camera.aspect = W / H;
+        viewFrom(STD_VIEWS[0].dir, false);
+        render();
+        const c = document.createElement('canvas');
+        c.width = W;
+        c.height = H;
+        const g = c.getContext('2d');
+        const bg = g.createLinearGradient(0, 0, 0, H);
+        bg.addColorStop(0, '#f3f5f9');
+        bg.addColorStop(1, '#d9dee7');
+        g.fillStyle = bg;
+        g.fillRect(0, 0, W, H);
+        const src = renderer.domElement;
+        const s = Math.max(W / src.width, H / src.height);
+        g.drawImage(src, (W - src.width * s) / 2, (H - src.height * s) / 2, src.width * s, src.height * s);
+        renderer.setSize(sizeNow.x, sizeNow.y, false);
+        camera.aspect = keep.aspect;
+        camera.position.copy(keep.pos);
+        controls.target.copy(keep.target);
+        controls.update();
+        render();
+        const thumb = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.82));
+        if (!thumb) return;
+        model.thumbId = await saveFile(model.projectId, thumb, 'miniatura-3d.jpg');
+        await db.put('models', model);
+        onChange?.();
+      },
+      // Para las pruebas
+      _debug: { scene, camera, controls, pickAt, root, ifc, clip, hiddenIfc },
+    };
+  }
+
+  wrap._m3d = () => api;
+  return finished;
+}

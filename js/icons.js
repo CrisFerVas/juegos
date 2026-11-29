@@ -3,6 +3,10 @@ const svg = (d, size = 22) =>
   `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 
 const PATHS = {
+  cube: '<path d="M12 2.8l8 4.6v9.2l-8 4.6-8-4.6V7.4z"/><path d="M4 7.4l8 4.6 8-4.6M12 12v9.2"/>',
+  section: '<path d="M12 2.8l8 4.6v9.2l-8 4.6-8-4.6V7.4z" stroke-dasharray="2.5 2"/><path d="M2.5 13.5l19-3"/>',
+  views: '<path d="M12 13V3M12 13l8.5 5M12 13l-8.5 5"/><path d="M9.5 5.5L12 3l2.5 2.5"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/>',
   menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
   back: '<path d="M19 12H5M11 18l-6-6 6-6"/>',
   home: '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h5v-6h4v6h5V10"/>',

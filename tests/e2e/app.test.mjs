@@ -23,7 +23,7 @@ test('arranca, carga el proyecto de ejemplo y recorre todas las pantallas sin er
 
   const pid = await loadDemo(page);
   assert.equal(await page.evaluate(() => document.body.classList.contains('home-screen')), false);
-  for (const section of ['dashboard', 'plans', 'tasks', 'forms', 'team', 'settings', 'trash']) {
+  for (const section of ['dashboard', 'plans', 'tasks', 'models', 'forms', 'team', 'settings', 'trash']) {
     await page.goto(`${server.url}#/p/${pid}/${section}`);
     await page.waitForSelector('.appbar', { timeout: 10000 });
     await page.waitForTimeout(250);

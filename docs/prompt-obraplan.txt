@@ -154,6 +154,13 @@ numeradas y dime en qué orden van. Todo el texto de la interfaz y los comentari
   y campos: texto, número, sí/no/NA, lista, fecha, cuadrillas con trabajadores y horas, fotos).
 - Firma con el dedo, cierre del parte, descarga en PDF y crear una tarea desde una no conformidad.
 
+8b. MODELOS 3D
+--------------
+- Sección «Modelos 3D»: subir FBX (exportado de Navisworks), IFC (Revit), GLB u OBJ; los .nwd/.nwc no se pueden abrir
+  (formato cerrado): explicar cómo exportarlos. Visor 3D en el teléfono sin servidor (three.js + web-ifc cargados bajo
+  demanda): girar/mover/zoom táctil y con ratón, doble toque para centrar, tocar un elemento para ver nombre, tipo y
+  propiedades (IFC: property sets), ocultar/aislar, capas por tipo, plano de corte en planta o alzado, vistas estándar y
+  vistas guardadas, eje vertical Y/Z, miniatura. Enlazar un modelo desde un punto del plano.
 
 9. EQUIPO, CUENTAS Y ROLES (modo equipo)
 ----------------------------------------
