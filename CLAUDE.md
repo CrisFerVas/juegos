@@ -923,8 +923,14 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     plano → las fotos con zoom; tarea → estado, responsable, categoría, vencimiento, plano, autor, descripción, lista y fotos;
     adjuntos → imágenes con zoom, videos, «Ver en 3D» o «Abrir»; enlace → plano o modelo destino con su miniatura; modelo 3D →
     miniatura y «Ver el modelo en 3D» (visor sin edición). Pruebas e2e «papelera: vista previa…» en teléfono y PC.
+107. **Inicio en los temas oscuros: fondo negro y tarjetas con el color del tema** (petición del usuario, PC y Android; la misma
+    idea que el nº 105 en claro y sustituye en el inicio al degradado hundido del nº 64). Bloque final de `styles.css`
+    (nº 107): `html[data-theme="dark"]` y `@media (prefers-color-scheme: dark) html:not([data-theme="light"])`. Página negra
+    (#000) sin viñeta; tarjetas de proyecto, aviso de copia y pantalla vacía con degradado oscuro del tema (`--grad-a` 30 % →
+    `--grad-b` 42 % sobre casi negro), borde teñido y brillo de color debajo; botones principal y `.fab` con el degradado del
+    tema; importar y buscador teñidos.
 ## Estado actual (para retomar)
-- Última versión publicada: **v112** (`CACHE` en `sw.js`; vista previa en la Papelera, nº 106), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v113** (`CACHE` en `sw.js`; inicio oscuro con fondo negro y tarjetas del tema, nº 107), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
   `GOOGLE_CLIENT_ID` de `js/drivebackup.js`, subir `CACHE`, publicar y explicarle «Conectar Google Drive»).
