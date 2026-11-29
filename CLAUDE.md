@@ -872,8 +872,13 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     `--dock-h: max(25%, 150px)` (fila de la rejilla y `--dock-b`); compacto: sin el título «Propiedades» (queda el ✕ en la
     esquina), nombre del elemento en una línea con la categoría al lado, propiedades a .78rem con su propio scroll y los
     botones en una fila que se desliza. Comprobación en la prueba e2e de modelos 3D (proporción 0,25 y scroll interno).
+98. **Barra del visor de planos abajo a la derecha** (captura del usuario: el botón ▴ de la barra plegada quedaba a media
+    pantalla). `#view-rail` ya no se centra en vertical: va anclada abajo (`bottom` 12 px, como el chip de versión), así que
+    plegada queda solo el botón en la esquina y, al desplegarla, las herramientas crecen **hacia arriba** con animación
+    `rail-up` (en horizontal, la fila crece hacia la izquierda, `rail-left`). Solo el visor; la barra de anotar
+    (`.markup-rail`) no cambia. Los desplegables (enlaces) siguen abriéndose a la izquierda del botón.
 ## Estado actual (para retomar)
-- Última versión publicada: **v103** (`CACHE` en `sw.js`; panel 3D del móvil a 1/4, nº 97), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v104** (`CACHE` en `sw.js`; barra del visor abajo a la derecha, nº 98), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
   `GOOGLE_CLIENT_ID` de `js/drivebackup.js`, subir `CACHE`, publicar y explicarle «Conectar Google Drive»).

@@ -2611,3 +2611,14 @@ body.m3d-open { overflow: hidden; }
   .m3d.docked .m3d-dock-grip { display: block; position: absolute; left: -4px; top: 0; bottom: 0; width: 8px; cursor: col-resize; z-index: 3; }
   .m3d-dock-grip:hover, .m3d-dock-grip.dragging { background: color-mix(in srgb, var(--accent) 45%, transparent); }
 }
+
+/* Barra del visor anclada abajo a la derecha (nº 98, captura del usuario): plegada queda solo el botón ▴ en la esquina y
+   al desplegarla las herramientas crecen hacia arriba. En horizontal ya iba en fila abajo (nº 67). */
+#view-rail { top: auto; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); transform: none; max-height: calc(100% - 24px); }
+#view-rail:not(.collapsed) .rail-tools { animation: rail-up .26s var(--ease-spring, ease) both; transform-origin: bottom center; }
+@keyframes rail-up { from { opacity: 0; transform: translateY(14px) scaleY(.85); } }
+@media (orientation: landscape) and (max-height: 540px) {
+  #view-rail:not(.collapsed) .rail-tools { animation-name: rail-left; transform-origin: right center; }
+  @keyframes rail-left { from { opacity: 0; transform: translateX(14px) scaleX(.85); } }
+}
+@media (prefers-reduced-motion: reduce) { #view-rail .rail-tools { animation: none; } }
