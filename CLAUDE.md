@@ -543,8 +543,16 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     sitio y reinicia el tiempo. Al desaparecer se libera la clave. Los avisos con botón (`action`, p. ej. «Deshacer») no se
     agrupan salvo con `key`. «Buscar actualizaciones» usa `key: 'update-check'`. Las notificaciones del sistema ya usaban
     `tag` (se sustituyen). Prueba e2e «avisos».
+69. **Solo se anota dentro de la hoja** (captura del usuario: resaltado pintado en el fondo gris, fuera del plano). Visor:
+    un gesto de dibujo/borrador que **empieza fuera** de la hoja mueve el plano (como la mano) en vez de dibujar.
+    `markup.js`: `start` rechaza puntos fuera de 0-1; `move`, `addVertex` y `editTo` ajustan los puntos al borde
+    (`clampP`); al **mover** una anotación seleccionada, el desplazamiento se limita para que entera quede dentro. Vale
+    también para el editor de fotos. Textos, recorridos y áreas ya pedían «Toca dentro del plano».
+    **Desplegables de la barra en horizontal en la esquina**: `.rail-group` pasa a `position: static` (el `.flyout` se
+    coloca respecto a la barra entera) → encima del extremo derecho de la barra, más compactos (colores 28 px) y con
+    animación `fly-up`. Prueba e2e «no se dibuja fuera de la hoja».
 ## Estado actual (para retomar)
-- Última versión publicada: **v68** (`CACHE` en `sw.js`), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v69** (`CACHE` en `sw.js`), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
   `GOOGLE_CLIENT_ID` de `js/drivebackup.js`, subir `CACHE`, publicar y explicarle «Conectar Google Drive»).

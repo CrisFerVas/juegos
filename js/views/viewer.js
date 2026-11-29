@@ -725,7 +725,8 @@ export async function renderViewer(view, ctx, sheetId, params) {
         gesture = { type: 'clipwin' };
         return;
       }
-    } else if (pointers.size === 1 && tool && !['hand', 'text', 'path', 'area'].includes(tool)) {
+    } else if (pointers.size === 1 && tool && !['hand', 'text', 'path', 'area'].includes(tool) && inside(toPlan(e.clientX, e.clientY))) {
+      // Solo se dibuja dentro del plano (nº 69): empezar fuera mueve el plano, como con la mano
       const p = toPlan(e.clientX, e.clientY);
       if (tool === 'eraser') {
         gesture = { type: 'erase' };

@@ -483,3 +483,39 @@ test('avisos: el mismo aviso no se repite mientras se ve, y uno con la misma cla
   await expectNoErrors(page, errors);
   await context.close();
 });
+
+test('anotar: no se dibuja fuera de la hoja y los trazos que salen se quedan en el borde', async () => {
+  const { page, context, errors } = await newPhone(browser);
+  await openApp(page, server.url);
+  const pid = await loadDemo(page);
+  const sid = await page.evaluate(async (p) => (await import('/js/db.js')).db.byProject('sheets', p).then((l) => l[0].id), pid);
+  await page.goto(`${server.url}#/p/${pid}/plans/${sid}`);
+  await page.waitForSelector('#stage img', { timeout: 15000 });
+  await page.waitForTimeout(500);
+  await page.click('#markup-mode');
+  await page.click('[data-group-btn="draw"]');
+  await page.click('.flyout [data-tool="pen"]');
+  const img = await page.locator('#stage img').boundingBox();
+  const mine = () => page.evaluate(async (s) => (await (await import('/js/db.js')).db.all('markups')).filter((m) => m.sheetId === s && m.type === 'pen'), sid);
+  // Empieza fuera (debajo de la hoja): no crea nada
+  const below = img.y + img.height + 25;
+  await page.mouse.move(img.x + 40, below);
+  await page.mouse.down();
+  await page.mouse.move(img.x + 120, below - 60, { steps: 6 });
+  await page.mouse.up();
+  await page.waitForTimeout(300);
+  assert.equal((await mine()).length, 0);
+  // Empieza dentro y sale por debajo: se guarda, con todos los puntos dentro de la hoja
+  // (el gesto anterior, al empezar fuera, movió el plano: se vuelve a medir)
+  const img2 = await page.locator('#stage img').boundingBox();
+  await page.mouse.move(img2.x + 60, img2.y + img2.height - 30);
+  await page.mouse.down();
+  await page.mouse.move(img2.x + 90, img2.y + img2.height + 60, { steps: 8 });
+  await page.mouse.up();
+  await until(page, (s) => import('/js/db.js').then((m) => m.db.all('markups')).then((l) => l.some((x) => x.sheetId === s && x.type === 'pen')), sid);
+  const [m] = await mine();
+  assert.ok(m.points.every(([x, y]) => x >= 0 && x <= 1 && y >= 0 && y <= 1), JSON.stringify(m.points));
+  assert.ok(m.points.some(([, y]) => y === 1));
+  await expectNoErrors(page, errors);
+  await context.close();
+});

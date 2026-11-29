@@ -315,7 +315,11 @@ export function createMarkupLayer({ ctx, sheet, stage, getScale, getCalibration 
     return (settings.tool === 'marker' ? base * 4 : base) / W;
   };
 
+  // Nada se dibuja ni se mueve fuera del plano (nº 69): los puntos se ajustan al borde de la hoja
+  const clamp01 = (v) => Math.min(1, Math.max(0, v));
+  const clampP = (p) => ({ x: clamp01(p.x), y: clamp01(p.y) });
   function start(p) {
+    if (p.x < 0 || p.x > 1 || p.y < 0 || p.y > 1) return false;
     const t = settings.tool;
     if (!['pen', 'marker', 'line', 'arrow', 'rect', 'ellipse', 'cloud', 'measure', 'calibrate'].includes(t)) return false;
     draft = { type: t, color: settings.color, width: strokeWidth(), points: [[p.x, p.y], [p.x, p.y]] };
@@ -327,6 +331,7 @@ export function createMarkupLayer({ ctx, sheet, stage, getScale, getCalibration 
   }
   function move(p) {
     if (!draft) return;
+    p = clampP(p);
     if (draft.type === 'pen' || draft.type === 'marker') {
       const [lx, ly] = draft.points[draft.points.length - 1];
       const minStep = 1.5 / getScale();
@@ -358,6 +363,7 @@ export function createMarkupLayer({ ctx, sheet, stage, getScale, getCalibration 
   // Recorridos y áreas: se construyen punto a punto con toques
   const labelSize = () => (settings.width * 2.5 + 11) / getScale() / W;
   function addVertex(p) {
+    p = clampP(p);
     const t = settings.tool;
     if (!draft || draft.type !== t) draft = { type: t, color: settings.color, width: strokeWidth(), fontSize: labelSize(), points: [], draft: true };
     // En un área, tocar cerca del primer punto la cierra
@@ -618,8 +624,15 @@ export function createMarkupLayer({ ctx, sheet, stage, getScale, getCalibration 
   function editTo(p) {
     if (!edit || !sel) return;
     const { handle, start, orig, box } = edit;
+    p = clampP(p);
     const x = p.x * W, y = p.y * H;
-    const dx = x - start[0], dy = y - start[1];
+    let dx = x - start[0], dy = y - start[1];
+    if (handle === 'move') {
+      // Al mover, la anotación entera se queda dentro de la hoja
+      const xs = orig.points.map((q) => q[0] * W), ys = orig.points.map((q) => q[1] * H);
+      dx = Math.min(Math.max(dx, -Math.min(...xs)), W - Math.max(...xs));
+      dy = Math.min(Math.max(dy, -Math.min(...ys)), H - Math.max(...ys));
+    }
     edit.changed = edit.changed || Math.hypot(dx, dy) > 0.5;
     const norm = ([px0, py0]) => [px0 / W, py0 / H];
     // Los recortes acompañan a la anotación al moverla o cambiar su tamaño
@@ -660,7 +673,7 @@ export function createMarkupLayer({ ctx, sheet, stage, getScale, getCalibration 
         mapClip(f);
       }
     }
-    savedG.innerHTML = items.map(shapeSVG).join('');
+    savedG.innerHTML = items.filter(shown).map(shapeSVG).join('');
     renderSelection();
   }
 
