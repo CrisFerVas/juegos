@@ -2287,3 +2287,10 @@ body.home-screen::after {
   }
   .sheet-picker-wrap { background: rgba(6, 8, 12, .12); }
 }
+/* PC (ratón): respuesta al pasar por encima en lo nuevo (resumen del Panel, resultados de texto) */
+@media (hover: hover) and (pointer: fine) {
+  .kpi-btn:hover:not(.kpi-open) { border-color: color-mix(in srgb, var(--accent) 35%, var(--border)); }
+  .kpi-btn:hover .kpi-chev { color: var(--accent); }
+  .tr-item:hover { border-color: color-mix(in srgb, var(--accent) 40%, var(--border)); transform: translateY(-1px); }
+  .find-bar .icon-btn:hover { background: rgba(255, 255, 255, .12); }
+}

@@ -49,7 +49,9 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   instalar `canvas`): `helpers.mjs` sirve la app con un servidor estático propio, emula Pixel 7, sustituye cdnjs por
   pdf.js/pdf-lib de `node_modules` y `expectNoErrors` falla si hubo errores de JS **o** entradas en el registro de errores.
   Cubren: recorrer todas las pantallas, tarea en plano + anotar + deshacer/rehacer, papelera, copia .zip y restaurar en
-  un teléfono vacío, migración desde una base v1, registro de errores/Diagnóstico, pantalla de rescate, aviso de copia.
+  un teléfono vacío, migración desde una base v1, registro de errores/Diagnóstico, pantalla de rescate, aviso de copia,
+  y desde la v63: filtro por color, selector de planos, visor en horizontal, avisos sin repetir, dibujo dentro de la hoja,
+  búsqueda de texto en PDF, línea múltiple, resaltar zona, copiar, Panel desplegable y atajos de teclado (26 en total).
 - CI: `.github/workflows/ci.yml` (Node 22, `npm ci`, `playwright install --with-deps chromium`, check + servidor + e2e).
 
 ## Módulos clave
@@ -603,8 +605,18 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     `.fab-menu button`, `.modal` y, en el móvil, al menú lateral `.sidebar`. El fondo que tapaba la pantalla detrás se
     aligera (`.drawer-scrim` 22 % + blur 1,5 px, `.modal-backdrop` 28 % + blur 2 px) para que se note lo que hay debajo.
     Con `!important` porque había varias capas de estilos anteriores (nº 38, 58, 61) para los mismos elementos.
+77. **Android y PC revisados para lo nuevo (nº 63-76)** (pedido del usuario: que todo se aplique en Android o PC según la
+    pantalla). Todo funciona con dedo y con ratón (las pruebas e2e usan ratón). Añadido para PC: **atajos de teclado**
+    en el visor (`editKeys`, se registra al final de `renderViewer` porque usa `find`): Ctrl+F buscar texto, Intro/F3 y
+    Mayús+Intro siguiente/anterior, Esc cerrar la búsqueda; Ctrl+Z / Ctrl+Y (o Ctrl+Mayús+Z) deshacer/rehacer; con una
+    anotación seleccionada Supr/Retroceso eliminar, Ctrl+D copiar, Esc soltar; con línea múltiple/zona/recorrido/área a
+    medias Intro = Terminar y Retroceso = quitar el último tramo (no actúan si se escribe en un campo o hay un diálogo).
+    Selector de planos: Esc cierra y, con ratón (`pointer: fine`), el buscador recibe el foco. Efecto al pasar el ratón
+    en las tarjetas del resumen del Panel y en los resultados de texto. Diferencias que se mantienen a propósito: el
+    cristal de los menús (nº 76) no se aplica al menú lateral fijo del escritorio; las barras en fila del nº 67 solo con
+    poca altura en horizontal. Prueba e2e «visor con teclado (PC)». `docs/prompt-obraplan.txt` actualizado.
 ## Estado actual (para retomar)
-- Última versión publicada: **v77** (`CACHE` en `sw.js`), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v78** (`CACHE` en `sw.js`), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
   `GOOGLE_CLIENT_ID` de `js/drivebackup.js`, subir `CACHE`, publicar y explicarle «Conectar Google Drive»).
@@ -612,7 +624,11 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   reducción de videos (formato que genera Chrome), «Elegir carpeta» de la copia en el dispositivo, bloqueo del zoom de
   página en menús, y que con la v44+ abrir una tarea ya no muestra el menú lateral (su vídeo era de la v43).
   Desde la v54: miniaturas/vista previa de la cámara, efectos 3D al tocar y transiciones (v62: fluidez al hacer scroll),
-  y que la instalación funcione en el otro Android (v53, iconos PNG).
+  y que la instalación funcione en el otro Android (v53, iconos PNG). De la v63 a la v78 (hechas a partir de sus capturas,
+  probadas en Chromium simulado): profundidad de los temas oscuros, filtro por color, selector de planos de cristal, visor
+  en horizontal, avisos sin repetir, dibujo solo dentro de la hoja, búsqueda de texto en PDF reales (sus planos A0 pueden
+  tener miles de textos: confirmar que la 1.ª búsqueda no tarda demasiado), línea múltiple, resaltar zona, copiar, Panel
+  nuevo y transparencia de los menús.
 - **Icono de la pantalla de inicio**: el teléfono del usuario aún mostraba «ObraPlan» con el icono viejo (la app instalada
   guarda nombre e icono del manifiesto al instalarse). La app no puede forzarlo: Chrome lo renueva al abrir la app (como
   mucho una vez al día, con aviso «Actualizar app») o al reinstalar. Se le explicó: copia en el dispositivo → desinstalar
@@ -651,6 +667,9 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 - Le importa mucho la **calidad de los planos** al hacer zoom (planos de climatización A0/A1).
 - Su plano de prueba es `E-01 VENTILACIÓN VESTÍBULO` (PDF 1414×1000 mm); **no está en el repo**.
 - Tras cada cambio: commit + push a la rama y actualizar la vista previa publicada.
+- **Todo cambio debe valer en Android (táctil, vertical y horizontal) y en PC (ratón y teclado)**, adaptado a cada uno
+  (p. ej. atajos de teclado y efectos al pasar el ratón en PC; gestos y tamaños táctiles en el móvil). Comprobar ambos.
+- Suele pedir cambios con una **captura de su teléfono** marcada en rojo; responder con lo que se cambió y la versión.
 
 ## Lecciones y trampas conocidas
 - **Clics fantasma en táctil**: tras un toque que abre un diálogo, el clic siguiente puede cerrarlo

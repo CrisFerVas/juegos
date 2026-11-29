@@ -736,3 +736,50 @@ test('panel: las tarjetas de resumen despliegan su detalle y el avance de tareas
   await expectNoErrors(page, errors);
   await context.close();
 });
+
+test('visor con teclado (PC): Ctrl+D copia, Supr elimina, Intro termina la línea múltiple y Retroceso quita un tramo', async () => {
+  const { page, context, errors } = await newPhone(browser);
+  await openApp(page, server.url);
+  const pid = await loadDemo(page);
+  const sid = await page.evaluate(async (p) => {
+    const { db } = await import('/js/db.js');
+    const s = (await db.byProject('sheets', p))[0];
+    await db.put('markups', { id: 'r-orig', projectId: p, sheetId: s.id, type: 'zone', points: [[0.3, 0.3], [0.5, 0.3], [0.5, 0.5], [0.3, 0.5]], color: '#2563eb', width: 0.003, createdAt: Date.now() });
+    return s.id;
+  }, pid);
+  await page.goto(`${server.url}#/p/${pid}/plans/${sid}`);
+  await page.waitForSelector('#stage img', { timeout: 15000 });
+  await settle(page);
+  await page.waitForFunction(() => document.querySelectorAll('.markups-saved > *').length > 0);
+  await page.waitForTimeout(400);
+  const img = await page.locator('#stage img').boundingBox();
+  const count = (type) => page.evaluate(async ([s, t]) => (await (await import('/js/db.js')).db.all('markups')).filter((m) => m.sheetId === s && m.type === t).length, [sid, type]);
+  await page.mouse.move(img.x + img.width * 0.33, img.y + img.height * 0.47);
+  await page.mouse.down();
+  await page.waitForTimeout(700);
+  await page.mouse.up();
+  await page.waitForSelector('#sel-bar:not(.hidden)');
+  await page.keyboard.press('Control+d');
+  await until(page, ([s]) => import('/js/db.js').then((m) => m.db.all('markups')).then((l) => l.filter((x) => x.sheetId === s && x.type === 'zone').length === 2), [sid]);
+  await page.keyboard.press('Delete');
+  await until(page, ([s]) => import('/js/db.js').then((m) => m.db.all('markups')).then((l) => l.filter((x) => x.sheetId === s && x.type === 'zone').length === 1), [sid]);
+  // Línea múltiple: 3 tramos, Retroceso quita uno, Intro la guarda
+  await page.click('#markup-mode');
+  await page.click('[data-group-btn="shapes"]');
+  await page.click('.flyout [data-tool="polyline"]');
+  const at = (fx, fy) => [img.x + img.width * fx, img.y + img.height * fy];
+  for (const [a, b] of [[at(0.1, 0.1), at(0.2, 0.1)], [at(0.2, 0.1), at(0.2, 0.2)], [at(0.2, 0.2), at(0.25, 0.25)]]) {
+    await page.mouse.move(...a);
+    await page.mouse.down();
+    await page.mouse.move(...b, { steps: 5 });
+    await page.mouse.up();
+    await page.waitForTimeout(120);
+  }
+  await page.keyboard.press('Backspace');
+  assert.match(await page.locator('#markup-finish').innerText(), /2 tramos/);
+  await page.keyboard.press('Enter');
+  await until(page, ([s]) => import('/js/db.js').then((m) => m.db.all('markups')).then((l) => l.some((x) => x.sheetId === s && x.type === 'polyline' && x.points.length === 3)), [sid]);
+  assert.equal(await count('polyline'), 1);
+  await expectNoErrors(page, errors);
+  await context.close();
+});

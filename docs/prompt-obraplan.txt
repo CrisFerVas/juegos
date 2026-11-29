@@ -78,9 +78,12 @@ numeradas y dime en qué orden van. Todo el texto de la interfaz y los comentari
 - Zoom y desplazamiento fluidos: pellizco con dos dedos, rueda del ratón. Al ampliar, la zona visible se vuelve
   a dibujar desde el PDF vectorial para que se vea NÍTIDA a cualquier zoom (no una imagen pixelada). Imagen base
   limitada a ~16 Mpx (límite de iOS).
-- Barra superior: ← volver a la carpeta del plano · nombre del plano (selector agrupado por carpetas) ·
-  👁 capas (filtrar tareas por estado, mostrar/ocultar fotos, anotaciones, enlaces) · ⋮ (lista de tareas del
-  plano, comparar versiones, descargar PDF, ajustar a pantalla).
+- Barra superior: ← volver a la carpeta del plano · nombre del plano (abre un selector propio, compacto y de
+  cristal, agrupado por carpetas, con miniaturas y buscador; no el selector nativo) ·
+  👁 capas (filtrar tareas por estado, mostrar/ocultar fotos, anotaciones, enlaces y anotaciones POR COLOR) ·
+  ⋮ (lista de tareas del plano, comparar versiones, descargar PDF, buscar texto en el plano, ajustar a pantalla).
+- Teléfono en horizontal: las barras de herramientas pasan a una fila abajo a la derecha y sus submenús se abren
+  hacia arriba, pegados a la esquina; ningún botón puede quedar fuera de la pantalla.
 - Barra vertical de herramientas a la derecha (plegable): crear tarea 📍, 🔗 enlaces/adjuntos, 📷 foto,
   ✏️ anotar, deshacer ↶ / rehacer ↷. Abajo a la izquierda, la versión y fecha del plano (toca para comparar).
 - Pines de tareas numerados y coloreados por estado; arrastrables para reubicar (solo por quien puede modificar
@@ -90,7 +93,15 @@ numeradas y dime en qué orden van. Todo el texto de la interfaz y los comentari
   elipse, nube de revisión, texto y borrador; 10 colores y 3 grosores. En la barra vertical, las herramientas se
   agrupan y despliegan hacia la izquierda (dibujo, formas, medición, color/grosor). Lupa junto al dedo al
   dibujar en táctil. Pulsación larga sobre una anotación: seleccionar, mover, redimensionar, cambiar color,
-  borrar. Herramienta "recortar resaltado" con un recuadro ajustable: "borrar dentro" o "dejar solo dentro".
+  borrar y COPIAR (la copia aparece desplazada y seleccionada para arrastrarla). Herramienta "recortar resaltado"
+  con un recuadro ajustable: "borrar dentro" o "dejar solo dentro". LÍNEA MÚLTIPLE: cada trazo sigue desde el
+  final del anterior hasta pulsar "Terminar". RESALTAR ZONA: el contorno se traza en tramos y, al terminar el
+  último sobre el primer punto, se resalta el interior; si no se cierra, se avisa (con opción de cerrarla).
+  Solo se puede anotar DENTRO de la hoja (empezar fuera mueve el plano; lo que sale se ajusta al borde).
+- BUSCAR TEXTO escrito en los planos PDF (p. ej. el nombre de un equipo): desde el buscador de Planos aparecen
+  los planos que lo contienen; al abrir uno se centra y resalta brevemente la coincidencia (con ˄ ˅ si hay varias).
+- PC con teclado: Ctrl+F buscar texto, Ctrl+Z / Ctrl+Y deshacer/rehacer, Supr eliminar y Ctrl+D copiar la
+  anotación seleccionada, Intro terminar y Retroceso quitar el último tramo, Esc cerrar.
 - MEDICIONES: calibrar con una cota conocida o con escala 1:N usando el tamaño real del papel del PDF;
   medir distancia, recorrido (varios puntos) y área.
 - FOTOS EN EL PLANO: tocar un punto y elegir cámara o galería; icono de cámara con contador; visor a pantalla

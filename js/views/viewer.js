@@ -1054,6 +1054,35 @@ export async function renderViewer(view, ctx, sheetId, params) {
   };
   document.addEventListener('keydown', focusKeys);
 
+  // Atajos de teclado (PC o tablet con teclado; en el móvil táctil no hacen nada) (nº 77)
+  const editKeys = (e) => {
+    if (!view.isConnected) return document.removeEventListener('keydown', editKeys);
+    if (e.target.closest?.('input, textarea, select, [contenteditable]')) return;
+    if (document.querySelector('#modal-root > *, .drawer, .sheet-picker-wrap')) return;
+    const mod = e.ctrlKey || e.metaKey;
+    const k = e.key.toLowerCase();
+    const run = (fn) => { e.preventDefault(); fn(); };
+    // Buscar texto en el plano
+    if (mod && k === 'f' && view.querySelector('#find-text')) return run(() => view.querySelector('#find-text').click());
+    if (find && (e.key === 'Enter' || e.key === 'F3')) return run(() => showFind(find.i + (e.shiftKey ? -1 : 1)));
+    if (find && e.key === 'Escape') return run(closeFind);
+    // Deshacer / rehacer
+    if (mod && k === 'z' && !e.shiftKey) return run(() => (state.mode === 'draw' ? view.querySelector('#markup-undo') : view.querySelector('#hist-undo'))?.click());
+    if (mod && (k === 'y' || (k === 'z' && e.shiftKey))) return run(() => redoHist());
+    // Anotación seleccionada: Supr = eliminar, Ctrl+D = copiar, Esc = soltar
+    if (markup.selected()) {
+      if (e.key === 'Delete' || e.key === 'Backspace') return run(() => view.querySelector('#sel-delete').click());
+      if (mod && k === 'd') return run(() => view.querySelector('#sel-copy').click());
+      if (e.key === 'Escape') return run(() => markup.deselect());
+      return;
+    }
+    // Línea múltiple, zona, recorrido o área a medias: Intro = terminar, Retroceso = quitar el último tramo
+    if (state.mode === 'draw' && markup.multiPending()) {
+      if (e.key === 'Enter') return run(() => view.querySelector('#markup-finish').click());
+      if (e.key === 'Backspace') return run(() => { markup.popVertex(); syncMarkupBar(); });
+    }
+  };
+
   view.querySelector('#toggle-list').onclick = () => {
     state.listOpen = !state.listOpen;
     drawPins();
@@ -1447,6 +1476,7 @@ export async function renderViewer(view, ctx, sheetId, params) {
     });
   });
   if (params.get('find')) startFind(params.get('find'));
+  document.addEventListener('keydown', editKeys); // aquí: usa `find`, que se declara más arriba
 
   const focusId = params.get('task');
   const focus = focusId && ctx.tasks.find((t) => t.id === focusId && t.sheetId === sheet.id && t.x != null);
@@ -1509,6 +1539,16 @@ async function openSheetPicker(ctx, currentId, btn) {
   };
   wrap.addEventListener('click', (e) => (e.target === wrap || e.target.closest('a')) && close());
   trackOverlay(wrap, close);
+  // Con teclado (PC): Esc cierra; el buscador recibe el foco (en el móvil no, para no abrir el teclado)
+  const onKey = (e) => {
+    if (!wrap.isConnected) return document.removeEventListener('keydown', onKey);
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      close();
+    }
+  };
+  document.addEventListener('keydown', onKey);
+  if (matchMedia('(pointer: fine)').matches) setTimeout(() => panel.querySelector('.sp-search input')?.focus(), 60);
   // El actual, a la vista
   panel.querySelector('.sp-item.current')?.scrollIntoView({ block: 'center' });
   const search = panel.querySelector('.sp-search input');
