@@ -578,6 +578,7 @@ export function openModelViewer({ model = null, blob = null, name = '', canEdit 
     if (e.key === 'Escape') {
       e.preventDefault();
       if (!pop.classList.contains('hidden')) return closePop();
+      if (api?.cancelFacePick()) return;
       if (api?.selected()) return api.select(null);
       if (api?.pivot()) return api.clearPivot(); // primero se quita el punto de giro; un segundo Esc cierra
       close();
@@ -688,7 +689,7 @@ export function openModelViewer({ model = null, blob = null, name = '', canEdit 
           <li><strong>Elegir</strong>: un toque muestra el nombre, el tipo y las propiedades; puedes ocultarlo o aislarlo.</li>
           <li><strong>Panel de propiedades</strong>: el botón ▯ de la barra (tecla I) lo muestra a un lado, sin tapar el modelo, o lo apaga.
             En PC se ensancha arrastrando su borde.</li>
-          <li><strong>Corte</strong>: secciona el modelo en planta o en alzado para ver el interior.</li>
+          <li><strong>Corte</strong>: secciona el modelo en planta o en alzado para ver el interior. Con <strong>Cara</strong> tocas (o haces clic en) una cara del modelo y el corte sale desde ella, paralelo; la barra lo desplaza.</li>
         </ul>
         <p class="muted small">Formatos: FBX (Navisworks: Archivo › Exportar › FBX), IFC (Revit: Archivo › Exportar › IFC), GLB y OBJ.
         Los archivos .nwd/.nwc de Navisworks son cerrados y no se pueden abrir directamente.</p>`,
@@ -1251,6 +1252,7 @@ export function openModelViewer({ model = null, blob = null, name = '', canEdit 
       const long = performance.now() - down.t > 600;
       down = null;
       if (moved > 8 || long || e.button > 0) return;
+      if (facePick) return pickFace(e.clientX, e.clientY);
       if (measureTool.active()) return measureTool.tap(e.clientX, e.clientY);
       const now = performance.now();
       const dbl = now - lastTap.t < 320 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 30;
@@ -1469,8 +1471,8 @@ export function openModelViewer({ model = null, blob = null, name = '', canEdit 
         return;
       }
       measure();
-      const n = new THREE.Vector3(...AXES[clip.axis].v);
-      const lo = box.min.dot(n), hi = box.max.dot(n);
+      const n = clip.axis === 'face' && clip.n ? new THREE.Vector3(...clip.n) : new THREE.Vector3(...AXES[clip.axis === 'face' ? 'y' : clip.axis].v);
+      const [lo, hi] = spanOn(n);
       const at = lo + (hi - lo) * clip.value;
       // Se ve lo que queda por debajo / detrás del plano (o lo contrario con «Invertir»)
       const normal = clip.flip ? n : n.clone().negate();
@@ -1479,6 +1481,58 @@ export function openModelViewer({ model = null, blob = null, name = '', canEdit 
       renderer.clippingPlanes = [clipPlane];
       requestRender();
     };
+
+    /** Extensión del modelo a lo largo de una dirección (las 8 esquinas de la caja proyectadas). */
+    function spanOn(n) {
+      let lo = Infinity, hi = -Infinity;
+      for (let i = 0; i < 8; i++) {
+        const d = (i & 1 ? box.max.x : box.min.x) * n.x + (i & 2 ? box.max.y : box.min.y) * n.y + (i & 4 ? box.max.z : box.min.z) * n.z;
+        lo = Math.min(lo, d);
+        hi = Math.max(hi, d);
+      }
+      return hi - lo < 1e-9 ? [lo - 0.5, hi + 0.5] : [lo, hi];
+    }
+    // Corte desde una cara (nº 100): se toca/hace clic en una cara y el plano se pone sobre ella, paralelo; se quita lo que
+    // queda delante de la cara (del lado que se ve) y la barra lo desplaza en paralelo
+    let facePick = false, faceToast = null;
+    function startFacePick() {
+      closePop();
+      if (measureTool.active()) toggleMeasure();
+      facePick = true;
+      canvas.classList.add('m3d-picking');
+      const touch = matchMedia('(pointer: coarse)').matches;
+      faceToast = toast(`${touch ? 'Toca' : 'Haz clic en'} una cara del modelo para cortar desde ella`, 'info', {
+        key: 'm3d-face', duration: 8000, action: { label: 'Cancelar', run: () => cancelFacePick() },
+      });
+    }
+    function cancelFacePick() {
+      if (!facePick) return false;
+      facePick = false;
+      canvas.classList.remove('m3d-picking');
+      faceToast?.dismiss(0);
+      faceToast = null;
+      return true;
+    }
+    function pickFace(x, y) {
+      const hit = pickAt(x, y);
+      if (!hit?.hit.face) {
+        faceToast = toast('Ahí no hay ninguna cara: toca sobre el modelo', 'warn', { key: 'm3d-face', duration: 8000, action: { label: 'Cancelar', run: () => cancelFacePick() } });
+        return;
+      }
+      cancelFacePick();
+      const h = hit.hit;
+      const n = h.face.normal.clone().transformDirection(h.object.matrixWorld).normalize();
+      if (n.dot(camera.position.clone().sub(h.point)) < 0) n.negate(); // la cara que se ve (las mallas son de dos caras)
+      measure();
+      const [lo, hi] = spanOn(n);
+      // Un pelo por delante de la cara: la cara elegida se sigue viendo
+      const at = h.point.dot(n) + (hi - lo) * 1e-4;
+      Object.assign(clip, { on: true, axis: 'face', n: n.toArray(), value: Math.min(1, Math.max(0, (at - lo) / (hi - lo))), flip: false });
+      applyClip();
+      toast('Corte en la cara elegida: ajústalo con la barra del menú de corte', 'ok', { key: 'm3d-face-ok', duration: 3000 });
+      const btn = wrap.querySelector('[data-pop=section]');
+      openPop('section', btn);
+    }
 
     // ---------- Menús ----------
     const views = () => (model?.views || []);
@@ -1522,10 +1576,13 @@ export function openModelViewer({ model = null, blob = null, name = '', canEdit 
         pop.innerHTML = `
           <h3 class="pop-title">Plano de corte</h3>
           <label class="m3d-switch"><input type="checkbox" data-clip-on ${clip.on ? 'checked' : ''} /> <span>Cortar el modelo</span></label>
-          <div class="seg-toggle m3d-seg">${Object.entries(AXES).map(([k, a]) => `<button type="button" data-axis="${k}" class="${clip.axis === k ? 'active' : ''}">${k === 'y' ? 'Planta' : `Alzado ${k.toUpperCase()}`}</button>`).join('')}</div>
+          <div class="seg-toggle m3d-seg">${Object.entries(AXES).map(([k, a]) => `<button type="button" data-axis="${k}" class="${clip.axis === k ? 'active' : ''}">${k === 'y' ? 'Planta' : `Alzado ${k.toUpperCase()}`}</button>`).join('')}<button type="button" data-face-pick class="${clip.axis === 'face' ? 'active' : ''}" title="Cortar desde una cara del modelo">Cara</button></div>
           <input type="range" min="0" max="1000" value="${Math.round(clip.value * 1000)}" data-clip-val aria-label="Posición del corte" />
           <button type="button" class="m3d-row" data-clip-flip>⇅ Ver el otro lado</button>
-          <p class="muted small">${esc(AXES[clip.axis].label)}: mueve la barra para recorrer el modelo.</p>`;
+          ${clip.axis === 'face' ? '<button type="button" class="m3d-row" data-face-pick>◎ Elegir otra cara</button>' : ''}
+          <p class="muted small">${clip.axis === 'face'
+            ? 'Desde la cara elegida: mueve la barra para desplazar el corte en paralelo a ella.'
+            : `${esc(AXES[clip.axis].label)}: mueve la barra para recorrer el modelo. Con <b>Cara</b> eliges una cara del modelo y el corte sale desde ella.`}</p>`;
       }
     }
     wrap.querySelectorAll('[data-pop]').forEach((b) => b.addEventListener('click', () => openPop(b.dataset.pop, b)));
@@ -1598,6 +1655,8 @@ export function openModelViewer({ model = null, blob = null, name = '', canEdit 
         clip.on = true;
         applyClip();
         drawPop('section');
+      } else if ('facePick' in t.dataset) {
+        startFacePick();
       } else if ('clipFlip' in t.dataset) {
         clip.flip = !clip.flip;
         clip.on = true;
@@ -1958,6 +2017,7 @@ export function openModelViewer({ model = null, blob = null, name = '', canEdit 
       togglePanel,
       pivot: () => pivot,
       clearPivot: () => setPivot(null),
+      cancelFacePick,
       measure: measureTool,
       toggleMeasure,
       async saveThumb() {

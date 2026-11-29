@@ -882,8 +882,17 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     guarda); en PC y tableta se recuerda como se dejó (`obraplan.railCollapsed`). `obraplan.railPhoneOpen = '1'` la deja
     abierta en el teléfono: **lo pone `newPhone` de `helpers.mjs`** (las pruebas tocan las herramientas directamente); para
     probar el comportamiento real, poner '0' (prueba e2e «barra del visor» en `app.test.mjs`).
+100. **Plano de corte desde una cara** (petición del usuario, PC y Android). En el menú de corte, botón **Cara** (cuarto del
+    selector; con un corte de cara, también «◎ Elegir otra cara»): cierra el menú, cursor en cruz y aviso «Toca/Haz clic en
+    una cara…» con Cancelar (Esc también cancela, antes que quitar selección/punto de giro). El siguiente toque/clic sin
+    arrastrar (`endPointer` → `pickFace`, antes que medir) toma la normal de la cara en el mundo (`face.normal` +
+    `transformDirection`), la orienta hacia la cámara y guarda `clip = { axis: 'face', n, value }`: el plano queda un pelo por
+    delante de la cara, se quita lo que hay delante (lado de la cámara) y se reabre el menú; la barra lo desplaza en paralelo
+    a lo largo de la extensión del modelo en esa dirección (`spanOn(n)`: las 8 esquinas de la caja proyectadas; también la
+    usan ya los cortes en planta/alzado). Las vistas guardadas guardan `n` con el corte. Pruebas e2e «plano de corte desde
+    una cara» en teléfono (toque) y PC (clic, con Esc).
 ## Estado actual (para retomar)
-- Última versión publicada: **v105** (`CACHE` en `sw.js`; barra del visor plegada en el teléfono, nº 99), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v106** (`CACHE` en `sw.js`; corte desde una cara del modelo 3D, nº 100), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
   `GOOGLE_CLIENT_ID` de `js/drivebackup.js`, subir `CACHE`, publicar y explicarle «Conectar Google Drive»).

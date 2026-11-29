@@ -360,6 +360,57 @@ test('visor 3D en PC: ratón como Navisworks (rueda, botón central, Mayús + ce
   await context.close();
 });
 
+for (const desktop of [false, true]) {
+  test(`plano de corte desde una cara del modelo (${desktop ? 'PC, clic' : 'teléfono, toque'})`, async () => {
+    const { page, context, errors } = await newPhone(browser, { desktop });
+    await openApp(page, server.url);
+    const pid = await loadDemo(page);
+    await page.goto(`${server.url}#/p/${pid}/models`);
+    await page.waitForSelector('.model-empty');
+    await upload(page, [{ name: 'Muro.ifc', mimeType: 'application/octet-stream', buffer: await readFile(new URL('./fixtures/muro.ifc', import.meta.url)) }]);
+    await page.waitForSelector('.model-card');
+    await page.click('.model-card [data-open]');
+    await waitViewer(page);
+    await page.click('[data-pop=views]');
+    await page.click('[data-view=top]');
+    await page.waitForTimeout(600);
+    await page.click('[data-pop=section]');
+    await page.click('[data-face-pick]');
+    assert.ok(await page.locator('.m3d-pop').isHidden(), 'el menú se cierra para elegir la cara');
+    // Esc cancela sin cerrar el visor; se vuelve a empezar
+    if (desktop) {
+      await page.keyboard.press('Escape');
+      assert.equal(await page.locator('.m3d').count(), 1);
+      await page.click('[data-pop=section]');
+      await page.click('[data-face-pick]');
+    }
+    const box = await page.locator('.m3d canvas[data-engine]').boundingBox();
+    const x = box.x + box.width / 2, y = box.y + box.height / 2;
+    if (desktop) await page.mouse.click(x, y);
+    else await page.touchscreen.tap(x, y);
+    await page.waitForSelector('.m3d-pop:not(.hidden) [data-face-pick].active');
+    const st = await page.evaluate(() => {
+      const d = document.querySelector('.m3d')._m3d()._debug;
+      return { clip: { ...d.clip }, planes: d.scene && document.querySelector('.m3d')._m3d()._debug.clip.on };
+    });
+    assert.equal(st.clip.axis, 'face');
+    assert.ok(st.clip.on);
+    assert.ok(st.clip.n[1] > 0.99, `la cara de arriba en planta: normal vertical (${st.clip.n})`);
+    assert.match(await page.locator('.m3d-pop').innerText(), /Elegir otra cara/);
+    // La barra desplaza el corte en paralelo
+    const v0 = st.clip.value;
+    await page.locator('[data-clip-val]').fill('100');
+    const v1 = await page.evaluate(() => document.querySelector('.m3d')._m3d()._debug.clip.value);
+    assert.ok(Math.abs(v1 - 0.1) < 1e-6 && v1 !== v0);
+    assert.equal(await page.evaluate(() => document.querySelector('.m3d')._m3d()._debug.clip.axis), 'face');
+    // Volver a un corte normal
+    await page.click('[data-axis=x]');
+    assert.equal(await page.evaluate(() => document.querySelector('.m3d')._m3d()._debug.clip.axis), 'x');
+    await expectNoErrors(page, errors);
+    await context.close();
+  });
+}
+
 test('modelos 3D comprimidos: .ifc.gz y .ifczip se guardan comprimidos y se abren', async () => {
   const { page, context, errors } = await newPhone(browser);
   await openApp(page, server.url);

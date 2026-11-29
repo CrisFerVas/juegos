@@ -2622,3 +2622,5 @@ body.m3d-open { overflow: hidden; }
   @keyframes rail-left { from { opacity: 0; transform: translateX(14px) scaleX(.85); } }
 }
 @media (prefers-reduced-motion: reduce) { #view-rail .rail-tools { animation: none; } }
+/* Corte desde una cara (nº 100): los 4 botones del corte en una línea */
+.m3d-pop .m3d-seg button { white-space: nowrap; padding-left: 4px; padding-right: 4px; font-size: .84rem; }
