@@ -14,7 +14,7 @@ Funciona en el navegador (escritorio, tablet y móvil) de dos maneras:
 | Módulo | Qué incluye |
 | --- | --- |
 | **Proyectos** | Crear varios proyectos, proyecto de ejemplo con datos y planos de demostración, importar copias. |
-| **Panel** | Indicadores (abiertas, vencidas, cerradas en 7 días), avance del proyecto, tareas por estado / responsable / categoría, vencidas, próximos vencimientos y actividad reciente. |
+| **Panel** | Indicadores (abiertas, vencidas, cerradas en 7 días), avance de tareas, tareas por estado / responsable / categoría, vencidas, próximos vencimientos y actividad reciente. |
 | **Planos** | Subida de PDF (cada página se convierte en un plano) e imágenes **conservando la calidad original**: se guarda el PDF y, al hacer zoom, la zona visible se redibuja en vectorial a la resolución de la pantalla. Las imágenes se guardan sin recomprimir. Además, carpetas por disciplina, búsqueda, nuevas versiones del plano manteniendo la posición de las tareas. |
 | **Visor de planos** | Zoom y desplazamiento (rueda, arrastre, pellizco en móvil), crear tareas tocando el plano, pines de colores por estado con número, arrastrar pines para reubicar, filtros por estado, lista lateral de tareas del plano. |
 | **Anotaciones** | Modo “Anotar” en el visor: lápiz, rotulador fluorescente, línea, flecha, rectángulo, elipse, nube de revisión, texto y borrador; 10 colores, 3 grosores y deshacer. **Pulsación larga** sobre una anotación para seleccionarla: moverla, redimensionarla con tiradores, cambiarle el color o eliminarla. Se guardan con el plano, se sincronizan con el equipo y se pueden mostrar u ocultar. |

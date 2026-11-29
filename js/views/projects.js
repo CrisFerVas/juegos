@@ -128,13 +128,13 @@ export async function renderProjects(view) {
             <div class="project-body">
               <h3>${esc(p.name)}</h3>
               <p class="muted small project-address">${icon('pin', 14)} ${esc(p.address || 'Sin dirección')}</p>
-              <div class="project-progress" title="${pct} % de las tareas completadas">
+              <div class="project-progress" title="Avance de tareas: ${pct} % cerradas">
                 <span style="width:${pct}%"></span>
               </div>
               <div class="project-card-stats">
                 <span><strong>${s.open}</strong> abiertas</span>
                 <span><strong>${s.plans}</strong> ${s.plans === 1 ? 'plano' : 'planos'}</span>
-                <span class="project-pct"><strong>${pct} %</strong> hecho</span>
+                <span class="project-pct"><strong>${pct} %</strong> tareas cerradas</span>
               </div>
               <p class="muted small project-updated">Actualizado ${esc(ago(p.updatedAt))}${session.mode === 'server' ? ` · <span class="pill">${esc(ROLE_LABELS[roleOf(p.id)].split(' ')[0])}</span>` : ''}</p>
             </div>

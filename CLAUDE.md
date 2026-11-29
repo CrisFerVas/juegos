@@ -459,7 +459,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     anima a 0 (`grid-template-columns`, curva `--ease-mac`) y se cierra la lista de tareas (se restaura al salir); al
     terminar, `fit()` ajusta el plano al espacio nuevo. Se recuerda en `localStorage obraplan.viewerFocus`. Quedan la
     barra superior, la barra de herramientas y el chip de versión. Prueba e2e «solo el plano».
-57. **Gráfico «Avance de la obra»** al final del Panel (`js/progresschart.js`, SVG propio sin librerías; guía de la skill
+57. **Gráfico «Avance de la obra»** (hoy «Avance de tareas», nº 74) al final del Panel (`js/progresschart.js`, SVG propio sin librerías; guía de la skill
     dataviz: una sola escala, marcas finas, rejilla discreta, leyenda con 2 series + etiquetas directas al final, detalle
     al pasar, vista de tabla). Selector de 4 vistas (recordado en `obraplan.dashChart`): **Avance** (curva acumulada:
     total de tareas en gris discontinuo frente a cerradas en azul con área), **Pendientes** (abiertas en el tiempo,
@@ -586,8 +586,12 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     nueva (`record add`: se deshace con ↶) y la deja **seleccionada** para arrastrarla; se puede volver a copiar.
     Arreglo: el chip de versión ya no tapa la barra de selección (`.viewer-canvas:has(#sel-bar:not(.hidden))`).
     Prueba e2e «copiar una anotación».
+74. **«Avance de tareas»** en vez de «avance del proyecto/de la obra» (el usuario: terminar las tareas no significa terminar
+    el proyecto): Panel (barra «Avance de tareas · N % de las tareas cerradas», gráfico «Avance de tareas»), tarjetas de
+    inicio («N % tareas cerradas») y README. El gráfico marca los puntos cuando hay < 3 periodos (con una sola semana las
+    líneas no se veían).
 ## Estado actual (para retomar)
-- Última versión publicada: **v74** (`CACHE` en `sw.js`), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v75** (`CACHE` en `sw.js`), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
   `GOOGLE_CLIENT_ID` de `js/drivebackup.js`, subir `CACHE`, publicar y explicarle «Conectar Google Drive»).

@@ -59,7 +59,7 @@ export function renderDashboard(view, ctx) {
     </div>
 
     <div class="card progress-card">
-      <div class="row-between"><strong>Avance del proyecto</strong><span>${pct}% completado</span></div>
+      <div class="row-between"><strong>Avance de tareas</strong><span>${pct} % de las tareas cerradas</span></div>
       <div class="progress"><span style="width:${pct}%"></span></div>
     </div>
 
@@ -85,7 +85,7 @@ export function renderDashboard(view, ctx) {
           .join('') || '<li class="muted small">Sin actividad</li>'}</ul>
       </section>
     </div>
-    <section class="card viz-card" id="progress-chart" aria-label="Gráfico de avance de la obra"></section>`;
+    <section class="card viz-card" id="progress-chart" aria-label="Gráfico de avance de tareas"></section>`;
   renderProgressChart(view.querySelector('#progress-chart'), tasks);
 
   view.querySelectorAll('[data-task]').forEach((el) => el.addEventListener('click', () => openTaskDrawer(ctx, el.dataset.task)));

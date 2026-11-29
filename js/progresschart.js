@@ -1,4 +1,4 @@
-// Gráfico de avance de la obra (Panel del proyecto). SVG propio, sin librerías.
+// Gráfico de avance de tareas (Panel del proyecto; no mide el avance real de la obra). SVG propio, sin librerías.
 // Cuatro vistas, elegibles y recordadas por dispositivo:
 //  - «Curva de avance»: tareas totales (referencia gris) frente a cerradas, acumuladas en el tiempo.
 //  - «Pendientes»: tareas abiertas en cada momento (área).
@@ -101,7 +101,7 @@ export function renderProgressChart(box, tasks) {
   box.innerHTML = `
     <div class="viz-head">
       <div>
-        <h3>Avance de la obra</h3>
+        <h3>Avance de tareas</h3>
         <p class="muted small viz-sub"></p>
       </div>
       <div class="viz-controls">
@@ -123,7 +123,7 @@ export function renderProgressChart(box, tasks) {
     const n = series.points.length;
     const per = series.unit === 'mes' ? 'mes' : 'semana';
     return {
-      curva: `${pct} % completado · ${closedNow} de ${tasks.length} tareas cerradas`,
+      curva: `${pct} % de las tareas cerradas · ${closedNow} de ${tasks.length}`,
       pendientes: `${tasks.length - closedNow} tareas abiertas ahora`,
       ritmo: `Tareas cerradas por ${per}${n ? ` · media ${(closedNow / n).toLocaleString('es', { maximumFractionDigits: 1 })}` : ''}`,
       categoria: `% de tareas cerradas en cada categoría`,
@@ -204,6 +204,7 @@ export function renderProgressChart(box, tasks) {
         .join('');
     } else if (view === 'pendientes') {
       marks = `<path class="viz-area" d="${line(val)} L${x(pts.length - 1)},${y(0)} L${x(0)},${y(0)} Z"/><path class="viz-line" d="${line(val)}"/>`;
+      if (pts.length < 3) marks += pts.map((p, i) => `<circle class="viz-dot viz-dot-1" cx="${x(i)}" cy="${y(val(p))}" r="4.5"/>`).join('');
     } else {
       const last = pts[pts.length - 1];
       // Etiquetas directas al final de cada línea (sin solaparse)
@@ -216,6 +217,8 @@ export function renderProgressChart(box, tasks) {
         <path class="viz-line" d="${line((p) => p.closed)}"/>
         <text class="viz-end" x="${x(pts.length - 1) + 8}" y="${yT + 4}">${last.total} total</text>
         <text class="viz-end" x="${x(pts.length - 1) + 8}" y="${yC + 4}">${last.closed} cerradas</text>`;
+      // Con pocos puntos (p. ej. una sola semana) las líneas casi no se ven: se marcan los puntos
+      if (pts.length < 3) marks += pts.map((p, i) => `<circle class="viz-dot viz-dot-ref" cx="${x(i)}" cy="${y(p.total)}" r="4.5"/><circle class="viz-dot viz-dot-1" cx="${x(i)}" cy="${y(p.closed)}" r="4.5"/>`).join('');
     }
     plot.innerHTML = `
       <svg class="viz-svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(subtitle())}">
