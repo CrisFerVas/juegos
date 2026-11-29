@@ -1779,14 +1779,6 @@ export function openModelViewer({ model = null, blob = null, name = '', canEdit 
     const elementName = (s) => (s.kind === 'ifc'
       ? (ifc.props ? ifc.props.get(s.id)?.attrs.Name : ifcVal(ifc.api.GetLine(ifc.modelID, s.id, false)?.Name)) || ifcTypeLabel(ifc.elements.get(s.id)?.type)
       : nameOf(s.obj) || 'Objeto');
-    // La barra (abajo en el teléfono) se aparta del panel de medir
-    queueMicrotask(() => {
-      const mp = wrap.querySelector('.m3d-measure');
-      if (!mp) return;
-      const upd = () => wrap.style.setProperty('--meas-h', mp.offsetHeight ? `${mp.offsetHeight + 8}px` : '0px');
-      new ResizeObserver(upd).observe(mp);
-      new MutationObserver(upd).observe(mp, { attributes: true, attributeFilter: ['class'] });
-    });
     measureTool = createMeasure({
       THREE, stage, canvas, camera, requestRender,
       pick(cx, cy) {

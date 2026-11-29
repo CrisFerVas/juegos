@@ -2629,7 +2629,7 @@ body.m3d-open { overflow: hidden; }
 .m3d-rail-tools { display: flex; flex-direction: inherit; gap: 4px; }
 .m3d-rail-toggle { display: none; }
 .m3d.phone .m3d-rail-toggle { display: grid; }
-.m3d.phone .m3d-rail { top: auto; bottom: calc(12px + var(--dock-b, 0px) + var(--meas-h, 0px) + env(safe-area-inset-bottom, 0px)); }
+.m3d.phone .m3d-rail { top: auto; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
 .m3d.phone .m3d-rail.collapsed .m3d-rail-tools { display: none; }
 .m3d.phone .m3d-rail:not(.collapsed) .m3d-rail-tools { animation: rail-up .26s var(--ease-spring, ease) both; transform-origin: bottom center; }
 .m3d.phone .m3d-rail { transition: bottom .25s var(--ease-mac, ease); }
@@ -2639,7 +2639,10 @@ body.m3d-open { overflow: hidden; }
 }
 @media (orientation: portrait) {
   .m3d.phone .m3d-pop {
-    top: auto; bottom: calc(12px + var(--dock-b, 0px) + var(--meas-h, 0px) + env(safe-area-inset-bottom, 0px));
-    max-height: calc(100% - 96px - var(--dock-b, 0px) - var(--meas-h, 0px)); transform-origin: bottom right;
+    top: auto; bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    max-height: calc(100% - 96px); transform-origin: bottom right;
   }
+  /* nº 102: el panel de detalles y el de medir ocupan solo la parte izquierda; la esquina inferior derecha es de la barra */
+  .m3d.phone.docked .m3d-info { margin-right: 76px; border-radius: 16px 16px 0 0; border-right: 1px solid var(--border); }
+  .m3d.phone .m3d-measure { left: 10px; right: 76px; width: auto; transform: none; }
 }

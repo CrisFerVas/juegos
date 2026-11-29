@@ -895,10 +895,15 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     planos) `.m3d.phone`: la barra `.m3d-rail` (herramientas dentro de `.m3d-rail-tools` + botón `data-act=rail-toggle`, solo
     visible en el teléfono) va **abajo a la derecha**, empieza **siempre plegada** (salvo `obraplan.railPhoneOpen = '1'`, que
     pone `newPhone` en las pruebas) y se despliega hacia arriba (`rail-up`; en horizontal hacia la izquierda). Se coloca
-    encima del panel de detalles (`--dock-b`) y del panel de medir (`--meas-h`, medido con ResizeObserver). En vertical los
+    al lado del panel de detalles y del de medir (nº 102; antes encima, con `--dock-b`/`--meas-h`). En vertical los
     menús (Vistas, Capas, Corte) se abren desde abajo, junto a la barra. En PC no cambia. Prueba e2e «visor 3D en el teléfono».
+102. **Visor 3D en el teléfono (vertical): detalles a la izquierda y barra en la esquina** (captura del usuario, encargo
+    programado para las 6:01 PM de Perú). El panel de detalles (`.m3d.phone.docked .m3d-info`) deja libres 76 px a la derecha y
+    la barra `.m3d-rail` queda siempre abajo a la derecha (bottom 12 px), al lado del panel y no encima; al desplegarse crece
+    hacia arriba. El panel de medir también ocupa solo la parte izquierda (`left 10px; right 76px`) y los menús se abren desde
+    abajo junto a la barra; se quitó `--meas-h`. Prueba e2e «visor 3D en el teléfono» ajustada (no se solapan en horizontal).
 ## Estado actual (para retomar)
-- Última versión publicada: **v107** (`CACHE` en `sw.js`; barra del 3D plegada abajo en el teléfono, nº 101), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v108** (`CACHE` en `sw.js`; detalles del 3D a la izquierda y barra en la esquina, nº 102), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
   `GOOGLE_CLIENT_ID` de `js/drivebackup.js`, subir `CACHE`, publicar y explicarle «Conectar Google Drive»).

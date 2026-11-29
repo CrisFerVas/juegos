@@ -436,9 +436,13 @@ test('visor 3D en el teléfono: barra plegada abajo a la derecha, crece hacia ar
   await tapCenter(page);
   await page.waitForSelector('.m3d-info .m3d-props dl');
   await page.waitForTimeout(400);
+  // nº 102: el panel ocupa la parte izquierda y la barra sigue en la esquina inferior derecha, al lado
   const info = await page.locator('.m3d-info').boundingBox();
   const rail = await page.locator('.m3d-rail').boundingBox();
-  assert.ok(rail.y + rail.height <= info.y + 1, 'la barra no se monta sobre el panel');
+  assert.ok(info.x + info.width <= rail.x - 2, 'el panel no llega a la barra');
+  const t2 = await page.locator('[data-act=rail-toggle]').boundingBox();
+  assert.ok(Math.abs(t2.y - t0.y) < 2, 'la barra no sube al abrir el panel');
+  assert.ok(info.y + info.height > vp.height - 20, 'panel abajo');
   await expectNoErrors(page, errors);
   await context.close();
 });
