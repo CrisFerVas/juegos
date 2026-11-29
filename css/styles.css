@@ -2343,3 +2343,10 @@ body.home-screen::after {
 .tut-item small { color: var(--muted); font-size: .8rem; }
 .tut-item .tut-done { font-size: .72rem; color: var(--muted); flex: none; }
 .config-card label.check { display: flex; align-items: center; gap: 8px; font-size: .88rem; } .config-card label.check input { width: auto; margin: 0; }
+/* Desplegables de cristal (nº 76): el texto y los iconos siguen al cristal (tema), no a la barra (nº 85) */
+.flyout, .flyout .markup-tool, .flyout-item { color: var(--text); }
+.flyout-widths .markup-width span { background: var(--text); }
+.flyout .markup-tool:hover, .flyout-item:hover { background: color-mix(in srgb, var(--text) 10%, transparent); }
+.flyout-widths .markup-width.active { background: color-mix(in srgb, var(--text) 14%, transparent); }
+.flyout .markup-tool.active, .flyout-item.active { color: #fff; }
+.flyout-colors .markup-color { border-color: color-mix(in srgb, var(--text) 25%, transparent); }
