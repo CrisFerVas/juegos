@@ -1,26 +1,43 @@
-// Temas de la app (por dispositivo): modo claro/oscuro/sistema + tema de color (predefinido o personalizado).
-// Se aplican como variables CSS en <html>. Las variables calculadas se guardan también en localStorage
-// (obraplan.themeVars) para que index.html las ponga antes de pintar y no haya destellos.
+// Temas de la app (por dispositivo y sincronizados con la cuenta): modo Claro / Oscuro / Como el sistema
+// + uno de 4 temas (Sistema, Azul Acero, Naranja Obra, Verde Esmeralda), cada uno con versión clara y oscura
+// y un degradado propio (--grad: fondo de inicio, portadas, barras de progreso y botones principales).
+// Se aplican con una hoja <style id="theme-vars"> que define las variables para claro y oscuro (así «Como el
+// sistema» cambia solo cuando el teléfono cambia). El CSS se guarda en localStorage (obraplan.themeVars) para que
+// index.html lo ponga antes de pintar y no haya destellos.
 
 const KEY = 'obraplan.themeConfig';
 const VARS_KEY = 'obraplan.themeVars';
-const MODE_KEY = 'obraplan.theme'; // compatibilidad con la versión anterior (solo modo)
+const MODE_KEY = 'obraplan.theme'; // también lo lee el script de index.html
 
-export const MODES = [{ id: 'dark', label: 'Oscuro' }, { id: 'light', label: 'Claro' }, { id: 'system', label: 'Como el sistema' }];
+export const MODES = [{ id: 'light', label: 'Claro' }, { id: 'dark', label: 'Oscuro' }, { id: 'system', label: 'Como el sistema' }];
 
-/** Temas predefinidos: color principal, barras y (opcional) fondo propio. */
-export const PRESETS = [
-  { id: 'default', name: 'Predeterminado', accent: '#3f8cff', bar: '#2b2e33' },
-  { id: 'obra', name: 'Obra', accent: '#f97316', bar: '#2d2620' },
-  { id: 'bosque', name: 'Bosque', accent: '#22c55e', bar: '#1f2a24' },
-  { id: 'turquesa', name: 'Turquesa', accent: '#14b8a6', bar: '#1d2b2b' },
-  { id: 'violeta', name: 'Violeta', accent: '#8b5cf6', bar: '#28243a' },
-  { id: 'rojo', name: 'Rojo', accent: '#ef4444', bar: '#2e2222' },
-  { id: 'medianoche', name: 'Medianoche', accent: '#38bdf8', bar: '#0b1222', bg: '#0f172a' },
-  { id: 'grafito', name: 'Grafito', accent: '#e5e7eb', bar: '#111214', bg: '#18181b' },
-  { id: 'arena', name: 'Arena', accent: '#b45309', bar: '#3b3127', bg: '#f4eee4' },
+/**
+ * Paleta aprobada por el usuario (v51). Por esquema: fondo, tarjetas, barras, texto, texto secundario,
+ * color principal y degradado [inicio, fin].
+ */
+export const THEMES = [
+  {
+    id: 'sistema', name: 'Sistema', desc: 'Neutro, como los ajustes del teléfono',
+    light: { bg: '#F2F2F7', surface: '#FFFFFF', bar: '#F9F9FB', text: '#1C1C1E', muted: '#6C6C72', accent: '#007AFF', grad: ['#8E8E93', '#3A3A3C'] },
+    dark: { bg: '#000000', surface: '#1C1C1E', bar: '#161618', text: '#F2F2F7', muted: '#98989F', accent: '#0A84FF', grad: ['#636366', '#2C2C2E'] },
+  },
+  {
+    id: 'acero', name: 'Azul Acero', desc: 'Plano técnico y estructura metálica',
+    light: { bg: '#EEF3FB', surface: '#FFFFFF', bar: '#0F1E3D', text: '#0F172A', muted: '#5B6B82', accent: '#2563EB', grad: ['#3B82F6', '#1E3A8A'] },
+    dark: { bg: '#0A1020', surface: '#121B2E', bar: '#0B1530', text: '#E6ECF5', muted: '#8C9AB0', accent: '#3B82F6', grad: ['#2F6FE0', '#172E6E'] },
+  },
+  {
+    id: 'obra', name: 'Naranja Obra', desc: 'Naranja de seguridad de obra',
+    light: { bg: '#FBF6F1', surface: '#FFFFFF', bar: '#23170F', text: '#1F1712', muted: '#7A6A5E', accent: '#EA580C', grad: ['#FB923C', '#C2410C'] },
+    dark: { bg: '#14100D', surface: '#1F1914', bar: '#1A120C', text: '#F3ECE6', muted: '#A8998C', accent: '#FB7A2A', grad: ['#E8741F', '#9A330A'] },
+  },
+  {
+    id: 'esmeralda', name: 'Verde Esmeralda', desc: 'Verde de obra conforme, tranquilo',
+    light: { bg: '#F0F7F4', surface: '#FFFFFF', bar: '#0E211B', text: '#0F1F1A', muted: '#5A7068', accent: '#059669', grad: ['#34D399', '#047857'] },
+    dark: { bg: '#0A1411', surface: '#12201B', bar: '#0B1A15', text: '#E4F1EC', muted: '#8AA59B', accent: '#10B981', grad: ['#16A374', '#065F46'] },
+  },
 ];
-export const DEFAULT_CUSTOM = { accent: '#3f8cff', bar: '#2b2e33', bg: '' };
+const DEFAULT = { mode: 'system', preset: 'sistema' };
 
 const read = (k, d) => {
   try {
@@ -38,22 +55,27 @@ const write = (k, v) => {
   }
 };
 
+export const themeById = (id) => THEMES.find((t) => t.id === id) || THEMES[0];
+
 export function getThemeConfig() {
-  const cfg = read(KEY, null);
-  let mode = 'dark';
+  const cfg = read(KEY, null) || {};
+  let mode = null;
   try {
-    mode = localStorage.getItem(MODE_KEY) || 'dark';
+    mode = localStorage.getItem(MODE_KEY);
   } catch {
     /* sin almacenamiento */
   }
-  return { mode, preset: 'default', custom: { ...DEFAULT_CUSTOM }, ...(cfg || {}), ...(cfg?.mode ? {} : { mode }) };
+  mode = MODES.some((m) => m.id === cfg.mode) ? cfg.mode : MODES.some((m) => m.id === mode) ? mode : DEFAULT.mode;
+  // Los temas anteriores (Grafito, Bosque, Personalizado...) pasan a «Sistema»
+  const preset = THEMES.some((t) => t.id === cfg.preset) ? cfg.preset : DEFAULT.preset;
+  return { mode, preset };
 }
 
 export function saveThemeConfig(patch) {
   const cfg = { ...getThemeConfig(), ...patch };
-  write(KEY, cfg);
+  write(KEY, { mode: cfg.mode, preset: cfg.preset });
   try {
-    localStorage.setItem(MODE_KEY, cfg.mode); // lo lee el script de index.html
+    localStorage.setItem(MODE_KEY, cfg.mode);
   } catch {
     /* sin almacenamiento */
   }
@@ -80,58 +102,86 @@ const alpha = (hex, a) => `rgba(${rgb(hex).join(', ')}, ${a})`;
 /** Texto legible sobre un color: oscuro sobre colores claros, blanco sobre oscuros. */
 export const onColor = (hex) => (luminance(hex) > 0.45 ? '#15181d' : '#ffffff');
 
-/** Variables CSS de un tema (sin las del modo claro/oscuro base, que pone la hoja de estilos). */
-export function themeVars(cfg = getThemeConfig()) {
-  const p = cfg.preset === 'custom' ? { ...DEFAULT_CUSTOM, ...cfg.custom } : PRESETS.find((x) => x.id === cfg.preset) || PRESETS[0];
-  const accent = p.accent || PRESETS[0].accent;
-  const bar = p.bar || PRESETS[0].bar;
-  const vars = {
-    '--accent': accent,
-    '--accent-hover': luminance(accent) > 0.45 ? mix(accent, '#000', 12) : mix(accent, '#fff', 14),
-    '--on-accent': onColor(accent),
-    '--bar': bar,
-    '--bar-text': onColor(bar),
-    '--glass-bar': alpha(bar, 0.82),
+/** Variables CSS completas de un tema en un esquema (claro u oscuro). */
+export function schemeVars(theme, scheme) {
+  const p = theme[scheme];
+  const dark = scheme === 'dark';
+  const [g1, g2] = p.grad;
+  return {
+    '--bg': p.bg,
+    '--surface': p.surface,
+    '--surface-2': dark ? mix(p.surface, '#fff', 7) : mix(p.bg, p.text, 4),
+    '--border': dark ? mix(p.surface, '#fff', 13) : mix(p.bg, p.text, 11),
+    '--text': p.text,
+    '--muted': p.muted,
+    '--accent': p.accent,
+    '--accent-hover': dark ? mix(p.accent, '#fff', 14) : mix(p.accent, '#000', 12),
+    '--accent-soft': mix(p.surface, p.accent, dark ? 24 : 14),
+    '--on-accent': '#ffffff',
+    '--bar': p.bar,
+    '--bar-text': onColor(p.bar),
+    '--glass': `color-mix(in srgb, ${p.surface} 74%, transparent)`,
+    '--glass-bar': alpha(p.bar, 0.84),
+    '--glass-border': dark ? 'rgba(255, 255, 255, .08)' : 'rgba(0, 0, 0, .08)',
+    '--grad-a': g1,
+    '--grad-b': g2,
+    '--grad': `linear-gradient(135deg, ${g1}, ${g2})`,
+    'color-scheme': scheme,
   };
-  let scheme = null; // con fondo propio, el esquema (claro/oscuro) lo decide el color del fondo
-  if (p.bg) {
-    const dark = luminance(p.bg) < 0.35;
-    scheme = dark ? 'dark' : 'light';
-    Object.assign(vars, dark ? {
-      '--bg': p.bg,
-      '--surface': mix(p.bg, '#fff', 6),
-      '--surface-2': mix(p.bg, '#fff', 11),
-      '--border': mix(p.bg, '#fff', 16),
-      '--text': '#eceef1',
-      '--muted': '#a6acb5',
-      '--glass': `color-mix(in srgb, ${mix(p.bg, '#fff', 8)} 74%, transparent)`,
-    } : {
-      '--bg': p.bg,
-      '--surface': mix(p.bg, '#fff', 70),
-      '--surface-2': mix(p.bg, '#000', 4),
-      '--border': mix(p.bg, '#000', 12),
-      '--text': '#1b1d21',
-      '--muted': '#5f6670',
-      '--glass': `color-mix(in srgb, ${mix(p.bg, '#fff', 75)} 74%, transparent)`,
-    });
-  }
-  vars['--accent-soft'] = `color-mix(in srgb, var(--accent) 22%, var(--surface))`;
-  return { vars, scheme };
 }
+
+const block = (sel, vars) => `${sel}{${Object.entries(vars).map(([k, v]) => `${k}:${v}`).join(';')}}`;
+
+/**
+ * Hoja de estilos del tema. Selectores con `html` delante para ganar a los de styles.css
+ * (que también definen claro/oscuro) aunque esta hoja vaya antes.
+ */
+export function themeCSS(cfg = getThemeConfig()) {
+  const t = themeById(cfg.preset);
+  const light = schemeVars(t, 'light');
+  const dark = schemeVars(t, 'dark');
+  return [
+    block('html:root', light),
+    `@media (prefers-color-scheme: dark){${block('html:root:not([data-theme="light"])', dark)}}`,
+    block('html:root[data-theme="dark"]', dark),
+  ].join('\n');
+}
+
+/** Esquema que se ve ahora (con «Como el sistema», el del teléfono). */
+export const effectiveScheme = (mode) =>
+  mode === 'light' || mode === 'dark' ? mode : matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+
+let systemListener = null;
 
 /** Aplica el modo y el tema a la página. */
 export function applyTheme(cfg = getThemeConfig()) {
   const root = document.documentElement;
-  const { vars, scheme } = themeVars(cfg);
-  const mode = scheme || cfg.mode;
-  if (mode === 'system') delete root.dataset.theme;
-  else root.dataset.theme = mode;
-  // Se quitan las variables anteriores y se ponen las nuevas
+  if (cfg.mode === 'system') delete root.dataset.theme;
+  else root.dataset.theme = cfg.mode;
+  // Variables en línea de versiones anteriores (temas por color): se quitan
   for (const k of [...root.style]) if (k.startsWith('--')) root.style.removeProperty(k);
-  for (const [k, v] of Object.entries(vars)) root.style.setProperty(k, v);
-  document.querySelector('meta[name=theme-color]')?.setAttribute('content', vars['--bar']);
-  write(VARS_KEY, { vars, theme: mode === 'system' ? null : mode });
-  saveForManifest(vars['--bar']);
+  let el = document.getElementById('theme-vars');
+  if (!el) {
+    el = document.createElement('style');
+    el.id = 'theme-vars';
+    document.head.append(el);
+  }
+  const css = themeCSS(cfg);
+  el.textContent = css;
+  const t = themeById(cfg.preset);
+  const bars = { light: t.light.bar, dark: t.dark.bar };
+  write(VARS_KEY, { css, theme: cfg.mode === 'system' ? null : cfg.mode, bars });
+  const paintBars = () => {
+    const bar = bars[effectiveScheme(cfg.mode)];
+    document.querySelector('meta[name=theme-color]')?.setAttribute('content', bar);
+    saveForManifest(bar);
+  };
+  paintBars();
+  // «Como el sistema»: si el teléfono cambia de claro a oscuro, la barra de estado también
+  const mq = matchMedia('(prefers-color-scheme: dark)');
+  if (systemListener) mq.removeEventListener?.('change', systemListener);
+  systemListener = cfg.mode === 'system' ? paintBars : null;
+  if (systemListener) mq.addEventListener?.('change', systemListener);
 }
 
 /**

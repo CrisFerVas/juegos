@@ -8,17 +8,23 @@
   <meta name="description" content="Gestión de proyectos de construcción: planos, tareas en plano, listas de pendientes y equipo." />
   <meta name="theme-color" content="#2b2e33" />
   <script>
-    // Tema antes de pintar (evita destellos): modo (oscuro por defecto, claro o el del sistema) y colores del tema elegido.
+    // Tema antes de pintar (evita destellos): modo (claro, oscuro o el del sistema) y hoja de variables del tema.
     (function () {
       var root = document.documentElement;
       try {
         var saved = JSON.parse(localStorage.getItem('obraplan.themeVars') || 'null');
-        var mode = localStorage.getItem('obraplan.theme') || 'dark';
-        var theme = saved ? saved.theme : mode === 'system' ? null : mode;
-        if (theme) root.dataset.theme = theme;
-        if (saved && saved.vars) for (var k in saved.vars) root.style.setProperty(k, saved.vars[k]);
-        if (saved && saved.vars && saved.vars['--bar']) document.querySelector('meta[name=theme-color]').setAttribute('content', saved.vars['--bar']);
-      } catch (e) { root.dataset.theme = 'dark'; }
+        var mode = localStorage.getItem('obraplan.theme') || 'system';
+        var theme = saved && saved.css ? saved.theme : mode === 'system' ? null : mode;
+        if (theme === 'light' || theme === 'dark') root.dataset.theme = theme;
+        if (saved && saved.css) {
+          var st = document.createElement('style');
+          st.id = 'theme-vars';
+          st.textContent = saved.css;
+          document.head.appendChild(st);
+          var dark = theme ? theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+          if (saved.bars) document.querySelector('meta[name=theme-color]').setAttribute('content', saved.bars[dark ? 'dark' : 'light']);
+        }
+      } catch (e) { /* sin almacenamiento: tema por defecto */ }
     })();
   </script>
   <link rel="manifest" href="manifest.webmanifest" />

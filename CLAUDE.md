@@ -272,7 +272,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     se cierran tocándolas o deslizándolas. `progressToast(title, msg)` → `{ update(msg, frac), done(msg, title), fail(msg) }`
     con barra (indeterminada si `frac` es null). **Subir planos** ya no bloquea: el diálogo se cierra al pulsar «Subir» y
     `uploadInBackground` muestra el avance por archivo y página; al terminar refresca la lista si se sigue en Planos.
-39. **Temas** (⚙ › Apariencia y temas, nº 41; por dispositivo y sincronizados con la cuenta). `theme.js`: config
+39. **Temas** (**sustituido por el nº 51**; ⚙ › Apariencia y temas, nº 41; por dispositivo y sincronizados con la cuenta). `theme.js`: config
     `{ mode, preset, custom: { accent, bar, bg } }` en `localStorage obraplan.themeConfig` (el modo también en `obraplan.theme`).
     9 predefinidos (`PRESETS`: Predeterminado, Obra, Bosque, Turquesa, Violeta, Rojo y con fondo propio Medianoche, Grafito,
     Arena) y **Personalizado** con selectores de color (principal, barras y fondo opcional; se ve al momento mientras se
@@ -407,9 +407,22 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     Prueba e2e «pantalla de inicio».
     **Orden** (pedido por el usuario, v50): saludo compacto → **Proyectos** primero → al bajar, sección `.home-summary`
     «Resumen» con las 4 tarjetas, el aviso de copia y «Requiere atención» → «Cargar proyecto de ejemplo».
+50. Inicio: proyectos primero (ver nº 49).
+51. **Temas nuevos** (sustituyen a los 9 de color y al Personalizado del nº 39; paleta aprobada por el usuario en
+    https://claude.ai/artifact/2mC8pAH5iJf5RVj4nYmTi2). Modo **Claro / Oscuro / Como el sistema** (por defecto sistema) +
+    tema **Sistema** (neutro tipo iOS/Android, barras claras en modo claro), **Azul Acero**, **Naranja Obra** o **Verde
+    Esmeralda**; cada uno con paleta clara y oscura completa (`THEMES` en `theme.js`: bg, surface, bar, text, muted,
+    accent, grad) → `schemeVars` calcula todas las variables (`--surface-2`, `--border`, `--accent-soft`, `--glass*`,
+    `--grad`, `--grad-a/-b`…). `applyTheme` ya **no** usa variables en línea: escribe una hoja `<style id="theme-vars">`
+    con `html:root` (claro), `@media (prefers-color-scheme: dark) html:root:not([data-theme="light"])` y
+    `html:root[data-theme="dark"]` (el `html` delante gana a styles.css aunque vaya antes), así «Como el sistema» cambia
+    solo; `obraplan.themeVars` = `{ css, theme, bars }` y el script de `index.html` la inserta antes de pintar y pone
+    `meta theme-color` con la barra del esquema visible. Temas antiguos (`grafito`, `custom`…) → `sistema`.
+    Degradado del tema en: fondo de inicio (`--grad-a/-b`), portadas sin plano, barras de progreso, `.btn-primary` y `.fab`.
+    La insignia del proyecto y la portada ya no usan un color por proyecto (`projectHue` eliminado). Prueba e2e «temas».
 
 ## Estado actual (para retomar)
-- Última versión publicada: **v50** (`CACHE` en `sw.js`), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v51** (`CACHE` en `sw.js`), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
   `GOOGLE_CLIENT_ID` de `js/drivebackup.js`, subir `CACHE`, publicar y explicarle «Conectar Google Drive»).

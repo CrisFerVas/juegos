@@ -210,3 +210,40 @@ test('pantalla de inicio: resumen, «Requiere atención» abre la tarea y buscad
   await expectNoErrors(page, errors);
   await context.close();
 });
+
+test('temas: 4 temas en claro/oscuro, «Como el sistema» sigue al teléfono y los temas antiguos pasan a Sistema', async () => {
+  const { page, context, errors } = await newPhone(browser);
+  // Configuración de una versión anterior (tema Grafito, que ya no existe)
+  await page.goto(`${server.url}icons/icon.svg`);
+  await page.evaluate(() => {
+    localStorage.setItem('obraplan.themeConfig', JSON.stringify({ mode: 'light', preset: 'grafito', custom: { accent: '#ff0000' } }));
+    localStorage.setItem('obraplan.theme', 'light');
+  });
+  await openApp(page, server.url, '#/config/apariencia');
+  await page.waitForSelector('.theme-swatch');
+  const css = (v) => page.evaluate((name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim(), v);
+  assert.equal(await page.locator('.theme-swatch').count(), 4);
+  assert.equal(await page.locator('.theme-swatch.on .theme-name').innerText(), 'Sistema');
+  assert.equal((await css('--bg')).toUpperCase(), '#F2F2F7');
+
+  // Azul Acero en oscuro
+  await page.click('[data-preset="acero"]');
+  await page.click('[data-mode="dark"]');
+  assert.equal((await css('--bg')).toUpperCase(), '#0A1020');
+  assert.equal((await css('--accent')).toUpperCase(), '#3B82F6');
+  assert.equal(await page.getAttribute('meta[name=theme-color]', 'content'), '#0B1530');
+
+  // Como el sistema: cambia con el modo del teléfono
+  await page.click('[data-mode="system"]');
+  await page.emulateMedia({ colorScheme: 'light' });
+  assert.equal((await css('--bg')).toUpperCase(), '#EEF3FB');
+  await page.emulateMedia({ colorScheme: 'dark' });
+  assert.equal((await css('--bg')).toUpperCase(), '#0A1020');
+
+  // Se conserva al recargar (sin destellos: la hoja la pone index.html antes de la app)
+  await page.reload();
+  assert.equal(await page.evaluate(() => !!document.getElementById('theme-vars')), true);
+  assert.equal((await css('--bg')).toUpperCase(), '#0A1020');
+  await expectNoErrors(page, errors);
+  await context.close();
+});

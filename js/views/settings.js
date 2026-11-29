@@ -1,6 +1,6 @@
 import { db, exportProject, deleteProject } from '../db.js';
 import { esc, toast, confirmDialog, download } from '../ui.js';
-import { MODES, PRESETS, DEFAULT_CUSTOM, getThemeConfig, saveThemeConfig } from '../theme.js';
+import { MODES, THEMES, getThemeConfig, saveThemeConfig, effectiveScheme } from '../theme.js';
 import { session, isAdmin } from '../sync.js';
 import {
   remindersSupported, permission, getReminderSettings, saveReminderSettings, enableReminders, testReminder, reminderPlan, slotsFor, fmtMin,
@@ -165,15 +165,15 @@ export async function renderReminders(box, ctx = null) {
   });
 }
 
-/** Ajustes › Apariencia: modo, temas predefinidos y tema personalizado (con vista previa al momento). */
+/** Configuración › Apariencia y temas: modo (claro, oscuro, sistema) y uno de los 4 temas, con vista previa. */
 export function renderThemeCard(box) {
   const cfg = getThemeConfig();
-  const custom = { ...DEFAULT_CUSTOM, ...cfg.custom };
-  const pv = (p) => {
-    const bg = p.bg || (cfg.mode === 'light' ? '#eef0f3' : '#1c1d20');
-    return `--pv-bg:${bg};--pv-bar:${p.bar};--pv-accent:${p.accent}`;
+  const scheme = effectiveScheme(cfg.mode);
+  // Muestra de cada tema en el esquema que se ve ahora: barra, degradado, tarjeta y color principal
+  const pv = (t) => {
+    const p = t[scheme];
+    return `--pv-bg:${p.bg};--pv-bar:${p.bar};--pv-accent:${p.accent};--pv-surface:${p.surface};--pv-grad:linear-gradient(135deg,${p.grad[0]},${p.grad[1]})`;
   };
-  const fixedScheme = (p) => (p.bg ? ' · fondo propio' : '');
   box.innerHTML = `
     <p class="pop-title">Modo</p>
     <div class="seg-choice" role="group" aria-label="Modo claro u oscuro">
@@ -181,26 +181,13 @@ export function renderThemeCard(box) {
     </div>
     <p class="pop-title" style="margin-top:14px">Tema</p>
     <div class="theme-grid" role="radiogroup" aria-label="Tema de color">
-      ${PRESETS.map((p) => `
-        <button type="button" class="theme-swatch ${cfg.preset === p.id ? 'on' : ''}" data-preset="${p.id}" role="radio" aria-checked="${cfg.preset === p.id}" title="${p.name}${fixedScheme(p)}">
-          <span class="theme-preview" style="${pv(p)}"><i></i><s></s><b></b></span>${p.name}
+      ${THEMES.map((t) => `
+        <button type="button" class="theme-swatch ${cfg.preset === t.id ? 'on' : ''}" data-preset="${t.id}" role="radio" aria-checked="${cfg.preset === t.id}" title="${t.desc}">
+          <span class="theme-preview" style="${pv(t)}"><i></i><u></u><em></em><b></b></span>
+          <span class="theme-name">${t.name}</span><small class="theme-desc">${t.desc}</small>
         </button>`).join('')}
-      <button type="button" class="theme-swatch ${cfg.preset === 'custom' ? 'on' : ''}" data-preset="custom" role="radio" aria-checked="${cfg.preset === 'custom'}">
-        <span class="theme-preview"><span class="theme-custom-ico">🎨</span></span>Personalizado
-      </button>
     </div>
-    ${PRESETS.find((p) => p.id === cfg.preset)?.bg ? '<p class="muted small">Este tema tiene su propio fondo: el modo claro/oscuro no le afecta.</p>' : ''}
-    ${cfg.preset === 'custom' ? `
-    <div class="theme-custom">
-      <label class="color-row"><span><strong>Color principal</strong><small>Botones, selección, enlaces</small></span><input type="color" data-c="accent" value="${custom.accent}" /></label>
-      <label class="color-row"><span><strong>Barras</strong><small>Barra superior, menú y barra de herramientas</small></span><input type="color" data-c="bar" value="${custom.bar}" /></label>
-      <div class="color-row">
-        <span><strong>Fondo</strong><small>${custom.bg ? 'Fondo propio (el texto se adapta solo)' : 'El del modo claro u oscuro'}</small></span>
-        ${custom.bg ? '<button type="button" class="btn btn-sm" data-clear-bg>Quitar</button>' : ''}
-        <input type="color" data-c="bg" value="${custom.bg || (cfg.mode === 'light' ? '#eef0f3' : '#1c1d20')}" />
-      </div>
-      <button type="button" class="btn btn-sm" data-reset>Restablecer colores</button>
-    </div>` : ''}`;
+    <p class="muted small">Cada tema tiene versión clara y oscura${cfg.mode === 'system' ? ': con «Como el sistema» cambia sola cuando el teléfono pasa a modo oscuro' : ''}.</p>`;
 
   box.querySelectorAll('[data-mode]').forEach((b) => b.addEventListener('click', () => {
     saveThemeConfig({ mode: b.dataset.mode });
@@ -210,21 +197,4 @@ export function renderThemeCard(box) {
     saveThemeConfig({ preset: b.dataset.preset });
     renderThemeCard(box);
   }));
-  // Los colores se aplican mientras se elige (input) y se guardan al terminar (change)
-  box.querySelectorAll('[data-c]').forEach((inp) => {
-    const update = () => saveThemeConfig({ preset: 'custom', custom: { ...getThemeConfig().custom, [inp.dataset.c]: inp.value } });
-    inp.addEventListener('input', update);
-    inp.addEventListener('change', () => {
-      update();
-      if (inp.dataset.c === 'bg') renderThemeCard(box);
-    });
-  });
-  box.querySelector('[data-clear-bg]')?.addEventListener('click', () => {
-    saveThemeConfig({ custom: { ...getThemeConfig().custom, bg: '' } });
-    renderThemeCard(box);
-  });
-  box.querySelector('[data-reset]')?.addEventListener('click', () => {
-    saveThemeConfig({ custom: { ...DEFAULT_CUSTOM } });
-    renderThemeCard(box);
-  });
 }

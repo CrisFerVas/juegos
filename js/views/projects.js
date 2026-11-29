@@ -34,9 +34,6 @@ function backupWarning(hasProjects) {
 }
 
 const DAY = 86400000;
-const PROJECT_HUES = [212, 262, 160, 28, 340, 190, 45, 290, 5, 130];
-/** Color propio y estable de cada proyecto (para la portada sin planos y la insignia). */
-const projectHue = (p) => PROJECT_HUES[[...(p.id || p.name)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7) % PROJECT_HUES.length];
 
 const isoDay = (offset = 0) => {
   const d = new Date(Date.now() + offset * DAY);
@@ -122,7 +119,7 @@ export async function renderProjects(view) {
           const s = stats(p.id);
           const pct = s.total ? Math.round((s.done / s.total) * 100) : 0;
           return `
-          <a class="card project-card" href="#/p/${p.id}/plans" data-name="${esc(`${p.name} ${p.code || ''} ${p.address || ''} ${p.client || ''}`.toLowerCase())}" style="--hue:${projectHue(p)};--i:${i}">
+          <a class="card project-card" href="#/p/${p.id}/plans" data-name="${esc(`${p.name} ${p.code || ''} ${p.address || ''} ${p.client || ''}`.toLowerCase())}" style="--i:${i}">
             <div class="project-cover">
               ${s.cover ? `<img data-thumb="${esc(s.cover.thumbId || s.cover.fileId || '')}" alt="" loading="lazy" />` : '<span class="project-cover-pattern"></span>'}
               <span class="project-badge">${esc((p.code || p.name).slice(0, 3).toUpperCase())}</span>
