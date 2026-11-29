@@ -2,7 +2,7 @@ import { db, STATUSES, statusOf, createTask, saveTask, saveFile, fileUrl, delete
 import { esc, modal, toast, confirmDialog, fmtDateTime, fmtDate, choosePhotos, userName, trackOverlay, MEMBER_COLORS, avatar } from '../ui.js';
 import { savePhotos } from '../media.js';
 import { mountAnnotatedPhoto, openPhotoAnnotator, deletePhotoMarkups } from '../photoannotate.js';
-import { canEdit, isTaskOwner } from '../sync.js';
+import { canEdit, isTaskOwner, isAdmin, currentUserEmail } from '../sync.js';
 import { trashTask, restoreTask } from '../trashitems.js';
 
 let drawer = null;
@@ -187,6 +187,16 @@ export async function openTaskDrawer(ctx, taskId) {
 
 /** ¿Puede el usuario modificar esta tarea? (permiso en el proyecto y ser quien la creó) */
 export const canModifyTask = (ctx, task) => canEdit(ctx.project.id) && isTaskOwner(task);
+/** ¿Es el usuario el responsable de la tarea? (por el email de la persona asignada; solo en modo equipo) */
+export const isMyTask = (ctx, task) => {
+  const email = currentUserEmail();
+  return !!email && (ctx.member(task.assigneeId)?.email || '').toLowerCase() === email;
+};
+/**
+ * ¿Puede cambiar el ESTADO de la tarea? (nº 82) Quien la creó, el administrador del proyecto o su responsable. El resto de
+ * campos solo los cambia quien la creó.
+ */
+export const canChangeTaskStatus = (ctx, task) => canEdit(ctx.project.id) && (isTaskOwner(task) || isAdmin(ctx.project.id) || isMyTask(ctx, task));
 
 async function renderDrawer(ctx, task) {
   if (drawer.dataset.mode === 'edit' && canModifyTask(ctx, task)) return renderEdit(ctx, task);
@@ -199,6 +209,7 @@ async function renderView(ctx, task) {
   const sheet = ctx.sheet(task.sheetId);
   const member = ctx.member(task.assigneeId);
   const owner = canModifyTask(ctx, task);
+  const canStatus = !owner && canChangeTaskStatus(ctx, task);
   const canComment = canEdit(ctx.project.id);
   const doneCount = task.checklist.filter((c) => c.done).length;
   const photoUrls = await Promise.all(task.photoIds.map(fileUrl));
@@ -217,7 +228,10 @@ async function renderView(ctx, task) {
     </header>
     <div class="drawer-body task-view">
       <h2 class="tv-title">${esc(task.title)}</h2>
-      ${!owner && canEdit(ctx.project.id) ? `<p class="tv-lock">🔒 Solo ${esc(creator || 'quien la creó')} puede modificar esta tarea. Puedes comentarla.</p>` : ''}
+      ${!owner && canEdit(ctx.project.id) ? `<p class="tv-lock">🔒 Solo ${esc(creator || 'quien la creó')} puede modificar esta tarea. ${canStatus ? `Como ${isMyTask(ctx, task) ? 'responsable' : 'administrador'} puedes cambiar su estado y comentarla.` : 'Puedes comentarla.'}</p>` : ''}
+      ${canStatus ? `<div class="status-buttons tv-status" role="group" aria-label="Estado de la tarea">
+        ${STATUSES.map((s) => `<button class="status-btn ${s.id === task.status ? 'active' : ''}" data-status="${s.id}" style="--c:${s.color}">${s.short}</button>`).join('')}
+      </div>` : ''}
       <dl class="tv-grid">
         <div class="tv-row"><dt>Responsable</dt><dd class="tv-person">${avatar(member)} <span>${member ? `${esc(member.name)}${member.company ? `<small>${esc(member.company)}</small>` : ''}` : 'Sin asignar'}</span></dd></div>
         ${row('Categoría', esc(task.category))}
@@ -277,6 +291,20 @@ async function renderView(ctx, task) {
     renderDrawer(ctx, task);
   });
   bindPhotoViewer(ctx, task, false);
+  // Responsable o administrador: cambiar el estado sin poder editar el resto (nº 82)
+  drawer.querySelectorAll('.tv-status [data-status]').forEach((b) =>
+    b.addEventListener('click', async () => {
+      if (b.dataset.status === task.status) return;
+      const prev = statusOf(task.status);
+      const next = statusOf(b.dataset.status);
+      task.status = next.id;
+      if (prev.open && !next.open) task.completedAt = Date.now();
+      if (next.open) task.completedAt = null;
+      await saveTask(task, `Estado: ${prev.short} → ${next.short}`, me);
+      notify(ctx, task);
+      await renderDrawer(ctx, task);
+    })
+  );
   drawer.querySelector('[data-form=comment]')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const text = e.target.text.value.trim();

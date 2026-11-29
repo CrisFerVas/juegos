@@ -176,6 +176,26 @@ test('solo quien crea una tarea puede modificarla; los demás solo comentan', as
   assert.equal(a2.body.changes.find((c) => c.id === 't-ana').data.title, 'Editada por Ana');
 });
 
+test('el responsable y el administrador pueden cambiar el estado de una tarea ajena (solo el estado)', async () => {
+  // Ana asigna su tarea a Ben (persona del equipo con el email de Ben)
+  await sync(ana.token, [
+    put('members', 'm-ben', pid, { name: 'Ben', email: 'BEN@obra.test' }),
+    put('tasks', 't-asig', pid, { number: 60, title: 'Asignada a Ben', status: 'p2', assigneeId: 'm-ben', comments: [], activity: [] }),
+  ]);
+  const b = await sync(ben.token, [put('tasks', 't-asig', pid, { number: 60, title: 'Ben cambia el título', status: 'done', completedAt: 123, assigneeId: 'm-ben',
+    comments: [], activity: [{ at: 7, text: 'Estado: Media → Completada', by: 'Ben' }, { at: 8, text: 'Título actualizado', by: 'Ben' }] })]);
+  const t = b.body.changes.find((c) => c.id === 't-asig').data;
+  assert.equal(t.status, 'done');
+  assert.equal(t.completedAt, 123);
+  assert.equal(t.title, 'Asignada a Ben');
+  assert.deepEqual(t.activity.map((a) => a.text), ['Estado: Media → Completada']);
+  // El administrador (Ana) cambia el estado de la tarea de Ben, pero no su título
+  const a = await sync(ana.token, [put('tasks', 't-ben', pid, { number: 7, title: 'Ana cambia el título', status: 'verified', comments: [], activity: [] })]);
+  const tb = a.body.changes.find((c) => c.id === 't-ben').data;
+  assert.equal(tb.status, 'verified');
+  assert.equal(tb.title, 'Editada por Ben');
+});
+
 test('borrar documentos y proyecto', async () => {
   const r = await sync(ben.token, [{ store: 'tasks', id: 't2', projectId: pid, op: 'del' }]);
   assert.equal(r.body.changes.find((c) => c.id === 't2').deleted, true);

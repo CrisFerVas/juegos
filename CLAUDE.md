@@ -25,7 +25,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   - *Local*: sin servidor (GitHub Pages, vista previa). Datos solo en IndexedDB del navegador.
   - *Equipo*: si responde `api/health`, pide login; sincroniza con el servidor.
 - **Servidor** (`server/`): Node ≥ 22.5, sin dependencias, SQLite integrado (`node:sqlite`).
-  `npm start` (PORT, HOST, DATA_DIR=./data), `npm run test:server` (19 tests de la API: `api.test.js`, `account.test.js`),
+  `npm start` (PORT, HOST, DATA_DIR=./data), `npm run test:server` (20 tests de la API: `api.test.js`, `account.test.js`),
   `npm run admin -- reset-password <email>` / `users` (`server/admin.js`). `Dockerfile` incluido (no probado).
 - **Datos** (`js/db.js`, IndexedDB versión 5). Almacenes sincronizados:
   `projects, members, sheets, tasks, files, markups, forms, templates, folders`. Internos: `outbox`, `meta`.
@@ -36,7 +36,8 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   comentarios e historial. El servidor renumera tareas y partes con número repetido.
   Archivos aparte: `PUT/GET /api/files/:id` (máx. 500 MB, guardado en streaming).
 - **Roles**: admin / miembro / seguidor (solo lectura, clase CSS `.readonly .write{display:none}`).
-- **Autoría de tareas**: solo quien crea una tarea puede modificarla o borrarla (`createdById`; ver nº 44).
+- **Autoría de tareas**: solo quien crea una tarea puede modificarla o borrarla (`createdById`; ver nº 44); su estado lo
+  pueden cambiar también el responsable y el administrador (nº 82).
 
 ## Proceso de trabajo (obligatorio, nº 47)
 - **Definición de «terminado»**: `npm run release` (sube `CACHE`, regenera la lista `SHELL` de `sw.js`, versión `0.NN.0` en
@@ -655,8 +656,18 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     vuelven salen de la papelera (`untrashPhotos`) y las que se quitan de un punto que sigue entran (`trashPart`).
     Pantalla Papelera con apartados «Planos», «Tareas», «Fotos y adjuntos»; caducidad de 30 días para todo
     (`purgeExpired`). Prueba e2e «papelera: tareas y fotos del plano».
+82. **El responsable y el administrador pueden cambiar el ESTADO de una tarea ajena** (auditoría; el resto de campos sigue
+    siendo solo de quien la creó, nº 44). App: `canChangeTaskStatus(ctx, task)` en `taskDetail.js` = permiso de escritura y
+    (autor, `isAdmin(proyecto)` o `isMyTask`: el email de la persona asignada coincide con `currentUserEmail()` de
+    `sync.js`). En la ficha (modo vista) salen los botones de estado (`.tv-status`) con el aviso «Como responsable /
+    administrador puedes cambiar su estado y comentarla»; en la lista, «Cambiar estado» en bloque y arrastrar en el tablero
+    usan esa regla (el tablero antes no comprobaba la autoría). Servidor (`server/app.js`): en una tarea ajena, si el usuario
+    es admin del proyecto o `isAssignee(q, tarea, user)` (email del `members` asignado), además de comentarios se aceptan
+    `status`, `completedAt` y las líneas «Estado: …» del historial. En modo local no cambia nada (todo es del usuario).
+    Prueba del servidor nueva (20 en total) y prueba manual con dos cuentas reales (Ben, responsable, completó la tarea de
+    Ana: el servidor guardó el estado y no el título).
 ## Estado actual (para retomar)
-- Última versión publicada: **v85** (`CACHE` en `sw.js`), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v86** (`CACHE` en `sw.js`), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
   `GOOGLE_CLIENT_ID` de `js/drivebackup.js`, subir `CACHE`, publicar y explicarle «Conectar Google Drive»).
@@ -675,8 +686,6 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   (sin borrar datos de Chrome) → instalar de nuevo desde Chrome → restaurar el .zip si faltara algo.
 - Desde este contenedor **no se puede abrir `crisfervas.github.io`** (el proxy lo rechaza): para saber si GitHub Pages ya
   publicó, mirar las ejecuciones «pages build and deployment» con `mcp__github__actions_list`.
-- Ofrecido y sin respuesta: que el responsable de una
-  tarea (o el administrador) pueda cambiar su estado aunque no la haya creado.
 - Al usuario se le dio (nº 60) un texto de contexto para que Gemini diseñara nombre e icono; eligió PlanMark y el icono
   del plano azul con casco, pin y regla.
 - `docs/prompt-obraplan.txt`: prompt autocontenido con la especificación de la app para probar otras IA (actualizarlo si
@@ -687,8 +696,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 - CI de GitHub Actions desde la v47 (la primera ejecución pasó en verde).
 
 ## Pendiente / ideas
-- **Auditoría v78, pendiente** (orden acordado con el usuario): el responsable o el admin cambian el estado de tareas ajenas →
-  pantalla «Novedades» con «Funciona / No funciona» → copia en Drive (falta el ID de Google).
+- **Auditoría v78, pendiente** (orden acordado con el usuario): pantalla «Novedades» con «Funciona / No funciona» → copia en Drive (falta el ID de Google).
 - Fase 3 de la auditoría: «Novedades» por versión con casillas Funciona / No funciona.
 - **Paso 2 del recorte**: dentro del recuadro, detectar automáticamente los bordes del ducto (render del PDF de
   esa zona, relleno desde el trazo hasta las líneas, cerrar huecos, ignorar textos) y recortar a esa forma.

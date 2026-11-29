@@ -86,6 +86,8 @@ async function detectServer() {
  */
 /** Identificador del usuario para la autoría de las tareas ('local' sin servidor: un solo usuario). */
 export const currentUserId = () => (session.mode === 'server' && session.user ? session.user.id : 'local');
+/** Email del usuario con sesión ('' sin servidor). Sirve para reconocer «mis» tareas por el email del responsable. */
+export const currentUserEmail = () => (session.mode === 'server' && session.user?.email ? String(session.user.email).toLowerCase() : '');
 
 /** ¿Puede este usuario modificar la tarea? Solo quien la creó (las antiguas sin autor o de modo local, cualquiera con permiso). */
 export function isTaskOwner(task) {

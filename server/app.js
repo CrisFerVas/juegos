@@ -70,6 +70,17 @@ export function describeAgent(ua = '') {
 // Solo quien creó una tarea puede modificarla o borrarla; los demás solo pueden comentar.
 // Tareas antiguas (sin autor, o creadas sin servidor: 'local') las puede modificar cualquiera con permiso de escritura.
 const taskOwnedByOther = (task, userId) => !!task?.createdById && task.createdById !== 'local' && task.createdById !== userId;
+/** ¿Es `user` el responsable de la tarea? (la persona asignada del equipo tiene su mismo email) */
+function isAssignee(q, task, user) {
+  if (!task?.assigneeId || !user?.email) return false;
+  const row = q.doc.get('members', task.assigneeId);
+  if (!row || row.deleted || !row.data) return false;
+  try {
+    return String(JSON.parse(row.data).email || '').toLowerCase() === String(user.email).toLowerCase();
+  } catch {
+    return false;
+  }
+}
 
 // ---------- Fusión de tareas ----------
 // Los comentarios y el historial se combinan para no perder lo escrito a la vez por varias personas.
@@ -335,8 +346,13 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30 }) {
         if (existing) {
           const current = JSON.parse(existing.data);
           if (ch.store === 'tasks' && taskOwnedByOther(current, user.id)) {
-            // Tarea de otra persona: solo se aceptan sus comentarios (el resto se queda como estaba)
-            data = mergeTask(current, { comments: data.comments, activity: (data.activity || []).filter((a) => /^Comentario/.test(a.text || '')) });
+            // Tarea de otra persona: solo se aceptan sus comentarios (el resto se queda como estaba). El administrador
+            // del proyecto y el responsable de la tarea pueden además cambiar su estado (nº 82).
+            const canStatus = role === 'admin' || isAssignee(q, current, user);
+            const allowed = (a) => /^Comentario/.test(a.text || '') || (canStatus && /^Estado:/.test(a.text || ''));
+            const statusChange = canStatus && data.status && data.status !== current.status;
+            data = mergeTask(current, { comments: data.comments, activity: (data.activity || []).filter(allowed) });
+            if (statusChange) Object.assign(data, { status: ch.data.status, completedAt: ch.data.completedAt ?? null, updatedAt: ch.data.updatedAt || now });
             rev = existing.rev;
             echo.add(key);
           } else if (ch.store === 'tasks') {

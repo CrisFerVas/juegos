@@ -1,6 +1,6 @@
 import { db, STATUSES, statusOf, isOverdue, saveTask, deleteFile, fileUrl } from '../db.js';
 import { esc, avatar, fmtDate, download, toast, confirmDialog, userName } from '../ui.js';
-import { openTaskDrawer, newTaskForm } from './taskDetail.js';
+import { openTaskDrawer, newTaskForm, canChangeTaskStatus } from './taskDetail.js';
 import { canEdit, isTaskOwner } from '../sync.js';
 import { trashTask, restoreTask } from '../trashitems.js';
 
@@ -145,9 +145,11 @@ export function renderTasks(view, ctx, params) {
   });
   // Solo se cambian las tareas que creó este usuario; las de otras personas se saltan con aviso
   const mine = () => [...selected].map((id) => ctx.tasks.find((x) => x.id === id)).filter((t) => t && isTaskOwner(t));
-  const skippedNote = (n) => (selected.size > n ? ` · ${selected.size - n} de otras personas no se cambiaron` : '');
-  const bulk = async (fn, text) => {
-    const own = mine();
+  const skippedNote = (n) => (selected.size > n ? ` · ${selected.size - n} sin permiso para cambiarlas` : '');
+  // El estado lo pueden cambiar también el responsable y el administrador (nº 82)
+  const mineStatus = () => [...selected].map((id) => ctx.tasks.find((x) => x.id === id)).filter((t) => t && canChangeTaskStatus(ctx, t));
+  const bulk = async (fn, text, pick = mine) => {
+    const own = pick();
     for (const t of own) await saveTask(fn(t) || t, text(t), userName());
     toast(`${own.length} tarea(s) actualizadas${skippedNote(own.length)}`, own.length < selected.size ? 'warn' : 'ok');
     selected.clear();
@@ -164,7 +166,7 @@ export function renderTasks(view, ctx, params) {
       const txt = `Estado: ${t._prev} → ${next.short}`;
       delete t._prev;
       return txt;
-    });
+    }, mineStatus);
   });
   view.querySelector('#bulk-assignee')?.addEventListener('change', (e) => {
     const v = e.target.value === '_none' ? '' : e.target.value;
@@ -203,6 +205,7 @@ export function renderTasks(view, ctx, params) {
       const t = ctx.tasks.find((x) => x.id === e.dataTransfer.getData('text/plain'));
       const next = statusOf(col.dataset.status);
       if (!t || t.status === next.id) return;
+      if (!canChangeTaskStatus(ctx, t)) return toast('Solo quien creó la tarea, su responsable o el administrador pueden cambiar su estado', 'warn');
       const prev = statusOf(t.status);
       t.status = next.id;
       if (prev.open && !next.open) t.completedAt = Date.now();

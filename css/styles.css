@@ -2286,3 +2286,4 @@ body.home-screen::after {
 .trash-section { margin-top: 18px; }
 .trash-section:first-of-type { margin-top: 4px; }
 .trash-thumb-ico { display: grid; place-items: center; background: var(--surface-2); color: var(--muted); filter: none; }
+.tv-status { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 16px; } /* cambiar el estado sin poder editar la tarea (nº 82) */
