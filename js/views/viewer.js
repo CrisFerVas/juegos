@@ -1,5 +1,5 @@
 import { db, STATUSES, statusOf, saveTask, fileUrl, isOverdue, deleteFile, uid } from '../db.js';
-import { esc, toast, avatar, fmtDate, userName, modal } from '../ui.js';
+import { esc, toast, avatar, fmtDate, userName, modal, trackOverlay } from '../ui.js';
 import { openTaskDrawer, newTaskForm, canModifyTask } from './taskDetail.js';
 import { canEdit } from '../sync.js';
 import { createPdfLayer, pdfPageWidthMm } from '../hires.js';
@@ -61,9 +61,9 @@ export async function renderViewer(view, ctx, sheetId, params) {
     <div class="viewer">
       <div class="viewer-toolbar">
         <a class="icon-btn" href="#/p/${ctx.project.id}/plans${normPath(sheet.folder) ? `?f=${encodeURIComponent(normPath(sheet.folder))}` : ''}" title="Volver a la carpeta del plano" aria-label="Volver">${icon('back')}</a>
-        <select id="sheet-switch" class="sheet-switch" aria-label="Cambiar de plano">
-          ${sheetOptions(ctx, sheet.id)}
-        </select>
+        <button id="sheet-switch" class="sheet-switch" type="button" aria-label="Cambiar de plano" aria-haspopup="listbox" aria-expanded="false">
+          <span class="sheet-switch-name">${esc(sheetLabel(sheet))}</span>${icon('chevronDown', 18)}
+        </button>
         <button class="icon-btn focus-btn" id="focus-toggle" title="Ver solo el plano (F)" aria-label="Ver solo el plano" aria-pressed="false">${icon('focus')}</button>
         <button class="icon-btn" id="filters-toggle" title="Qué mostrar en el plano" aria-label="Capas y filtros" aria-expanded="false">${icon('eye')}</button>
         <a class="icon-btn" href="#/" title="Inicio: todos los proyectos" aria-label="Inicio: todos los proyectos">${icon('home')}</a>
@@ -1264,7 +1264,7 @@ export async function renderViewer(view, ctx, sheetId, params) {
       },
     });
   }
-  view.querySelector('#sheet-switch').onchange = (e) => (location.hash = `#/p/${ctx.project.id}/plans/${e.target.value}`);
+  view.querySelector('#sheet-switch').onclick = (e) => openSheetPicker(ctx, sheet.id, e.currentTarget);
   view.querySelectorAll('[data-filter]').forEach((b) =>
     b.addEventListener('click', () => {
       const id = b.dataset.filter;
@@ -1365,18 +1365,80 @@ export async function renderViewer(view, ctx, sheetId, params) {
   }
 }
 
-/** Opciones del selector de planos, agrupadas por carpeta. */
-function sheetOptions(ctx, selectedId) {
+const sheetLabel = (s) => (s.docId ? `${s.docName} · pág. ${s.docPage}` : s.name);
+
+/**
+ * Selector de planos (nº 66): ventana desplegable de cristal bajo el título, compacta, agrupada por carpeta,
+ * con miniaturas, buscador y animación al estilo de los menús del sistema (sustituye al <select> nativo).
+ */
+async function openSheetPicker(ctx, currentId, btn) {
+  if (document.querySelector('.sheet-picker-wrap')) return;
   const groups = new Map();
   for (const s of ctx.sheets) {
     const f = normPath(s.folder);
     if (!groups.has(f)) groups.set(f, []);
     groups.get(f).push(s);
   }
-  const opt = (s) => `<option value="${s.id}" ${s.id === selectedId ? 'selected' : ''}>${esc(s.docId ? `${s.docName} · pág. ${s.docPage}` : s.name)}</option>`;
-  if (groups.size === 1 && groups.has('')) return ctx.sheets.map(opt).join('');
-  return [...groups.entries()]
-    .sort(([a], [b]) => a.localeCompare(b, 'es', { numeric: true }))
-    .map(([f, list]) => `<optgroup label="${esc(prettyPath(f))}">${list.map(opt).join('')}</optgroup>`)
-    .join('');
+  const sorted = [...groups.entries()].sort(([a], [b]) => a.localeCompare(b, 'es', { numeric: true }));
+  const openTasks = (id) => ctx.tasks.filter((t) => t.sheetId === id && statusOf(t.status).open).length;
+  const item = (s, i) => {
+    const n = openTasks(s.id);
+    return `<a class="sp-item${s.id === currentId ? ' current' : ''}" role="option" aria-selected="${s.id === currentId}" href="#/p/${ctx.project.id}/plans/${s.id}" data-name="${esc(sheetLabel(s).toLowerCase())}" style="--i:${i}">
+      <span class="sp-thumb" data-thumb="${s.thumbId || s.fileId}"></span>
+      <span class="sp-name">${esc(sheetLabel(s))}</span>
+      ${n ? `<span class="sp-badge" title="${n} tarea(s) abierta(s)">${n}</span>` : ''}
+      ${s.id === currentId ? `<span class="sp-check">${icon('check', 16)}</span>` : ''}
+    </a>`;
+  };
+  let k = 0;
+  const body = sorted.map(([f, list]) => `<div class="sp-group">
+      ${sorted.length > 1 || f ? `<p class="sp-folder">${esc(prettyPath(f) || 'Sin carpeta')}</p>` : ''}
+      ${list.map((s) => item(s, k++)).join('')}
+    </div>`).join('');
+  const wrap = document.createElement('div');
+  wrap.className = 'sheet-picker-wrap';
+  wrap.innerHTML = `<div class="sheet-picker" role="listbox" aria-label="Planos">
+      ${ctx.sheets.length > 6 ? `<label class="sp-search">${icon('search', 16)}<input type="search" placeholder="Buscar plano" aria-label="Buscar plano" /></label>` : ''}
+      <div class="sp-list">${body}<p class="sp-empty hidden">Ningún plano coincide</p></div>
+    </div>`;
+  const panel = wrap.firstElementChild;
+  const r = btn.getBoundingClientRect();
+  panel.style.top = `${r.bottom + 6}px`;
+  panel.style.left = `${Math.max(8, Math.min(r.left, window.innerWidth - Math.min(380, window.innerWidth - 16) - 8))}px`;
+  document.body.append(wrap);
+  btn.setAttribute('aria-expanded', 'true');
+  let closed = false;
+  const close = () => {
+    if (closed) return;
+    closed = true;
+    btn.setAttribute('aria-expanded', 'false');
+    wrap.classList.add('closing');
+    setTimeout(() => wrap.remove(), 200);
+  };
+  wrap.addEventListener('click', (e) => (e.target === wrap || e.target.closest('a')) && close());
+  trackOverlay(wrap, close);
+  // El actual, a la vista
+  panel.querySelector('.sp-item.current')?.scrollIntoView({ block: 'center' });
+  const search = panel.querySelector('.sp-search input');
+  if (search) {
+    search.oninput = () => {
+      const q = search.value.trim().toLowerCase();
+      let any = false;
+      panel.querySelectorAll('.sp-group').forEach((g) => {
+        let vis = 0;
+        g.querySelectorAll('.sp-item').forEach((a) => {
+          const on = !q || a.dataset.name.includes(q);
+          a.classList.toggle('hidden', !on);
+          vis += on;
+        });
+        g.classList.toggle('hidden', !vis);
+        any ||= vis > 0;
+      });
+      panel.querySelector('.sp-empty').classList.toggle('hidden', any);
+    };
+  }
+  // Miniaturas (en segundo plano)
+  for (const el of panel.querySelectorAll('[data-thumb]')) {
+    fileUrl(el.dataset.thumb).then((u) => u && (el.style.backgroundImage = `url("${u}")`)).catch(() => {});
+  }
 }

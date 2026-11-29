@@ -397,3 +397,38 @@ test('visor: ocultar anotaciones por color desde la ventana de capas', async () 
   await expectNoErrors(page, errors);
   await context.close();
 });
+
+test('visor: selector de planos desplegable con carpetas, buscador y Atrás', async () => {
+  const { page, context, errors } = await newPhone(browser);
+  await openApp(page, server.url);
+  const pid = await loadDemo(page);
+  const first = await page.evaluate(async (p) => {
+    const { db } = await import('/js/db.js');
+    const s = (await db.byProject('sheets', p))[0];
+    for (let i = 1; i <= 6; i++) await db.put('sheets', { ...s, id: `pag${i}`, docId: 'D', docName: 'PLANOS-AA', docPage: i, folder: 'Aire acondicionado' });
+    await db.put('sheets', { ...s, id: 'vest', name: 'Pre vestíbulo', folder: 'HVAC' });
+    return s.id;
+  }, pid);
+  await page.goto(`${server.url}#/p/${pid}/plans/${first}`);
+  await page.waitForSelector('#stage img, #stage canvas', { timeout: 15000 });
+  await page.click('#sheet-switch');
+  await page.waitForSelector('.sheet-picker');
+  assert.equal(await page.getAttribute('#sheet-switch', 'aria-expanded'), 'true');
+  assert.ok((await page.locator('.sp-folder').allInnerTexts()).some((t) => /hvac/i.test(t)));
+  assert.equal(await page.locator('.sp-item.current').count(), 1);
+  // Atrás cierra la ventana sin salir del plano
+  await page.goBack();
+  await page.waitForFunction(() => !document.querySelector('.sheet-picker-wrap'));
+  assert.ok(page.url().endsWith(`/plans/${first}`));
+  // Buscar y abrir otro plano
+  await page.click('#sheet-switch');
+  await page.fill('.sp-search input', 'vestíbulo');
+  assert.equal(await page.locator('.sp-item:not(.hidden)').count(), 1);
+  await page.click('.sp-item:not(.hidden)');
+  await settle(page);
+  await page.waitForFunction(() => location.hash.endsWith('/plans/vest'));
+  await page.waitForFunction(() => !document.querySelector('.sheet-picker-wrap'));
+  assert.equal(await page.locator('.sheet-switch-name').innerText(), 'Pre vestíbulo');
+  await expectNoErrors(page, errors);
+  await context.close();
+});

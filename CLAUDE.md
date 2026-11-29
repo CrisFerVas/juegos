@@ -521,8 +521,16 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     de `prefs.js`). `markup.js`: `setHiddenColors(lista)`, `colorsInUse()`; las ocultas no se dibujan ni se pueden
     seleccionar/borrar; si se dibuja con un color oculto, ese color vuelve a mostrarse (`onColorShown`). La lista se
     rehace al abrir 👁. No afecta al PDF exportado. Prueba e2e «ocultar anotaciones por color».
+66. **Selector de planos propio en el visor** (el usuario no quería el selector nativo de Android a pantalla completa con
+    letra grande): `#sheet-switch` ya es un **botón** (nombre + ▾ que gira) y `openSheetPicker(ctx, id, btn)` abre
+    `.sheet-picker-wrap` > `.sheet-picker`: ventana de cristal (68 % de `--surface` + `backdrop-filter` 28 px) bajo el
+    título, `min(380px, 100vw−16)` × `min(62vh, 560px)`, filas compactas (`.sp-item`: miniatura 40×28, nombre .86rem en
+    2 líneas, globo de tareas abiertas, ✓ del actual), cabeceras de carpeta pequeñas, buscador si hay > 6 planos, el actual
+    centrado al abrir. Animación tipo menú del sistema: entra con muelle desde arriba-izquierda (escala .72 + desenfoque),
+    filas escalonadas, sale encogiendo; fondo apenas oscurecido. `trackOverlay` (Atrás cierra). Los elementos son enlaces
+    `<a href>` (como el menú ⚙). Prueba e2e «selector de planos».
 ## Estado actual (para retomar)
-- Última versión publicada: **v65** (`CACHE` en `sw.js`), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v66** (`CACHE` en `sw.js`), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
   `GOOGLE_CLIENT_ID` de `js/drivebackup.js`, subir `CACHE`, publicar y explicarle «Conectar Google Drive»).
