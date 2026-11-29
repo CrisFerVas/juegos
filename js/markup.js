@@ -20,6 +20,7 @@ export const MARKUP_TOOLS = [
   { id: 'pen', n: 'Lápiz', i: ic('<path d="M4 20l4-1L19 8a2.1 2.1 0 0 0-3-3L5 16z"/><path d="M14 7l3 3"/>') },
   { id: 'marker', n: 'Rotulador fluorescente', i: ic('<path d="M9 15l-5 5h6l2-2"/><path d="M9 15l3 3 8.5-8.5a2.1 2.1 0 0 0-3-3z"/>') },
   { id: 'line', n: 'Línea', i: ic('<path d="M5 19L19 5"/>') },
+  { id: 'polyline', n: 'Línea múltiple (cada trazo sigue desde el final del anterior)', i: ic('<path d="M3 18l5-9 6 6 7-11"/><circle cx="8" cy="9" r="1.4" fill="currentColor"/><circle cx="14" cy="15" r="1.4" fill="currentColor"/>') },
   { id: 'arrow', n: 'Flecha', i: ic('<path d="M5 19L19 5M10 5h9v9"/>') },
   { id: 'rect', n: 'Rectángulo', i: ic('<rect x="4" y="6" width="16" height="12" rx="1"/>') },
   { id: 'ellipse', n: 'Elipse', i: ic('<ellipse cx="12" cy="12" rx="8.5" ry="6.5"/>') },
@@ -161,6 +162,11 @@ export function createMarkupLayer({ ctx, sheet, stage, getScale, getCalibration 
       case 'line':
         inner = `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" ${common}/>`;
         break;
+      case 'polyline':
+        // Línea múltiple (nº 71): tramos rectos unidos; mientras se dibuja se marcan los vértices
+        inner = `<path d="${pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x} ${y}`).join(' ')}" ${common}/>`;
+        if (m.draft) inner += pts.slice(0, -1).map(([x, y]) => `<circle cx="${x}" cy="${y}" r="${Math.max(sw * 0.9, 2)}" fill="#fff" stroke="${color}" stroke-width="${Math.max(sw * 0.4, 1)}"/>`).join('');
+        break;
       case 'arrow': {
         const ang = Math.atan2(b[1] - a[1], b[0] - a[0]);
         const L = Math.max(sw * 4.5, 6);
@@ -232,7 +238,7 @@ export function createMarkupLayer({ ctx, sheet, stage, getScale, getCalibration 
   // m.clip = { keep: [x0, y0, x1, y1] | null, cuts: [[x0, y0, x1, y1], ...] } en coordenadas 0-1:
   // se ve solo lo que queda dentro de `keep` y fuera de cada `cut`. El trazo original no se modifica.
   // Trazos que se pueden recortar (no textos ni mediciones, cuyo valor dejaría de verse)
-  const CLIPPABLE = ['marker', 'pen', 'line', 'arrow', 'rect', 'ellipse', 'cloud'];
+  const CLIPPABLE = ['marker', 'pen', 'line', 'polyline', 'arrow', 'rect', 'ellipse', 'cloud'];
   let clipSeq = 0;
   const rectPx = ([x0, y0, x1, y1]) => [x0 * W, y0 * H, x1 * W, y1 * H];
   function wrapClip(m, inner) {
@@ -321,6 +327,13 @@ export function createMarkupLayer({ ctx, sheet, stage, getScale, getCalibration 
   function start(p) {
     if (p.x < 0 || p.x > 1 || p.y < 0 || p.y > 1) return false;
     const t = settings.tool;
+    if (t === 'polyline') {
+      // Cada trazo nuevo sale del final del anterior: se añade un vértice que sigue al dedo
+      if (draft?.type === 'polyline') draft.points.push([p.x, p.y]);
+      else draft = { type: 'polyline', color: settings.color, width: strokeWidth(), points: [[p.x, p.y], [p.x, p.y]], draft: true };
+      draftG.innerHTML = shapeSVG(draft);
+      return true;
+    }
     if (!['pen', 'marker', 'line', 'arrow', 'rect', 'ellipse', 'cloud', 'measure', 'calibrate'].includes(t)) return false;
     draft = { type: t, color: settings.color, width: strokeWidth(), points: [[p.x, p.y], [p.x, p.y]] };
     if (t === 'measure') draft.fontSize = labelSize();
@@ -338,11 +351,20 @@ export function createMarkupLayer({ ctx, sheet, stage, getScale, getCalibration 
       if (Math.hypot((p.x - lx) * W, (p.y - ly) * H) < minStep) return;
       draft.points.push([p.x, p.y]);
     } else {
-      draft.points[1] = [p.x, p.y];
+      draft.points[draft.points.length - 1] = [p.x, p.y]; // en la línea múltiple, el último vértice
     }
     draftG.innerHTML = shapeSVG(draft);
   }
   async function end() {
+    if (draft?.type === 'polyline') {
+      // No se guarda hasta «Terminar»; un toque sin arrastrar no añade un tramo de longitud cero
+      const pts = draft.points;
+      const [x0, y0] = pts.at(-2), [x1, y1] = pts.at(-1);
+      if (Math.hypot((x1 - x0) * W, (y1 - y0) * H) * getScale() < 4) pts.pop();
+      if (pts.length < 2) draft = null;
+      draftG.innerHTML = draft ? shapeSVG(draft) : '';
+      return;
+    }
     const d = draft;
     draft = null;
     draftG.innerHTML = '';
@@ -356,6 +378,12 @@ export function createMarkupLayer({ ctx, sheet, stage, getScale, getCalibration 
     record({ op: 'add', doc });
   }
   function cancel() {
+    // Línea múltiple a medias (p. ej. al poner el segundo dedo para hacer zoom): solo se quita el tramo en curso
+    if (draft?.type === 'polyline' && draft.points.length > 2) {
+      draft.points.pop();
+      draftG.innerHTML = shapeSVG(draft);
+      return;
+    }
     draft = null;
     draftG.innerHTML = '';
   }
@@ -375,7 +403,15 @@ export function createMarkupLayer({ ctx, sheet, stage, getScale, getCalibration 
     draftG.innerHTML = shapeSVG(draft);
     return draft.points.length;
   }
-  const multiPending = () => (draft && (draft.type === 'path' || draft.type === 'area') ? draft.points.length : 0);
+  const multiPending = () => (draft && ['path', 'area', 'polyline'].includes(draft.type) ? draft.points.length : 0);
+  /** Quita el último punto de un recorrido, área o línea múltiple a medias. Devuelve true si había alguno. */
+  function popVertex() {
+    if (!multiPending()) return false;
+    draft.points.pop();
+    if (draft.points.length < (draft.type === 'polyline' ? 2 : 1)) draft = null;
+    draftG.innerHTML = draft ? shapeSVG(draft) : '';
+    return true;
+  }
   async function finishMulti() {
     const d = draft;
     draft = null;
@@ -842,7 +878,7 @@ export function createMarkupLayer({ ctx, sheet, stage, getScale, getCalibration 
     canRedo: () => redoStack.length > 0,
     clearRedo: () => (redoStack.length = 0),
     count: () => items.length,
-    load, start, move, end, cancel, addText, eraseAt, undo, redo, addVertex, finishMulti, multiPending, render,
+    load, start, move, end, cancel, addText, eraseAt, undo, redo, addVertex, finishMulti, multiPending, popVertex, render,
     lengthOf, areaOf,
   };
 }

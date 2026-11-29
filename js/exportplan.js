@@ -229,6 +229,9 @@ function paintMarkup(p, m, W, H, metersPerPx) {
     case 'line':
       p.path([['M', ...a], ['L', ...b]], style);
       break;
+    case 'polyline':
+      p.path(pts.map(([x, y], i) => [i ? 'L' : 'M', x, y]), style);
+      break;
     case 'arrow': {
       const ang = Math.atan2(b[1] - a[1], b[0] - a[0]);
       const Lh = Math.max(sw * 4.5, 6);

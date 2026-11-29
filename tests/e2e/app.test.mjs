@@ -583,3 +583,43 @@ test('buscar texto dentro de los planos PDF: resultados en Planos y el visor cen
   await expectNoErrors(page, errors);
   await context.close();
 });
+
+test('anotar: línea múltiple, cada trazo sigue desde el final del anterior hasta pulsar Terminar', async () => {
+  const { page, context, errors } = await newPhone(browser);
+  await openApp(page, server.url);
+  const pid = await loadDemo(page);
+  const sid = await page.evaluate(async (p) => (await import('/js/db.js')).db.byProject('sheets', p).then((l) => l[0].id), pid);
+  await page.goto(`${server.url}#/p/${pid}/plans/${sid}`);
+  await page.waitForSelector('#stage img', { timeout: 15000 });
+  await page.waitForTimeout(500);
+  await page.click('#markup-mode');
+  await page.click('[data-group-btn="shapes"]');
+  await page.click('.flyout [data-tool="polyline"]');
+  const img = await page.locator('#stage img').boundingBox();
+  const at = (fx, fy) => [img.x + img.width * fx, img.y + img.height * fy];
+  const drag = async (from, to) => {
+    await page.mouse.move(...from);
+    await page.mouse.down();
+    await page.mouse.move(...to, { steps: 6 });
+    await page.mouse.up();
+    await page.waitForTimeout(150);
+  };
+  const polys = () => page.evaluate(async (s) => (await (await import('/js/db.js')).db.all('markups')).filter((m) => m.sheetId === s && m.type === 'polyline'), sid);
+  await drag(at(0.2, 0.3), at(0.4, 0.3));
+  await drag(at(0.7, 0.9), at(0.4, 0.6)); // empieza lejos: igualmente sale del final anterior
+  await drag(at(0.1, 0.1), at(0.6, 0.6));
+  assert.equal((await polys()).length, 0, 'no se guarda hasta Terminar');
+  assert.match(await page.locator('#markup-finish').innerText(), /3 tramos/);
+  // ↶ quita el último tramo
+  await page.click('#markup-undo');
+  assert.match(await page.locator('#markup-finish').innerText(), /2 tramos/);
+  await page.click('#markup-finish');
+  await until(page, (s) => import('/js/db.js').then((m) => m.db.all('markups')).then((l) => l.some((x) => x.sheetId === s && x.type === 'polyline')), sid);
+  const [m] = await polys();
+  assert.equal(m.points.length, 3);
+  const near = (p, x, y) => Math.abs(p[0] - x) < 0.02 && Math.abs(p[1] - y) < 0.02;
+  assert.ok(near(m.points[0], 0.2, 0.3) && near(m.points[1], 0.4, 0.3) && near(m.points[2], 0.4, 0.6), JSON.stringify(m.points));
+  assert.ok(await page.locator('#markup-finish.hidden').count());
+  await expectNoErrors(page, errors);
+  await context.close();
+});

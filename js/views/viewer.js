@@ -21,7 +21,7 @@ const LONG_PRESS_MS = 450;
 
 const TOOL = Object.fromEntries(MARKUP_TOOLS.map((t) => [t.id, t]));
 const railTool = (id) => `<button class="rail-btn" data-tool="${id}" title="${TOOL[id].n}" aria-label="${TOOL[id].n}">${TOOL[id].i}</button>`;
-const RAIL_GROUPS = { draw: ['pen', 'marker', 'eraser'], shapes: ['line', 'arrow', 'rect', 'ellipse', 'cloud'], measure: ['measure', 'path', 'area', 'calibrate'] };
+const RAIL_GROUPS = { draw: ['pen', 'marker', 'eraser'], shapes: ['line', 'polyline', 'arrow', 'rect', 'ellipse', 'cloud'], measure: ['measure', 'path', 'area', 'calibrate'] };
 /** Botón de la barra que despliega a su izquierda las herramientas de un grupo (muestra la última usada). */
 const railGroup = (id, label, tools) => `
   <div class="rail-group" data-group="${id}">
@@ -168,7 +168,7 @@ export async function renderViewer(view, ctx, sheetId, params) {
               <div class="rail-tools">
                 ${railTool('hand')}
                 ${railGroup('draw', 'Lápiz, rotulador y borrador', ['pen', 'marker', 'eraser'])}
-                ${railGroup('shapes', 'Líneas y formas', ['line', 'arrow', 'rect', 'ellipse', 'cloud'])}
+                ${railGroup('shapes', 'Líneas y formas', ['line', 'polyline', 'arrow', 'rect', 'ellipse', 'cloud'])}
                 ${railTool('text')}
                 ${railGroup('measure', 'Medir y calibrar', ['measure', 'path', 'area', 'calibrate'])}
                 ${railTool('clip')}
@@ -488,14 +488,16 @@ export async function renderViewer(view, ctx, sheetId, params) {
       btn.classList.toggle('active', tools.includes(s.tool));
     }
     markupBar.querySelector('.color-dot').style.background = s.color;
-    view.querySelector('#markup-undo').disabled = !hist.undo.length;
+    view.querySelector('#markup-undo').disabled = !hist.undo.length && !markup.multiPending();
     view.querySelector('#markup-redo').disabled = !hist.redo.length;
     if (markup.selected()) return;
     canvas.dataset.tool = s.tool;
     const pending = markup.multiPending();
     const finishBtn = view.querySelector('#markup-finish');
     finishBtn.classList.toggle('hidden', !pending);
-    finishBtn.textContent = `Terminar (${pending} ${pending === 1 ? 'punto' : 'puntos'})`;
+    finishBtn.textContent = s.tool === 'polyline' && pending
+      ? `Terminar línea (${pending - 1} ${pending === 2 ? 'tramo' : 'tramos'})`
+      : `Terminar (${pending} ${pending === 1 ? 'punto' : 'puntos'})`;
     view.querySelectorAll('.clip-btn').forEach((b) => b.classList.toggle('hidden', s.tool !== 'clip'));
     if (s.tool === 'clip' && !markup.clipActive()) startClipWindow();
     if (s.tool !== 'clip') markup.clipCancel();
@@ -507,6 +509,7 @@ export async function renderViewer(view, ctx, sheetId, params) {
       eraser: 'Toca o arrastra sobre una anotación para borrarla',
       measure: 'Arrastra de un punto a otro para medir',
       path: 'Toca cada punto del recorrido y pulsa Terminar',
+      polyline: markup.multiPending() ? 'El siguiente trazo sigue desde el final · pulsa Terminar al acabar' : 'Traza el primer tramo; los siguientes se unen al final del anterior',
       area: 'Toca los vértices; toca el primero (o Terminar) para cerrar',
       calibrate: 'Traza una línea sobre una cota conocida del plano',
       clip: 'Mueve y ajusta el recuadro sobre el resaltado; «Borrar dentro» quita lo que cubre',
@@ -632,7 +635,8 @@ export async function renderViewer(view, ctx, sheetId, params) {
   }
   markupBar.querySelectorAll('[data-color]').forEach((b) => (b.onclick = () => { markup.setColor(b.dataset.color); syncMarkupBar(); }));
   markupBar.querySelectorAll('[data-width]').forEach((b) => (b.onclick = () => { markup.setWidth(Number(b.dataset.width)); syncMarkupBar(); }));
-  view.querySelector('#markup-undo').onclick = () => undoHist();
+  // Con un recorrido o una línea múltiple a medias, ↶ quita su último punto
+  view.querySelector('#markup-undo').onclick = () => (markup.popVertex() ? syncMarkupBar() : undoHist());
   view.querySelector('#markup-redo').onclick = () => redoHist();
   view.querySelector('#hist-undo').onclick = () => undoHist();
   view.querySelector('#hist-redo').onclick = () => redoHist();
@@ -1094,7 +1098,7 @@ export async function renderViewer(view, ctx, sheetId, params) {
     view.querySelector('#hist-undo').disabled = !hist.undo.length;
     view.querySelector('#hist-redo').disabled = !hist.redo.length;
     if (state.mode === 'draw') {
-      view.querySelector('#markup-undo').disabled = !hist.undo.length;
+      view.querySelector('#markup-undo').disabled = !hist.undo.length && !markup.multiPending();
       view.querySelector('#markup-redo').disabled = !hist.redo.length;
     }
   }

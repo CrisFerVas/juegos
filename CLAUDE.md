@@ -565,8 +565,15 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     Buscador: el `box-shadow` de foco de los `input` (bloque macOS) se quita dentro de `.searchbar`/`.sp-search`; la barra
     entera marca el foco (borde + halo del color del tema). Prueba e2e «buscar texto dentro de los planos PDF» (PDF generado
     con pdf-lib, página normal y girada 90°).
+71. **Línea múltiple** (grupo de formas del visor, entre Línea y Flecha; no en el editor de fotos): markup
+    `{ type: 'polyline', points }` de tramos rectos. Cada arrastre añade un vértice que sigue al dedo **desde el final del
+    tramo anterior** (empiece donde empiece el trazo); no se guarda hasta «Terminar línea (N tramos)» en `.markup-ctx`, al
+    cambiar de herramienta o al pulsar ✓ (`finishMulti`). Mientras está a medias: vértices marcados, ↶ quita el último tramo
+    (`popVertex`, vale también para recorrido y área), un toque sin arrastrar no añade tramo y poner el segundo dedo
+    (zoom) solo descarta el tramo en curso (`cancel`). Arreglo: `move` actualizaba siempre `points[1]`; ahora el último.
+    Recortable, borrable, seleccionable y exportada a PDF (`exportplan.js`). Prueba e2e «línea múltiple».
 ## Estado actual (para retomar)
-- Última versión publicada: **v71** (`CACHE` en `sw.js`), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v72** (`CACHE` en `sw.js`), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
   `GOOGLE_CLIENT_ID` de `js/drivebackup.js`, subir `CACHE`, publicar y explicarle «Conectar Google Drive»).
