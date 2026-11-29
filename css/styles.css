@@ -1904,3 +1904,50 @@ html[data-nav="theme"]::view-transition-group(*) { animation-duration: 0s; }
     @keyframes fx-reveal { from { opacity: 0; transform: translateY(28px) scale(.97); filter: blur(6px); } }
   }
 }
+
+/* =========================================================================
+   Escritorio: paneles flotantes con bordes redondeados (nº 59). El menú lateral, la lista de tareas del visor, la
+   ficha de tarea y el menú de Configuración «flotan» separados del borde, por encima del contenido.
+   ========================================================================= */
+@media (min-width: 901px) {
+  :root { --float-gap: 12px; --float-radius: 20px; --sidebar: 272px; }
+  .shell { grid-template-columns: calc(var(--sidebar) + var(--float-gap)) 1fr; }
+  .shell > .sidebar {
+    position: sticky; top: var(--float-gap); z-index: 5;
+    height: calc(100vh - 2 * var(--float-gap)); margin: var(--float-gap) 0 var(--float-gap) var(--float-gap);
+    border: 1px solid color-mix(in srgb, var(--text) 10%, transparent); border-radius: var(--float-radius);
+    box-shadow: var(--shadow-3d-hi); overflow: hidden auto; scrollbar-width: thin;
+  }
+  .shell.viewer-focus > .sidebar { margin-left: 0; border-width: 0; }
+  .shell > .sidebar .sidebar-head { border-radius: var(--float-radius) var(--float-radius) 0 0; background: transparent; padding-top: 14px; }
+  .shell > .sidebar .nav { padding: 4px 10px; gap: 2px; }
+  .shell > .sidebar .nav-item { border-radius: 12px; min-height: 44px; padding: 0 14px; border-bottom: 0; }
+  .shell > .sidebar > .nav-item { margin: 4px 10px 0; }
+  .shell > .sidebar .nav-title { background: transparent; border-bottom: 0; padding: 16px 24px 4px; font-size: .78rem; text-transform: uppercase; letter-spacing: .06em; font-weight: 600; }
+  .shell > .sidebar .sidebar-foot { padding: 10px 10px 12px; gap: 4px; }
+  .shell > .sidebar .sidebar-foot .nav-item { margin: 0; border-top: 0; }
+  .shell > .sidebar .sidebar-foot::before { content: ''; display: block; height: 1px; margin: 0 6px 6px; background: color-mix(in srgb, var(--text) 9%, transparent); }
+
+  /* Visor: lista «Tareas en este plano» como panel flotante sobre el fondo */
+  .viewer-main.list-open { grid-template-columns: 1fr calc(300px + var(--float-gap)); }
+  .viewer-main .viewer-list {
+    margin: var(--float-gap) var(--float-gap) var(--float-gap) 0; border: 1px solid color-mix(in srgb, var(--text) 10%, transparent);
+    border-radius: var(--float-radius); box-shadow: var(--shadow-3d-hi);
+    background: color-mix(in srgb, var(--surface) 86%, transparent);
+    -webkit-backdrop-filter: saturate(160%) blur(22px); backdrop-filter: saturate(160%) blur(22px);
+  }
+
+  /* Ficha de tarea: panel flotante redondeado separado de los bordes de la ventana */
+  .drawer {
+    top: var(--float-gap); right: var(--float-gap); bottom: var(--float-gap); width: min(480px, calc(100vw - 2 * var(--float-gap)));
+    border: 1px solid color-mix(in srgb, var(--text) 10%, transparent); border-radius: var(--float-radius);
+    box-shadow: var(--shadow-3d-hi), 0 0 0 100vmax rgba(0, 0, 0, 0); overflow: hidden;
+  }
+  .drawer.closing { animation-name: drawer-out-float; }
+  @keyframes drawer-out-float { to { transform: translateX(calc(100% + 2 * var(--float-gap))); opacity: .6; } }
+
+  /* Menú de Configuración y barra de herramientas del visor: mismo radio que los paneles */
+  .config-nav { border-radius: var(--float-radius); box-shadow: var(--shadow-3d); padding: 8px; background: color-mix(in srgb, var(--surface) 82%, transparent); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); }
+  .config-nav a { border-radius: 12px; }
+  .tool-rail { border-radius: 18px; }
+}

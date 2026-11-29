@@ -478,9 +478,15 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     giro desde el borde. Transiciones de pantalla en escritorio con perspectiva (`vt3-*`: push/pop con `rotateY` y blur,
     zoom con desenfoque). Tarjetas del Panel y de Configuración aparecen al desplazarse con `animation-timeline: view()`
     (nativo, sin JS; en reposo se ven completas).
+59. **Paneles flotantes redondeados en escritorio** (≥ 901 px; `--float-gap` 12 px, `--float-radius` 20 px,
+    `--sidebar` 272 px): el **menú lateral** del proyecto es una tarjeta de cristal separada del borde (sticky, alto
+    `100vh − 2·gap`, sombra `--shadow-3d-hi`), con opciones en píldora (radio 12 px), título «TAREAS» en versalitas y pie
+    separado por una línea fina; en modo «solo el plano» pierde el margen. La **lista «Tareas en este plano»** del visor y la
+    **ficha de tarea** también flotan (márgenes, radio, cristal); la ficha sale deslizándose fuera del hueco
+    (`drawer-out-float`). Mismo radio en el menú de Configuración y la barra de herramientas del visor.
 
 ## Estado actual (para retomar)
-- Última versión publicada: **v59** (`CACHE` en `sw.js`), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v60** (`CACHE` en `sw.js`), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
   `GOOGLE_CLIENT_ID` de `js/drivebackup.js`, subir `CACHE`, publicar y explicarle «Conectar Google Drive»).
