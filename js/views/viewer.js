@@ -13,6 +13,8 @@ import { icon } from '../icons.js';
 import { loadLinkPins, linkPinsHTML, addLinkPin, addAttachPin, openAttachViewer, linkPinMenu, deleteLinkPin, ICON_LINK, ICON_ATTACH } from '../linkpins.js';
 
 const MIN_SCALE = 0.05;
+/** Escala de los iconos del plano según el lado mayor del plano en pantalla (px): 40 % con el plano pequeño, 100 % desde 1600 px. */
+export const pinScaleFor = (planPx) => Math.min(1, Math.max(0.4, planPx / 1600));
 const TAP_TOLERANCE = 6;
 const LONG_PRESS_MS = 450;
 
@@ -207,7 +209,11 @@ export async function renderViewer(view, ctx, sheetId, params) {
   const apply = () => {
     stage.style.transform = `translate(${state.tx}px, ${state.ty}px) scale(${state.scale})`;
     pdfLayer?.schedule();
-    stage.style.setProperty('--inv', 1 / state.scale);
+    // Tamaño de pines, fotos, enlaces y adjuntos proporcional al plano en pantalla: pequeños con el plano entero
+    // a la vista (no lo tapan aunque haya muchos) y crecen al ampliar hasta su tamaño normal.
+    const pinScale = pinScaleFor(Math.max(W, H) * state.scale);
+    stage.style.setProperty('--inv', pinScale / state.scale);
+    stage.classList.toggle('pins-compact', pinScale < 0.7);
     markupRef?.refreshSelection();
     markupRef?.refreshClipWin();
     compareRef?.update();

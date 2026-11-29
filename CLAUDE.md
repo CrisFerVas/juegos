@@ -420,9 +420,14 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     `meta theme-color` con la barra del esquema visible. Temas antiguos (`grafito`, `custom`…) → `sistema`.
     Degradado del tema en: fondo de inicio (`--grad-a/-b`), portadas sin plano, barras de progreso, `.btn-primary` y `.fab`.
     La insignia del proyecto y la portada ya no usan un color por proyecto (`projectHue` eliminado). Prueba e2e «temas».
+52. **Iconos del plano proporcionales** (el usuario: «con muchas fotos o archivos se ve demasiado lleno»): pines de
+    tareas, fotos, enlaces y adjuntos ya no tienen tamaño fijo en pantalla. `apply()` del visor pone
+    `--inv = pinScaleFor(lado mayor del plano en px) / state.scale`; `pinScaleFor` (exportada en `viewer.js`) = 40 % con el
+    plano pequeño, proporcional, 100 % desde 1600 px. Con escala < 0,7 el escenario lleva `.pins-compact` (se ocultan las
+    etiquetas de los enlaces y la sombra es menor). Prueba e2e «iconos del plano».
 
 ## Estado actual (para retomar)
-- Última versión publicada: **v51** (`CACHE` en `sw.js`), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v52** (`CACHE` en `sw.js`), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
   `GOOGLE_CLIENT_ID` de `js/drivebackup.js`, subir `CACHE`, publicar y explicarle «Conectar Google Drive»).

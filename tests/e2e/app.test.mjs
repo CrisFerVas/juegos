@@ -247,3 +247,28 @@ test('temas: 4 temas en claro/oscuro, «Como el sistema» sigue al teléfono y l
   await expectNoErrors(page, errors);
   await context.close();
 });
+
+test('visor: los iconos del plano se ven pequeños con el plano entero y crecen al ampliar', async () => {
+  const { page, context, errors } = await newPhone(browser);
+  await openApp(page, server.url);
+  const pid = await loadDemo(page);
+  const sid = await page.evaluate(async (p) => (await import('/js/db.js')).db.byProject('sheets', p).then((l) => l[0].id), pid);
+  assert.deepEqual(await page.evaluate(async () => {
+    const { pinScaleFor: f } = await import('/js/views/viewer.js');
+    return [f(300), f(800), f(1600), f(5000)];
+  }), [0.4, 0.5, 1, 1]);
+  await page.goto(`${server.url}#/p/${pid}/plans/${sid}`);
+  await page.waitForSelector('.stage .pin');
+  await page.waitForTimeout(400);
+  assert.ok(await page.evaluate(() => document.querySelector('.stage').classList.contains('pins-compact')), 'plano entero en el móvil: iconos reducidos');
+  const small = (await page.locator('.stage .pin').first().boundingBox()).height;
+  assert.ok(small < 16, `pin pequeño (${small}px)`);
+  const c = await page.locator('#canvas').boundingBox();
+  await page.mouse.move(c.x + c.width / 2, c.y + c.height / 2);
+  for (let i = 0; i < 6; i++) await page.mouse.wheel(0, -200);
+  await page.waitForTimeout(500);
+  const big = (await page.locator('.stage .pin').first().boundingBox()).height;
+  assert.ok(big > small * 1.5, `al ampliar crece (${small} → ${big}px)`);
+  await expectNoErrors(page, errors);
+  await context.close();
+});

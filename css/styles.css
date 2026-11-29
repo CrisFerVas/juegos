@@ -1639,3 +1639,7 @@ body.home-screen .btn-primary, body.home-screen .fab { background: var(--surface
 .theme-preview s { display: none; }
 .theme-name { padding: 2px 4px 0; font-weight: 600; font-size: .86rem; }
 .theme-desc { padding: 0 4px; color: var(--muted); font-size: .72rem; line-height: 1.25; }
+
+/* Iconos del plano a tamaño reducido (plano entero a la vista): sin etiquetas de texto, solo el icono */
+.pins-compact .link-label { display: none; }
+.pins-compact .pin, .pins-compact .photo-pin, .pins-compact .link-dot { box-shadow: 0 1px 3px rgba(0, 0, 0, .4); }
