@@ -208,7 +208,7 @@ async function renderAccess(el, ctx) {
   };
   const shareLink = (token, roleLabel) =>
     navigator
-      .share({ title: `Invitación a ${ctx.project.name}`, text: `Te invito al proyecto «${ctx.project.name}» en ObraPlan (${roleLabel}):`, url: linkUrl(token) })
+      .share({ title: `Invitación a ${ctx.project.name}`, text: `Te invito al proyecto «${ctx.project.name}» en PlanMark (${roleLabel}):`, url: linkUrl(token) })
       .catch((err) => err.name !== 'AbortError' && copyLink(token)); // sin permiso para compartir: se copia
   el.querySelector('#link-form')?.addEventListener('submit', async (e) => {
     e.preventDefault();

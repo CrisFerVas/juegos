@@ -1,6 +1,6 @@
 // Copia de seguridad incremental en Google Drive (modo local, sin servidor propio).
 //
-// En Drive: carpeta «ObraPlan - Copia de seguridad» con
+// En Drive: carpeta «PlanMark - Copia de seguridad» con
 //   datos.json   → todos los datos (proyectos, planos, tareas, anotaciones, partes...) sin los archivos; se reemplaza
 //   archivos/    → un archivo de Drive por cada plano, foto, video o adjunto (nombre = id local); solo se suben los nuevos
 //                  y se borran los que ya no existen en el teléfono.
@@ -17,7 +17,7 @@ export const GOOGLE_CLIENT_ID = '';
 const SCOPE = 'https://www.googleapis.com/auth/drive.file';
 const API = 'https://www.googleapis.com/drive/v3';
 const UPLOAD = 'https://www.googleapis.com/upload/drive/v3';
-const FOLDER_NAME = 'ObraPlan - Copia de seguridad';
+const FOLDER_NAME = 'PlanMark - Copia de seguridad';
 const FILES_FOLDER = 'archivos';
 const DATA_NAME = 'datos.json';
 const FOLDER_MIME = 'application/vnd.google-apps.folder';

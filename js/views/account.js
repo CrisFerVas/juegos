@@ -194,7 +194,7 @@ export async function renderAccount(view) {
 }
 
 function showCodes(codes) {
-  const text = `Códigos de recuperación de ObraPlan\n${session.user.email}\nCreados el ${dateFmt.format(new Date())}\n\nCada código vale una sola vez.\n\n${codes.join('\n')}\n`;
+  const text = `Códigos de recuperación de PlanMark\n${session.user.email}\nCreados el ${dateFmt.format(new Date())}\n\nCada código vale una sola vez.\n\n${codes.join('\n')}\n`;
   const { el } = modal({
     title: 'Guarda tus códigos',
     body: `
@@ -217,7 +217,7 @@ function showCodes(codes) {
     }
   };
   el.querySelector('#codes-download').onclick = () => download('obraplan-codigos-recuperacion.txt', text, 'text/plain');
-  el.querySelector('#codes-share')?.addEventListener('click', () => navigator.share({ title: 'Códigos de recuperación de ObraPlan', text }).catch(() => {}));
+  el.querySelector('#codes-share')?.addEventListener('click', () => navigator.share({ title: 'Códigos de recuperación de PlanMark', text }).catch(() => {}));
 }
 
 async function loadSessions(el) {
@@ -278,7 +278,7 @@ function renderLocal(view) {
       <section class="card">
         <h3>Modo local</h3>
         <p class="muted small">Esta copia de la app funciona sin servidor: no hay cuentas ni contraseñas y los datos se guardan solo en este navegador.
-          Para trabajar en equipo con cuentas, accesos por proyecto y sincronización entre dispositivos hay que publicar el servidor de ObraPlan.</p>
+          Para trabajar en equipo con cuentas, accesos por proyecto y sincronización entre dispositivos hay que publicar el servidor de PlanMark.</p>
       </section>
     </div>`;
   view.querySelector('#user-form').addEventListener('submit', (e) => {

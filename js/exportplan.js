@@ -334,8 +334,8 @@ export async function buildSheetsPdf(ctx, sheets, opts = { markups: true, tasks:
   const PDFLib = await loadPdfLib();
   const out = await PDFLib.PDFDocument.create();
   out.setTitle(sheets.length === 1 ? sheets[0].name : `${ctx.project.name} – planos`);
-  out.setCreator('ObraPlan');
-  out.setProducer('ObraPlan');
+  out.setCreator('PlanMark');
+  out.setProducer('PlanMark');
   const font = await out.embedFont(PDFLib.StandardFonts.HelveticaBold);
   const allMarkups = opts.markups ? await db.byProject('markups', ctx.project.id) : [];
 

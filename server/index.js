@@ -8,7 +8,7 @@ const dataDir = path.resolve(process.env.DATA_DIR || 'data');
 
 const server = createApp({ dataDir, log: (m) => console.log(`[${new Date().toISOString()}] ${m}`) });
 server.listen(port, host, () => {
-  console.log(`ObraPlan escuchando en http://localhost:${port}  (datos en ${dataDir})`);
+  console.log(`PlanMark escuchando en http://localhost:${port}  (datos en ${dataDir})`);
 });
 
 for (const sig of ['SIGINT', 'SIGTERM']) {

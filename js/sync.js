@@ -1,4 +1,4 @@
-// Cuentas y sincronización con el servidor de ObraPlan.
+// Cuentas y sincronización con el servidor de PlanMark.
 // Si la app se sirve sin servidor (hosting estático, archivo local), todo funciona en modo local.
 
 import { db, configureDB, enableTracking, setRemoteFileFetcher, removeProjectLocal, forgetFileUrl } from './db.js';

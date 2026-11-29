@@ -27,7 +27,7 @@ test('un error inesperado se registra, avisa y aparece en ⚙ › Diagnóstico c
 
   await page.click('#diag-copy');
   const report = await page.evaluate(() => navigator.clipboard.readText());
-  assert.match(report, /Informe de ObraPlan/);
+  assert.match(report, /Informe de PlanMark/);
   assert.match(report, /Versión: v\d+/);
   assert.match(report, /Fallo de prueba 123/);
 

@@ -235,7 +235,7 @@ export async function demoFloorPlan(variant = 0) {
   ctx.font = 'bold 34px sans-serif';
   ctx.fillText(variant === 0 ? 'A-101  PLANTA BAJA' : 'A-102  PLANTA PRIMERA', 1530, 1495);
   ctx.font = '26px sans-serif';
-  ctx.fillText('Escala 1:100  ·  Proyecto de ejemplo ObraPlan', 1530, 1545);
+  ctx.fillText('Escala 1:100  ·  Proyecto de ejemplo PlanMark', 1530, 1545);
 
   const blob = await canvasToBlob(c, 'image/png');
   const thumb = (await resizeImage(blob, 480)).blob;

@@ -192,12 +192,12 @@ async function route() {
   if (parts[0] !== 'p' || !parts[1]) {
     const account = parts[0] === 'account';
     const config = parts[0] === 'config';
-    document.title = account ? 'ObraPlan · Mi cuenta' : config ? 'ObraPlan · Configuración' : 'ObraPlan · Proyectos';
+    document.title = account ? 'PlanMark · Mi cuenta' : config ? 'PlanMark · Configuración' : 'PlanMark · Proyectos';
     current = account || config ? null : { projects: true };
     document.body.classList.remove('readonly');
     app.innerHTML = `
       <header class="topbar">
-        <a class="brand" href="#/"><img src="icons/icon.svg" alt="" /> ObraPlan</a>
+        <a class="brand" href="#/"><img src="icons/icon-64.png" alt="" /> PlanMark</a>
         <span class="spacer"></span>
         ${syncBadge()}
         <button class="icon-btn app-menu-btn" data-appmenu title="Configuración de la app" aria-label="Configuración de la app" aria-haspopup="menu">${icon('settings')}</button>
@@ -278,7 +278,7 @@ async function route() {
   bindChrome();
   const view = document.getElementById('view');
   const label = section === 'trash' ? 'Papelera' : NAV.find((n) => n.id === section)?.label || '';
-  document.title = `${label} · ${ctx.project.name} · ObraPlan`;
+  document.title = `${label} · ${ctx.project.name} · PlanMark`;
 
   const renderers = {
     dashboard: () => renderDashboard(view, ctx),
@@ -311,7 +311,7 @@ async function openInvite(token) {
   if (session.mode !== 'server') {
     app.innerHTML = `
       <div class="auth"><div class="auth-card card">
-        <div class="brand auth-brand"><img src="icons/icon.svg" alt="" /> ObraPlan</div>
+        <div class="brand auth-brand"><img src="icons/icon-64.png" alt="" /> PlanMark</div>
         <p class="auth-error">Esta invitación es para el servidor de un equipo y esta copia de la app funciona sin servidor (modo local).
           Abre el enlace completo que te enviaron, con la dirección del servidor de tu empresa.</p>
         <a class="btn btn-block" href="#/">Ir a mis proyectos</a>
@@ -434,7 +434,7 @@ function afterRecovery() {
 
 function showLogin(message, invite = null) {
   closeTaskDrawer();
-  document.title = 'ObraPlan · Iniciar sesión';
+  document.title = 'PlanMark · Iniciar sesión';
   renderAuth(app, {
     message,
     invite,

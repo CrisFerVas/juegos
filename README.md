@@ -1,4 +1,4 @@
-# ObraPlan · Gestión de obra
+# PlanMark · Gestión de obra
 
 Aplicación web para gestionar proyectos de construcción, inspirada en herramientas de campo como Fieldwire:
 planos con tareas ancladas, listas de pendientes, seguimiento por responsable y equipo de obra.

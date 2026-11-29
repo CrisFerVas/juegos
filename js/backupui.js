@@ -156,7 +156,7 @@ async function check() {
     if (st.notifiedDay !== today && 'Notification' in window && Notification.permission === 'granted') {
       setBackupState({ notifiedDay: today });
       const reg = await navigator.serviceWorker?.getRegistration().catch(() => null);
-      reg?.showNotification('Copia de seguridad de ObraPlan', {
+      reg?.showNotification('Copia de seguridad de PlanMark', {
         body: 'Toca para guardar la copia de hoy de tus proyectos.',
         tag: 'obraplan-backup',
         data: { url: location.href.split('#')[0] + '#/' },
@@ -185,7 +185,7 @@ export function startBackupScheduler() {
 export async function renderBackupCard(box) {
   const st = backupState();
   const folder = canPickFolder() ? await savedFolder() : null;
-  const route = folder ? `Carpeta «${esc(folder.name)}» · ${FIXED_NAME}` : 'Descargas (por defecto) · ObraPlan-copia-AAAA-MM-DD.zip';
+  const route = folder ? `Carpeta «${esc(folder.name)}» · ${FIXED_NAME}` : 'Descargas (por defecto) · PlanMark-copia-AAAA-MM-DD.zip';
   box.innerHTML = `
     <div class="backup-block">
       <p class="pop-title">Copia diaria</p>
@@ -270,7 +270,7 @@ function renderDrive(box, refresh) {
   }
   const st = backupState();
   box.innerHTML = st.connected ? `
-      <p class="small">✅ Conectado · carpeta <strong>ObraPlan - Copia de seguridad</strong></p>
+      <p class="small">✅ Conectado · carpeta <strong>PlanMark - Copia de seguridad</strong></p>
       <p class="muted small">${st.lastBackup ? `Última copia: ${esc(fmtDateTime(st.lastBackup))} (${fmtBytes(st.lastBytes || 0)} subidos)` : 'Aún no se ha hecho ninguna copia.'}
         Solo se suben los archivos nuevos y se quitan los que borres.</p>
       <div class="row-gap">

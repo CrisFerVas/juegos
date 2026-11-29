@@ -147,7 +147,7 @@ test('copia de seguridad .zip: se crea y se restaura en un teléfono vacío', as
 test('migración: los datos de una base de datos antigua (v1) siguen apareciendo', async () => {
   const { page, context, errors } = await newPhone(browser);
   // Primero se crea, sin la app, una base de datos como la de las primeras versiones
-  await page.goto(`${server.url}icons/icon.svg`);
+  await page.goto(`${server.url}icons/icon-64.png`);
   await page.evaluate(
     () =>
       new Promise((resolve, reject) => {
@@ -214,7 +214,7 @@ test('pantalla de inicio: resumen, «Requiere atención» abre la tarea y buscad
 test('temas: 4 temas en claro/oscuro, «Como el sistema» sigue al teléfono y los temas antiguos pasan a Sistema', async () => {
   const { page, context, errors } = await newPhone(browser);
   // Configuración de una versión anterior (tema Grafito, que ya no existe)
-  await page.goto(`${server.url}icons/icon.svg`);
+  await page.goto(`${server.url}icons/icon-64.png`);
   await page.evaluate(() => {
     localStorage.setItem('obraplan.themeConfig', JSON.stringify({ mode: 'light', preset: 'grafito', custom: { accent: '#ff0000' } }));
     localStorage.setItem('obraplan.theme', 'light');

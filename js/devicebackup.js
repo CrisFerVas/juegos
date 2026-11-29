@@ -13,7 +13,7 @@ import { exportPrefs, importPrefs } from './prefs.js';
 import { logError } from './errors.js';
 
 const FOLDER_KEY = 'backupFolder';
-export const FIXED_NAME = 'ObraPlan-copia-de-seguridad.zip';
+export const FIXED_NAME = 'PlanMark-copia-de-seguridad.zip';
 export const canPickFolder = () => typeof window.showDirectoryPicker === 'function';
 
 // ---------- Carpeta elegida ----------
@@ -145,7 +145,7 @@ async function readZip(file) {
   const tail = new DataView(await file.slice(Math.max(0, file.size - 65557)).arrayBuffer());
   let eocd = -1;
   for (let i = tail.byteLength - 22; i >= 0; i--) if (tail.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
-  if (eocd < 0) throw new Error('El archivo no es una copia de ObraPlan válida');
+  if (eocd < 0) throw new Error('El archivo no es una copia de PlanMark válida');
   const count = tail.getUint16(eocd + 10, true);
   const cdSize = tail.getUint32(eocd + 12, true);
   const cdOffset = tail.getUint32(eocd + 16, true);
@@ -173,9 +173,9 @@ export async function restoreFromZip(file, onProgress = () => {}) {
   onProgress('Leyendo la copia...', undefined);
   const entries = await readZip(file);
   const dataBlob = entries.get('datos.json');
-  if (!dataBlob) throw new Error('El archivo no es una copia de ObraPlan válida');
+  if (!dataBlob) throw new Error('El archivo no es una copia de PlanMark válida');
   const snap = JSON.parse(await dataBlob.text());
-  if (snap?.format !== 'obraplan-drive') throw new Error('El archivo no es una copia de ObraPlan válida');
+  if (snap?.format !== 'obraplan-drive') throw new Error('El archivo no es una copia de PlanMark válida');
   const metas = snap.stores.files || [];
   let restoredFiles = 0;
   for (const [i, meta] of metas.entries()) {
@@ -213,7 +213,7 @@ export async function saveToDevice({ ask = true, onProgress = () => {} } = {}) {
     return { where: dir.name, name: FIXED_NAME, bytes: zip.size };
   }
   // Por defecto: descarga (carpeta Descargas). El navegador no deja borrar copias anteriores desde la web.
-  const name = `ObraPlan-copia-${stamp()}.zip`;
+  const name = `PlanMark-copia-${stamp()}.zip`;
   const url = URL.createObjectURL(zip);
   const a = Object.assign(document.createElement('a'), { href: url, download: name });
   document.body.append(a);

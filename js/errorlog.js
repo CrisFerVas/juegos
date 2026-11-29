@@ -75,7 +75,7 @@
 
   /** Texto del informe para copiar y enviar. */
   function report(info) {
-    var lines = ['Informe de ObraPlan · ' + new Date().toLocaleString('es-ES')];
+    var lines = ['Informe de PlanMark · ' + new Date().toLocaleString('es-ES')];
     for (var k in info || {}) lines.push(k + ': ' + info[k]);
     lines.push('Navegador: ' + navigator.userAgent, '');
     var list = read();

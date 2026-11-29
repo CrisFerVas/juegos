@@ -1,4 +1,4 @@
-// Servidor HTTP de ObraPlan: sirve la app web y la API de cuentas y sincronización.
+// Servidor HTTP de PlanMark: sirve la app web y la API de cuentas y sincronización.
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';

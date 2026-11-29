@@ -82,7 +82,7 @@ export function renderAuth(root, { onDone, message = '', invite = null }) {
     root.innerHTML = `
       <div class="auth">
         <div class="auth-card card">
-          <div class="brand auth-brand"><img src="icons/icon.svg" alt="" /> ObraPlan</div>
+          <div class="brand auth-brand"><img src="icons/icon-64.png" alt="" /> PlanMark</div>
           ${mode === 'recover' ? '<h2 class="auth-title">Recuperar la contraseña</h2>' : ''}
           <p class="muted">${esc(subtitle[mode])}</p>
           ${inviteBox}

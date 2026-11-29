@@ -2,7 +2,7 @@ PROMPT: CREAR "OBRAPLAN", UNA APP WEB DE GESTIÓN DE OBRA (MÓVIL PRIMERO)
 ========================================================================
 
 Actúa como un equipo senior de desarrollo (producto + frontend + backend + QA). Construye una aplicación web
-completa y funcional llamada "ObraPlan" para gestionar obras de construcción e instalaciones (sobre todo
+completa y funcional llamada "PlanMark" para gestionar obras de construcción e instalaciones (sobre todo
 climatización/HVAC). Está inspirada en las apps profesionales de gestión de obra (planos con tareas ancladas),
 pero con nombre, marca y diseño propios: no copies logotipos, nombres ni textos de ninguna app existente.
 

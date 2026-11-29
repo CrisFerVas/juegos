@@ -142,7 +142,7 @@
   /** Muestra los avisos (uno por tarea, o un resumen si son muchas). */
   async function notify(reg, items, base) {
     const show = (title, opts) => (reg?.showNotification ? reg.showNotification(title, opts) : new Notification(title, opts));
-    const icon = base + 'icons/icon.svg';
+    const icon = base + 'icons/icon-192.png';
     for (const level of ['urgent', 'medium']) {
       const list = items.filter((x) => x.level === level);
       if (!list.length) continue;

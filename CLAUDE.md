@@ -1,4 +1,4 @@
-# ObraPlan · memoria del proyecto
+# PlanMark (antes ObraPlan) · memoria del proyecto
 
 Resumen de todo lo necesario para retomar el trabajo. Documentación de uso en `README.md`.
 
@@ -484,9 +484,19 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     separado por una línea fina; en modo «solo el plano» pierde el margen. La **lista «Tareas en este plano»** del visor y la
     **ficha de tarea** también flotan (márgenes, radio, cristal); la ficha sale deslizándose fuera del hueco
     (`drawer-out-float`). Mismo radio en el menú de Configuración y la barra de herramientas del visor.
+60. **Nombre e icono nuevos: PlanMark** (elegidos por el usuario; icono generado con Gemini: plano azul con casco, pin
+    naranja y regla amarilla sobre baldosa azul marino). Iconos en `icons/`: `icon-512.png`, `icon-192.png`, `icon-64.png`
+    (marca de la barra, favicon) recortados de su imagen (cuadrado 250–1750 px del original 2000², esquinas redondeadas
+    con radio 285 px y antialias) e `icon-maskable-512.png` (icono al 80 % con borde difuminado sobre degradado azul
+    `#011E4C → #0146AA` a sangre, cabe en el círculo seguro). Se quitó `icons/icon.svg`. Notificaciones con
+    `icon-192.png`. Manifiesto: «PlanMark · Gestión de obra», `theme_color` #0B1530. Todo el texto visible dice PlanMark
+    (títulos, marca, informes, copias `PlanMark-copia-…zip`, carpeta de Drive «PlanMark - Copia de seguridad», PDF
+    exportados). **No se cambian** las claves internas (`obraplan.*` en localStorage, base IndexedDB `obraplan`, cachés
+    `obraplan-vNN`, formato `obraplan-drive`): cambiarlas perdería los datos del usuario. La imagen original no está en el
+    repo (pedírsela si hay que regenerar los PNG).
 
 ## Estado actual (para retomar)
-- Última versión publicada: **v60** (`CACHE` en `sw.js`), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v61** (`CACHE` en `sw.js`), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
   `GOOGLE_CLIENT_ID` de `js/drivebackup.js`, subir `CACHE`, publicar y explicarle «Conectar Google Drive»).

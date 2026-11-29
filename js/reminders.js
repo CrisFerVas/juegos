@@ -72,9 +72,9 @@ export async function checkReminders() {
 /** Muestra un aviso de prueba. */
 export async function testReminder() {
   const reg = await registration();
-  const opts = { body: 'Así te llegarán los avisos de tareas pendientes.', tag: 'obraplan-test', icon: BASE + 'icons/icon.svg', data: { url: BASE } };
-  if (reg) await reg.showNotification('🔔 ObraPlan · aviso de prueba', opts);
-  else new Notification('🔔 ObraPlan · aviso de prueba', opts);
+  const opts = { body: 'Así te llegarán los avisos de tareas pendientes.', tag: 'obraplan-test', icon: BASE + 'icons/icon-192.png', data: { url: BASE } };
+  if (reg) await reg.showNotification('🔔 PlanMark · aviso de prueba', opts);
+  else new Notification('🔔 PlanMark · aviso de prueba', opts);
 }
 
 /** Arranca las comprobaciones (al iniciar la app y al cambiar los ajustes). */
