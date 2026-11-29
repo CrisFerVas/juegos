@@ -97,32 +97,7 @@ export async function renderProjects(view) {
         <h1>${greeting()}</h1>
         <p>${esc(date.charAt(0).toUpperCase() + date.slice(1))}</p>
       </div>
-      ${projects.length ? `
-      <div class="home-stats">
-        <a class="home-stat" href="#/" data-scroll="projects"><strong>${projects.length}</strong><span>${projects.length === 1 ? 'Proyecto' : 'Proyectos'}</span></a>
-        <div class="home-stat"><strong>${open.length}</strong><span>Tareas abiertas</span></div>
-        <div class="home-stat ${overdue.length ? 'is-late' : ''}"><strong>${overdue.length}</strong><span>Vencidas</span></div>
-        <div class="home-stat"><strong>${thisWeek.length}</strong><span>Vencen esta semana</span></div>
-      </div>` : ''}
     </section>
-    ${backupWarning(projects.length > 0)}
-    ${attention.length ? `
-      <section class="card home-attention">
-        <div class="home-sec-head"><h2>${icon('alert', 18)} Requiere atención</h2><span class="muted small">${attention.length}</span></div>
-        <ul class="attention-list">
-          ${attention.slice(0, 5).map((t) => {
-            const due = dueLabel(t);
-            const st = statusOf(t.status);
-            return `
-            <li><a href="#/p/${t.projectId}/tasks?task=${t.id}">
-              <span class="status-dot" style="--c:${st.color}" title="${esc(st.label)}"></span>
-              <span class="attention-text"><strong>${esc(t.title)}</strong><small>${esc(pname[t.projectId])} · #${t.number}${t.location ? ` · ${esc(t.location)}` : ''}</small></span>
-              <span class="due-chip ${due.cls}">${due.text}</span>
-            </a></li>`;
-          }).join('')}
-        </ul>
-        ${attention.length > 5 ? `<p class="muted small attention-more">y ${attention.length - 5} más en sus proyectos</p>` : ''}
-      </section>` : ''}
     ${projects.length === 0 ? `
       <div class="empty">
         <div class="empty-icon">🏗️</div>
@@ -169,6 +144,34 @@ export async function renderProjects(view) {
           </a>`;
         }).join('')}
       </div>
+      <section class="home-summary" aria-label="Resumen de tus obras">
+        <div class="home-sec-head"><h2>Resumen</h2></div>
+      
+      <div class="home-stats">
+        <div class="home-stat"><strong>${projects.length}</strong><span>${projects.length === 1 ? 'Proyecto' : 'Proyectos'}</span></div>
+        <div class="home-stat"><strong>${open.length}</strong><span>Tareas abiertas</span></div>
+        <div class="home-stat ${overdue.length ? 'is-late' : ''}"><strong>${overdue.length}</strong><span>Vencidas</span></div>
+        <div class="home-stat"><strong>${thisWeek.length}</strong><span>Vencen esta semana</span></div>
+      </div>
+    ${backupWarning(projects.length > 0)}
+    ${attention.length ? `
+      <section class="card home-attention">
+        <div class="home-sec-head"><h2>${icon('alert', 18)} Requiere atención</h2><span class="muted small">${attention.length}</span></div>
+        <ul class="attention-list">
+          ${attention.slice(0, 5).map((t) => {
+            const due = dueLabel(t);
+            const st = statusOf(t.status);
+            return `
+            <li><a href="#/p/${t.projectId}/tasks?task=${t.id}">
+              <span class="status-dot" style="--c:${st.color}" title="${esc(st.label)}"></span>
+              <span class="attention-text"><strong>${esc(t.title)}</strong><small>${esc(pname[t.projectId])} · #${t.number}${t.location ? ` · ${esc(t.location)}` : ''}</small></span>
+              <span class="due-chip ${due.cls}">${due.text}</span>
+            </a></li>`;
+          }).join('')}
+        </ul>
+        ${attention.length > 5 ? `<p class="muted small attention-more">y ${attention.length - 5} más en sus proyectos</p>` : ''}
+      </section>` : ''}
+      </section>
       <p class="muted small center home-demo">
         <button class="link" id="demo">Cargar proyecto de ejemplo</button>
       </p>
@@ -184,10 +187,6 @@ export async function renderProjects(view) {
   view.querySelector('#project-search')?.addEventListener('input', (e) => {
     const q = e.target.value.trim().toLowerCase();
     view.querySelectorAll('.project-card').forEach((c) => (c.hidden = !!q && !c.dataset.name.includes(q)));
-  });
-  view.querySelector('[data-scroll="projects"]')?.addEventListener('click', (e) => {
-    e.preventDefault();
-    view.querySelector('#projects')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
 
   view.querySelector('#backup-now')?.addEventListener('click', async (e) => {

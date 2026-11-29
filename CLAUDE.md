@@ -405,9 +405,11 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     «N vencidas», barra de progreso (% de tareas cerradas), abiertas, planos y «Actualizado hoy a las…/ayer/hace N días».
     Entrada escalonada (`--i`). `html:has(body.home-screen)` pinta el color del tema al estirar la página.
     Prueba e2e «pantalla de inicio».
+    **Orden** (pedido por el usuario, v50): saludo compacto → **Proyectos** primero → al bajar, sección `.home-summary`
+    «Resumen» con las 4 tarjetas, el aviso de copia y «Requiere atención» → «Cargar proyecto de ejemplo».
 
 ## Estado actual (para retomar)
-- Última versión publicada: **v49** (`CACHE` en `sw.js`), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v50** (`CACHE` en `sw.js`), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
   `GOOGLE_CLIENT_ID` de `js/drivebackup.js`, subir `CACHE`, publicar y explicarle «Conectar Google Drive»).
