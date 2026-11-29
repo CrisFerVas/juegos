@@ -159,6 +159,7 @@ export async function renderViewer(view, ctx, sheetId, params) {
               ${MARKUP_COLORS.map((c) => `<button class="markup-color" data-sel-color="${c.c}" style="--mc:${c.c}" title="${c.n}" aria-label="Cambiar a ${c.n}"></button>`).join('')}
             </div>
             <div class="markup-group">
+              <button class="markup-tool" id="sel-copy" title="Copiar anotación (la copia queda seleccionada para moverla)" aria-label="Copiar anotación"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></button>
               <button class="markup-tool" id="sel-delete" title="Eliminar anotación" aria-label="Eliminar anotación"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg></button>
               <button class="btn btn-primary btn-sm" id="sel-done">Listo</button>
             </div>
@@ -473,6 +474,11 @@ export async function renderViewer(view, ctx, sheetId, params) {
   view.querySelector('#sel-delete').onclick = async () => {
     await markup.deleteSelected();
     toast('Anotación eliminada');
+  };
+  view.querySelector('#sel-copy').onclick = async () => {
+    if (!(await markup.duplicateSelected())) return;
+    toast('Copia creada: arrástrala a su sitio', 'ok', { key: 'markup-copy' });
+    showHint('Arrastra la copia a su sitio · ⧉ para otra copia');
   };
   view.querySelector('#sel-done').onclick = () => markup.deselect();
   function syncMarkupBar() {

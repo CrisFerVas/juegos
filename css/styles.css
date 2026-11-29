@@ -2224,3 +2224,4 @@ body.home-screen::after {
 .find-bar .icon-btn { width: 36px; height: 36px; color: inherit; border: 0; background: transparent; }
 .viewer-canvas.mode-draw .find-bar { display: none; }
 @media (prefers-reduced-motion: reduce) { .stage.glide { transition: none; } .find-hit.current { animation: none; } }
+.viewer-canvas:has(#sel-bar:not(.hidden)) .version-chip { display: none; } /* no tapa la barra de la selección */

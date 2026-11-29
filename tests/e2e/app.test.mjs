@@ -667,3 +667,43 @@ test('anotar: resaltar zona, se cierra sobre el primer punto y avisa si queda ab
   await expectNoErrors(page, errors);
   await context.close();
 });
+
+test('anotar: copiar una anotación seleccionada (desplazada, seleccionada y se puede deshacer)', async () => {
+  const { page, context, errors } = await newPhone(browser);
+  await openApp(page, server.url);
+  const pid = await loadDemo(page);
+  const sid = await page.evaluate(async (p) => {
+    const { db } = await import('/js/db.js');
+    const s = (await db.byProject('sheets', p))[0];
+    await db.put('markups', { id: 'z-orig', projectId: p, sheetId: s.id, type: 'zone', points: [[0.3, 0.3], [0.5, 0.3], [0.5, 0.5], [0.3, 0.5]], color: '#e11d48', width: 0.003, createdAt: Date.now() });
+    return s.id;
+  }, pid);
+  await page.goto(`${server.url}#/p/${pid}/plans/${sid}`);
+  await page.waitForSelector('#stage img', { timeout: 15000 });
+  await settle(page);
+  await page.waitForFunction(() => document.querySelectorAll('.markups-saved > *').length > 0);
+  await page.waitForTimeout(400);
+  const img = await page.locator('#stage img').boundingBox();
+  // Pulsación larga dentro de la zona: se selecciona
+  await page.mouse.move(img.x + img.width * 0.33, img.y + img.height * 0.47);
+  await page.mouse.down();
+  await page.waitForTimeout(700);
+  await page.mouse.up();
+  await page.waitForSelector('#sel-bar:not(.hidden)');
+  const zones = () => page.evaluate(async (s) => (await (await import('/js/db.js')).db.all('markups')).filter((m) => m.sheetId === s && m.type === 'zone'), sid);
+  await page.click('#sel-copy');
+  await until(page, (s) => import('/js/db.js').then((m) => m.db.all('markups')).then((l) => l.filter((x) => x.sheetId === s && x.type === 'zone').length === 2), sid);
+  const copy = (await zones()).find((m) => m.id !== 'z-orig');
+  assert.equal(copy.points.length, 4);
+  assert.equal(copy.color, '#e11d48');
+  assert.ok(copy.points[0][0] > 0.3 && copy.points[0][1] > 0.3, 'desplazada');
+  assert.ok(await page.locator('#sel-bar:not(.hidden)').count(), 'la copia queda seleccionada');
+  // Otra copia más y deshacer la última
+  await page.click('#sel-copy');
+  await until(page, (s) => import('/js/db.js').then((m) => m.db.all('markups')).then((l) => l.filter((x) => x.sheetId === s && x.type === 'zone').length === 3), sid);
+  await page.click('#sel-done');
+  await page.click('#hist-undo');
+  await until(page, (s) => import('/js/db.js').then((m) => m.db.all('markups')).then((l) => l.filter((x) => x.sheetId === s && x.type === 'zone').length === 2), sid);
+  await expectNoErrors(page, errors);
+  await context.close();
+});

@@ -580,8 +580,14 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     (no guarda nada sin cerrar); al cambiar de herramienta o pulsar ✓ con una zona abierta se descarta con el mismo aviso
     y botón. ↶ quita el último tramo. Selección por dentro, borrador por el contorno, recortable, exportada a PDF.
     `recordHist` del visor llama a `syncMarkupBar` tras cerrar desde el aviso. Prueba e2e «resaltar zona».
+73. **Copiar anotaciones**: botón ⧉ (`#sel-copy`) en la barra de la anotación seleccionada (pulsación larga), para
+    cualquier tipo. `markup.duplicateSelected()` clona la anotación (sin id/autor/fechas), la desplaza 28 px de pantalla
+    abajo-derecha (o al otro lado si se saldría de la hoja; los recortes `clip` se desplazan con ella), la guarda como
+    nueva (`record add`: se deshace con ↶) y la deja **seleccionada** para arrastrarla; se puede volver a copiar.
+    Arreglo: el chip de versión ya no tapa la barra de selección (`.viewer-canvas:has(#sel-bar:not(.hidden))`).
+    Prueba e2e «copiar una anotación».
 ## Estado actual (para retomar)
-- Última versión publicada: **v73** (`CACHE` en `sw.js`), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v74** (`CACHE` en `sw.js`), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
   `GOOGLE_CLIENT_ID` de `js/drivebackup.js`, subir `CACHE`, publicar y explicarle «Conectar Google Drive»).

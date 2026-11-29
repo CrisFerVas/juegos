@@ -803,6 +803,34 @@ export function createMarkupLayer({ ctx, sheet, stage, getScale, getCalibration 
     record({ op: 'del', doc });
   }
 
+  /**
+   * Copia la anotación seleccionada (nº 73): la copia aparece un poco desplazada, queda seleccionada para
+   * arrastrarla a su sitio y se puede volver a copiar. Se deshace como cualquier anotación nueva.
+   */
+  async function duplicateSelected() {
+    if (!sel) return null;
+    const src = sel;
+    const xs = src.points.map((q) => q[0]), ys = src.points.map((q) => q[1]);
+    const step = 28 / getScale();
+    // Desplazamiento hacia abajo a la derecha; si se saldría de la hoja, hacia el otro lado
+    const off = (min, max, size) => {
+      const d = step / size;
+      return max + d <= 1 ? d : min - d >= 0 ? -d : 0;
+    };
+    const dx = off(Math.min(...xs), Math.max(...xs), W), dy = off(Math.min(...ys), Math.max(...ys), H);
+    const { id, createdAt, author, updatedAt, _rev, ...rest } = structuredClone(src);
+    rest.points = rest.points.map(([x, y]) => [x + dx, y + dy]);
+    if (rest.clip) {
+      const mv = (r) => [r[0] + dx, r[1] + dy, r[2] + dx, r[3] + dy];
+      rest.clip = { keep: rest.clip.keep ? mv(rest.clip.keep) : null, cuts: (rest.clip.cuts || []).map(mv) };
+    }
+    deselect();
+    const doc = await persist(rest);
+    record({ op: 'add', doc });
+    select(doc);
+    return doc;
+  }
+
   // ---------- Recuadro de recorte ----------
   let win = null; // [x0, y0, x1, y1] en píxeles del plano
   let winEdit = null;
@@ -911,7 +939,7 @@ export function createMarkupLayer({ ctx, sheet, stage, getScale, getCalibration 
     clipEnd: () => (winEdit = null),
     clipApply,
     refreshClipWin: renderClipWin,
-    hitTest, select, deselect, pickSelection, beginEdit, editTo, endEdit, recolorSelected, deleteSelected,
+    hitTest, select, deselect, pickSelection, beginEdit, editTo, endEdit, recolorSelected, deleteSelected, duplicateSelected,
     selected: () => sel,
     isEditing: () => !!edit,
     refreshSelection: renderSelection,
