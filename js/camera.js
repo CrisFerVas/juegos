@@ -63,6 +63,8 @@ async function probeCamera(deviceId) {
  * Abre la cámara a pantalla completa.
  * Devuelve un array de File (vacío si se cancela) o null si no se pudo acceder a la cámara.
  */
+const TRASH_ICON = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg>';
+
 export async function openCamera() {
   if (!cameraSupported()) return null;
   let facing = 'environment';
@@ -151,8 +153,9 @@ export async function openCamera() {
       </div>
       <div class="camera-menu hidden" role="menu" aria-label="Cámaras y resolución"></div>
       <button type="button" class="camera-zoom" data-cam="zoom" aria-label="Zoom de la cámara">1×</button>
+      <div class="camera-strip" aria-label="Fotos hechas"></div>
       <div class="camera-bottom">
-        <div class="camera-thumbs"></div>
+        <button type="button" class="camera-last" data-cam="last" aria-label="Ver las fotos hechas" hidden></button>
         <button type="button" class="camera-shutter" data-cam="shot" aria-label="Hacer foto"><span></span></button>
         <button type="button" class="camera-done" data-cam="done" disabled>Listo</button>
       </div>`;
@@ -201,11 +204,84 @@ export async function openCamera() {
       const done = el.querySelector('[data-cam=done]');
       done.disabled = !n;
       done.textContent = n ? `Listo (${n})` : 'Listo';
-      el.querySelector('.camera-thumbs').innerHTML = shots
-        .slice(-3)
-        .map((s) => `<img src="${esc(s.url)}" alt="" />`)
+      // Tira de miniaturas (todas las fotos, la última a la derecha) y última foto junto al disparador
+      const strip = el.querySelector('.camera-strip');
+      strip.innerHTML = shots
+        .map((s, i) => `<button type="button" class="camera-thumb${i === n - 1 && s.fresh ? ' fresh' : ''}" data-shot="${i}" aria-label="Ver la foto ${i + 1}"><img src="${esc(s.url)}" alt="" /></button>`)
         .join('');
+      strip.classList.toggle('on', n > 0);
+      strip.scrollLeft = strip.scrollWidth;
+      shots.forEach((s) => (s.fresh = false));
+      const last = el.querySelector('[data-cam=last]');
+      last.hidden = !n;
+      last.innerHTML = n ? `<img src="${esc(shots[n - 1].url)}" alt="" /><span>${n}</span>` : '';
     };
+
+    // ---------- Vista previa de las fotos hechas (pasar, borrar, volver a la cámara) ----------
+    const openPreview = (start) => {
+      if (!shots.length) return;
+      let i = Math.min(start, shots.length - 1);
+      const pv = document.createElement('div');
+      pv.className = 'camera-preview';
+      pv.setAttribute('role', 'dialog');
+      pv.setAttribute('aria-label', 'Fotos hechas');
+      const paint = () => {
+        pv.innerHTML = `
+          <div class="camera-preview-top">
+            <button type="button" class="camera-btn" data-pv="back" aria-label="Volver a la cámara">✕</button>
+            <span>${i + 1} / ${shots.length}</span>
+            <button type="button" class="camera-btn camera-del" data-pv="del" aria-label="Eliminar esta foto">${TRASH_ICON}</button>
+          </div>
+          <div class="camera-preview-img">
+            ${shots.length > 1 ? '<button type="button" class="camera-nav prev" data-pv="prev" aria-label="Foto anterior">‹</button>' : ''}
+            <img src="${esc(shots[i].url)}" alt="Foto ${i + 1}" />
+            ${shots.length > 1 ? '<button type="button" class="camera-nav next" data-pv="next" aria-label="Foto siguiente">›</button>' : ''}
+          </div>
+          <div class="camera-strip on">${shots.map((s, k) => `<button type="button" class="camera-thumb${k === i ? ' sel' : ''}" data-pvshot="${k}" aria-label="Foto ${k + 1}"><img src="${esc(s.url)}" alt="" /></button>`).join('')}</div>
+          <div class="camera-preview-bottom">
+            <button type="button" class="camera-pill" data-pv="back">Seguir haciendo fotos</button>
+            <button type="button" class="camera-done" data-pv="done">Listo (${shots.length})</button>
+          </div>`;
+        pv.querySelector('.camera-thumb.sel')?.scrollIntoView({ inline: 'center', block: 'nearest' });
+      };
+      const close = () => pv.remove();
+      pv.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-pv], [data-pvshot]');
+        if (!b) return;
+        if (b.dataset.pvshot != null) i = Number(b.dataset.pvshot);
+        else if (b.dataset.pv === 'back') return close();
+        else if (b.dataset.pv === 'done') return close(), finish(shots.map((s) => s.file));
+        else if (b.dataset.pv === 'prev') i = (i - 1 + shots.length) % shots.length;
+        else if (b.dataset.pv === 'next') i = (i + 1) % shots.length;
+        else if (b.dataset.pv === 'del') {
+          const [gone] = shots.splice(i, 1);
+          URL.revokeObjectURL(gone.url);
+          refresh();
+          if (!shots.length) return close();
+          i = Math.min(i, shots.length - 1);
+        }
+        paint();
+      });
+      // Deslizar para pasar de foto
+      let sx = null;
+      pv.addEventListener('pointerdown', (e) => (sx = e.target.closest('.camera-preview-img') ? e.clientX : null));
+      pv.addEventListener('pointerup', (e) => {
+        if (sx == null || shots.length < 2) return;
+        const dx = e.clientX - sx;
+        sx = null;
+        if (Math.abs(dx) < 50) return;
+        i = (i + (dx < 0 ? 1 : -1) + shots.length) % shots.length;
+        paint();
+      });
+      paint();
+      el.append(pv);
+      trackOverlay(pv, close); // Atrás del móvil: vuelve a la cámara
+    };
+    el.querySelector('.camera-strip').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-shot]');
+      if (b) openPreview(Number(b.dataset.shot));
+    });
+    el.querySelector('[data-cam=last]').addEventListener('click', () => openPreview(shots.length - 1));
 
     // ---------- Zoom (pellizco o botón 1× / 2× / 5×) ----------
     const zoomBtn = el.querySelector('[data-cam=zoom]');
@@ -386,7 +462,7 @@ export async function openCamera() {
       }
       if (!blob) return;
       const file = new File([blob], `foto-${new Date().toISOString().replace(/[:.]/g, '-')}.jpg`, { type: 'image/jpeg' });
-      shots.push({ file, url: URL.createObjectURL(blob) });
+      shots.push({ file, url: URL.createObjectURL(blob), fresh: true });
       refresh();
       createImageBitmap(blob)
         .then((bmp) => {

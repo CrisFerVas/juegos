@@ -432,9 +432,15 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     `check.mjs` exige PNG 192/512, un maskable y los campos básicos; prueba e2e «instalable» (CDP
     `Page.getInstallabilityErrors`). Si vuelve a pasar: Chrome actualizado, Servicios de Google Play, o «Añadir a pantalla
     de inicio» › «Crear acceso directo» (teléfonos sin Google, p. ej. Huawei, no generan WebAPK).
+54. **Cámara: varias fotos con miniaturas y vista previa** (`camera.js`). Encima del disparador, tira `.camera-strip` con
+    todas las fotos hechas (56 px, la última entra con animación y la tira se desplaza al final); a la izquierda del
+    disparador, la última foto con contador (`.camera-last`). Tocar una miniatura → `.camera-preview` dentro de la cámara:
+    foto grande, «2 / 5», ‹ › y deslizar para pasar, 🗑 borrar (revoca la URL; sin fotos vuelve a la cámara), tira con la
+    seleccionada, «Seguir haciendo fotos» y «Listo (n)». Registrada con `trackOverlay`: Atrás vuelve a la cámara. El zoom
+    1× sube cuando hay tira. Prueba e2e `tests/e2e/camera.test.mjs` (cámara simulada de Chromium).
 
 ## Estado actual (para retomar)
-- Última versión publicada: **v53** (`CACHE` en `sw.js`), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v54** (`CACHE` en `sw.js`), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
   `GOOGLE_CLIENT_ID` de `js/drivebackup.js`, subir `CACHE`, publicar y explicarle «Conectar Google Drive»).

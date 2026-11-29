@@ -592,8 +592,6 @@ fieldset.plain:disabled input, fieldset.plain:disabled select, fieldset.plain:di
 .camera-shutter { width: 78px; height: 78px; border-radius: 50%; border: 4px solid #fff; background: transparent; padding: 4px; cursor: pointer; flex: none; }
 .camera-shutter span { display: block; width: 100%; height: 100%; border-radius: 50%; background: #fff; transition: transform .1s; }
 .camera-shutter:active span { transform: scale(.88); }
-.camera-thumbs { width: 96px; display: flex; gap: 4px; }
-.camera-thumbs img { width: 30px; height: 40px; object-fit: cover; border-radius: 4px; border: 1px solid #fff; }
 .camera-done { width: 96px; padding: 12px 8px; border-radius: 99px; border: 0; background: var(--accent); color: #fff; font: 600 .95rem var(--font); cursor: pointer; }
 .camera-done:disabled { background: rgba(255, 255, 255, .2); color: rgba(255, 255, 255, .6); cursor: default; }
 
@@ -1643,3 +1641,36 @@ body.home-screen .btn-primary, body.home-screen .fab { background: var(--surface
 /* Iconos del plano a tamaño reducido (plano entero a la vista): sin etiquetas de texto, solo el icono */
 .pins-compact .link-label { display: none; }
 .pins-compact .pin, .pins-compact .photo-pin, .pins-compact .link-dot { box-shadow: 0 1px 3px rgba(0, 0, 0, .4); }
+
+
+/* ---------- Cámara: varias fotos con miniaturas y vista previa (nº 54) ---------- */
+.camera-strip {
+  position: relative; z-index: 1; margin-top: auto; display: none; gap: 8px; overflow-x: auto; scrollbar-width: none;
+  padding: 10px 16px 0; touch-action: pan-x; background: linear-gradient(transparent, rgba(0, 0, 0, .35));
+}
+.camera-strip::-webkit-scrollbar { display: none; }
+.camera-strip.on { display: flex; }
+.camera-strip.on + .camera-bottom { margin-top: 0; padding-top: 12px; }
+.camera-thumb { flex: none; width: 56px; height: 56px; padding: 0; border-radius: 10px; overflow: hidden; border: 2px solid rgba(255, 255, 255, .85); background: #222; cursor: pointer; }
+.camera-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.camera-thumb.sel { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+.camera-thumb.fresh { animation: thumb-in .35s var(--ease-spring, ease-out); }
+@keyframes thumb-in { from { transform: scale(.3); opacity: 0; } }
+.camera:has(.camera-strip.on) .camera-zoom { bottom: calc(210px + env(safe-area-inset-bottom, 0px)); }
+.camera-last { position: relative; width: 96px; height: 60px; padding: 0; border: 0; background: none; display: flex; align-items: center; cursor: pointer; }
+.camera-last[hidden] { display: flex; visibility: hidden; }
+.camera-last img { width: 56px; height: 56px; object-fit: cover; border-radius: 12px; border: 2px solid #fff; }
+.camera-last span { position: absolute; left: 44px; top: -2px; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 99px; background: var(--accent); color: var(--on-accent, #fff); font: 700 .75rem/22px var(--font); text-align: center; border: 2px solid #000; }
+/* Vista previa */
+.camera-preview { position: absolute; inset: 0; z-index: 5; background: #000; display: flex; flex-direction: column; animation: fade-in .18s; }
+.camera-preview-top { display: flex; align-items: center; justify-content: space-between; padding: calc(12px + env(safe-area-inset-top, 0px)) 16px 10px; color: #fff; font: 600 1rem var(--font); }
+.camera-del { color: #fca5a5; display: grid; place-items: center; }
+.camera-preview-img { position: relative; flex: 1; min-height: 0; display: grid; place-items: center; touch-action: pan-y; }
+.camera-preview-img img { max-width: 100%; max-height: 100%; object-fit: contain; user-select: none; -webkit-user-drag: none; }
+.camera-nav { position: absolute; top: 50%; transform: translateY(-50%); width: 44px; height: 44px; border-radius: 50%; border: 0; background: rgba(0, 0, 0, .5); color: #fff; font-size: 1.8rem; line-height: 1; cursor: pointer; }
+.camera-nav.prev { left: 10px; }
+.camera-nav.next { right: 10px; }
+.camera-preview .camera-strip { margin-top: 0; padding-bottom: 4px; background: none; }
+.camera-preview-bottom { display: flex; justify-content: space-between; gap: 12px; padding: 12px 16px calc(18px + env(safe-area-inset-bottom, 0px)); }
+.camera-pill { padding: 12px 16px; border-radius: 99px; border: 0; background: rgba(255, 255, 255, .18); color: #fff; font: 600 .92rem var(--font); cursor: pointer; }
+.camera-preview .camera-done { width: auto; padding: 12px 20px; }
