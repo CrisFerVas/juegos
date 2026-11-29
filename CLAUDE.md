@@ -352,9 +352,14 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     línea de tiempo restante (`.toast-timer`); entrada/salida con desenfoque y rebote, esquinas 20 px. **Ventanas**: 24 px de
     radio, apertura con zoom + desenfoque, fondo con viñeta y desenfoque, cabecera sin línea y botón ✕ redondo, hojas
     inferiores con rebote; tarjetas, carpetas y botones más redondeados.
+46. **Botón Inicio y pantalla de inicio distinguible.** Botón 🏠 (`.appbar-home`, enlace a `#/`) a la derecha de la barra
+    superior de cada sección del proyecto (móvil) y en la barra del visor de planos (entre 👁 y ⋮); en escritorio ya estaba en
+    `.sidebar-head`. La lista de proyectos pone `body.home-screen` (`route()` en `app.js`, solo con hash `#/`): fondo degradado
+    del color principal del tema (`--accent` → 72 % con negro), textos en `var(--on-accent, #fff)`, tarjetas sin borde con sombra
+    y el `.fab`/`.btn-primary` invertidos (fondo `--surface`, icono `--accent`).
 
 ## Estado actual (para retomar)
-- Última versión publicada: **v45** (`CACHE` en `sw.js`), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v46** (`CACHE` en `sw.js`), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
   `GOOGLE_CLIENT_ID` de `js/drivebackup.js`, subir `CACHE`, publicar y explicarle «Conectar Google Drive»).

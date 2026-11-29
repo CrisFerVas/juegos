@@ -184,6 +184,8 @@ async function route() {
   closeTaskDrawer();
   document.getElementById('modal-root').innerHTML = ''; // los diálogos no sobreviven a un cambio de pantalla
 
+  // La pantalla de inicio (lista de proyectos) lleva el fondo del color del tema
+  document.body.classList.toggle('home-screen', !parts[0]);
   if (parts[0] === 'invite' && parts[1]) return openInvite(parts[1]);
 
   if (parts[0] !== 'p' || !parts[1]) {
@@ -264,6 +266,7 @@ async function route() {
             <small title="${esc(ctx.project.name)}">${esc(ctx.project.name)}</small>
           </div>
           ${syncBadge()}
+          <a href="#/" class="icon-btn appbar-home" title="Inicio: todos los proyectos" aria-label="Inicio: todos los proyectos">${icon('home')}</a>
         </header>`}
         ${readonly ? '<div class="readonly-banner">Solo lectura: eres seguidor de este proyecto. Pide a un administrador que cambie tu rol si necesitas editar.</div>' : ''}
         <div id="view" class="view"></div>

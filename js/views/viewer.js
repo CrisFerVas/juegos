@@ -63,6 +63,7 @@ export async function renderViewer(view, ctx, sheetId, params) {
           ${sheetOptions(ctx, sheet.id)}
         </select>
         <button class="icon-btn" id="filters-toggle" title="Qué mostrar en el plano" aria-label="Capas y filtros" aria-expanded="false">${icon('eye')}</button>
+        <a class="icon-btn" href="#/" title="Inicio: todos los proyectos" aria-label="Inicio: todos los proyectos">${icon('home')}</a>
         <button class="icon-btn" id="viewer-more" title="Más opciones" aria-label="Más opciones" aria-expanded="false">${icon('more')}</button>
         <div class="viewer-pop status-filters" role="group" aria-label="Qué mostrar en el plano">
           <p class="pop-title">Tareas por estado</p>

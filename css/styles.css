@@ -1492,3 +1492,21 @@ a.plan-ref > div:last-child { display: flex; flex-direction: column; gap: 4px; }
 .app-menu, .viewer-pop { border-radius: 20px; }
 .tool-rail { border-radius: 18px; }
 .flyout { border-radius: 16px; }
+
+/* Pantalla de inicio (lista de proyectos): fondo del color del tema para distinguirla del resto */
+body.home-screen {
+  background: linear-gradient(165deg, var(--accent) 0%, color-mix(in srgb, var(--accent) 72%, #000) 100%) fixed;
+  min-height: 100vh;
+}
+body.home-screen .page-head .muted,
+body.home-screen .page-head .sec-title,
+body.home-screen #view > .muted,
+body.home-screen #view > .muted .link { color: var(--on-accent, #fff); }
+body.home-screen .page-head .muted { opacity: .9; }
+body.home-screen #view > .muted .link { text-decoration: underline; font-weight: 600; }
+body.home-screen .project-card { border-color: transparent; box-shadow: 0 6px 22px rgba(0, 0, 0, .22); }
+body.home-screen .project-card:hover { border-color: var(--on-accent, #fff); }
+body.home-screen .empty { border-color: transparent; box-shadow: 0 6px 22px rgba(0, 0, 0, .22); }
+body.home-screen .fab { background: var(--surface); color: var(--accent); box-shadow: 0 6px 20px rgba(0, 0, 0, .35); }
+body.home-screen .fab:hover { background: var(--surface-2); }
+body.home-screen .btn-primary { background: var(--surface); color: var(--accent); border-color: transparent; }
