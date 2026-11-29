@@ -334,7 +334,7 @@ test('panel: gráfico de avance con 4 vistas, detalle al pasar y tabla', async (
   await page.goto(`${server.url}#/p/${pid}/dashboard`);
   await page.waitForSelector('#progress-chart .viz-svg');
   await settle(page);
-  assert.match(await page.locator('#progress-chart .viz-sub').innerText(), /2 de 10 tareas cerradas/);
+  assert.match(await page.locator('#progress-chart .viz-sub').innerText(), /20 % de las tareas cerradas · 2 de 10/);
   assert.equal(await page.locator('#progress-chart .viz-line').count(), 2);
   await page.locator('#progress-chart').scrollIntoViewIfNeeded();
   const b2 = await page.locator('#progress-chart .viz-hit').boundingBox();
