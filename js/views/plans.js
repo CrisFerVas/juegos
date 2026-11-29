@@ -1,5 +1,5 @@
 import { db, saveFile, deleteFile, fileUrl, uid, statusOf } from '../db.js';
-import { esc, modal, toast, progressToast, confirmDialog, pickFiles, userName, trackOverlay } from '../ui.js';
+import { esc, modal, toast, progressToast, confirmDialog, pickFiles, userName, trackOverlay, throwToTrash } from '../ui.js';
 import { icon } from '../icons.js';
 import { canEdit } from '../sync.js';
 import { fileToSheets, pdfPageCount, isPdf } from '../media.js';
@@ -56,7 +56,7 @@ export async function renderPlans(view, ctx, params = new URLSearchParams()) {
     const st = tasks.filter((t) => t.sheetId === s.id);
     const open = st.filter((t) => statusOf(t.status).open).length;
     return `
-      <article class="sheet-card">
+      <article class="sheet-card" data-sheet-card="${s.id}">
         <a href="#/p/${project.id}/plans/${s.id}" class="sheet-thumb"><img src="${thumbs[s.id]}" alt="" loading="lazy" />${open ? `<span class="sheet-badge" title="${open} tarea(s) abierta(s)">${open}</span>` : ''}</a>
         <div class="sheet-meta">
           <a href="#/p/${project.id}/plans/${s.id}" class="sheet-name">
@@ -72,7 +72,7 @@ export async function renderPlans(view, ctx, params = new URLSearchParams()) {
     const st = tasks.filter((t) => pagesOf.some((p) => p.id === t.sheetId));
     const open = st.filter((t) => statusOf(t.status).open).length;
     return `
-      <article class="sheet-card doc-card">
+      <article class="sheet-card doc-card" data-doc-card="${first.docId}">
         <a href="#/p/${project.id}/plans/${first.id}" class="sheet-thumb"><img src="${thumbs[first.id]}" alt="" loading="lazy" />${open ? `<span class="sheet-badge" title="${open} tarea(s) abierta(s)">${open}</span>` : ''}<span class="doc-pages">${icon('layers', 14)} ${pagesOf.length} págs.</span></a>
         <div class="sheet-meta">
           <a href="#/p/${project.id}/plans/${first.id}" class="sheet-name">
@@ -137,6 +137,7 @@ export async function renderPlans(view, ctx, params = new URLSearchParams()) {
         <label class="searchbar">${icon('search', 20)}<input type="search" id="q" placeholder="Buscar planos o carpetas" value="${esc(view.dataset.q || '')}" /></label>
         ${ctx.sheets.length ? `<button class="btn" id="export-pdf" title="Descargar planos en PDF con anotaciones">${icon('download', 18)}<span class="btn-label">Descargar PDF</span></button>` : ''}
         ${allPaths.length ? `<button class="btn" id="toggle-all" title="${opened.size ? 'Plegar todas las carpetas' : 'Desplegar todas las carpetas'}">${icon(opened.size ? 'chevronUp' : 'chevronDown', 18)}<span class="btn-label">${opened.size ? 'Plegar todo' : 'Desplegar todo'}</span></button>` : ''}
+        <a class="btn trash-btn" id="trash-btn" href="#/p/${project.id}/trash" title="Papelera" aria-label="Papelera${ctx.trash?.length ? ` (${ctx.trash.length})` : ''}">${icon('trash', 18)}${ctx.trash?.length ? `<span class="trash-count">${ctx.trash.length}</span>` : ''}</a>
         <button class="btn write" id="new-folder" title="Nueva carpeta" aria-label="Nueva carpeta">${icon('folderPlus', 18)}<span class="btn-label">Carpeta</span></button>
         <button class="btn btn-primary write hide-sm" id="upload">${icon('upload', 18)} Subir planos</button>
       </div>
@@ -269,7 +270,7 @@ function docDialog(ctx, docId) {
       <hr />
       <div class="row-gap">
         <button type="button" class="btn btn-sm" id="split-doc">Separar en ${pagesOf.length} planos individuales</button>
-        <button type="button" class="btn btn-danger btn-sm" id="del-doc">Eliminar documento</button>
+        <button type="button" class="btn btn-danger btn-sm" id="del-doc">${icon('trash', 16)} Mover a la papelera</button>
       </div>`,
     onSubmit: async (v) => {
       const name = v.name.trim();
@@ -296,12 +297,9 @@ function docDialog(ctx, docId) {
     ctx.rerender();
   });
   el.querySelector('#del-doc').addEventListener('click', async () => {
-    const linked = ctx.tasks.filter((t) => pagesOf.some((p) => p.id === t.sheetId)).length;
-    if (!(await confirmDialog(`¿Eliminar el documento «${first.docName}» y sus ${pagesOf.length} páginas?${linked ? ` Las ${linked} tarea(s) vinculadas se conservarán pero sin ubicación en plano.` : ''}`))) return;
-    for (const p of pagesOf) await deleteSheet(ctx, p);
     close();
-    toast('Documento eliminado');
-    ctx.rerender();
+    await new Promise((r) => setTimeout(r, 200));
+    await trashSheets(ctx, pagesOf, { animateFrom: document.querySelector(`[data-doc-card="${CSS.escape(docId)}"]`), label: first.docName });
   });
 }
 
@@ -536,8 +534,8 @@ const VERSION_FIELDS = ['version', 'fileId', 'thumbId', 'pdfFileId', 'pdfPage', 
 const pickVersion = (sheet) => Object.fromEntries(VERSION_FIELDS.map((k) => [k, sheet[k] ?? null]));
 const dateFmt = new Intl.DateTimeFormat('es', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 
-/** Elimina un plano con sus versiones, anotaciones y fotos; sus tareas quedan sin ubicación. */
-async function deleteSheet(ctx, sheet) {
+/** Elimina DEFINITIVAMENTE un plano con sus versiones, anotaciones y fotos; sus tareas quedan sin ubicación. */
+export async function purgeSheet(ctx, sheet) {
   for (const t of ctx.tasks.filter((x) => x.sheetId === sheet.id)) {
     t.sheetId = '';
     t.x = t.y = null;
@@ -550,7 +548,42 @@ async function deleteSheet(ctx, sheet) {
     await db.del('markups', m.id);
   }
   await db.del('sheets', sheet.id);
-  ctx.sheets = ctx.sheets.filter((s) => s.id !== sheet.id); // para que el PDF compartido se libere con la última página
+  // Para que el PDF compartido se libere con la última página que lo usa
+  ctx.sheets = ctx.sheets.filter((s) => s.id !== sheet.id);
+  ctx.trash = (ctx.trash || []).filter((s) => s.id !== sheet.id);
+}
+
+/**
+ * Manda planos a la papelera (no se borra nada: se pueden restaurar durante 30 días).
+ * Con `animateFrom` (tarjeta de la lista), la tarjeta se dobla como un papel y vuela a la papelera.
+ */
+export async function trashSheets(ctx, sheets, { animateFrom = null, label = '' } = {}) {
+  const target = document.querySelector('#trash-btn');
+  if (animateFrom) await throwToTrash(animateFrom, target);
+  const now = Date.now();
+  for (const sh of sheets) await db.put('sheets', { ...sh, trashedAt: now, trashedBy: userName() });
+  const name = label || (sheets.length === 1 ? sheets[0].name : `${sheets.length} planos`);
+  toast(`«${name}» está en la papelera durante 30 días`, 'ok', {
+    title: 'Movido a la papelera',
+    action: {
+      label: 'Deshacer',
+      run: async () => {
+        for (const sh of sheets) await restoreSheet(sh.id);
+        toast('Restaurado', 'ok');
+        ctx.rerender();
+      },
+    },
+  });
+  ctx.rerender();
+}
+
+/** Saca un plano de la papelera. */
+export async function restoreSheet(id) {
+  const sh = await db.get('sheets', id);
+  if (!sh) return null;
+  const { trashedAt, trashedBy, ...rest } = sh;
+  await db.put('sheets', rest);
+  return rest;
 }
 
 /** Borra los archivos de una versión (el PDF sólo si nadie más lo usa). */
@@ -585,7 +618,8 @@ function editSheet(ctx, sheet) {
         <small class="muted">La versión actual se conserva en el historial para poder compararla. Las tareas y anotaciones mantienen su posición.</small>
       </div>
       <hr />
-      <button type="button" class="btn btn-danger btn-sm" id="del">Eliminar plano</button>`,
+      <button type="button" class="btn btn-danger btn-sm" id="del">${icon('trash', 16)} Mover a la papelera</button>
+      <small class="muted">Se puede restaurar durante 30 días desde la Papelera.</small>`,
     onSubmit: async (v) => {
       sheet.name = v.name.trim();
       sheet.folder = folderFromForm(v);
@@ -595,15 +629,9 @@ function editSheet(ctx, sheet) {
     },
   });
   el.querySelector('#del').addEventListener('click', async () => {
-    const linked = ctx.tasks.filter((t) => t.sheetId === sheet.id);
-    const msg = linked.length
-      ? `¿Eliminar "${sheet.name}" y todas sus versiones? Las ${linked.length} tarea(s) vinculadas se conservarán pero sin ubicación en plano.`
-      : `¿Eliminar "${sheet.name}" y todas sus versiones?`;
-    if (!(await confirmDialog(msg))) return;
-    await deleteSheet(ctx, sheet);
     close();
-    toast('Plano eliminado');
-    ctx.rerender();
+    await new Promise((r) => setTimeout(r, 200)); // que se cierre el diálogo antes del efecto
+    await trashSheets(ctx, [sheet], { animateFrom: document.querySelector(`[data-sheet-card="${CSS.escape(sheet.id)}"]`) });
   });
   el.querySelectorAll('[data-delver]').forEach((b) =>
     b.addEventListener('click', async () => {
@@ -658,6 +686,7 @@ function editSheet(ctx, sheet) {
 async function releasePdf(ctx, pdfFileId, sheetId, exceptVersion = null) {
   if (!pdfFileId) return;
   const usedBy = (s) => s.pdfFileId === pdfFileId || (s.versions || []).some((v) => v !== exceptVersion && v.pdfFileId === pdfFileId);
-  if (ctx.sheets.some((s) => (s.id !== sheetId ? usedBy(s) : (s.versions || []).some((v) => v !== exceptVersion && v.pdfFileId === pdfFileId)))) return;
+  const all = [...ctx.sheets, ...(ctx.trash || [])]; // también lo usan las páginas que están en la papelera
+  if (all.some((s) => (s.id !== sheetId ? usedBy(s) : (s.versions || []).some((v) => v !== exceptVersion && v.pdfFileId === pdfFileId)))) return;
   await deleteFile(pdfFileId);
 }

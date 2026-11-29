@@ -63,6 +63,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 | `js/drivebackup.js`, `js/backupui.js` | Copia incremental en Google Drive (API REST + Google Identity Services) y su aviso diario |
 | `js/devicebackup.js` | Copia en el dispositivo: .zip (datos.json + archivos/) en Descargas o en una carpeta elegida; restaurar |
 | `js/views/appsettings.js`, `js/prefs.js` | Configuración de la app (`#/config/<sección>`, menú ⚙) y preferencias del usuario (sincronizar, restablecer) |
+| `js/views/trash.js` | Papelera del proyecto (`#/p/:id/trash`): restaurar, eliminar definitivamente, vaciar, caducidad 30 días |
 | `js/theme.js` | Temas: modo claro/oscuro/sistema + tema de color (predefinidos o personalizado) como variables CSS |
 
 ## Funcionalidades hechas (en orden)
@@ -336,6 +337,21 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     **Servidor**: al crear una tarea pone `createdById = user.id`; si otro usuario envía cambios de una tarea ajena solo se
     aceptan comentarios (y su línea «Comentario…» del historial) y se le devuelve la versión del servidor; borrarla se rechaza
     («solo quien creó la tarea puede eliminarla»). Test nuevo en `api.test.js`; el de roles ahora edita una tarea propia.
+45. **Papelera y acabado de ventanas/avisos.** Eliminar un plano o un documento ya **no borra**: `trashSheets` (plans.js)
+    pone `trashedAt`/`trashedBy` en los `sheets` (se sincroniza como un campo más). `loadContext` separa `ctx.sheets` (sin
+    papelera; todo lo demás los ignora: listas, visor, selectores, enlaces → «Plano eliminado») y `ctx.trash`. Sus tareas,
+    anotaciones, fotos y archivos se conservan; al restaurar (`restoreSheet` quita los campos) todo vuelve igual.
+    Pantalla **Papelera** (`views/trash.js`, ruta `#/p/:id/trash`, en el menú lateral con contador y botón 🗑 con globo en
+    Planos): agrupa las páginas de un documento, muestra cuándo y quién lo eliminó y los días que le quedan; Restaurar
+    (aviso con «Abrir»), Eliminar definitivamente (`purgeSheet`, el borrado completo de antes) y Vaciar papelera. Lo que
+    lleva > 30 días se borra solo (`purgeExpired` al abrir la Papelera y, en segundo plano, al abrir el proyecto).
+    `releasePdf` cuenta también las páginas de la papelera antes de borrar un PDF compartido.
+    **Efecto**: `throwToTrash(el, target)` en `ui.js` clona la tarjeta, la dobla (perspectiva + rotateX + escala + pliegues
+    `.paper-crease`) y la lanza en arco hasta `#trash-btn`, que rebota (Web Animations; sin efecto con «reducir movimiento»).
+    **Avisos**: `toast(msg, type, { action: { label, run } })` añade un botón (p. ej. «Deshacer», 7 s) y todos llevan una
+    línea de tiempo restante (`.toast-timer`); entrada/salida con desenfoque y rebote, esquinas 20 px. **Ventanas**: 24 px de
+    radio, apertura con zoom + desenfoque, fondo con viñeta y desenfoque, cabecera sin línea y botón ✕ redondo, hojas
+    inferiores con rebote; tarjetas, carpetas y botones más redondeados.
 
 ## Pendiente / ideas
 - **Paso 2 del recorte**: dentro del recuadro, detectar automáticamente los bordes del ducto (render del PDF de

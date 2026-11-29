@@ -1396,3 +1396,99 @@ a.plan-ref > div:last-child { display: flex; flex-direction: column; gap: 4px; }
 .tv-history summary::-webkit-details-marker { display: none; }
 .tv-history summary h4::after { content: ' ▾'; color: var(--muted); }
 .tv-history[open] summary h4::after { content: ' ▴'; }
+
+/* =========================================================================
+   Papelera
+   ========================================================================= */
+.trash-btn { position: relative; }
+.trash-count {
+  position: absolute; top: -6px; right: -6px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 99px;
+  background: var(--danger); color: #fff; font: 700 .72rem/20px var(--font); text-align: center; box-shadow: 0 0 0 2px var(--bg);
+}
+.trash-list { display: flex; flex-direction: column; gap: 10px; }
+.trash-item {
+  display: flex; align-items: center; gap: 14px; padding: 10px; border-radius: 16px; background: var(--surface);
+  border: 1px solid var(--border); box-shadow: var(--shadow);
+  transition: transform .38s var(--ease-out), opacity .38s var(--ease-out), max-height .38s var(--ease-out);
+}
+.trash-item.restoring { transform: translateX(40px) scale(.98); opacity: 0; }
+.trash-item.purging { transform: scale(.9); opacity: 0; filter: grayscale(1) blur(2px); }
+.trash-thumb { position: relative; flex: none; width: 92px; aspect-ratio: 4 / 3; border-radius: 10px; overflow: hidden; background: #fff; filter: grayscale(.35); }
+.trash-thumb img { width: 100%; height: 100%; object-fit: contain; padding: 4px; }
+.trash-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.trash-info strong { font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.trash-info small { font-size: .78rem; }
+.trash-actions { display: flex; flex-direction: column; gap: 6px; flex: none; }
+.trash-empty-ico { width: 88px; height: 88px; margin: 0 auto 12px; border-radius: 28px; display: grid; place-items: center; color: var(--muted); background: var(--surface-2); }
+@media (max-width: 900px) {
+  .trash-item { flex-wrap: wrap; }
+  .trash-thumb { width: 76px; }
+  .trash-actions { flex-direction: row; width: 100%; }
+  .trash-actions .btn { flex: 1; }
+  .trash-actions .btn-label { display: inline; }
+}
+
+/* Efecto: la tarjeta se dobla como un papel */
+.paper-clone { overflow: hidden; transform-origin: 50% 60%; will-change: transform; box-shadow: 0 18px 40px rgba(0, 0, 0, .35); }
+.paper-crease {
+  position: absolute; inset: 0; pointer-events: none; opacity: 0; border-radius: inherit;
+  background:
+    linear-gradient(180deg, transparent 0 46%, rgba(0, 0, 0, .28) 50%, rgba(255, 255, 255, .25) 52%, transparent 58%),
+    linear-gradient(90deg, transparent 0 30%, rgba(0, 0, 0, .18) 33%, transparent 37% 64%, rgba(0, 0, 0, .16) 67%, transparent 71%),
+    linear-gradient(135deg, rgba(255, 255, 255, .25), rgba(0, 0, 0, .25));
+}
+
+/* =========================================================================
+   Notificaciones y ventanas: acabado más elegante
+   ========================================================================= */
+.toast {
+  border-radius: 20px; padding: 13px 14px 15px 13px; overflow: hidden;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .08) inset, 0 18px 44px rgba(0, 0, 0, .3), 0 3px 10px rgba(0, 0, 0, .14);
+  transform: translateY(-18px) scale(.94); filter: blur(4px);
+  transition: opacity .32s var(--ease-out), transform .5s var(--ease-spring), filter .32s var(--ease-out);
+}
+.toast.show { filter: none; }
+.toast.leaving { transform: translateY(-14px) scale(.95); filter: blur(3px); }
+.toast-icon { width: 32px; height: 32px; border-radius: 11px; }
+.toast-title { font-size: .9rem; letter-spacing: -.01em; }
+.toast-action {
+  flex: none; align-self: center; border: 0; border-radius: 99px; padding: 7px 13px; cursor: pointer;
+  background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); font: 600 .84rem var(--font);
+  transition: background-color .15s, transform .12s;
+}
+.toast-action:hover { background: color-mix(in srgb, var(--accent) 28%, transparent); }
+.toast-action:active { transform: scale(.94); }
+.toast-timer { position: absolute; left: 14px; right: 14px; bottom: 6px; height: 2px; border-radius: 2px; background: color-mix(in srgb, var(--text) 22%, transparent); transform-origin: left; opacity: 0; }
+.toast.timed .toast-timer { opacity: 1; }
+.toast-progress .toast-timer { display: none; }
+@keyframes toast-timer { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+
+.modal {
+  border-radius: 24px;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .07) inset, 0 30px 80px rgba(0, 0, 0, .45), 0 4px 14px rgba(0, 0, 0, .18);
+  animation: modal-in .42s var(--ease-spring);
+}
+@keyframes modal-in { from { opacity: 0; transform: translateY(18px) scale(.93); filter: blur(6px); } 60% { filter: none; } }
+@keyframes modal-out { to { opacity: 0; transform: translateY(10px) scale(.95); filter: blur(4px); } }
+.modal-backdrop { background: radial-gradient(120% 90% at 50% 40%, rgba(10, 12, 16, .32), rgba(10, 12, 16, .58)); }
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .modal-backdrop { -webkit-backdrop-filter: blur(8px) saturate(120%); backdrop-filter: blur(8px) saturate(120%); }
+}
+.modal-head { padding: 18px 20px 12px; border-bottom: 0; }
+.modal-head h2 { font-size: 1.12rem; letter-spacing: -.015em; }
+.modal-head .icon-btn { width: 32px; height: 32px; border-radius: 50%; background: var(--surface-2); font-size: .85rem; }
+.modal-body { padding: 6px 20px 18px; }
+.modal-foot { padding: 12px 20px 16px; border-top: 0; gap: 10px; }
+.modal-foot .btn { min-width: 104px; border-radius: 12px; padding: 10px 16px; }
+@media (max-width: 900px) {
+  .modal-sheet { border-radius: 26px 26px 0 0; animation: sheet-in .46s var(--ease-spring); }
+  .modal-sheet::before { width: 40px; height: 5px; margin: 9px auto 0; opacity: .8; }
+  .modal-foot .btn { flex: 1; }
+}
+@keyframes sheet-in { from { transform: translateY(100%); } }
+.card { border-radius: 16px; }
+.folder-card, .sheet-card { border-radius: 16px; }
+.btn { border-radius: 12px; }
+.app-menu, .viewer-pop { border-radius: 20px; }
+.tool-rail { border-radius: 18px; }
+.flyout { border-radius: 16px; }

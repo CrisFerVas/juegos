@@ -13,6 +13,7 @@ import { renderViewer } from './views/viewer.js';
 import { renderTasks } from './views/tasks.js';
 import { renderTeam } from './views/team.js';
 import { renderSettings } from './views/settings.js';
+import { renderTrash } from './views/trash.js';
 import { renderAppSettings, appMenuHTML } from './views/appsettings.js';
 import { startPrefsSync } from './prefs.js';
 import { renderForms } from './views/forms.js';
@@ -92,19 +93,23 @@ export function navigate(hash) {
 async function loadContext(projectId) {
   const project = await db.get('projects', projectId);
   if (!project) return null;
-  const [members, sheets, tasks, folders] = await Promise.all([
+  const [members, allSheets, tasks, folders] = await Promise.all([
     db.byProject('members', projectId),
     db.byProject('sheets', projectId),
     db.byProject('tasks', projectId),
     db.byProject('folders', projectId),
   ]);
   members.sort((a, b) => a.name.localeCompare(b.name));
+  // Los planos de la papelera no aparecen en ningún sitio salvo en la Papelera
+  const sheets = allSheets.filter((s) => !s.trashedAt);
+  const trash = allSheets.filter((s) => s.trashedAt).sort((a, b) => b.trashedAt - a.trashedAt);
   sheets.sort((a, b) => (a.folder || '').localeCompare(b.folder || '') || a.name.localeCompare(b.name, 'es', { numeric: true }));
   tasks.sort((a, b) => b.number - a.number);
   const ctx = {
     project,
     members,
     sheets,
+    trash,
     tasks,
     folders,
     member: (id) => members.find((m) => m.id === id),
@@ -212,11 +217,13 @@ async function route() {
   }
 
   current = { ctx };
+  // Lo que lleva más de 30 días en la papelera se borra definitivamente (en segundo plano)
+  if (ctx.trash.some((t) => t.trashedAt < Date.now() - 30 * 86400000)) import('./views/trash.js').then((m) => m.purgeExpired(ctx)).catch(() => {});
   const readonly = !canEdit(projectId);
   document.body.classList.toggle('readonly', readonly);
   const fullBleed = section === 'plans' && rest[0];
   const shortcuts = taskShortcuts(ctx);
-  const sectionLabel = NAV.find((n) => n.id === section)?.label || '';
+  const sectionLabel = section === 'trash' ? 'Papelera' : NAV.find((n) => n.id === section)?.label || '';
   app.innerHTML = `
     <div class="shell ${fullBleed ? 'shell-full' : ''}">
       <aside class="sidebar" aria-label="Menú del proyecto">
@@ -230,6 +237,9 @@ async function route() {
               <span class="nav-icon">${icon(n.icon)}</span><span>${n.label}</span>
             </a>`).join('')}
         </nav>
+        <a href="#/p/${projectId}/trash" class="nav-item ${section === 'trash' ? 'active' : ''}" data-trash-link>
+          <span class="nav-icon">${icon('trash')}</span><span>Papelera</span>${ctx.trash.length ? `<span class="nav-count">${ctx.trash.length}</span>` : ''}
+        </a>
         <div class="nav-title">Tareas</div>
         <nav class="nav">
           ${shortcuts.map((t) => `
@@ -263,7 +273,7 @@ async function route() {
 
   bindChrome();
   const view = document.getElementById('view');
-  const label = NAV.find((n) => n.id === section)?.label || '';
+  const label = section === 'trash' ? 'Papelera' : NAV.find((n) => n.id === section)?.label || '';
   document.title = `${label} · ${ctx.project.name} · ObraPlan`;
 
   const renderers = {
@@ -279,6 +289,7 @@ async function route() {
       rest[0] === 'templates' && rest[1] ? renderTemplateEditor(view, ctx, rest[1]) : rest[0] ? renderFormDetail(view, ctx, rest[0]) : renderForms(view, ctx),
     team: () => renderTeam(view, ctx),
     settings: () => renderSettings(view, ctx),
+    trash: () => renderTrash(view, ctx),
   };
   const render = renderers[section] || renderers.plans;
   ctx.rerender = async () => {

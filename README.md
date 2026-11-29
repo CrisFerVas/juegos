@@ -40,6 +40,7 @@ Funciona en el navegador (escritorio, tablet y móvil) de dos maneras:
 | **Copia en el dispositivo** | Configuración › Copia de seguridad: guarda un .zip con todo (proyectos, planos, fotos, videos y preferencias) en **Descargas** o en la **carpeta que elijas** (entonces cada copia reemplaza a la anterior). Se restaura desde la misma pantalla. Entra en el aviso diario y no gasta datos. |
 | **Copia en Google Drive** | Ajustes › Copia en Google Drive: cada día a la hora elegida (21:00 por defecto) la app avisa del tamaño de la copia y de si estás con WiFi o datos móviles, y tú decides: hacerla ahora, esperar a tener WiFi u omitirla hoy. Es incremental: solo sube lo nuevo y quita lo que borraste. Se puede restaurar en otro teléfono. |
 | **Configuración de la app** | Botón ⚙ arriba a la derecha: perfil, apariencia y temas, fotos y cámara, avisos, copia de seguridad, almacenamiento, versión y **Restablecer la app** (deja la configuración como recién instalada sin borrar proyectos). Con cuenta en el servidor, tus preferencias se aplican solas en cualquier dispositivo; sin servidor, viajan en la copia de Google Drive. |
+| **Papelera** | Al eliminar un plano o documento, la tarjeta se dobla como un papel y va a la **Papelera** (menú ☰ o botón 🗑 en Planos), con «Deshacer» al momento. Desde la Papelera se restaura o se elimina definitivamente; lo que lleva más de 30 días se borra solo. |
 | **PWA** | Instalable en el móvil como app y utilizable sin conexión. |
 
 ## Cómo ejecutarla

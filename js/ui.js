@@ -36,14 +36,16 @@ function toastRoot() {
 }
 
 /** Crea una tarjeta de aviso. Devuelve { el, set(type, msg, title), progress(frac|null), dismiss(ms) }. */
-function makeToast(type, msg, { title } = {}) {
+function makeToast(type, msg, { title, action } = {}) {
   const root = toastRoot();
   const el = document.createElement('div');
   el.className = `toast toast-${type}`;
   el.setAttribute('role', type === 'error' ? 'alert' : 'status');
   el.innerHTML = `
     <span class="toast-icon"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"></svg></span>
-    <div class="toast-text"><strong class="toast-title"></strong><span class="toast-msg"></span><div class="toast-bar" hidden><span></span></div></div>`;
+    <div class="toast-text"><strong class="toast-title"></strong><span class="toast-msg"></span><div class="toast-bar" hidden><span></span></div></div>
+    ${action ? `<button type="button" class="toast-action">${esc(action.label)}</button>` : ''}
+    <span class="toast-timer" aria-hidden="true"></span>`;
   root.append(el);
   // Como mucho unas pocas a la vez: las más antiguas se van
   const all = [...root.querySelectorAll('.toast:not(.leaving)')];
@@ -69,6 +71,14 @@ function makeToast(type, msg, { title } = {}) {
     },
     dismiss(ms = 0) {
       clearTimeout(timer);
+      // Línea que marca el tiempo que le queda a la notificación
+      const tm = el.querySelector('.toast-timer');
+      if (ms > 0 && tm) {
+        tm.style.animation = 'none';
+        void tm.offsetWidth;
+        tm.style.animation = `toast-timer ${ms}ms linear forwards`;
+        el.classList.add('timed');
+      }
       timer = setTimeout(() => {
         if (el.classList.contains('leaving')) return;
         el.classList.add('leaving');
@@ -79,11 +89,25 @@ function makeToast(type, msg, { title } = {}) {
     },
   };
   el._dismiss = api.dismiss;
+  if (action) {
+    const btn = el.querySelector('.toast-action');
+    btn.addEventListener('pointerdown', (e) => e.stopPropagation());
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      api.dismiss(0);
+      action.run?.();
+    });
+  }
   api.set(type, msg, title);
   requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('show')));
   // Tocar o deslizar hacia arriba / a un lado la cierra
   let sx = null, sy = null;
-  el.addEventListener('pointerdown', (e) => ((sx = e.clientX), (sy = e.clientY), el.setPointerCapture?.(e.pointerId)));
+  el.addEventListener('pointerdown', (e) => {
+    if (e.target.closest('.toast-action')) return;
+    sx = e.clientX;
+    sy = e.clientY;
+    el.setPointerCapture?.(e.pointerId);
+  });
   el.addEventListener('pointermove', (e) => {
     if (sx == null) return;
     const dx = e.clientX - sx, dy = Math.min(0, e.clientY - sy);
@@ -106,10 +130,50 @@ function makeToast(type, msg, { title } = {}) {
 /**
  * Aviso breve. `type`: 'ok' | 'error' | 'info' | 'warn'. Opciones: { title, duration }.
  */
-export function toast(msg, type = 'ok', { title, duration } = {}) {
-  const t = makeToast(type, msg, { title });
-  t.dismiss(duration ?? (type === 'error' ? 5200 : 3200));
+export function toast(msg, type = 'ok', { title, duration, action } = {}) {
+  const t = makeToast(type, msg, { title, action });
+  t.dismiss(duration ?? (action ? 7000 : type === 'error' ? 5200 : 3200));
   return t;
+}
+
+/**
+ * Efecto de «tirar a la papelera»: una copia del elemento se dobla como un papel y vuela hasta `target`
+ * (el botón de la papelera), que da un pequeño salto. Devuelve una promesa al terminar.
+ */
+export async function throwToTrash(el, target) {
+  if (!el || reduceMotion() || !el.animate) return;
+  const r = el.getBoundingClientRect();
+  if (!r.width) return;
+  const clone = el.cloneNode(true);
+  clone.classList.add('paper-clone');
+  Object.assign(clone.style, { position: 'fixed', left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px`, margin: 0, zIndex: 120, pointerEvents: 'none' });
+  const crease = document.createElement('span');
+  crease.className = 'paper-crease';
+  clone.append(crease);
+  document.body.append(clone);
+  el.style.visibility = 'hidden';
+  // 1) El papel se dobla: se inclina hacia atrás, se arruga por la mitad y se hace una bola
+  const fold = clone.animate([
+    { transform: 'perspective(700px) rotateX(0deg) scale(1)', borderRadius: '10px', filter: 'brightness(1)' },
+    { transform: 'perspective(700px) rotateX(48deg) scale(.92, .62) rotateZ(-2deg)', borderRadius: '12px', filter: 'brightness(.86)', offset: 0.45 },
+    { transform: 'perspective(700px) rotateX(76deg) scale(.5, .2) rotateZ(7deg)', borderRadius: '45%', filter: 'brightness(.72)' },
+  ], { duration: 460, easing: 'cubic-bezier(.4, 0, .2, 1)', fill: 'forwards' });
+  crease.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 380, fill: 'forwards' });
+  await fold.finished.catch(() => {});
+  // 2) La bola vuela en arco hasta la papelera
+  const t = target?.getBoundingClientRect();
+  const dx = t ? t.left + t.width / 2 - (r.left + r.width / 2) : 0;
+  const dy = t ? t.top + t.height / 2 - (r.top + r.height / 2) : -r.top - r.height;
+  const fly = clone.animate([
+    { transform: 'perspective(700px) rotateX(76deg) scale(.5, .2) rotateZ(7deg)', opacity: 1 },
+    { transform: `translate(${dx * 0.55}px, ${dy * 0.55 - 70}px) rotate(160deg) scale(.22)`, opacity: 1, offset: 0.55 },
+    { transform: `translate(${dx}px, ${dy}px) rotate(320deg) scale(.06)`, opacity: 0.2 },
+  ], { duration: 560, easing: 'cubic-bezier(.45, .05, .55, .95)', fill: 'forwards' });
+  await fly.finished.catch(() => {});
+  clone.remove();
+  target?.animate([
+    { transform: 'scale(1) rotate(0)' }, { transform: 'scale(1.28) rotate(-10deg)' }, { transform: 'scale(.94) rotate(6deg)' }, { transform: 'scale(1) rotate(0)' },
+  ], { duration: 480, easing: 'cubic-bezier(.34, 1.4, .64, 1)' });
 }
 
 /**
