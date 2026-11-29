@@ -353,7 +353,25 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     radio, apertura con zoom + desenfoque, fondo con viñeta y desenfoque, cabecera sin línea y botón ✕ redondo, hojas
     inferiores con rebote; tarjetas, carpetas y botones más redondeados.
 
+## Estado actual (para retomar)
+- Última versión publicada: **v45** (`CACHE` en `sw.js`), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+  actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
+- **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
+  `GOOGLE_CLIENT_ID` de `js/drivebackup.js`, subir `CACHE`, publicar y explicarle «Conectar Google Drive»).
+- **Pendiente de confirmar en su teléfono** (en las pruebas solo se pudo simular): flash de la cámara, grabación y
+  reducción de videos (formato que genera Chrome), «Elegir carpeta» de la copia en el dispositivo, bloqueo del zoom de
+  página en menús, y que con la v44+ abrir una tarea ya no muestra el menú lateral (su vídeo era de la v43).
+- Ofrecido y sin respuesta: que la papelera recoja también tareas, fotos y adjuntos eliminados; que el responsable de una
+  tarea (o el administrador) pueda cambiar su estado aunque no la haya creado.
+- `docs/prompt-obraplan.txt`: prompt autocontenido con la especificación de la app para probar otras IA (actualizarlo si
+  se añaden funciones importantes).
+- Pruebas end-to-end: scripts de Playwright en el directorio temporal de la sesión (no en el repo). Patrón que funciona:
+  servir con `python3 -m http.server 8123` (en segundo plano con `run_in_background`), Playwright con `devices['Pixel 7']`,
+  interceptar `cdnjs.cloudflare.com` con pdf.js/pdf-lib locales (npm) y, para Drive, simular `googleapis.com` y
+  `accounts.google.com`; servidor de equipo con `PORT=8124 DATA_DIR=<tmp> node server/index.js`.
+
 ## Pendiente / ideas
+- Papelera para tareas, fotos y adjuntos (hoy solo planos y documentos).
 - **Paso 2 del recorte**: dentro del recuadro, detectar automáticamente los bordes del ducto (render del PDF de
   esa zona, relleno desde el trazo hasta las líneas, cerrar huecos, ignorar textos) y recortar a esa forma.
   El usuario compartió un plano real para probarlo (`1.- ANDÉN ESTACIÓN 02`, A0 girado 270°); **no está en el
