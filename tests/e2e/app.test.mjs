@@ -2,7 +2,7 @@
 // Ejecutar: npm run test:e2e
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { serveApp, launch, newPhone, openApp, loadDemo, expectNoErrors, countStore, until } from './helpers.mjs';
+import { serveApp, launch, newPhone, openApp, loadDemo, expectNoErrors, countStore, until, settle } from './helpers.mjs';
 
 let server;
 let browser;
@@ -228,13 +228,16 @@ test('temas: 4 temas en claro/oscuro, «Como el sistema» sigue al teléfono y l
 
   // Azul Acero en oscuro
   await page.click('[data-preset="acero"]');
+  await settle(page);
   await page.click('[data-mode="dark"]');
+  await settle(page);
   assert.equal((await css('--bg')).toUpperCase(), '#0A1020');
   assert.equal((await css('--accent')).toUpperCase(), '#3B82F6');
   assert.equal(await page.getAttribute('meta[name=theme-color]', 'content'), '#0B1530');
 
   // Como el sistema: cambia con el modo del teléfono
   await page.click('[data-mode="system"]');
+  await settle(page);
   await page.emulateMedia({ colorScheme: 'light' });
   assert.equal((await css('--bg')).toUpperCase(), '#EEF3FB');
   await page.emulateMedia({ colorScheme: 'dark' });
@@ -259,7 +262,8 @@ test('visor: los iconos del plano se ven pequeños con el plano entero y crecen 
   }), [0.4, 0.5, 1, 1]);
   await page.goto(`${server.url}#/p/${pid}/plans/${sid}`);
   await page.waitForSelector('.stage .pin');
-  await page.waitForTimeout(400);
+  await settle(page);
+  await page.waitForTimeout(200);
   assert.ok(await page.evaluate(() => document.querySelector('.stage').classList.contains('pins-compact')), 'plano entero en el móvil: iconos reducidos');
   const small = (await page.locator('.stage .pin').first().boundingBox()).height;
   assert.ok(small < 16, `pin pequeño (${small}px)`);

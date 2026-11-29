@@ -110,3 +110,6 @@ export async function until(page, fn, arg, { timeout = 10000, interval = 100 } =
     await new Promise((r) => setTimeout(r, interval));
   }
 }
+
+/** Espera a que termine la transición de pantalla o de tema en curso (durante ella la página no responde). */
+export const settle = (page) => page.waitForFunction(() => !document.documentElement.dataset.nav, null, { timeout: 5000 });

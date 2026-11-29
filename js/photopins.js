@@ -17,7 +17,7 @@ export function photoPinsHTML(pins, W, H) {
     .map((p) => {
       const n = p.photoIds.length;
       return `<button class="photo-pin" data-photo-pin="${esc(p.id)}" style="left:${p.points[0][0] * W}px;top:${p.points[0][1] * H}px"
-        title="${esc(p.caption || `${n} foto(s)`)}" aria-label="Ver ${n} foto(s)">${ICON_PHOTO_PIN}${n > 1 ? `<span class="photo-pin-count">${n}</span>` : ''}</button>`;
+        title="${esc(p.caption || `${n} foto(s)`)}" aria-label="Ver ${n} foto(s)">${ICON_PHOTO_PIN}</button>`;
     })
     .join('');
 }

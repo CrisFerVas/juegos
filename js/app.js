@@ -329,6 +329,39 @@ async function openInvite(token) {
   }
 }
 
+// ---------- Transiciones entre pantallas (al estilo macOS) ----------
+/** Profundidad de una dirección: inicio 0; sección de proyecto o configuración 1; plano, parte o plantilla abiertos 2. */
+function navDepth(hash) {
+  const parts = hash.split('?')[0].replace(/^#\/?/, '').split('/').filter(Boolean);
+  if (!parts.length) return 0;
+  if (parts[0] === 'p') return parts.length > 3 ? 2 : 1;
+  return 1;
+}
+let lastHash = location.hash || '#/';
+/**
+ * Cambia de pantalla con una transición de la API View Transitions (Chrome 111+): abrir un proyecto «amplía»
+ * como una app de macOS, entrar en un plano o un parte se desliza hacia dentro, volver se desliza hacia fuera y
+ * cambiar de sección es un fundido. Sin la API o con «reducir movimiento», cambia sin animación.
+ */
+navigate.transition = (render) => {
+  const from = lastHash;
+  const to = location.hash || '#/';
+  lastHash = to;
+  const run = () => Promise.resolve(render()).catch((err) => self.ObraErrors?.log('Navegación', err));
+  if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches || document.hidden) return run();
+  const a = navDepth(from);
+  const b = navDepth(to);
+  const kind = a === 0 && b > 0 ? 'zoom-in' : b === 0 && a > 0 ? 'zoom-out' : b > a ? 'push' : b < a ? 'pop' : 'fade';
+  const root = document.documentElement;
+  root.dataset.nav = kind;
+  // La captura de la pantalla nueva se toma cuando está pintada o, como mucho, a los 350 ms (no bloquea si tarda)
+  const t = document.startViewTransition(() => Promise.race([run(), new Promise((r) => setTimeout(r, 350))]));
+  t.finished.catch(() => {}).finally(() => {
+    if (root.dataset.nav === kind) delete root.dataset.nav;
+  });
+  t.ready.catch(() => {});
+};
+
 // ---------- Arranque ----------
 async function boot() {
   window.__obraplanBooted = true; // la pantalla de rescate de errorlog.js ya no hace falta
@@ -360,7 +393,7 @@ async function boot() {
       navigate('#/');
     } else if (type === 'auth-expired') showLogin('Tu sesión ha caducado. Vuelve a iniciar sesión; los cambios pendientes se enviarán después.');
   });
-  window.addEventListener('hashchange', route);
+  window.addEventListener('hashchange', () => navigate.transition(route));
   route();
   afterRecovery();
   startReminders();

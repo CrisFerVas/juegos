@@ -1674,3 +1674,62 @@ body.home-screen .btn-primary, body.home-screen .fab { background: var(--surface
 .camera-preview-bottom { display: flex; justify-content: space-between; gap: 12px; padding: 12px 16px calc(18px + env(safe-area-inset-bottom, 0px)); }
 .camera-pill { padding: 12px 16px; border-radius: 99px; border: 0; background: rgba(255, 255, 255, .18); color: #fff; font: 600 .92rem var(--font); cursor: pointer; }
 .camera-preview .camera-done { width: auto; padding: 12px 20px; }
+
+/* =========================================================================
+   Transiciones al estilo macOS (nº 55)
+   ========================================================================= */
+:root {
+  --ease-mac: cubic-bezier(.32, .72, 0, 1);        /* curva de las hojas y ventanas de macOS / iOS */
+  --ease-mac-in: cubic-bezier(.4, 0, .9, .6);      /* salida rápida */
+}
+/* Ficha de tarea: entra y sale deslizándose con la curva de macOS */
+.drawer { animation: drawer-in .42s var(--ease-mac); }
+.drawer.closing { animation: drawer-out .26s var(--ease-mac-in) forwards; pointer-events: none; }
+@keyframes drawer-in { from { transform: translateX(100%); } }
+@keyframes drawer-out { to { transform: translateX(100%); } }
+.sidebar { transition: transform .42s var(--ease-mac); }
+.modal { animation-timing-function: var(--ease-mac); animation-duration: .38s; }
+@media (max-width: 900px) { .modal-sheet { animation: sheet-in .44s var(--ease-mac); } }
+
+/* Cambio de pantalla (View Transitions). Las barras superiores, el menú lateral y el botón + no se mueven:
+   solo funden su contenido, como la barra de título de una ventana de macOS. */
+.topbar, .appbar, .viewer-toolbar { view-transition-name: topbar; }
+@media (min-width: 901px) { .sidebar { view-transition-name: sidebar; } }
+.fab { view-transition-name: fab; }
+::view-transition-group(*) { animation-duration: .44s; animation-timing-function: var(--ease-mac); }
+::view-transition-old(topbar), ::view-transition-new(topbar), ::view-transition-old(fab), ::view-transition-new(fab) { animation-duration: .22s; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .44s; animation-timing-function: var(--ease-mac); }
+/* Mientras dura, no se repite la entrada propia de cada pantalla */
+html[data-nav] #view > *, html[data-nav] .project-card, html[data-nav] .sheet-grid > * { animation: none !important; }
+
+/* Abrir un proyecto: la pantalla nueva se amplía desde el centro (como abrir una app en macOS) */
+html[data-nav="zoom-in"]::view-transition-old(root) { animation-name: vt-zoom-old-in; }
+html[data-nav="zoom-in"]::view-transition-new(root) { animation-name: vt-zoom-new-in; }
+@keyframes vt-zoom-old-in { to { opacity: 0; transform: scale(1.04); filter: blur(3px); } }
+@keyframes vt-zoom-new-in { from { opacity: 0; transform: scale(.92); } }
+/* Volver al inicio: la pantalla se encoge y aparece la lista de proyectos */
+html[data-nav="zoom-out"]::view-transition-old(root) { animation-name: vt-zoom-old-out; z-index: 1; }
+html[data-nav="zoom-out"]::view-transition-new(root) { animation-name: vt-zoom-new-out; }
+@keyframes vt-zoom-old-out { to { opacity: 0; transform: scale(.9); } }
+@keyframes vt-zoom-new-out { from { opacity: 0; transform: scale(1.04); filter: blur(3px); } }
+/* Entrar en un plano, parte o plantilla: la nueva entra desde la derecha */
+html[data-nav="push"]::view-transition-old(root) { animation-name: vt-push-old; }
+html[data-nav="push"]::view-transition-new(root) { animation-name: vt-push-new; }
+@keyframes vt-push-old { to { opacity: .4; transform: translateX(-18%); } }
+@keyframes vt-push-new { from { transform: translateX(100%); box-shadow: -10px 0 40px rgba(0, 0, 0, .25); } to { box-shadow: -10px 0 40px rgba(0, 0, 0, 0); } }
+/* Volver atrás: la pantalla actual sale por la derecha */
+html[data-nav="pop"]::view-transition-old(root) { animation-name: vt-pop-old; z-index: 1; }
+html[data-nav="pop"]::view-transition-new(root) { animation-name: vt-pop-new; }
+@keyframes vt-pop-old { to { transform: translateX(100%); } }
+@keyframes vt-pop-new { from { opacity: .4; transform: translateX(-18%); } }
+/* Cambiar de sección dentro del proyecto: fundido con un leve desplazamiento */
+html[data-nav="fade"]::view-transition-old(root) { animation: vt-fade-out .18s var(--ease-mac-in) both; }
+html[data-nav="fade"]::view-transition-new(root) { animation: vt-fade-in .34s var(--ease-mac) both; }
+@keyframes vt-fade-out { to { opacity: 0; } }
+@keyframes vt-fade-in { from { opacity: 0; transform: translateY(8px); } }
+/* Cambio de tema o de claro/oscuro: fundido de toda la pantalla */
+html[data-nav="theme"]::view-transition-old(*), html[data-nav="theme"]::view-transition-new(*) { animation-duration: .45s; animation-timing-function: ease; }
+html[data-nav="theme"]::view-transition-group(*) { animation-duration: 0s; }
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+}

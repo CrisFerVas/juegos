@@ -12,6 +12,17 @@ export function closeTaskDrawer() {
   document.body.classList.remove('drawer-open');
 }
 
+/** Cierre con animación (se desliza a la derecha), para el botón ✕ y el gesto Atrás. */
+function closeTaskDrawerAnimated() {
+  const el = drawer;
+  if (!el || matchMedia('(prefers-reduced-motion: reduce)').matches) return closeTaskDrawer();
+  el.classList.add('closing');
+  el.inert = true;
+  drawer = null;
+  document.body.classList.remove('drawer-open');
+  setTimeout(() => el.remove(), 260);
+}
+
 function notify(ctx, task) {
   if (ctx.onTaskChanged) ctx.onTaskChanged(task);
   else ctx.rerender();
@@ -166,7 +177,7 @@ export async function openTaskDrawer(ctx, taskId) {
     drawer.className = 'drawer';
     document.body.appendChild(drawer);
     document.body.classList.add('drawer-open');
-    trackOverlay(drawer, closeTaskDrawer);
+    trackOverlay(drawer, closeTaskDrawerAnimated);
   }
   if (drawer.dataset.task !== task.id) drawer.dataset.mode = 'view'; // otra tarea: se abre en modo informativo
   drawer.dataset.task = task.id;
@@ -259,7 +270,7 @@ async function renderView(ctx, task) {
       </details>
     </div>`;
 
-  drawer.querySelector('[data-act=close]').onclick = closeTaskDrawer;
+  drawer.querySelector('[data-act=close]').onclick = closeTaskDrawerAnimated;
   drawer.querySelector('[data-act=edit]')?.addEventListener('click', () => {
     drawer.dataset.mode = 'edit';
     renderDrawer(ctx, task);

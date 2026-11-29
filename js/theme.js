@@ -79,7 +79,16 @@ export function saveThemeConfig(patch) {
   } catch {
     /* sin almacenamiento */
   }
-  applyTheme(cfg);
+  // Cambio de tema con fundido suave de toda la pantalla (como al cambiar de aspecto en macOS)
+  const root = document.documentElement;
+  if (document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    root.dataset.nav = 'theme';
+    const t = document.startViewTransition(() => applyTheme(cfg));
+    t.finished.catch(() => {}).finally(() => {
+      if (root.dataset.nav === 'theme') delete root.dataset.nav;
+    });
+    t.ready.catch(() => {});
+  } else applyTheme(cfg);
   return cfg;
 }
 

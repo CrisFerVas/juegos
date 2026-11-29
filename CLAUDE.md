@@ -438,9 +438,20 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     foto grande, «2 / 5», ‹ › y deslizar para pasar, 🗑 borrar (revoca la URL; sin fotos vuelve a la cámara), tira con la
     seleccionada, «Seguir haciendo fotos» y «Listo (n)». Registrada con `trackOverlay`: Atrás vuelve a la cámara. El zoom
     1× sube cuando hay tira. Prueba e2e `tests/e2e/camera.test.mjs` (cámara simulada de Chromium).
+55. **Sin contador en las fotos del plano** (el icono de cámara basta; los adjuntos lo conservan) y **transiciones al
+    estilo macOS**: cambios de pantalla con la API **View Transitions** (`navigate.transition(route)` en `app.js`, en
+    `hashchange`): `navDepth` (inicio 0, sección/config 1, plano/parte/plantilla 2) decide `html[data-nav]` = `zoom-in`
+    (abrir proyecto: la nueva se amplía desde .92, la vieja se agranda con desenfoque), `zoom-out` (volver al inicio),
+    `push` (entra desde la derecha con sombra), `pop` (sale por la derecha) o `fade` (secciones hermanas). La captura
+    nueva se toma al pintar o como mucho a los 350 ms; errores de la ruta → registro («Navegación»). Barras superiores
+    (`view-transition-name: topbar`), menú lateral en escritorio y `.fab` no se desplazan, solo funden. Curvas
+    `--ease-mac` (.32,.72,0,1) y `--ease-mac-in`. Cambio de tema/modo = fundido de toda la pantalla (`data-nav="theme"`
+    en `saveThemeConfig`). Ficha de tarea entra/sale deslizándose (`closeTaskDrawerAnimated` para ✕ y Atrás).
+    **Pruebas**: durante una transición la página no responde (~0,45 s) → `settle(page)` de `helpers.mjs` antes de
+    interactuar tras navegar o cambiar de tema.
 
 ## Estado actual (para retomar)
-- Última versión publicada: **v54** (`CACHE` en `sw.js`), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v55** (`CACHE` en `sw.js`), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
   `GOOGLE_CLIENT_ID` de `js/drivebackup.js`, subir `CACHE`, publicar y explicarle «Conectar Google Drive»).
@@ -499,5 +510,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   (genera eventos pointer reales; los `PointerEvent` sintéticos fallan en `setPointerCapture`).
 - `page.waitForFunction` de Playwright **no espera a las promesas** (las da por verdaderas): para esperar a IndexedDB usar
   `until(page, fn)` de `tests/e2e/helpers.mjs`.
+- Con View Transitions, `startViewTransition` aplica el cambio de forma asíncrona: tras `saveThemeConfig` o un cambio de
+  hash, el DOM/las variables nuevas no están al instante (en pruebas, `settle(page)`).
 - `node --check` no detecta importaciones de nombres que no existen: por eso `scripts/check.mjs` las revisa aparte
   (análisis con expresiones regulares: `export const/function/class`, `export { }` y `export const { a, b } = obj`).
