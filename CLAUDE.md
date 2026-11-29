@@ -732,7 +732,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     (GLB generado en la prueba + `tests/e2e/fixtures/muro.ifc` con muro, losa y Pset); `helpers.mjs` sirve
     `/npm/(three|web-ifc)@x/<ruta>` desde `node_modules`. Trampa: con el contexto WebGL perdido (al cerrar) `render` no debe
     dibujar (three lanza «reading 'trim'» al compilar). **Pendiente de probar con un FBX real de Navisworks** en el teléfono
-    (tamaño, memoria y orientación); ideas siguientes: medir distancias en 3D, árbol de objetos, cortes en caja.
+    (tamaño, memoria y orientación). Mediciones: hechas en el nº 87; ideas que siguen en «Pendiente / ideas».
 87. **Casa de ejemplo 3D y mediciones al estilo Navisworks** (encargo del usuario programado para la 1:01 pm de Perú; el usuario
     tiene Navisworks Freedom, que no exporta, y el .nwc no lo abre ni el Freedom: se le propuso pedir FBX/IFC a quien lo
     genera o, más adelante, convertir con Autodesk Platform Services + un servidor propio).
@@ -742,9 +742,8 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     14 ventanas con marco y vidrio, muebles, unidad de conductos, conducto, difusores, unidad exterior y tuberías; colores con
     `IFCSURFACESTYLESHADING`, materiales, *property sets* y cantidades en español; textos no ASCII codificados `\X2\…\X0\`)
     y `houseGlb()` (mismo modelo, Y arriba, muros troceados alrededor de los huecos con `carve`, nodos por grupo y
-    propiedades en `extras`). Prisma genérico (polígono convexo en u-v extruido) y cilindros. El proyecto de ejemplo trae la
-    casa en IFC (`addSampleHouse` en `views/models.js`); en «Modelos 3D» el botón «Probar con la casa de ejemplo» /
-    «Añadir la casa de ejemplo en GLB» (`sample: true`). Medidas conocidas (las usan las pruebas): hueco de V-01 1,50 × 1,20,
+    propiedades en `extras`). Prisma genérico (polígono convexo en u-v extruido) y cilindros. **Desde la v97 la casa ya no está en
+    la app** (nº 91): el ejemplo es Snowdon Towers y la casa solo vive en `tests/e2e/fixtures/samplehouse.mjs`. Medidas conocidas (las usan las pruebas): hueco de V-01 1,50 × 1,20,
     conducto ↔ forjado 0,10, sofá ↔ muro sur 0,35, esquina SE (10, 0, 0).
     **Mediciones** (`js/measure3d.js`, botón de regla en `.m3d-rail`, tecla **M**): punto a punto, varios puntos (desde un
     origen), acumulado, ángulo, área (Newell; tocar cerca del primer punto cierra), **distancia mínima entre dos objetos**
@@ -840,6 +839,19 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   en horizontal, avisos sin repetir, dibujo solo dentro de la hoja, búsqueda de texto en PDF reales (sus planos A0 pueden
   tener miles de textos: confirmar que la 1.ª búsqueda no tarda demasiado), línea múltiple, resaltar zona, copiar, Panel
   nuevo y transparencia de los menús.
+- **Pendiente de confirmar en su teléfono (3D, v86–v98)**: qué calidad elige «Automática» en su Samsung y si «Alto» va
+  fluido; cuánto tarda en abrir Snowdon Towers (30 MB, 2,4 M triángulos; en el contenedor ~6–8 s con CPU) y si el teléfono
+  aguanta la memoria (~0,5 GB abierto, ~1 GB de pico); la retícula con lupa al mantener pulsado para medir y si el panel de
+  medición tapa demasiado; el informe de errores que envió (v95, «reading 'subarray'») quedó resuelto en la v96.
+  Datos de su teléfono (⚙ › Diagnóstico, 29/11/2026): Android 10, Chrome 158, pantalla 384×832 a 2,81×, app instalada,
+  protección contra borrado activa, 2 proyectos.
+- **Navisworks**: el usuario tiene **Navisworks Freedom** (no exporta; el .nwc tampoco lo abre). Opciones explicadas: pedir
+  FBX/IFC a quien genera el modelo (recomendada) o conversión .nwc → GLB con **Autodesk Platform Services** (Model
+  Derivative → SVF → `svf-utils`) + un servidor propio para las claves; no ha pedido montarla todavía.
+- **Repositorio privado** (pregunta del usuario, 29/11/2026; no lo ha cambiado): con el plan gratuito GitHub Pages deja de
+  funcionar en repos privados (con GitHub Pro sí, y la web sigue pública); si la app cambia de dirección (Cloudflare Pages,
+  Netlify…) los datos de IndexedDB no pasan solos: copia .zip → instalar en la nueva dirección → restaurar. Claude no puede
+  cambiar la visibilidad (lo hace él en Settings › Danger Zone).
 - **Icono de la pantalla de inicio**: el teléfono del usuario aún mostraba «ObraPlan» con el icono viejo (la app instalada
   guarda nombre e icono del manifiesto al instalarse). La app no puede forzarlo: Chrome lo renueva al abrir la app (como
   mucho una vez al día, con aviso «Actualizar app») o al reinstalar. Se le explicó: copia en el dispositivo → desinstalar
@@ -866,6 +878,9 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 - Avisos fiables con la app cerrada: Web Push desde el servidor (VAPID) cuando se publique; envío de email (SMTP) para
   recuperar la contraseña e invitaciones; inicio de sesión con Google; verificación del email.
 - Publicar el servidor (Render/Railway/Fly.io o VPS con disco persistente) cuando el usuario quiera modo equipo real.
+- **Visor 3D, siguientes ideas**: árbol de objetos (por planta/sistema), caja de corte (varios planos), detección de
+  interferencias entre capas (como Clash Detective), conversión de .nwc con Autodesk Platform Services, ver un modelo 3D y
+  un plano lado a lado, tareas ancladas en el modelo 3D. Snowdon Towers depende de un repositorio ajeno (`SAMPLE.url`).
 
 ## Preferencias del usuario
 - Responder en español, de forma directa. Usa la app sobre todo en el **móvil** (Android, Chrome; Samsung) y también en PC.
@@ -873,6 +888,10 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   una propuesta (p. ej. la paleta) antes de cambios grandes de diseño.
 - Le importa mucho la **calidad de los planos** al hacer zoom (planos de climatización A0/A1).
 - Su plano de prueba es `E-01 VENTILACIÓN VESTÍBULO` (PDF 1414×1000 mm); **no está en el repo**.
+- Está en **Perú** (UTC−5): si pide algo «a tal hora», es hora de Perú (`America/Lima`).
+- Para errores, copia el **informe de ⚙ › Diagnóstico** («Copiar informe»): reproducir el fallo, arreglar en origen y
+  añadir una prueba que falle sin el arreglo.
+- Cuando dice «actualiza tu memoria» se refiere a este archivo (CLAUDE.md).
 - Tras cada cambio: commit + push a la rama y actualizar la vista previa publicada.
 - **Todo cambio debe valer en Android (táctil, vertical y horizontal) y en PC (ratón y teclado)**, adaptado a cada uno
   (p. ej. atajos de teclado y efectos al pasar el ratón en PC; gestos y tamaños táctiles en el móvil). Comprobar ambos.
