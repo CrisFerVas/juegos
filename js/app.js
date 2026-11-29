@@ -14,7 +14,7 @@ import { renderTasks } from './views/tasks.js';
 import { renderTeam } from './views/team.js';
 import { renderSettings } from './views/settings.js';
 import { renderTrash } from './views/trash.js';
-import { renderModels } from './views/models.js';
+import { renderModels, isOldSampleHouse, purgeModel } from './views/models.js';
 import { renderAppSettings, appMenuHTML } from './views/appsettings.js';
 import { startPrefsSync } from './prefs.js';
 import { renderForms } from './views/forms.js';
@@ -122,7 +122,8 @@ async function loadContext(projectId) {
     trash,
     trashTasks,
     trashPins,
-    models: allModels.filter((m) => !m.trashedAt),
+    models: allModels.filter((m) => !m.trashedAt && !isOldSampleHouse(m)),
+    oldSamples: allModels.filter(isOldSampleHouse), // la casa de ejemplo de v91–v96: se quita al abrir el proyecto
     trashModels: allModels.filter((m) => m.trashedAt).sort((a, b) => b.trashedAt - a.trashedAt),
     trashTotal() { return this.trash.length + this.trashTasks.length + this.trashPins.length + this.trashModels.length; },
     tasks,
@@ -240,6 +241,7 @@ async function route() {
 
   current = { ctx };
   // Lo que lleva más de 30 días en la papelera se borra definitivamente (en segundo plano)
+  if (ctx.oldSamples.length) Promise.all(ctx.oldSamples.map((m) => purgeModel(m))).then(() => (ctx.oldSamples = [])).catch(logError('Modelos 3D: quitar casa de ejemplo'));
   if ([...ctx.trash, ...ctx.trashTasks, ...ctx.trashPins, ...ctx.trashModels].some((t) => t.trashedAt < Date.now() - 30 * 86400000)) import('./views/trash.js').then((m) => m.purgeExpired(ctx)).catch(logError('Papelera: borrar caducados'));
   const readonly = !canEdit(projectId);
   document.body.classList.toggle('readonly', readonly);

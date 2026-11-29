@@ -2555,3 +2555,4 @@ body.m3d-open { overflow: hidden; }
 /* Calidad de imagen del visor 3D (nº 88) */
 .m3d-qauto { font-weight: 500; padding-top: 2px; }
 .m3d-qauto small { font-weight: 400; }
+.model-sample-note { margin-top: 10px; }

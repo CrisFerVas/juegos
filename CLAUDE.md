@@ -53,7 +53,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   un teléfono vacío, migración desde una base v1, registro de errores/Diagnóstico, pantalla de rescate, aviso de copia,
   y desde la v63: filtro por color, selector de planos, visor en horizontal, avisos sin repetir, dibujo dentro de la hoja,
   búsqueda de texto en PDF, línea múltiple, resaltar zona, copiar, Panel desplegable y atajos de teclado, y modelos 3D
-  (`model3d.test.mjs`) con la casa de ejemplo y las mediciones (`measure3d.test.mjs`).
+  (`model3d.test.mjs`, también el modelo de ejemplo descargado) y las mediciones con la casa de prueba (`measure3d.test.mjs`).
 - CI: `.github/workflows/ci.yml` (Node 22, `npm ci`, `playwright install --with-deps chromium`, check + servidor + e2e).
 
 ## Módulos clave
@@ -90,7 +90,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 | `js/plantext.js` | Índice del texto de los PDF (posición de cada palabra) y búsqueda en los planos (nº 70) |
 | `js/tutorials.js` | Tutoriales en pasos de cada función: catálogo, `maybeTutorial` (la primera vez), `openTutorial` (nº 84) |
 | `js/model3d.js`, `js/views/models.js` | Visor 3D (three.js + web-ifc bajo demanda; FBX, IFC, GLB, OBJ) y sección «Modelos 3D» (nº 86) |
-| `js/measure3d.js`, `js/samplehouse.js` | Mediciones 3D al estilo Navisworks y casa de ejemplo generada en IFC y GLB (nº 87) |
+| `js/measure3d.js` | Mediciones 3D al estilo Navisworks (nº 87); la casa de prueba está en `tests/e2e/fixtures/samplehouse.mjs` (nº 91) |
 | `js/theme.js` | Temas (nº 51): modo claro/oscuro/sistema + 4 temas con paleta clara y oscura y degradado (`THEMES`), hoja `<style id="theme-vars">` |
 
 ## Funcionalidades hechas (en orden)
@@ -805,8 +805,21 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     mínima) fallaba. `parseIfc` ya no guarda piezas con 0 índices y, por seguridad, filtra las partes sin malla. El IFC de
     prueba `tests/e2e/fixtures/muro.ifc` lleva ahora una pieza vacía con color propio (la prueba fallaba sin el arreglo).
     Verificado: los 6.023 elementos de Snowdon Towers se seleccionan sin errores.
+91. **El modelo de ejemplo es Snowdon Towers; se quitó la casa** (petición del usuario: «solo las torres»). `SAMPLE` y
+    `addSampleModel` en `views/models.js`: el botón «Probar con el modelo de ejemplo» (pantalla vacía de Modelos 3D) o
+    «Añadir el modelo de ejemplo (Snowdon Towers, 30 MB)» (si no hay ninguno con `sample: true`) **descarga** el `.ifc.gz` de
+    `raw.githubusercontent.com/nrhodes1/Tally-viewer/<commit>/sample/snowdon-towers.ifc.gz` (permite CORS; ~30 MB, avance
+    en `progressToast`, sin conexión avisa) y lo guarda comprimido como «Snowdon Towers (ejemplo)» (`pack: 'gz'`). No va
+    dentro de la app ni del repo (30 MB; Autodesk). Si ese repositorio desapareciera, el botón daría error: habría que
+    cambiar `SAMPLE.url`. El proyecto de ejemplo **ya no trae modelo 3D** (la descarga solo se hace cuando se pide).
+    La casa (`samplehouse.js`) se movió a `tests/e2e/fixtures/samplehouse.mjs`: las pruebas de mediciones la suben como un
+    archivo más («Casa (IFC).ifc», «Casa (GLB).glb»). **Limpieza**: las casas de ejemplo que ya estaban en el teléfono
+    (`sample: true` y nombre «Casa de ejemplo…», `isOldSampleHouse`) no se muestran (`loadContext` las separa en
+    `ctx.oldSamples`) y se borran con su archivo al abrir el proyecto (`purgeModel`, en segundo plano). Prueba e2e «modelo
+    de ejemplo» (descarga simulada con el IFC de prueba comprimido y limpieza de una casa antigua). Comprobado con la descarga
+    real: 28,8 MB, abre con sus 6.023 elementos.
 ## Estado actual (para retomar)
-- Última versión publicada: **v96** (`CACHE` en `sw.js`; arreglo de selección en IFC, nº 90), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v97** (`CACHE` en `sw.js`; modelo de ejemplo Snowdon Towers, nº 91), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
   `GOOGLE_CLIENT_ID` de `js/drivebackup.js`, subir `CACHE`, publicar y explicarle «Conectar Google Drive»).

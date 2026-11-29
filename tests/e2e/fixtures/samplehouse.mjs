@@ -1,7 +1,8 @@
 // Casa de ejemplo en 3D (nº 87): una vivienda de dos plantas para probar el visor de modelos (capas, propiedades, corte,
 // vistas y mediciones). Se genera aquí mismo, sin archivos binarios en el repositorio: el mismo modelo sale como IFC4
 // (con propiedades y cantidades en español, como lo exportaría Revit) y como GLB (como un FBX/GLB de Navisworks).
-// Sin dependencias ni DOM: lo usan la app (Modelos 3D, proyecto de ejemplo) y las pruebas.
+// Sin dependencias ni DOM. Desde la v97 (nº 91) ya no está en la app (el ejemplo es Snowdon Towers): solo la usan las
+// pruebas de mediciones, que la suben como si fuera un archivo del usuario.
 //
 // Unidades: metros. Ejes de obra: X hacia el este, Y hacia el norte, Z hacia arriba (el GLB se pasa a «Y arriba»).
 // Medidas conocidas para comprobar las mediciones:

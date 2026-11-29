@@ -75,11 +75,7 @@ test('modelos 3D: subir GLB e IFC, ver propiedades, capas, corte, vistas, enlace
   const pid = await loadDemo(page);
   const models = () => page.evaluate(async (p) => (await import('/js/db.js')).db.byProject('models', p), pid);
 
-  // Sección vacía con las instrucciones de exportación (se quita la casa que trae el proyecto de ejemplo)
-  await page.evaluate(async (p) => {
-    const { db } = await import('/js/db.js');
-    for (const m of await db.byProject('models', p)) await db.del('models', m.id);
-  }, pid);
+  // Sección vacía con las instrucciones de exportación
   await page.goto(`${server.url}#/p/${pid}/models`);
   await page.waitForSelector('.model-empty');
   assert.match(await page.locator('.model-empty').innerText(), /Navisworks[\s\S]*FBX[\s\S]*Revit[\s\S]*IFC/);
@@ -251,14 +247,14 @@ test('modelos 3D comprimidos: .ifc.gz y .ifczip se guardan comprimidos y se abre
   const pid = await loadDemo(page);
   const ifc = await readFile(new URL('./fixtures/muro.ifc', import.meta.url));
   await page.goto(`${server.url}#/p/${pid}/models`);
-  await page.waitForSelector('.model-card');
+  await page.waitForSelector('.model-empty');
   const chooser = page.waitForEvent('filechooser');
   await page.locator('#models-fab').click();
   await (await chooser).setFiles([
     { name: 'Muro.ifc.gz', mimeType: 'application/gzip', buffer: gzipSync(ifc) },
     { name: 'Muro Revit.ifczip', mimeType: 'application/zip', buffer: makeZip('Muro Revit.ifc', ifc) },
   ]);
-  await page.waitForFunction(() => document.querySelectorAll('.model-card').length === 3);
+  await page.waitForFunction(() => document.querySelectorAll('.model-card').length === 2);
   const docs = (await page.evaluate(async (p) => (await import('/js/db.js')).db.byProject('models', p), pid)).filter((m) => m.pack);
   assert.deepEqual(docs.map((m) => [m.name, m.format, m.pack]).sort(), [['Muro Revit', 'ifc', 'zip'], ['Muro', 'ifc', 'gz']]);
   for (const d of docs) assert.ok(d.size < ifc.length, 'se guarda comprimido');
@@ -271,6 +267,40 @@ test('modelos 3D comprimidos: .ifc.gz y .ifczip se guardan comprimidos y se abre
     await page.click('[data-act=close]');
     await page.waitForSelector('.m3d', { state: 'detached' });
   }
+  await expectNoErrors(page, errors);
+  await context.close();
+});
+
+test('modelo de ejemplo: se descarga Snowdon Towers comprimido y la casa de ejemplo antigua se quita', async () => {
+  const { page, context, errors } = await newPhone(browser);
+  // La descarga de raw.githubusercontent.com se sustituye por el IFC de prueba comprimido
+  const gz = gzipSync(await readFile(new URL('./fixtures/muro.ifc', import.meta.url)));
+  await context.route(/raw\.githubusercontent\.com/, (route) =>
+    route.fulfill({ body: gz, contentType: 'application/octet-stream', headers: { 'Access-Control-Allow-Origin': '*', 'Content-Length': String(gz.length) } }));
+  await openApp(page, server.url);
+  const pid = await loadDemo(page);
+  // Una casa de ejemplo de una versión anterior (v91-v96) guardada en el teléfono
+  await page.evaluate(async (p) => {
+    const { db, saveFile } = await import('/js/db.js');
+    const fileId = await saveFile(p, new Blob(['x']), 'casa-ejemplo.ifc');
+    await db.put('models', { id: 'casa-vieja', projectId: p, name: 'Casa de ejemplo (IFC)', format: 'ifc', fileId, size: 1, views: [], sample: true, createdAt: Date.now() });
+  }, pid);
+  await page.goto(`${server.url}#/p/${pid}/models`);
+  await page.waitForSelector('.model-empty');
+  await until(page, () => import('/js/db.js').then((m) => m.db.get('models', 'casa-vieja')).then((d) => !d)); // la casa antigua se quitó
+  assert.match(await page.locator('.model-empty').innerText(), /Snowdon Towers/);
+
+  await page.click('.model-empty [data-sample]');
+  await page.waitForSelector('.model-card', { timeout: 15000 });
+  const [doc] = await page.evaluate(async (p) => (await import('/js/db.js')).db.byProject('models', p), pid);
+  assert.equal(doc.name, 'Snowdon Towers (ejemplo)');
+  assert.equal(doc.pack, 'gz');
+  assert.equal(doc.size, gz.length, 'se guarda comprimido');
+  assert.equal(await page.locator('[data-sample]').count(), 0, 'ya no se ofrece otra vez');
+  await page.click(`[data-open="${doc.id}"]`);
+  await page.waitForFunction(() => document.querySelector('.m3d canvas') && !document.querySelector('.m3d-loading') && document.querySelector('.m3d')._m3d(), null, { timeout: 30000 });
+  await page.click('[data-pop=layers]');
+  assert.match(await page.locator('.m3d-layers').innerText(), /Muros/);
   await expectNoErrors(page, errors);
   await context.close();
 });

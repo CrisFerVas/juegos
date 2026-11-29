@@ -1,9 +1,11 @@
-// Mediciones 3D y casa de ejemplo (nº 87): valores conocidos de la casa generada por js/samplehouse.js.
+// Mediciones 3D (nº 87): valores conocidos de la casa generada por tests/e2e/fixtures/samplehouse.mjs (se sube como
+// un archivo del usuario: la app ya no la trae, nº 91).
 //   · hueco de ventana V-01 en fachada sur: 1,50 × 1,20 m (área 1,80 m², esquinas a 90°)
 //   · conducto de impulsión ↔ forjado: 0,10 m · sofá ↔ muro sur: 0,35 m · esquina SE del muro: (10, 0, 0)
 // Ejecutar: npm run test:e2e
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import { houseIfc, houseGlb } from './fixtures/samplehouse.mjs';
 import { serveApp, launch, newPhone, openApp, loadDemo, expectNoErrors, until } from './helpers.mjs';
 
 let server;
@@ -24,6 +26,19 @@ const dbg = (page, fn, arg) =>
 const result = (page) => page.locator('.m3d-mresult').innerText();
 const last = (page) => page.evaluate((v) => eval(v).measure.lastValue(), viewer);
 const near = (a, b, tol = 0.002) => assert.ok(Math.abs(a - b) <= tol, `${a} debería ser ${b}`);
+
+/** Sube la casa de prueba en IFC y GLB a la sección Modelos 3D. */
+async function addHouse(page, pid) {
+  await page.goto(`${server.url}#/p/${pid}/models`);
+  await page.waitForSelector('#add-model-empty');
+  const chooser = page.waitForEvent('filechooser');
+  await page.click('#add-model-empty');
+  await (await chooser).setFiles([
+    { name: 'Casa (IFC).ifc', mimeType: 'application/x-step', buffer: Buffer.from(houseIfc()) },
+    { name: 'Casa (GLB).glb', mimeType: 'model/gltf-binary', buffer: Buffer.from(houseGlb()) },
+  ]);
+  await page.waitForFunction(() => document.querySelectorAll('.model-card').length === 2);
+}
 
 async function openSample(page, pid, name) {
   await page.goto(`${server.url}#/p/${pid}/models`);
@@ -48,11 +63,7 @@ test('casa de ejemplo y mediciones 3D: distancia, área, ángulo, distancia mín
   await openApp(page, server.url);
   const pid = await loadDemo(page);
 
-  // El proyecto de ejemplo trae la casa en IFC; en la sección se añade también en GLB
-  await page.goto(`${server.url}#/p/${pid}/models`);
-  await page.waitForSelector('.model-card');
-  await page.click('[data-sample]');
-  await page.waitForFunction(() => document.querySelectorAll('.model-card').length === 2);
+  await addHouse(page, pid);
 
   await openSample(page, pid, '(IFC)');
   // Capas por tipo IFC con nombres en español
@@ -174,10 +185,7 @@ test('visor 3D: calidad de imagen básica, media y alta (automática por defecto
   const { page, context, errors } = await newPhone(browser);
   await openApp(page, server.url);
   const pid = await loadDemo(page);
-  await page.goto(`${server.url}#/p/${pid}/models`);
-  await page.waitForSelector('[data-sample]');
-  await page.click('[data-sample]');
-  await page.waitForFunction(() => document.querySelectorAll('.model-card').length === 2);
+  await addHouse(page, pid);
   const q = () => dbg(page, (d) => d.quality());
 
   await openSample(page, pid, '(GLB)');

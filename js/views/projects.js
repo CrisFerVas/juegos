@@ -2,7 +2,6 @@ import { db, createProject, createTask, saveFile, importProject, uid, statusOf, 
 import { icon } from '../icons.js';
 import { esc, modal, toast, pickFiles, fmtDateTime, MEMBER_COLORS, userName } from '../ui.js';
 import { demoFloorPlan } from '../media.js';
-import { addSampleHouse } from './models.js';
 import { session, roleOf, ROLE_LABELS } from '../sync.js';
 import { lastBackupAt } from './diagnostics.js';
 
@@ -237,9 +236,6 @@ async function seedDemo() {
     await db.put('sheets', sheet);
     sheets.push(sheet);
   }
-
-  // Modelo 3D de la casa (nº 87), en IFC con propiedades
-  await addSampleHouse(pid, ['ifc']);
 
   const d = (offset) => {
     const x = new Date();
