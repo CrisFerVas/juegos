@@ -2556,3 +2556,5 @@ body.m3d-open { overflow: hidden; }
 .m3d-qauto { font-weight: 500; padding-top: 2px; }
 .m3d-qauto small { font-weight: 400; }
 .model-sample-note { margin-top: 10px; }
+/* Con ratón no hay forma cómoda de deslizar la fila de herramientas: en PC se reparten en varias líneas */
+@media (hover: hover) and (pointer: fine) { .m3d-mtools { flex-wrap: wrap; overflow: visible; } }

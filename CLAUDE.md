@@ -818,8 +818,16 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     `ctx.oldSamples`) y se borran con su archivo al abrir el proyecto (`purgeModel`, en segundo plano). Prueba e2e «modelo
     de ejemplo» (descarga simulada con el IFC de prueba comprimido y limpieza de una casa antigua). Comprobado con la descarga
     real: 28,8 MB, abre con sus 6.023 elementos.
+92. **Revisión en PC de lo último (v94–v97)** (pedido del usuario). Comprobado con ratón y teclado a 1440×900: pantalla
+    vacía de Modelos 3D con el botón del ejemplo, descarga real de Snowdon Towers con barra de avance, tarjeta «comprimido»,
+    menú de Vistas con la calidad de imagen (cabe sin desplazar), mediciones con imán al pasar el ratón y ΔX/ΔY/ΔZ, atajos
+    M/Esc; sin errores. Arreglos: (1) la fila de herramientas de medición se desliza en el móvil, pero con ratón no había
+    forma cómoda → en `pointer: fine` se reparte en varias líneas; (2) **encuadre**: `viewFrom` partía de la esfera
+    envolvente (en edificios alargados el modelo quedaba pequeño, ~70 % en el móvil y menos en PC) → ahora ajusta la
+    distancia en 4 pasos hasta que una muestra de ~6.000 vértices visibles (`fitSample`; las esquinas de la caja sobraban
+    mucho porque un edificio no es un bloque) ocupa ~80 % de la pantalla. `_debug.bbox()` para depurar.
 ## Estado actual (para retomar)
-- Última versión publicada: **v97** (`CACHE` en `sw.js`; modelo de ejemplo Snowdon Towers, nº 91), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v98** (`CACHE` en `sw.js`; revisión en PC y encuadre, nº 92), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
   `GOOGLE_CLIENT_ID` de `js/drivebackup.js`, subir `CACHE`, publicar y explicarle «Conectar Google Drive»).

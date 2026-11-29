@@ -747,8 +747,29 @@ export function openModelViewer({ model = null, blob = null, name = '', canEdit 
       const center = box.getCenter(new THREE.Vector3());
       const radius = size / 2;
       const fov = (camera.fov * Math.PI) / 180;
-      const dist = (radius / Math.sin(Math.min(fov, fov * camera.aspect) / 2)) * 0.88; // la esfera envolvente sobra: se acerca un poco
+      // Distancia de partida: la esfera que envuelve el modelo cabe seguro (pero en edificios alargados sobra mucho espacio)
+      const hfov = 2 * Math.atan(Math.tan(fov / 2) * camera.aspect);
+      let dist = radius / Math.sin(Math.min(fov, hfov) / 2);
       const d = new THREE.Vector3(...dir).normalize();
+      // Ajuste fino: se acerca hasta que el modelo (una muestra de sus vértices; las esquinas de la caja sobran mucho en
+      // edificios que no son un bloque) ocupa ~80 % de la pantalla. Vale para móvil y PC.
+      const cam = camera.clone();
+      const corners = fitSample();
+      for (let k = 0; k < 4; k++) {
+        cam.position.copy(center).addScaledVector(d, dist);
+        cam.lookAt(center);
+        cam.near = dist * 0.01;
+        cam.far = dist + size * 2;
+        cam.updateMatrixWorld();
+        cam.updateProjectionMatrix();
+        let m = 0;
+        for (const c of corners) {
+          const p = c.clone().project(cam);
+          m = Math.max(m, Math.abs(p.x), Math.abs(p.y));
+        }
+        if (!(m > 0) || m > 0.995) break;
+        dist = Math.max(dist * Math.min(1, m / 0.8 + 0.02), radius * 0.4);
+      }
       const pos = center.clone().addScaledVector(d, dist);
       if (animate) flyTo(pos, center);
       else {
@@ -758,6 +779,27 @@ export function openModelViewer({ model = null, blob = null, name = '', canEdit 
         requestRender();
       }
     };
+    /** Hasta ~6.000 vértices repartidos por todo lo visible, en coordenadas del mundo. */
+    function fitSample() {
+      const meshes = [];
+      let total = 0;
+      root.traverseVisible((o) => {
+        if (!o.isMesh || o.userData.isHighlight) return;
+        const n = o.geometry.index ? o.geometry.index.count : o.geometry.getAttribute('position').count;
+        if (!n) return;
+        meshes.push([o, n]);
+        total += n;
+      });
+      const step = Math.max(1, Math.floor(total / 6000));
+      const out = [];
+      for (const [o, n] of meshes) {
+        o.updateMatrixWorld();
+        const pos = o.geometry.getAttribute('position'), idx = o.geometry.index;
+        for (let k = 0; k < n; k += step) out.push(new THREE.Vector3().fromBufferAttribute(pos, idx ? idx.getX(k) : k).applyMatrix4(o.matrixWorld));
+      }
+      if (!out.length) for (let i = 0; i < 8; i++) out.push(new THREE.Vector3(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z));
+      return out;
+    }
     const fit = () => {
       const dir = camera.position.clone().sub(controls.target);
       viewFrom(dir.lengthSq() > 0 ? dir.toArray() : STD_VIEWS[0].dir);
@@ -1634,6 +1676,7 @@ export function openModelViewer({ model = null, blob = null, name = '', canEdit 
       },
       // Para las pruebas
       _debug: { scene, camera, controls, pickAt, root, ifc, clip, hiddenIfc, holder, viewFrom, render, flyTo,
+        bbox: () => (measure(), [box.min.toArray(), box.max.toArray()]),
         quality: () => ({
           ...quality, ratio: renderer.getPixelRatio(), shadows: renderer.shadowMap.enabled, aa: !!renderer.getContextAttributes()?.antialias,
           edges: modelMeshes().filter((o) => o.userData.edges?.visible).length,
