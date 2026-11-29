@@ -590,8 +590,15 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     el proyecto): Panel (barra «Avance de tareas · N % de las tareas cerradas», gráfico «Avance de tareas»), tarjetas de
     inicio («N % tareas cerradas») y README. El gráfico marca los puntos cuando hay < 3 periodos (con una sola semana las
     líneas no se veían).
+75. **Panel sin tarjetas redundantes**: las 5 tarjetas de resumen (`button.kpi-btn[data-kpi]`) **despliegan su detalle**
+    en `#kpi-detail` debajo de ellas (una a la vez; ›  gira; se recuerda en `sessionStorage obraplan.dashKpi.<pid>`):
+    totales → tareas por estado + «Ver todas»; abiertas → por responsable y por categoría + «Ver las abiertas»; vencidas →
+    lista + «Ver todas las vencidas»; cerradas (7 días) → lista con fecha de cierre; planos → planos con más tareas abiertas
+    + «Ir a Planos». Se quitaron las tarjetas sueltas «Tareas por estado», «Abiertas por responsable/categoría» y
+    «Vencidas». **Avance de tareas con dos barras**: «Esta semana» (lunes–domingo: tareas que vencen esta semana o que se
+    cerraron esta semana; barra naranja) y «General». Prueba e2e «panel: las tarjetas de resumen despliegan su detalle».
 ## Estado actual (para retomar)
-- Última versión publicada: **v75** (`CACHE` en `sw.js`), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v76** (`CACHE` en `sw.js`), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
   `GOOGLE_CLIENT_ID` de `js/drivebackup.js`, subir `CACHE`, publicar y explicarle «Conectar Google Drive»).

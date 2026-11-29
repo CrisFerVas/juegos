@@ -707,3 +707,32 @@ test('anotar: copiar una anotación seleccionada (desplazada, seleccionada y se 
   await expectNoErrors(page, errors);
   await context.close();
 });
+
+test('panel: las tarjetas de resumen despliegan su detalle y el avance de tareas es semanal y general', async () => {
+  const { page, context, errors } = await newPhone(browser);
+  await openApp(page, server.url);
+  const pid = await loadDemo(page);
+  await page.goto(`${server.url}#/p/${pid}/dashboard`);
+  await page.waitForSelector('[data-kpi="open"]');
+  await settle(page);
+  // Las tarjetas sueltas de antes ya no están; el detalle sale al tocar cada resumen
+  assert.equal(await page.locator('.dash-grid h3', { hasText: /Abiertas por|Vencidas/ }).count(), 0);
+  assert.ok(await page.locator('#kpi-detail.hidden').count());
+  await page.click('[data-kpi="open"]');
+  await page.waitForSelector('#kpi-detail:not(.hidden)');
+  assert.match(await page.locator('#kpi-detail').innerText(), /Por responsable[\s\S]*Por categoría/);
+  assert.equal(await page.getAttribute('[data-kpi="open"]', 'aria-expanded'), 'true');
+  await page.click('[data-kpi="overdue"]');
+  assert.match(await page.locator('#kpi-detail h3').innerText(), /Vencidas/);
+  assert.equal(await page.getAttribute('[data-kpi="open"]', 'aria-expanded'), 'false');
+  await page.click('[data-kpi="total"]');
+  assert.match(await page.locator('#kpi-detail').innerText(), /Tareas por estado/);
+  await page.click('[data-kpi="total"]');
+  assert.ok(await page.locator('#kpi-detail.hidden').count());
+  // Dos barras de avance: esta semana y general
+  const txt = await page.locator('.progress-card').innerText();
+  assert.match(txt, /Esta semana[\s\S]*General[\s\S]*20 %/);
+  assert.equal(await page.locator('.progress-card .progress').count(), 2);
+  await expectNoErrors(page, errors);
+  await context.close();
+});
