@@ -169,3 +169,62 @@ test('casa de ejemplo y mediciones 3D: distancia, área, ángulo, distancia mín
   await expectNoErrors(page, errors);
   await context.close();
 });
+
+test('visor 3D: calidad de imagen básica, media y alta (automática por defecto, se recuerda)', async () => {
+  const { page, context, errors } = await newPhone(browser);
+  await openApp(page, server.url);
+  const pid = await loadDemo(page);
+  await page.goto(`${server.url}#/p/${pid}/models`);
+  await page.waitForSelector('[data-sample]');
+  await page.click('[data-sample]');
+  await page.waitForFunction(() => document.querySelectorAll('.model-card').length === 2);
+  const q = () => dbg(page, (d) => d.quality());
+
+  await openSample(page, pid, '(GLB)');
+  let s = await q();
+  assert.equal(s.pref, 'auto');
+  assert.equal(s.level, s.auto, 'empieza con la calidad recomendada para el dispositivo');
+  await page.click('[data-pop=views]');
+  assert.equal(await page.locator('[data-quality]').count(), 3);
+
+  // Básico: materiales sencillos, sin sombras ni aristas
+  await page.click('[data-quality=basic]');
+  s = await q();
+  assert.equal(s.lambert, s.meshes);
+  assert.equal(s.shadows, false);
+  assert.equal(s.edges, 0);
+  // Alto: materiales originales, sombras y aristas
+  await page.click('[data-quality=high]');
+  s = await q();
+  assert.equal(s.lambert, 0, 'vuelven los materiales del modelo');
+  assert.equal(s.shadows, true);
+  assert.equal(s.edges, s.meshes);
+  assert.match(await page.locator('.m3d-pop').innerText(), /Máximo detalle/);
+  assert.equal(await page.evaluate(() => localStorage.getItem('obraplan.m3dQuality')), 'high');
+  await page.click('[data-pop=views]');
+
+  // Las aristas no estorban al medir: distancia mínima conducto ↔ forjado
+  await page.click('[data-act=measure]');
+  await page.click('[data-mtool=min]');
+  await dbg(page, (d) => d.look([4, 3.4, 2.6], [0, -1, -0.35], 2.5));
+  await tapAt(page, [4, 3.5, 2.45], [0, 0]);
+  await tapAt(page, [4, 2.9, 2.8], [0, 0]);
+  await page.waitForFunction(() => /↔/.test(document.querySelector('.m3d-mresult')?.innerText || ''), null, { timeout: 20000 });
+  near(await last(page), 0.1);
+  await page.click('[data-act=close]');
+  await page.waitForSelector('.m3d', { state: 'detached' });
+
+  // Se recuerda al volver a abrir (y con suavizado de bordes); «Automática» vuelve a la recomendada
+  await openSample(page, pid, '(IFC)');
+  s = await q();
+  assert.equal(s.level, 'high');
+  assert.equal(s.aa, true);
+  await page.click('[data-pop=views]');
+  await page.check('[data-qauto]');
+  s = await q();
+  assert.equal(s.pref, 'auto');
+  assert.equal(s.level, s.auto);
+  assert.equal(await page.evaluate(() => localStorage.getItem('obraplan.m3dQuality')), 'auto');
+  await expectNoErrors(page, errors);
+  await context.close();
+});

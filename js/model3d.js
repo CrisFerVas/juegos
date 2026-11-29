@@ -227,6 +227,41 @@ const nameOf = (o) => (typeof o?.userData?.name === 'string' && o.userData.name)
 const fmtNum = (n) => (Math.round(n * 100) / 100).toLocaleString('es-ES', { maximumFractionDigits: 2 });
 const mb = (n) => (n >= 1048576 ? `${(n / 1048576).toFixed(1).replace('.', ',')} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 
+// ---------- Calidad de imagen (nº 88) ----------
+// Básico: para teléfonos sencillos (resolución 1×, materiales simples, baja aún más la resolución mientras se mueve).
+// Medio: bordes suavizados y hasta 1,5× de resolución. Alto: resolución completa de la pantalla (hasta 3×), sombras y
+// aristas dibujadas. «Automática» elige según la memoria, los núcleos y la tarjeta gráfica del dispositivo.
+export const QUALITY = {
+  basic: { label: 'Básico', ratio: 1, moveRatio: 0.6, aa: false, cheap: true, desc: 'Para teléfonos sencillos: menos resolución y movimiento fluido.' },
+  medium: { label: 'Medio', ratio: 1.5, moveRatio: 1, aa: true, desc: 'Equilibrado: bordes suaves y buena resolución.' },
+  high: { label: 'Alto', ratio: 3, moveRatio: null, aa: true, shadows: true, edges: true, desc: 'Máximo detalle: resolución completa, sombras y aristas. Para gama alta y PC.' },
+};
+const LS_QUALITY = 'obraplan.m3dQuality';
+export function qualityPref() {
+  try {
+    const v = localStorage.getItem(LS_QUALITY);
+    return QUALITY[v] ? v : 'auto';
+  } catch {
+    return 'auto';
+  }
+}
+export function setQualityPref(v) {
+  try {
+    localStorage.setItem(LS_QUALITY, v);
+  } catch {
+    /* sin almacenamiento */
+  }
+}
+/** Nivel recomendado para este dispositivo (memoria, núcleos y, si se conoce, la tarjeta gráfica). */
+export function autoQuality(gpu = '') {
+  const mem = navigator.deviceMemory || 4, cores = navigator.hardwareConcurrency || 4;
+  // Gráficas de gama de entrada conocidas (Mali antiguas, Adreno 3xx-5xx y 60x/61x, PowerVR antiguas)
+  if (/Mali-(4|T6|T7|G3|G5[12])|Adreno \(TM\) [345]\d\d|Adreno \(TM\) 6[01]\d|PowerVR (SGX|Rogue GE)/i.test(gpu)) return 'basic';
+  if (mem <= 3 || cores <= 4) return 'basic';
+  if (mem >= 8 && cores >= 8) return 'high';
+  return 'medium';
+}
+
 const STD_VIEWS = [
   { id: 'iso', label: 'Vista 3D', dir: [1, 0.8, 1] },
   { id: 'top', label: 'Planta (desde arriba)', dir: [0, 1, 0.0001] },
@@ -401,8 +436,18 @@ export function openModelViewer({ model = null, blob = null, name = '', canEdit 
 
   // ---------- Escena ----------
   function mountScene({ THREE, OrbitControls }, { root, ifc }) {
-    const renderer = new THREE.WebGLRenderer({ antialias: (window.devicePixelRatio || 1) < 2, alpha: true });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    // El suavizado de bordes se decide al crear el lienzo (no se puede cambiar después): según la calidad al abrir
+    const startPref = qualityPref();
+    const renderer = new THREE.WebGLRenderer({ antialias: startPref === 'auto' ? autoQuality() !== 'basic' : QUALITY[startPref].aa, alpha: true });
+    let gpu = '';
+    try {
+      const gl = renderer.getContext(), ext = gl.getExtension('WEBGL_debug_renderer_info');
+      gpu = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : '';
+    } catch {
+      /* sin información de la tarjeta gráfica */
+    }
+    const dpr = window.devicePixelRatio || 1;
+    renderer.setPixelRatio(Math.min(dpr, 1.5));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     stage.appendChild(renderer.domElement);
     const scene = new THREE.Scene();
@@ -720,7 +765,10 @@ export function openModelViewer({ model = null, blob = null, name = '', canEdit 
     function applyIfcHidden() {
       const touched = new Set();
       for (const el of ifc.elements.values()) for (const p of el.parts) touched.add(p.bucket);
-      for (const b of touched) if (b.mesh) rebuildIfcBucket(THREE, b, hiddenIfc);
+      for (const b of touched) if (b.mesh) {
+        rebuildIfcBucket(THREE, b, hiddenIfc);
+        if (b.mesh.userData.edges) addEdges(b.mesh); // las aristas de lo oculto también se van
+      }
     }
     function hideSel(list) {
       for (const s of list) {
@@ -876,7 +924,11 @@ export function openModelViewer({ model = null, blob = null, name = '', canEdit 
           ${model && canEdit ? '<button type="button" class="m3d-row m3d-add" data-saveview>＋ Guardar la vista actual</button>' : ''}
           <h3 class="pop-title">Eje vertical del modelo</h3>
           <div class="seg-toggle m3d-seg"><button type="button" data-up="y" class="${upZ ? '' : 'active'}">Y arriba</button><button type="button" data-up="z" class="${upZ ? 'active' : ''}">Z arriba</button></div>
-          <p class="muted small">Si el modelo sale tumbado, cambia el eje.</p>`;
+          <p class="muted small">Si el modelo sale tumbado, cambia el eje.</p>
+          <h3 class="pop-title">Calidad de imagen</h3>
+          <div class="seg-toggle m3d-seg m3d-quality">${Object.entries(QUALITY).map(([k, q]) => `<button type="button" data-quality="${k}" class="${quality.level === k ? 'active' : ''}">${q.label}</button>`).join('')}</div>
+          <label class="m3d-switch m3d-qauto"><input type="checkbox" data-qauto ${quality.pref === 'auto' ? 'checked' : ''} /> <span>Automática <small class="muted">(recomendada aquí: ${QUALITY[quality.auto].label})</small></span></label>
+          <p class="muted small">${esc(QUALITY[quality.level].desc)}${QUALITY[quality.level].aa && !renderer.getContextAttributes()?.antialias ? ' Los bordes suaves se activan al volver a abrir el modelo.' : ''}</p>`;
       } else if (kind === 'layers') {
         const layers = ifc ? root.children : defaultLayers(root);
         pop.innerHTML = `
@@ -950,6 +1002,12 @@ export function openModelViewer({ model = null, blob = null, name = '', canEdit 
         }
         viewFrom(STD_VIEWS[0].dir);
         applyClip();
+        applyQuality(quality.level);
+        drawPop('views');
+      } else if (t.dataset.quality) {
+        quality.pref = t.dataset.quality;
+        setQualityPref(quality.pref);
+        applyQuality(t.dataset.quality);
         drawPop('views');
       } else if (t.dataset.layers) {
         for (const l of pop._layers) l.visible = t.dataset.layers === 'all';
@@ -979,6 +1037,11 @@ export function openModelViewer({ model = null, blob = null, name = '', canEdit 
       } else if ('clipOn' in t.dataset) {
         clip.on = t.checked;
         applyClip();
+      } else if ('qauto' in t.dataset) {
+        quality.pref = t.checked ? 'auto' : quality.level;
+        setQualityPref(quality.pref);
+        applyQuality(t.checked ? quality.auto : quality.level);
+        drawPop('views');
       }
     });
     pop.addEventListener('input', (e) => {
@@ -1151,6 +1214,115 @@ export function openModelViewer({ model = null, blob = null, name = '', canEdit 
     };
     wrap.querySelector('[data-act=measure]').addEventListener('click', toggleMeasure);
 
+    // ---------- Calidad de imagen ----------
+    const quality = { pref: startPref, auto: autoQuality(gpu), level: 'medium' };
+    const edgeMat = new THREE.LineBasicMaterial({ color: 0x1c2027, transparent: true, opacity: 0.38 });
+    let edgesOk = null; // null = sin calcular; false = modelo demasiado grande
+    const modelMeshes = () => {
+      const out = [];
+      root.traverse((o) => o.isMesh && !o.userData.isHighlight && out.push(o));
+      return out;
+    };
+    function addEdges(o) {
+      const old = o.userData.edges;
+      if (old) {
+        o.remove(old);
+        old.geometry.dispose();
+      }
+      const l = new THREE.LineSegments(new THREE.EdgesGeometry(o.geometry, 28), edgeMat);
+      l.raycast = () => {}; // las aristas no se tocan ni se miden
+      l.userData.isHighlight = true;
+      l.visible = !!QUALITY[quality.level].edges;
+      o.add(l);
+      o.userData.edges = l;
+    }
+    function ensureEdges() {
+      if (edgesOk !== null) return edgesOk;
+      const meshes = modelMeshes();
+      const tris = meshes.reduce((t, o) => t + (o.geometry.index ? o.geometry.index.count : o.geometry.getAttribute('position').count) / 3, 0);
+      edgesOk = tris <= 1500000;
+      if (!edgesOk) toast('El modelo es muy grande: en calidad alta se dibuja sin aristas para no saturar el teléfono', 'info', { key: 'm3d-edges' });
+      else for (const o of meshes) addEdges(o);
+      return edgesOk;
+    }
+    /** Materiales sencillos (Lambert) en calidad básica; los originales vuelven al subir de nivel. */
+    function cheapMaterials(on) {
+      for (const o of modelMeshes()) {
+        if (on && !o.userData.origMat) {
+          const mats = [].concat(o.material);
+          if (!mats.some((m) => m && (m.isMeshStandardMaterial || m.isMeshPhongMaterial || m.isMeshPhysicalMaterial))) continue;
+          o.userData.origMat = o.material;
+          const conv = mats.map((m) => (m?.isMeshLambertMaterial || !m ? m : new THREE.MeshLambertMaterial({
+            name: m.name, color: m.color, map: m.map || null, transparent: m.transparent, opacity: m.opacity, side: m.side, vertexColors: m.vertexColors, alphaTest: m.alphaTest,
+          })));
+          o.material = Array.isArray(o.material) ? conv : conv[0];
+        } else if (!on && o.userData.origMat) {
+          for (const m of [].concat(o.material)) if (m && !(Array.isArray(o.userData.origMat) ? o.userData.origMat : [o.userData.origMat]).includes(m)) m.dispose();
+          o.material = o.userData.origMat;
+          delete o.userData.origMat;
+        }
+      }
+    }
+    function setShadows(on) {
+      renderer.shadowMap.enabled = on;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      sun.castShadow = on;
+      if (on) {
+        measure();
+        const c = box.getCenter(new THREE.Vector3()), r = size / 2;
+        sun.position.copy(c).addScaledVector(new THREE.Vector3(0.5, 1, 0.75).normalize(), r * 2);
+        sun.target.position.copy(c);
+        if (!sun.target.parent) scene.add(sun.target);
+        const cam = sun.shadow.camera;
+        Object.assign(cam, { left: -r, right: r, top: r, bottom: -r, near: r * 0.05, far: r * 4.5 });
+        cam.updateProjectionMatrix();
+        const big = Math.min(4096, renderer.capabilities.maxTextureSize || 2048);
+        sun.shadow.mapSize.set(dpr > 1.5 ? Math.min(big, 4096) : 2048, dpr > 1.5 ? Math.min(big, 4096) : 2048);
+        sun.shadow.bias = -0.0004;
+        sun.shadow.normalBias = r * 0.0015;
+        sun.shadow.map?.dispose();
+        sun.shadow.map = null;
+      }
+      for (const o of modelMeshes()) {
+        const mats = [].concat(o.material);
+        o.castShadow = on && !mats.every((m) => m?.transparent && m.opacity < 0.9); // el vidrio no da sombra
+        o.receiveShadow = on;
+        for (const m of mats) if (m) m.needsUpdate = true;
+      }
+    }
+    function applyQuality(level) {
+      const Q = QUALITY[level] || QUALITY.medium;
+      quality.level = level;
+      renderer.setPixelRatio(Math.min(dpr, Q.ratio));
+      cheapMaterials(!!Q.cheap);
+      setShadows(!!Q.shadows);
+      if (Q.edges) ensureEdges();
+      for (const o of modelMeshes()) if (o.userData.edges) o.userData.edges.visible = !!Q.edges;
+      // Texturas: filtrado anisótropo en alto (se ven nítidas en ángulo)
+      const aniso = Q.edges ? renderer.capabilities.getMaxAnisotropy() : 1;
+      for (const o of modelMeshes()) for (const m of [].concat(o.material)) if (m?.map && m.map.anisotropy !== aniso) {
+        m.map.anisotropy = aniso;
+        m.map.needsUpdate = true;
+      }
+      resize();
+    }
+    // Mientras se mueve el modelo, en básico se baja la resolución (más fluido) y al soltar vuelve
+    let moving = false;
+    controls.addEventListener('start', () => {
+      const Q = QUALITY[quality.level];
+      if (!Q.moveRatio || Q.moveRatio >= Math.min(dpr, Q.ratio)) return;
+      moving = true;
+      renderer.setPixelRatio(Q.moveRatio);
+      resize();
+    });
+    controls.addEventListener('end', () => {
+      if (!moving) return;
+      moving = false;
+      renderer.setPixelRatio(Math.min(dpr, QUALITY[quality.level].ratio));
+      resize();
+    });
+    applyQuality(startPref === 'auto' ? quality.auto : startPref);
+
     resize();
     viewFrom(STD_VIEWS[0].dir, false);
 
@@ -1162,6 +1334,8 @@ export function openModelViewer({ model = null, blob = null, name = '', canEdit 
       controls.dispose();
       clearHighlight();
       hlMat.dispose();
+      edgeMat.dispose();
+      root.traverse((o) => o.userData.edges?.geometry.dispose());
       root.traverse((o) => {
         if (!o.isMesh) return;
         o.geometry?.dispose();
@@ -1219,6 +1393,11 @@ export function openModelViewer({ model = null, blob = null, name = '', canEdit 
       },
       // Para las pruebas
       _debug: { scene, camera, controls, pickAt, root, ifc, clip, hiddenIfc, holder, viewFrom, render, flyTo,
+        quality: () => ({
+          ...quality, ratio: renderer.getPixelRatio(), shadows: renderer.shadowMap.enabled, aa: !!renderer.getContextAttributes()?.antialias,
+          edges: modelMeshes().filter((o) => o.userData.edges?.visible).length,
+          lambert: modelMeshes().filter((o) => [].concat(o.material).every((m) => m?.isMeshLambertMaterial)).length, meshes: modelMeshes().length,
+        }),
         /** Punto en pantalla de unas coordenadas «de obra» (X, Y, Z arriba). */
         screenOf(d) {
           const n = upZ ? new THREE.Vector3(...d) : new THREE.Vector3(d[0], d[2], -d[1]);

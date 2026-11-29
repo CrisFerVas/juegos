@@ -144,6 +144,7 @@ export const TUTORIALS = [
       { title: 'Moverte', text: '<b>1 dedo</b> gira, <b>2 dedos</b> mueven y hacen zoom hacia donde apuntas. <b>Doble toque</b> sobre un elemento centra el giro en él. En PC: arrastrar, botón derecho y rueda.' },
       { title: 'Elegir un elemento', text: 'Un toque lo resalta en naranja y muestra su nombre, tipo, tamaño y propiedades (en IFC, todas las de Revit). Puedes <b>Centrar</b>, <b>Ocultar</b> o <b>Aislar</b>.' },
       { title: 'Corte y capas', text: 'El <b>plano de corte</b> secciona el modelo en planta o en alzado para ver el interior. En <b>Capas</b> ocultas especialidades o tipos de elemento.' },
+      { title: 'Calidad de imagen', text: 'En <b>Vistas › Calidad de imagen</b>: <b>Básico</b> para teléfonos sencillos (más fluido), <b>Medio</b> equilibrado y <b>Alto</b> con resolución completa, sombras y aristas. Por defecto se elige sola según tu teléfono.' },
       { title: 'Medir', text: 'El botón de la <b>regla</b> abre las mediciones: distancias, ángulos, áreas, distancia mínima entre dos objetos y coordenadas.' },
       { title: 'Vistas', text: 'Planta, alzados y 3D en un toque. <b>Guardar la vista actual</b> recuerda la cámara y el corte. Si el modelo sale tumbado, cambia el <b>eje vertical</b>.' },
     ],

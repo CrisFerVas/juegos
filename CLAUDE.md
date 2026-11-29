@@ -765,8 +765,20 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     retícula con CDP táctil, bloqueo Z 1,20, distancias mínimas 0,10 y 0,35, vistas con cotas, teclado y la casa en GLB);
     `_debug.screenOf/look` del visor sirven para tocar puntos conocidos. Trampa de las pruebas: tocar una esquina de un hueco
     con un pequeño desvío hacia dentro engancha el marco de la ventana (está retranqueado), no el muro.
+88. **Calidad de imagen del visor 3D** (pedido del usuario: que la mayoría de teléfonos puedan ver el 3D y los de gama alta con
+    más detalle). Vistas › «Calidad de imagen» con **Básico / Medio / Alto** y casilla **Automática** (por defecto). `QUALITY` en
+    `model3d.js`: básico = resolución 1×, materiales Lambert en lugar de PBR/Phong (`cheapMaterials`, guarda los originales en
+    `userData.origMat`) y resolución 0,6× **mientras se mueve** (eventos `start/end` de OrbitControls); medio = hasta 1,5× y
+    suavizado; alto = resolución nativa hasta 3×, **sombras** (sol direccional con cámara de sombras ajustada a la caja del
+    modelo, mapa 2048–4096, el vidrio no da sombra) y **aristas** (`EdgesGeometry` 28°, hijas de cada malla, no se tocan
+    ni se miden; en IFC se rehacen al ocultar elementos; > 1,5 M triángulos → sin aristas con aviso) y filtrado anisótropo
+    de texturas. `autoQuality(gpu)`: `navigator.deviceMemory` ≤ 3 GB o ≤ 4 núcleos → básico, ≥ 8 GB y ≥ 8 núcleos → alto,
+    si no medio; gráficas de entrada conocidas (Mali antiguas, Adreno 3xx–61x, PowerVR antiguas, por
+    `WEBGL_debug_renderer_info`) → básico. Se guarda **por dispositivo** (`obraplan.m3dQuality`, no se sincroniza). El
+    suavizado (MSAA) solo se puede fijar al crear el lienzo: se aplica según la calidad al abrir el modelo (aviso en el menú).
+    `_debug.quality()` para las pruebas; prueba e2e «calidad de imagen» en `measure3d.test.mjs`.
 ## Estado actual (para retomar)
-- Última versión publicada: **v93** (`CACHE` en `sw.js`; casa de ejemplo 3D y mediciones, nº 87), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v94** (`CACHE` en `sw.js`; calidad de imagen del visor 3D, nº 88), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
   `GOOGLE_CLIENT_ID` de `js/drivebackup.js`, subir `CACHE`, publicar y explicarle «Conectar Google Drive»).

@@ -2552,3 +2552,6 @@ body.m3d-open { overflow: hidden; }
 @media (hover: hover) and (pointer: fine) { .m3d-chip:not(.active):hover { background: color-mix(in srgb, var(--text) 8%, var(--surface)); } }
 .model-empty-actions { justify-content: center; }
 .model-sample-btn { margin-top: 14px; }
+/* Calidad de imagen del visor 3D (nº 88) */
+.m3d-qauto { font-weight: 500; padding-top: 2px; }
+.m3d-qauto small { font-weight: 400; }
