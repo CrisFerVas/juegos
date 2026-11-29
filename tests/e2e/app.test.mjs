@@ -623,3 +623,47 @@ test('anotar: línea múltiple, cada trazo sigue desde el final del anterior has
   await expectNoErrors(page, errors);
   await context.close();
 });
+
+test('anotar: resaltar zona, se cierra sobre el primer punto y avisa si queda abierta', async () => {
+  const { page, context, errors } = await newPhone(browser);
+  await openApp(page, server.url);
+  const pid = await loadDemo(page);
+  const sid = await page.evaluate(async (p) => (await import('/js/db.js')).db.byProject('sheets', p).then((l) => l[0].id), pid);
+  await page.goto(`${server.url}#/p/${pid}/plans/${sid}`);
+  await page.waitForSelector('#stage img', { timeout: 15000 });
+  await page.waitForTimeout(500);
+  await page.click('#markup-mode');
+  await page.click('[data-group-btn="draw"]');
+  await page.click('.flyout [data-tool="zone"]');
+  const img = await page.locator('#stage img').boundingBox();
+  const at = (fx, fy) => [img.x + img.width * fx, img.y + img.height * fy];
+  const drag = async (from, to) => {
+    await page.mouse.move(...from);
+    await page.mouse.down();
+    await page.mouse.move(...to, { steps: 6 });
+    await page.mouse.up();
+    await page.waitForTimeout(150);
+  };
+  const zones = () => page.evaluate(async (s) => (await (await import('/js/db.js')).db.all('markups')).filter((m) => m.sheetId === s && m.type === 'zone'), sid);
+  // Triángulo cerrado: el último trazo termina sobre el primer punto
+  await drag(at(0.2, 0.2), at(0.5, 0.2));
+  await drag(at(0.5, 0.2), at(0.35, 0.5));
+  assert.equal((await zones()).length, 0);
+  await drag(at(0.35, 0.5), at(0.2 + 0.004, 0.2 + 0.004));
+  await until(page, (s) => import('/js/db.js').then((m) => m.db.all('markups')).then((l) => l.some((x) => x.sheetId === s && x.type === 'zone')), sid);
+  const [z] = await zones();
+  assert.equal(z.points.length, 3);
+  assert.equal(await page.locator('.markups-saved [fill-opacity="0.35"]').count(), 1);
+  assert.ok(await page.locator('#markup-finish.hidden').count());
+
+  // Zona abierta: «Terminar» avisa y no guarda; «Cerrar y resaltar» la cierra
+  await drag(at(0.6, 0.6), at(0.8, 0.6));
+  await drag(at(0.8, 0.6), at(0.8, 0.8));
+  await page.click('#markup-finish');
+  await page.waitForSelector('.toast:has-text("no está cerrada")');
+  assert.equal((await zones()).length, 1);
+  await page.click('.toast .toast-action');
+  await until(page, (s) => import('/js/db.js').then((m) => m.db.all('markups')).then((l) => l.filter((x) => x.sheetId === s && x.type === 'zone').length === 2), sid);
+  await expectNoErrors(page, errors);
+  await context.close();
+});

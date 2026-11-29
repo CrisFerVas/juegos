@@ -229,6 +229,9 @@ function paintMarkup(p, m, W, H, metersPerPx) {
     case 'line':
       p.path([['M', ...a], ['L', ...b]], style);
       break;
+    case 'zone':
+      p.path([...pts.map(([x, y], i) => [i ? 'L' : 'M', x, y]), ['Z']], { stroke: color, width: sw * 0.5, strokeOpacity: 0.55, fill: color, fillOpacity: 0.35 });
+      break;
     case 'polyline':
       p.path(pts.map(([x, y], i) => [i ? 'L' : 'M', x, y]), style);
       break;

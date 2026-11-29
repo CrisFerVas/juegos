@@ -3,7 +3,7 @@
 // respecto al plano, así que se sincronizan con el equipo y sobreviven a nuevas versiones del plano.
 
 import { db, uid } from './db.js';
-import { esc, modal, userName } from './ui.js';
+import { esc, modal, userName, toast } from './ui.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 
@@ -31,6 +31,7 @@ export const MARKUP_TOOLS = [
   { id: 'calibrate', n: 'Calibrar escala con una cota conocida', i: ic('<path d="M3 12h18M3 9v6M21 9v6"/><path d="M9 6l2 2 4-4"/>') },
   { id: 'text', n: 'Texto', i: ic('<path d="M5 6V4h14v2M12 4v16M9 20h6"/>') },
   { id: 'clip', n: 'Recortar resaltado con un recuadro (borrar lo que se sale)', i: ic('<path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/>') },
+  { id: 'zone', n: 'Resaltar zona (traza el contorno en tramos y ciérralo sobre el primer punto)', i: ic('<path d="M4 17l3-11 10 2 3 9z" fill="currentColor" fill-opacity=".3"/><circle cx="4" cy="17" r="2" fill="currentColor"/>') },
   { id: 'eraser', n: 'Borrador (toca o arrastra sobre una anotación)', i: ic('<path d="M8 20h12M4.5 15.5l9-9a2 2 0 0 1 2.8 0l2.2 2.2a2 2 0 0 1 0 2.8L11 19H7.5z"/><path d="M9 11l5 5"/>') },
 ];
 
@@ -162,6 +163,21 @@ export function createMarkupLayer({ ctx, sheet, stage, getScale, getCalibration 
       case 'line':
         inner = `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" ${common}/>`;
         break;
+      case 'zone': {
+        // Resaltar zona (nº 72): el interior del contorno cerrado, como el rotulador fluorescente
+        const d = pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x} ${y}`).join(' ');
+        if (!m.draft) {
+          inner = `<path d="${d} Z" fill="${color}" fill-opacity="0.35" stroke="${color}" stroke-opacity="0.55" stroke-width="${sw * 0.5}" stroke-linejoin="round"/>`;
+          break;
+        }
+        // A medias: contorno, vértices y el primer punto grande (ahí se cierra); cerca de él, vista previa del relleno
+        const r0 = 11 / getScale();
+        inner = (m.snap ? `<path d="${d} Z" fill="${color}" fill-opacity="0.25"/>` : '')
+          + `<path d="${d}" ${common}/>`
+          + pts.slice(1, -1).map(([x, y]) => `<circle cx="${x}" cy="${y}" r="${Math.max(sw * 0.9, 2)}" fill="#fff" stroke="${color}" stroke-width="${Math.max(sw * 0.4, 1)}"/>`).join('')
+          + `<circle cx="${pts[0][0]}" cy="${pts[0][1]}" r="${m.snap ? r0 * 1.35 : r0}" fill="${m.snap ? color : '#fff'}" fill-opacity="${m.snap ? 0.9 : 0.85}" stroke="${color}" stroke-width="${r0 * 0.28}"/>`;
+        break;
+      }
       case 'polyline':
         // Línea múltiple (nº 71): tramos rectos unidos; mientras se dibuja se marcan los vértices
         inner = `<path d="${pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x} ${y}`).join(' ')}" ${common}/>`;
@@ -238,7 +254,7 @@ export function createMarkupLayer({ ctx, sheet, stage, getScale, getCalibration 
   // m.clip = { keep: [x0, y0, x1, y1] | null, cuts: [[x0, y0, x1, y1], ...] } en coordenadas 0-1:
   // se ve solo lo que queda dentro de `keep` y fuera de cada `cut`. El trazo original no se modifica.
   // Trazos que se pueden recortar (no textos ni mediciones, cuyo valor dejaría de verse)
-  const CLIPPABLE = ['marker', 'pen', 'line', 'polyline', 'arrow', 'rect', 'ellipse', 'cloud'];
+  const CLIPPABLE = ['marker', 'zone', 'pen', 'line', 'polyline', 'arrow', 'rect', 'ellipse', 'cloud'];
   let clipSeq = 0;
   const rectPx = ([x0, y0, x1, y1]) => [x0 * W, y0 * H, x1 * W, y1 * H];
   function wrapClip(m, inner) {
@@ -321,16 +337,24 @@ export function createMarkupLayer({ ctx, sheet, stage, getScale, getCalibration 
     return (settings.tool === 'marker' ? base * 4 : base) / W;
   };
 
+  // Línea múltiple y zona resaltada: se dibujan en tramos encadenados
+  const CHAIN = ['polyline', 'zone'];
+  /** ¿El último vértice de la zona está sobre el primero? (a menos de 24 px en pantalla) */
+  const nearFirst = (d) => {
+    if (d.points.length < 4) return false;
+    const [fx, fy] = d.points[0], [lx, ly] = d.points.at(-1);
+    return Math.hypot((fx - lx) * W, (fy - ly) * H) * getScale() < 24;
+  };
   // Nada se dibuja ni se mueve fuera del plano (nº 69): los puntos se ajustan al borde de la hoja
   const clamp01 = (v) => Math.min(1, Math.max(0, v));
   const clampP = (p) => ({ x: clamp01(p.x), y: clamp01(p.y) });
   function start(p) {
     if (p.x < 0 || p.x > 1 || p.y < 0 || p.y > 1) return false;
     const t = settings.tool;
-    if (t === 'polyline') {
+    if (CHAIN.includes(t)) {
       // Cada trazo nuevo sale del final del anterior: se añade un vértice que sigue al dedo
-      if (draft?.type === 'polyline') draft.points.push([p.x, p.y]);
-      else draft = { type: 'polyline', color: settings.color, width: strokeWidth(), points: [[p.x, p.y], [p.x, p.y]], draft: true };
+      if (draft?.type === t) draft.points.push([p.x, p.y]);
+      else draft = { type: t, color: settings.color, width: strokeWidth(), points: [[p.x, p.y], [p.x, p.y]], draft: true };
       draftG.innerHTML = shapeSVG(draft);
       return true;
     }
@@ -352,13 +376,15 @@ export function createMarkupLayer({ ctx, sheet, stage, getScale, getCalibration 
       draft.points.push([p.x, p.y]);
     } else {
       draft.points[draft.points.length - 1] = [p.x, p.y]; // en la línea múltiple, el último vértice
+      if (draft.type === 'zone') draft.snap = nearFirst(draft);
     }
     draftG.innerHTML = shapeSVG(draft);
   }
   async function end() {
-    if (draft?.type === 'polyline') {
-      // No se guarda hasta «Terminar»; un toque sin arrastrar no añade un tramo de longitud cero
+    if (CHAIN.includes(draft?.type)) {
+      // No se guarda hasta «Terminar» (o, la zona, hasta cerrarla); un toque sin arrastrar no añade un tramo
       const pts = draft.points;
+      if (draft.type === 'zone' && nearFirst(draft)) return closeZone();
       const [x0, y0] = pts.at(-2), [x1, y1] = pts.at(-1);
       if (Math.hypot((x1 - x0) * W, (y1 - y0) * H) * getScale() < 4) pts.pop();
       if (pts.length < 2) draft = null;
@@ -379,7 +405,7 @@ export function createMarkupLayer({ ctx, sheet, stage, getScale, getCalibration 
   }
   function cancel() {
     // Línea múltiple a medias (p. ej. al poner el segundo dedo para hacer zoom): solo se quita el tramo en curso
-    if (draft?.type === 'polyline' && draft.points.length > 2) {
+    if (CHAIN.includes(draft?.type) && draft.points.length > 2) {
       draft.points.pop();
       draftG.innerHTML = shapeSVG(draft);
       return;
@@ -403,16 +429,48 @@ export function createMarkupLayer({ ctx, sheet, stage, getScale, getCalibration 
     draftG.innerHTML = shapeSVG(draft);
     return draft.points.length;
   }
-  const multiPending = () => (draft && ['path', 'area', 'polyline'].includes(draft.type) ? draft.points.length : 0);
+  const multiPending = () => (draft && ['path', 'area', ...CHAIN].includes(draft.type) ? draft.points.length : 0);
+  /** Cierra la zona a medias y la guarda resaltada (el último vértice, si está sobre el primero, se une a él). */
+  async function closeZone(d = draft) {
+    if (d === draft) {
+      draft = null;
+      draftG.innerHTML = '';
+    }
+    const pts = d.points.slice();
+    if (pts.length >= 4 && nearFirst({ points: pts })) pts.pop();
+    if (pts.length < 3) {
+      toast('Una zona necesita al menos 3 puntos', 'warn', { key: 'zone' });
+      return 0;
+    }
+    const { draft: _, snap, ...rest } = d;
+    const doc = await persist({ ...rest, points: pts });
+    record({ op: 'add', doc });
+    return 0;
+  }
   /** Quita el último punto de un recorrido, área o línea múltiple a medias. Devuelve true si había alguno. */
   function popVertex() {
     if (!multiPending()) return false;
     draft.points.pop();
-    if (draft.points.length < (draft.type === 'polyline' ? 2 : 1)) draft = null;
+    if (draft.points.length < (CHAIN.includes(draft.type) ? 2 : 1)) draft = null;
+    else if (draft.type === 'zone') draft.snap = false;
     draftG.innerHTML = draft ? shapeSVG(draft) : '';
     return true;
   }
-  async function finishMulti() {
+  async function finishMulti({ fromButton = false } = {}) {
+    if (draft?.type === 'zone') {
+      // Una zona sin cerrar no se resalta: se avisa (con la opción de cerrarla con un tramo recto)
+      const d = draft;
+      const enough = d.points.length >= 3;
+      const msg = enough ? 'Termina el último trazo sobre el primer punto (◯) para resaltar el interior' : 'Traza al menos 3 puntos y ciérralos sobre el primero';
+      if (fromButton) {
+        toast(msg, 'warn', { key: 'zone', title: 'La zona no está cerrada', duration: 6000, action: enough ? { label: 'Cerrar y resaltar', run: () => closeZone(d) } : undefined });
+        return d.points.length;
+      }
+      draft = null;
+      draftG.innerHTML = '';
+      if (enough) toast('No se resaltó porque la zona quedó abierta', 'warn', { key: 'zone', title: 'Zona sin cerrar', duration: 7000, action: { label: 'Cerrar y resaltar', run: () => closeZone(d) } });
+      return 0;
+    }
     const d = draft;
     draft = null;
     draftG.innerHTML = '';
@@ -459,6 +517,7 @@ export function createMarkupLayer({ ctx, sheet, stage, getScale, getCalibration 
           return [(x0 + x1) / 2 + ((x1 - x0) / 2) * Math.cos(t), (y0 + y1) / 2 + ((y1 - y0) / 2) * Math.sin(t)];
         });
       case 'area':
+      case 'zone':
         return [...pts, pts[0]];
       default:
         return pts.length === 1 ? [pts[0], pts[0]] : pts;
@@ -620,7 +679,7 @@ export function createMarkupLayer({ ctx, sheet, stage, getScale, getCalibration 
       if (!shown(m)) continue;
       if (hit(m, x, y, tol)) return m;
       // Las figuras cerradas también se pueden coger por dentro
-      if (['rect', 'ellipse', 'cloud', 'area'].includes(m.type)) {
+      if (['rect', 'ellipse', 'cloud', 'area', 'zone'].includes(m.type)) {
         const [x0, y0, x1, y1] = bbox(m);
         if (x >= x0 && x <= x1 && y >= y0 && y <= y1) return m;
       }

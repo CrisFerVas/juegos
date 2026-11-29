@@ -572,8 +572,16 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     (`popVertex`, vale también para recorrido y área), un toque sin arrastrar no añade tramo y poner el segundo dedo
     (zoom) solo descarta el tramo en curso (`cancel`). Arreglo: `move` actualizaba siempre `points[1]`; ahora el último.
     Recortable, borrable, seleccionable y exportada a PDF (`exportplan.js`). Prueba e2e «línea múltiple».
+72. **Resaltar zona** (grupo de dibujo, tras el rotulador; no en el editor de fotos): markup `{ type: 'zone', points }` =
+    interior de un contorno cerrado con relleno al 35 % y borde fino (como el rotulador). Se traza en tramos encadenados
+    como la línea múltiple (`CHAIN = ['polyline', 'zone']` en `markup.js`); el primer punto se dibuja grande y, si el
+    último trazo termina a < 24 px de él (`nearFirst`), se ve el relleno (`snap`) y al soltar se **cierra y guarda**
+    (`closeZone`). Si se pulsa «Terminar zona» sin cerrar: aviso «La zona no está cerrada» con botón «Cerrar y resaltar»
+    (no guarda nada sin cerrar); al cambiar de herramienta o pulsar ✓ con una zona abierta se descarta con el mismo aviso
+    y botón. ↶ quita el último tramo. Selección por dentro, borrador por el contorno, recortable, exportada a PDF.
+    `recordHist` del visor llama a `syncMarkupBar` tras cerrar desde el aviso. Prueba e2e «resaltar zona».
 ## Estado actual (para retomar)
-- Última versión publicada: **v72** (`CACHE` en `sw.js`), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v73** (`CACHE` en `sw.js`), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
   `GOOGLE_CLIENT_ID` de `js/drivebackup.js`, subir `CACHE`, publicar y explicarle «Conectar Google Drive»).

@@ -21,7 +21,7 @@ const LONG_PRESS_MS = 450;
 
 const TOOL = Object.fromEntries(MARKUP_TOOLS.map((t) => [t.id, t]));
 const railTool = (id) => `<button class="rail-btn" data-tool="${id}" title="${TOOL[id].n}" aria-label="${TOOL[id].n}">${TOOL[id].i}</button>`;
-const RAIL_GROUPS = { draw: ['pen', 'marker', 'eraser'], shapes: ['line', 'polyline', 'arrow', 'rect', 'ellipse', 'cloud'], measure: ['measure', 'path', 'area', 'calibrate'] };
+const RAIL_GROUPS = { draw: ['pen', 'marker', 'zone', 'eraser'], shapes: ['line', 'polyline', 'arrow', 'rect', 'ellipse', 'cloud'], measure: ['measure', 'path', 'area', 'calibrate'] };
 /** Botón de la barra que despliega a su izquierda las herramientas de un grupo (muestra la última usada). */
 const railGroup = (id, label, tools) => `
   <div class="rail-group" data-group="${id}">
@@ -167,7 +167,7 @@ export async function renderViewer(view, ctx, sheetId, params) {
             <div class="tool-rail markup-rail">
               <div class="rail-tools">
                 ${railTool('hand')}
-                ${railGroup('draw', 'Lápiz, rotulador y borrador', ['pen', 'marker', 'eraser'])}
+                ${railGroup('draw', 'Lápiz, rotulador, resaltar zona y borrador', ['pen', 'marker', 'zone', 'eraser'])}
                 ${railGroup('shapes', 'Líneas y formas', ['line', 'polyline', 'arrow', 'rect', 'ellipse', 'cloud'])}
                 ${railTool('text')}
                 ${railGroup('measure', 'Medir y calibrar', ['measure', 'path', 'area', 'calibrate'])}
@@ -497,6 +497,7 @@ export async function renderViewer(view, ctx, sheetId, params) {
     finishBtn.classList.toggle('hidden', !pending);
     finishBtn.textContent = s.tool === 'polyline' && pending
       ? `Terminar línea (${pending - 1} ${pending === 2 ? 'tramo' : 'tramos'})`
+      : s.tool === 'zone' && pending ? `Terminar zona (${pending - 1} ${pending === 2 ? 'tramo' : 'tramos'})`
       : `Terminar (${pending} ${pending === 1 ? 'punto' : 'puntos'})`;
     view.querySelectorAll('.clip-btn').forEach((b) => b.classList.toggle('hidden', s.tool !== 'clip'));
     if (s.tool === 'clip' && !markup.clipActive()) startClipWindow();
@@ -509,6 +510,7 @@ export async function renderViewer(view, ctx, sheetId, params) {
       eraser: 'Toca o arrastra sobre una anotación para borrarla',
       measure: 'Arrastra de un punto a otro para medir',
       path: 'Toca cada punto del recorrido y pulsa Terminar',
+      zone: markup.multiPending() ? 'Sigue el contorno · termina el último trazo sobre el primer punto ◯ para cerrar y resaltar' : 'Traza el contorno de la zona en tramos; ciérralo sobre el primer punto para resaltar el interior',
       polyline: markup.multiPending() ? 'El siguiente trazo sigue desde el final · pulsa Terminar al acabar' : 'Traza el primer tramo; los siguientes se unen al final del anterior',
       area: 'Toca los vértices; toca el primero (o Terminar) para cerrar',
       calibrate: 'Traza una línea sobre una cota conocida del plano',
@@ -538,7 +540,7 @@ export async function renderViewer(view, ctx, sheetId, params) {
     if (!wasOpen) wrap.classList.add('open');
   }));
   markupBar.querySelectorAll('[data-color], [data-width]').forEach((b) => b.addEventListener('click', closeFlyouts));
-  view.querySelector('#markup-finish').onclick = async () => { await markup.finishMulti(); syncMarkupBar(); };
+  view.querySelector('#markup-finish').onclick = async () => { await markup.finishMulti({ fromButton: true }); syncMarkupBar(); };
   /** Recuadro de recorte inicial: en el centro de la zona visible del plano. */
   function startClipWindow() {
     const r = canvas.getBoundingClientRect();
@@ -1108,6 +1110,7 @@ export async function renderViewer(view, ctx, sheetId, params) {
     hist.redo.length = 0;
     if (entry.src !== 'markup') markup.clearRedo();
     syncHistButtons();
+    if (entry.src === 'markup' && state.mode === 'draw') syncMarkupBar(); // p. ej. zona cerrada desde el aviso
   }
   function recordPhoto(id, before, after) {
     const ref = refOf(id);
