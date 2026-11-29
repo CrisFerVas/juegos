@@ -858,14 +858,19 @@ export async function renderViewer(view, ctx, sheetId, params) {
   // Barra lateral: se puede plegar para ver más plano (se recuerda en este dispositivo)
   const viewRail = view.querySelector('#view-rail');
   const railToggle = view.querySelector('#rail-toggle');
-  const setRailCollapsed = (c) => {
+  const setRailCollapsed = (c, save = true) => {
     viewRail.classList.toggle('collapsed', c);
     railToggle.innerHTML = icon(c ? 'chevronUp' : 'chevronDown');
     railToggle.setAttribute('aria-expanded', String(!c));
     railToggle.title = c ? 'Mostrar las herramientas' : 'Plegar la barra';
-    try { localStorage.setItem('obraplan.railCollapsed', c ? '1' : '0'); } catch { /* sin almacenamiento */ }
+    if (save) try { localStorage.setItem('obraplan.railCollapsed', c ? '1' : '0'); } catch { /* sin almacenamiento */ }
   };
-  try { if (localStorage.getItem('obraplan.railCollapsed') === '1') setRailCollapsed(true); } catch { /* sin almacenamiento */ }
+  // En el teléfono la barra se abre siempre plegada (deja ver el plano entero); en PC y tableta se recuerda como se dejó.
+  // `obraplan.railPhoneOpen = '1'` la deja abierta también en el teléfono (lo usan las pruebas).
+  const isPhone = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 600;
+  try {
+    if (isPhone ? localStorage.getItem('obraplan.railPhoneOpen') !== '1' : localStorage.getItem('obraplan.railCollapsed') === '1') setRailCollapsed(true, false);
+  } catch { /* sin almacenamiento */ }
   railToggle.onclick = () => setRailCollapsed(!viewRail.classList.contains('collapsed'));
   for (const el of [viewRail, view.querySelector('#version-chip'), view.querySelector('.page-nav')]) el?.addEventListener('pointerdown', (e) => e.stopPropagation());
   // ---------- Modo «solo el plano» (escritorio): oculta el menú lateral y la lista de tareas ----------

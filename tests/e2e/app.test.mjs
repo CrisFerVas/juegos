@@ -426,6 +426,32 @@ test('visor: selector de planos desplegable con carpetas, buscador y Atrás', as
   await context.close();
 });
 
+test('barra del visor: en el teléfono se abre plegada abajo a la derecha y se despliega hacia arriba', async () => {
+  const { page, context, errors } = await newPhone(browser);
+  await page.addInitScript(() => localStorage.setItem('obraplan.railPhoneOpen', '0')); // comportamiento real del teléfono
+  await openApp(page, server.url);
+  const pid = await loadDemo(page);
+  const sid = await page.evaluate(async (p) => (await import('/js/db.js')).db.byProject('sheets', p).then((l) => l[0].id), pid);
+  await page.goto(`${server.url}#/p/${pid}/plans/${sid}`);
+  await page.waitForSelector('#view-rail.collapsed');
+  await settle(page);
+  assert.ok(!(await page.locator('#markup-mode').isVisible()), 'plegada: no se ven las herramientas');
+  const btn = await page.locator('#rail-toggle').boundingBox();
+  const vp = page.viewportSize();
+  assert.ok(vp.height - (btn.y + btn.height) < 40 && vp.width - (btn.x + btn.width) < 30, 'botón en la esquina inferior derecha');
+  await page.click('#rail-toggle');
+  assert.ok(await page.locator('#markup-mode').isVisible());
+  const btn2 = await page.locator('#rail-toggle').boundingBox();
+  assert.ok(Math.abs(btn2.y - btn.y) < 2, 'el botón no se mueve: la barra crece hacia arriba');
+  assert.ok((await page.locator('#add-mode').boundingBox()).y < btn.y);
+  // Al volver a entrar en un plano, vuelve a salir plegada aunque se dejara abierta
+  await page.goto(`${server.url}#/p/${pid}/plans`);
+  await page.goto(`${server.url}#/p/${pid}/plans/${sid}`);
+  await page.waitForSelector('#view-rail.collapsed');
+  await expectNoErrors(page, errors);
+  await context.close();
+});
+
 test('visor en horizontal: todas las herramientas de la barra y de anotar caben en la pantalla', async () => {
   const { page, context, errors } = await newPhone(browser);
   await openApp(page, server.url);

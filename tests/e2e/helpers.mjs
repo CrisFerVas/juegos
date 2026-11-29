@@ -77,6 +77,14 @@ export async function newPhone(browser, { serviceWorkers = 'block', desktop = fa
   });
   await context.route(/fonts\.googleapis|accounts\.google\.com|googleapis\.com/, (route) => route.abort());
   await quietBackupPrompt(context);
+  // En el teléfono la barra del visor se abre plegada (nº 99): las pruebas la quieren abierta salvo que pongan '0'
+  await context.addInitScript(() => {
+    try {
+      if (localStorage.getItem('obraplan.railPhoneOpen') == null) localStorage.setItem('obraplan.railPhoneOpen', '1');
+    } catch {
+      /* sin almacenamiento */
+    }
+  });
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));

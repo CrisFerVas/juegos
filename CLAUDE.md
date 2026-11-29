@@ -877,8 +877,13 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     plegada queda solo el botón en la esquina y, al desplegarla, las herramientas crecen **hacia arriba** con animación
     `rail-up` (en horizontal, la fila crece hacia la izquierda, `rail-left`). Solo el visor; la barra de anotar
     (`.markup-rail`) no cambia. Los desplegables (enlaces) siguen abriéndose a la izquierda del botón.
+99. **En el teléfono la barra del visor se abre plegada** (petición del usuario). `renderViewer`: si `isPhone`
+    (`pointer: coarse` y lado menor de `screen` < 600 px) la barra empieza plegada **cada vez** que se abre un plano (no se
+    guarda); en PC y tableta se recuerda como se dejó (`obraplan.railCollapsed`). `obraplan.railPhoneOpen = '1'` la deja
+    abierta en el teléfono: **lo pone `newPhone` de `helpers.mjs`** (las pruebas tocan las herramientas directamente); para
+    probar el comportamiento real, poner '0' (prueba e2e «barra del visor» en `app.test.mjs`).
 ## Estado actual (para retomar)
-- Última versión publicada: **v104** (`CACHE` en `sw.js`; barra del visor abajo a la derecha, nº 98), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v105** (`CACHE` en `sw.js`; barra del visor plegada en el teléfono, nº 99), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
   `GOOGLE_CLIENT_ID` de `js/drivebackup.js`, subir `CACHE`, publicar y explicarle «Conectar Google Drive»).
