@@ -356,3 +356,44 @@ test('panel: gráfico de avance con 4 vistas, detalle al pasar y tabla', async (
   await expectNoErrors(page, errors);
   await context.close();
 });
+
+test('visor: ocultar anotaciones por color desde la ventana de capas', async () => {
+  const { page, context, errors } = await newPhone(browser);
+  await openApp(page, server.url);
+  const pid = await loadDemo(page);
+  const sheetId = await page.evaluate(async (p) => {
+    const { db } = await import('/js/db.js');
+    const sheet = (await db.byProject('sheets', p))[0];
+    const mk = (id, color, y) => db.put('markups', { id, projectId: p, sheetId: sheet.id, type: 'rect', points: [[0.2, y], [0.4, y + 0.1]], color, width: 4, createdAt: Date.now() });
+    await mk('m-rojo-1', '#e11d48', 0.1);
+    await mk('m-rojo-2', '#e11d48', 0.3);
+    await mk('m-azul', '#2563eb', 0.5);
+    return sheet.id;
+  }, pid);
+  await page.goto(`${server.url}#/p/${pid}/plans/${sheetId}`);
+  await page.waitForSelector('#stage img, #stage canvas', { timeout: 15000 });
+  await page.waitForTimeout(500);
+  const shown = () => page.evaluate(() => [...document.querySelectorAll('.markups-saved > *')].map((g) => g.getAttribute('stroke') || g.querySelector('[stroke]')?.getAttribute('stroke')));
+  const total = (await shown()).length;
+
+  await page.click('#filters-toggle');
+  await page.waitForSelector('#color-filters [data-hide-color="#e11d48"]');
+  assert.match(await page.locator('[data-hide-color="#e11d48"]').innerText(), /Rojo\s*2/);
+  assert.match(await page.locator('[data-hide-color="#2563eb"]').innerText(), /Azul\s*1/);
+
+  // Ocultar el rojo: quedan solo las demás y se recuerda al volver a entrar
+  await page.click('[data-hide-color="#e11d48"]');
+  await page.waitForFunction((n) => document.querySelectorAll('.markups-saved > *').length === n - 2, total);
+  assert.equal(await page.getAttribute('[data-hide-color="#e11d48"]', 'aria-pressed'), 'false');
+  await page.reload();
+  await page.waitForSelector('#stage img, #stage canvas', { timeout: 15000 });
+  await page.waitForFunction((n) => document.querySelectorAll('.markups-saved > *').length === n - 2, total, { timeout: 5000 });
+
+  // «Mostrar todos» las devuelve
+  await page.click('#filters-toggle');
+  await page.click('[data-show-all-colors]');
+  await page.waitForFunction((n) => document.querySelectorAll('.markups-saved > *').length === n, total);
+  assert.equal(await page.locator('[data-show-all-colors]').count(), 0);
+  await expectNoErrors(page, errors);
+  await context.close();
+});

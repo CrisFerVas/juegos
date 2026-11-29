@@ -69,7 +69,7 @@ function smoothPath(pts) {
   return d + ` L${last[0]} ${last[1]}`;
 }
 
-export function createMarkupLayer({ ctx, sheet, stage, getScale, getCalibration = () => null, onCalibrate = () => {}, onRecord = () => {} }) {
+export function createMarkupLayer({ ctx, sheet, stage, getScale, getCalibration = () => null, onCalibrate = () => {}, onRecord = () => {}, onColorShown = () => {} }) {
   const W = sheet.width, H = sheet.height;
   const svg = document.createElementNS(NS, 'svg');
   svg.setAttribute('class', 'markups');
@@ -82,6 +82,10 @@ export function createMarkupLayer({ ctx, sheet, stage, getScale, getCalibration 
 
   let items = [];
   let draft = null;
+  // Colores de anotación ocultos (filtro de capas del visor, nº 65): no se dibujan ni se pueden tocar
+  let hiddenColors = new Set();
+  const colorKey = (c) => String(c || '').toLowerCase();
+  const shown = (m) => !hiddenColors.has(colorKey(m.color));
   const undoStack = [];
   const redoStack = [];
   /** Nueva acción: se puede deshacer y ya no se puede rehacer lo deshecho antes. */
@@ -269,7 +273,7 @@ export function createMarkupLayer({ ctx, sheet, stage, getScale, getCalibration 
   }
 
   function render() {
-    savedG.innerHTML = items.map(shapeSVG).join('');
+    savedG.innerHTML = items.filter(shown).map(shapeSVG).join('');
     draftG.innerHTML = draft ? shapeSVG(draft) : '';
     renderSelection();
   }
@@ -296,6 +300,11 @@ export function createMarkupLayer({ ctx, sheet, stage, getScale, getCalibration 
     };
     await db.put('markups', doc);
     items.push(doc);
+    // Si se dibuja con un color oculto, se vuelve a mostrar (si no, la anotación desaparecería al terminarla)
+    if (!shown(doc)) {
+      hiddenColors.delete(colorKey(doc.color));
+      onColorShown(colorKey(doc.color));
+    }
     render();
     return doc;
   }
@@ -428,7 +437,7 @@ export function createMarkupLayer({ ctx, sheet, stage, getScale, getCalibration 
     const x = p.x * W, y = p.y * H;
     const tol = 10 / getScale();
     for (let i = items.length - 1; i >= 0; i--) {
-      if (!hit(items[i], x, y, tol)) continue;
+      if (!shown(items[i]) || !hit(items[i], x, y, tol)) continue;
       const [doc] = items.splice(i, 1);
       if (sel?.id === doc.id) deselect();
       render();
@@ -566,6 +575,7 @@ export function createMarkupLayer({ ctx, sheet, stage, getScale, getCalibration 
     const tol = 12 / getScale();
     for (let i = items.length - 1; i >= 0; i--) {
       const m = items[i];
+      if (!shown(m)) continue;
       if (hit(m, x, y, tol)) return m;
       // Las figuras cerradas también se pueden coger por dentro
       if (['rect', 'ellipse', 'cloud', 'area'].includes(m.type)) {
@@ -803,6 +813,18 @@ export function createMarkupLayer({ ctx, sheet, stage, getScale, getCalibration 
     setColor: (c) => { settings.color = c; saveSettings(); },
     setWidth: (w) => { settings.width = w; saveSettings(); },
     setVisible: (v) => svg.classList.toggle('hidden', !v),
+    /** Oculta las anotaciones de estos colores (lista de colores en hex). */
+    setHiddenColors(list) {
+      hiddenColors = new Set((list || []).map(colorKey));
+      if (sel && !shown(sel)) deselect();
+      render();
+    },
+    /** Colores usados en las anotaciones de este plano, con cuántas hay de cada uno. */
+    colorsInUse() {
+      const n = new Map();
+      for (const m of items) if (m.color) n.set(colorKey(m.color), (n.get(colorKey(m.color)) || 0) + 1);
+      return n;
+    },
     canUndo: () => undoStack.length > 0,
     canRedo: () => redoStack.length > 0,
     clearRedo: () => (redoStack.length = 0),

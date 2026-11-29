@@ -17,6 +17,7 @@ const SYNCED = {
   flashMode: 'obraplan.flashMode',
   markupTool: 'obraplan.markup',
   markupsVisible: 'obraplan.markupsVisible',
+  hiddenMarkupColors: 'obraplan.hiddenMarkupColors',
   railCollapsed: 'obraplan.railCollapsed',
   userName: 'obraplan.user',
 };

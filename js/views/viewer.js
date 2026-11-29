@@ -79,6 +79,10 @@ export async function renderViewer(view, ctx, sheetId, params) {
             <button class="chip active" id="filter-links" style="--c:#f472b6" title="Mostrar u ocultar los enlaces y adjuntos">Enlaces y adjuntos</button>
             <button class="chip active" id="markup-visible" style="--c:#e11d48" title="Ocultar anotaciones" aria-pressed="true">Anotaciones</button>
           </div>
+          <div id="color-filter-box" class="hidden">
+            <p class="pop-title">Anotaciones por color</p>
+            <div class="pop-chips" id="color-filters" role="group" aria-label="Mostrar u ocultar anotaciones por color"></div>
+          </div>
         </div>
         <div class="viewer-pop viewer-menu" id="viewer-menu" role="menu">
           <button class="action-item" id="toggle-list" role="menuitem">${icon('list')}<span>Lista de tareas del plano</span></button>
@@ -382,6 +386,45 @@ export async function renderViewer(view, ctx, sheetId, params) {
     getCalibration: () => currentSheet().calibration,
     onCalibrate: (points) => calibrateDialog(points),
     onRecord: () => recordHist({ src: 'markup' }),
+    onColorShown: (c) => {
+      hiddenColors = hiddenColors.filter((h) => h !== c);
+      saveHiddenColors();
+      renderColorFilters();
+    },
+  });
+  // Ocultar anotaciones por color (nº 65): se recuerda en este dispositivo para todos los planos
+  let hiddenColors = [];
+  try { hiddenColors = JSON.parse(localStorage.getItem('obraplan.hiddenMarkupColors') || '[]').map((c) => String(c).toLowerCase()); } catch { /* sin almacenamiento */ }
+  const saveHiddenColors = () => {
+    try { localStorage.setItem('obraplan.hiddenMarkupColors', JSON.stringify(hiddenColors)); } catch { /* sin almacenamiento */ }
+  };
+  markup.setHiddenColors(hiddenColors);
+  const colorName = (c) => MARKUP_COLORS.find((k) => k.c.toLowerCase() === c)?.n || c;
+  const colorBox = view.querySelector('#color-filter-box');
+  const colorChips = view.querySelector('#color-filters');
+  function renderColorFilters() {
+    const used = markup.colorsInUse();
+    // Orden de la paleta; después, colores que no estén en ella
+    const order = [...MARKUP_COLORS.map((k) => k.c.toLowerCase()), ...used.keys()];
+    const colors = [...new Set(order)].filter((c) => used.has(c));
+    colorBox.classList.toggle('hidden', !colors.length);
+    const anyHidden = colors.some((c) => hiddenColors.includes(c));
+    colorChips.innerHTML = colors.map((c) => {
+      const on = !hiddenColors.includes(c);
+      return `<button class="chip color-chip${on ? ' active' : ''}" data-hide-color="${c}" style="--c:${c}" aria-pressed="${on}" title="${on ? 'Ocultar' : 'Mostrar'} las anotaciones de color ${colorName(c).toLowerCase()}"><span class="chip-dot"></span>${colorName(c)} <span class="chip-count">${used.get(c)}</span></button>`;
+    }).join('') + (anyHidden ? '<button class="chip active" data-show-all-colors style="--c:var(--accent)">Mostrar todos</button>' : '');
+  }
+  colorChips.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.hasAttribute('data-show-all-colors')) hiddenColors = [];
+    else {
+      const c = b.dataset.hideColor;
+      hiddenColors = hiddenColors.includes(c) ? hiddenColors.filter((h) => h !== c) : [...hiddenColors, c];
+    }
+    saveHiddenColors();
+    markup.setHiddenColors(hiddenColors);
+    renderColorFilters();
   });
   markupRef = markup;
   // Lupa al dibujar con el dedo (el dedo tapa el punto que se está pintando)
@@ -917,7 +960,10 @@ export async function renderViewer(view, ctx, sheetId, params) {
       view.querySelector(id).setAttribute('aria-expanded', String(on));
     }
   };
-  view.querySelector('#filters-toggle').onclick = () => setPop('show-filters');
+  view.querySelector('#filters-toggle').onclick = () => {
+    renderColorFilters(); // los colores usados cambian al dibujar o borrar
+    setPop('show-filters');
+  };
   view.querySelector('#viewer-more').onclick = () => setPop('show-menu');
   view.querySelector('#viewer-menu').addEventListener('click', (e) => e.target.closest('button') && setPop(null));
   canvas.addEventListener('pointerdown', (e) => {

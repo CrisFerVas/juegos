@@ -515,8 +515,14 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     (en oscuro, el degradado del tema hundido: `grad-a` 58 % hacia `bg`, `grad-b` 62 % hacia negro; en claro = `--grad-a/-b`),
     `--home-vignette` (viñeta fija `body.home-screen::after`, transparente en claro) y `--home-card-shadow` (tarjetas de
     proyecto con línea de luz y sombra fuerte).
+65. **Ocultar anotaciones por color** (👁 del visor › «Anotaciones por color»): un chip por cada color usado en el plano
+    (orden de la paleta, con el número de anotaciones), tocar = ocultar/mostrar (tachado y punto hueco), «Mostrar todos»
+    si hay alguno oculto. Se recuerda en el dispositivo para todos los planos (`obraplan.hiddenMarkupColors`, en `SYNCED`
+    de `prefs.js`). `markup.js`: `setHiddenColors(lista)`, `colorsInUse()`; las ocultas no se dibujan ni se pueden
+    seleccionar/borrar; si se dibuja con un color oculto, ese color vuelve a mostrarse (`onColorShown`). La lista se
+    rehace al abrir 👁. No afecta al PDF exportado. Prueba e2e «ocultar anotaciones por color».
 ## Estado actual (para retomar)
-- Última versión publicada: **v64** (`CACHE` en `sw.js`), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v65** (`CACHE` en `sw.js`), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
   `GOOGLE_CLIENT_ID` de `js/drivebackup.js`, subir `CACHE`, publicar y explicarle «Conectar Google Drive»).
