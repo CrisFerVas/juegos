@@ -777,8 +777,29 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     `WEBGL_debug_renderer_info`) → básico. Se guarda **por dispositivo** (`obraplan.m3dQuality`, no se sincroniza). El
     suavizado (MSAA) solo se puede fijar al crear el lienzo: se aplica según la calidad al abrir el modelo (aviso en el menú).
     `_debug.quality()` para las pruebas; prueba e2e «calidad de imagen» en `measure3d.test.mjs`.
+89. **Modelos pesados y comprimidos** (el usuario pidió probar con un modelo grande de la web, ≤ 500 MB). Modelo de prueba:
+    **Snowdon Towers** (proyecto de ejemplo de Autodesk Revit 2026, arquitectura, IFC2X3) de
+    `github.com/nrhodes1/Tally-viewer` → `sample/snowdon-towers.ifc.gz` (30 MB; 149 MB sin comprimir; 6.023 elementos con
+    geometría, 2,4 M triángulos; se junta en 171 mallas). URL directa que sí se descarga desde el contenedor:
+    `raw.githubusercontent.com/nrhodes1/Tally-viewer/a5b194ed972abd6f327e91a30246004c911ae70f/sample/snowdon-towers.ifc.gz`
+    (github.com y la mayoría de webs dan 403 por el proxy; `git clone --filter=blob:none` de GitHub sí funciona). **No está en
+    el repo** (pesa demasiado). Otros IFC medianos: `youshengCode/IfcSampleFiles` (castillo 49 MB, Revit MEP 29 MB) y
+    `opensourceBIM/ifc-files` (HHS Office MEP 40 MB). Medido en el contenedor (CPU, render por software): abre en ~6 s.
+    **Memoria**: (1) la geometría IFC se acumula en `grow()` (Float32Array/Uint32Array que crecen por bloques) en vez de
+    listas de JS → pico del proceso 1,5 GB → ~1,0 GB; (2) `extractIfcProps` lee en segundo plano (cediendo el hilo) todos los
+    atributos, materiales (simple, capas, listas, constituyentes, perfiles) y *property sets*/cantidades (también los del
+    tipo, por `IfcRelDefinesByType`) recorriendo las relaciones una vez; después `CloseModel` y `releaseIfcApi()` sueltan el
+    lector web-ifc (su memoria wasm, ~285 MB aquí, no se puede reducir, solo liberar) → con el modelo abierto 855 → 460 MB.
+    Mientras se extrae, el panel usa el lector en vivo (`liveIfcInfo`, contador `ifc.busy` para no cerrarlo a mitad). El
+    siguiente IFC vuelve a cargar el lector. **Comprimidos**: `.gz` (p. ej. `.ifc.gz`), `.zip` con un modelo dentro y
+    `.ifczip` de Revit; `packOf/zipEntries/zipModel/unpackModel` en `model3d.js` (directorio central del zip, `deflate-raw` o
+    sin comprimir; `DecompressionStream`). Se guardan **comprimidos** (`model.pack`) y se descomprimen al abrir; un adjunto
+    `.ifc.gz` del plano también abre «Ver en 3D». Prueba e2e «modelos 3D comprimidos» (gzip y zip generados en la prueba) y
+    la de propiedades IFC espera a que el lector se haya cerrado. En calidad alta, 2,4 M triángulos superan el límite de
+    aristas (1,5 M): se avisa y se dibuja sin ellas; las sombras sí se activan (en el contenedor, con render por software,
+    la calidad alta de este modelo es lentísima: no es representativo de un teléfono con GPU).
 ## Estado actual (para retomar)
-- Última versión publicada: **v94** (`CACHE` en `sw.js`; calidad de imagen del visor 3D, nº 88), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v95** (`CACHE` en `sw.js`; modelos pesados y comprimidos, nº 89), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
   `GOOGLE_CLIENT_ID` de `js/drivebackup.js`, subir `CACHE`, publicar y explicarle «Conectar Google Drive»).

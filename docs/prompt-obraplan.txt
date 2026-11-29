@@ -166,6 +166,8 @@ numeradas y dime en qué orden van. Todo el texto de la interfaz y los comentari
   para el dedo, atajos de teclado en PC; se guardan con las vistas. Casa de ejemplo (IFC con propiedades y GLB) para probar.
 - Calidad de imagen Básico / Medio / Alto (automática según el teléfono): resolución, materiales sencillos y menos
   resolución al moverse en gama baja; sombras y aristas en gama alta.
+- Modelos grandes (cientos de MB): geometría en arrays tipados, propiedades extraídas en segundo plano y lector IFC liberado
+  después; admite modelos comprimidos (.gz, .zip, .ifczip de Revit) y los guarda comprimidos.
 
 9. EQUIPO, CUENTAS Y ROLES (modo equipo)
 ----------------------------------------

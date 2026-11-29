@@ -4,6 +4,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { gzipSync, deflateRawSync, crc32 } from 'node:zlib';
 import { serveApp, launch, newPhone, openApp, loadDemo, expectNoErrors, until, settle } from './helpers.mjs';
 
 let server;
@@ -165,6 +166,8 @@ test('modelos 3D: subir GLB e IFC, ver propiedades, capas, corte, vistas, enlace
   const layers = await page.locator('.m3d-layers').innerText();
   assert.match(layers, /Muros/);
   assert.match(layers, /Losas y forjados/);
+  // En segundo plano se leen todas las propiedades y se cierra el lector IFC (libera su memoria)
+  await page.waitForFunction(() => { const d = document.querySelector('.m3d')._m3d()._debug; return d.ifc.props?.size === 2 && !d.ifc.api; }, null, { timeout: 20000 });
   // Aislar el muro desde la selección: se busca un punto del muro con el raycaster
   await page.click('[data-pop=layers]');
   const hitWall = await page.evaluate(() => {
@@ -221,6 +224,53 @@ test('modelos 3D: subir GLB e IFC, ver propiedades, capas, corte, vistas, enlace
   assert.match(await page.locator('#view').innerText(), /Modelos 3D/i);
   await page.click(`[data-restore="model:${m2.id}"]`);
   await until(page, (id) => import('/js/db.js').then((m) => m.db.get('models', id)).then((d) => d && !d.trashedAt), m2.id);
+  await expectNoErrors(page, errors);
+  await context.close();
+});
+
+/** .zip mínimo con un archivo comprimido con «deflate» (como el .ifczip de Revit). */
+function makeZip(name, data) {
+  const comp = deflateRawSync(data);
+  const nm = Buffer.from(name);
+  const crc = crc32(data);
+  const local = Buffer.alloc(30);
+  local.writeUInt32LE(0x04034b50, 0); local.writeUInt16LE(20, 4); local.writeUInt16LE(8, 8);
+  local.writeUInt32LE(crc, 14); local.writeUInt32LE(comp.length, 18); local.writeUInt32LE(data.length, 22); local.writeUInt16LE(nm.length, 26);
+  const cd = Buffer.alloc(46);
+  cd.writeUInt32LE(0x02014b50, 0); cd.writeUInt16LE(20, 4); cd.writeUInt16LE(20, 6); cd.writeUInt16LE(8, 10);
+  cd.writeUInt32LE(crc, 16); cd.writeUInt32LE(comp.length, 20); cd.writeUInt32LE(data.length, 24); cd.writeUInt16LE(nm.length, 28); cd.writeUInt32LE(0, 42);
+  const cdOff = 30 + nm.length + comp.length;
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(1, 8); end.writeUInt16LE(1, 10); end.writeUInt32LE(46 + nm.length, 12); end.writeUInt32LE(cdOff, 16);
+  return Buffer.concat([local, nm, comp, cd, nm, end]);
+}
+
+test('modelos 3D comprimidos: .ifc.gz y .ifczip se guardan comprimidos y se abren', async () => {
+  const { page, context, errors } = await newPhone(browser);
+  await openApp(page, server.url);
+  const pid = await loadDemo(page);
+  const ifc = await readFile(new URL('./fixtures/muro.ifc', import.meta.url));
+  await page.goto(`${server.url}#/p/${pid}/models`);
+  await page.waitForSelector('.model-card');
+  const chooser = page.waitForEvent('filechooser');
+  await page.locator('#models-fab').click();
+  await (await chooser).setFiles([
+    { name: 'Muro.ifc.gz', mimeType: 'application/gzip', buffer: gzipSync(ifc) },
+    { name: 'Muro Revit.ifczip', mimeType: 'application/zip', buffer: makeZip('Muro Revit.ifc', ifc) },
+  ]);
+  await page.waitForFunction(() => document.querySelectorAll('.model-card').length === 3);
+  const docs = (await page.evaluate(async (p) => (await import('/js/db.js')).db.byProject('models', p), pid)).filter((m) => m.pack);
+  assert.deepEqual(docs.map((m) => [m.name, m.format, m.pack]).sort(), [['Muro Revit', 'ifc', 'zip'], ['Muro', 'ifc', 'gz']]);
+  for (const d of docs) assert.ok(d.size < ifc.length, 'se guarda comprimido');
+  for (const d of docs) {
+    await page.click(`[data-open="${d.id}"]`);
+    await page.waitForFunction(() => document.querySelector('.m3d canvas') && !document.querySelector('.m3d-loading') && document.querySelector('.m3d')._m3d(), null, { timeout: 30000 });
+    assert.match(await page.locator('.m3d-title').innerText(), /comprimido/);
+    await page.click('[data-pop=layers]');
+    assert.match(await page.locator('.m3d-layers').innerText(), /Muros/);
+    await page.click('[data-act=close]');
+    await page.waitForSelector('.m3d', { state: 'detached' });
+  }
   await expectNoErrors(page, errors);
   await context.close();
 });

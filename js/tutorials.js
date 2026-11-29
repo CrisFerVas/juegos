@@ -133,7 +133,7 @@ export const TUTORIALS = [
   {
     id: 'modelos3d', icon: 'cube', title: 'Modelos 3D', summary: 'Subir el modelo de Navisworks o Revit y verlo en el teléfono',
     steps: [
-      { title: 'Qué formatos', text: 'PlanMark abre <b>FBX</b> (Navisworks: Archivo › Exportar › FBX), <b>IFC</b> (Revit: Archivo › Exportar › IFC), <b>GLB</b> y <b>OBJ</b>. Los .nwd/.nwc de Navisworks son cerrados: hay que exportarlos.' },
+      { title: 'Qué formatos', text: 'PlanMark abre <b>FBX</b> (Navisworks: Archivo › Exportar › FBX), <b>IFC</b> (Revit: Archivo › Exportar › IFC), <b>GLB</b> y <b>OBJ</b>. Los .nwd/.nwc de Navisworks son cerrados: hay que exportarlos. También valen comprimidos (<b>.ifczip</b>, <b>.zip</b>, <b>.gz</b>).' },
       { title: 'Subir', text: 'Pulsa <b>Subir modelo</b>. El archivo se guarda en el teléfono y entra en las copias de seguridad, como los planos.' },
       { title: 'Enlazar desde un plano', text: 'En el visor del plano, <b>🔗 › Enlace</b> también permite elegir un modelo 3D: tocar el punto lo abre. Un FBX/IFC adjunto en el plano se abre con <b>Ver en 3D</b>.' },
     ],

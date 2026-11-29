@@ -5,7 +5,7 @@ import { db, uid, saveFile, fileUrl, fileBlob, deleteFile } from '../db.js';
 import { esc, toast, modal, confirmDialog, pickFiles, userName, fmtDateTime, download, logError } from '../ui.js';
 import { icon } from '../icons.js';
 import { canEdit } from '../sync.js';
-import { openModelViewer, modelFormat, FORMAT_LABEL, MODEL_EXT } from '../model3d.js';
+import { openModelViewer, modelFormat, packOf, zipModel, FORMAT_LABEL, MODEL_EXT } from '../model3d.js';
 import { maybeTutorial } from '../tutorials.js';
 import { houseIfc, houseGlb } from '../samplehouse.js';
 
@@ -23,12 +23,15 @@ export async function uploadModels(ctx) {
   const files = await pickFiles({ accept: '*/*', multiple: true }); // Android oculta los .fbx/.ifc si se filtra por extensión
   const created = [];
   for (const f of files) {
-    const format = modelFormat(f.name);
+    const pack = packOf(f.name);
+    let format = modelFormat(f.name);
+    // .zip: el formato es el del modelo que lleva dentro (se mira sin descomprimir)
+    if (pack === 'zip' && !format) format = modelFormat((await zipModel(f).catch(() => null))?.name || '');
     if (!format) {
       const ext = f.name.split('.').pop().toLowerCase();
       toast(ext === 'nwd' || ext === 'nwc' || ext === 'nwf'
         ? 'Los archivos de Navisworks (.nwd/.nwc) son cerrados: expórtalo antes como FBX (Archivo › Exportar › FBX).'
-        : `«${f.name}» no es un modelo 3D admitido (${MODEL_EXT.map((e) => e.toUpperCase()).join(', ')}).`, 'error', { title: 'Formato no admitido', duration: 9000 });
+        : `«${f.name}» no es un modelo 3D admitido (${MODEL_EXT.map((e) => e.toUpperCase()).join(', ')}, también comprimidos en .gz, .zip o .ifczip).`, 'error', { title: 'Formato no admitido', duration: 9000 });
       continue;
     }
     if (f.size > MAX_SIZE) {
@@ -37,7 +40,7 @@ export async function uploadModels(ctx) {
     }
     const fileId = await saveFile(ctx.project.id, f, f.name);
     const doc = {
-      id: uid(), projectId: ctx.project.id, name: f.name.replace(/\.[^.]+$/, ''), format, fileId, size: f.size,
+      id: uid(), projectId: ctx.project.id, name: f.name.replace(/\.gz$/i, '').replace(/\.[^.]+$/, ''), format, fileId, size: f.size, ...(pack ? { pack } : {}),
       views: [], upZ: false, author: userName(), createdAt: Date.now(), updatedAt: Date.now(),
     };
     await db.put('models', doc);
@@ -100,7 +103,7 @@ export async function renderModels(view, ctx) {
                 <span class="model-format">${esc(FORMAT_LABEL[m.format] || m.format)}</span></div>
               <div class="model-meta">
                 <strong title="${esc(m.name)}">${esc(m.name)}</strong>
-                <small class="muted">${mb(m.size)} · ${esc(fmtDateTime(m.createdAt))}${m.views?.length ? ` · ${m.views.length} vista${m.views.length === 1 ? '' : 's'}` : ''}</small>
+                <small class="muted">${mb(m.size)}${m.pack ? " comprimido" : ""} · ${esc(fmtDateTime(m.createdAt))}${m.views?.length ? ` · ${m.views.length} vista${m.views.length === 1 ? '' : 's'}` : ''}</small>
               </div>
             </button>
             <button type="button" class="icon-btn model-more" data-more="${esc(m.id)}" aria-label="Opciones de ${esc(m.name)}">${icon('more')}</button>
@@ -114,6 +117,7 @@ export async function renderModels(view, ctx) {
           <li><strong>Navisworks</strong>: Archivo › Exportar › FBX (los .nwd/.nwc no se pueden abrir directamente).</li>
           <li><strong>Revit</strong>: Archivo › Exportar › IFC (conserva las propiedades de cada elemento).</li>
           <li><strong>Otros</strong>: GLB (glTF en un solo archivo) u OBJ.</li>
+          <li>También comprimidos: <strong>.ifczip</strong> (Revit), <strong>.zip</strong> o <strong>.gz</strong>. Se guardan comprimidos y ocupan menos.</li>
         </ul>
         ${editable ? `<div class="row-gap model-empty-actions"><button class="btn btn-primary" id="add-model-empty">${icon('upload', 18)} Subir modelo</button>
           <button class="btn" data-sample>${icon('cube', 18)} Probar con la casa de ejemplo</button></div>` : ''}
@@ -156,7 +160,8 @@ function modelMenu(ctx, m, editable, refresh) {
     { icon: 'download', label: `Descargar (${FORMAT_LABEL[m.format]}, ${mb(m.size)})`, run: async () => {
       const blob = await fileBlob(m.fileId);
       if (!blob) return toast('El archivo no está disponible en este dispositivo', 'error');
-      download(`${m.name}.${m.format}`.replace(/[^\w.\- ]+/g, '_'), blob);
+      const ext = m.pack === 'gz' ? `${m.format}.gz` : m.pack === 'zip' ? 'zip' : m.format;
+      download(`${m.name}.${ext}`.replace(/[^\w.\- ]+/g, '_'), blob);
     } },
     editable && { icon: 'trash', label: 'Eliminar', run: async () => {
       if (!(await confirmDialog(`¿Eliminar «${m.name}»? Irá a la papelera durante 30 días.`))) return;

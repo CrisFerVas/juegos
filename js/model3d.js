@@ -16,11 +16,59 @@ import { maybeTutorial } from './tutorials.js';
 export const IFC_BASE = 'https://cdn.jsdelivr.net/npm/web-ifc@0.0.77/';
 export const MODEL_EXT = ['glb', 'gltf', 'fbx', 'obj', 'ifc'];
 export const FORMAT_LABEL = { glb: 'GLB', gltf: 'glTF', fbx: 'FBX', obj: 'OBJ', ifc: 'IFC' };
-/** Formato por la extensión del nombre ('glb', 'ifc'...) o null si no es un modelo 3D. */
+/** Formato por la extensión del nombre ('glb', 'ifc'...) o null si no es un modelo 3D. Vale con «.gz» y «.ifczip». */
 export const modelFormat = (name = '') => {
-  const ext = String(name).split('.').pop().toLowerCase();
+  const n = String(name).toLowerCase().replace(/\.gz$/, '');
+  if (n.endsWith('.ifczip')) return 'ifc';
+  const ext = n.split('.').pop();
   return MODEL_EXT.includes(ext) ? ext : null;
 };
+/** Compresión del archivo por su nombre: 'gz' (gzip), 'zip' (.zip o .ifczip de Revit) o null. */
+export const packOf = (name = '') => (/\.gz$/i.test(name) ? 'gz' : /\.(zip|ifczip)$/i.test(name) ? 'zip' : null);
+
+// ---------- Archivos comprimidos (nº 89) ----------
+// Se guardan comprimidos (ocupan mucho menos en el teléfono y en las copias) y se descomprimen al abrirlos con
+// DecompressionStream del navegador (gzip y «deflate-raw», el método de los .zip). Sin zip64 (máx. 4 GB).
+/** Entradas de un .zip leyendo su directorio central: [{ name, method, csize, usize, off }]. */
+export async function zipEntries(blob) {
+  const tail = new DataView(await blob.slice(Math.max(0, blob.size - 65557)).arrayBuffer());
+  let eocd = -1;
+  for (let i = tail.byteLength - 22; i >= 0; i--) if (tail.getUint32(i, true) === 0x06054b50) {
+    eocd = i;
+    break;
+  }
+  if (eocd < 0) throw new Error('El archivo .zip no es válido');
+  const n = tail.getUint16(eocd + 10, true), cdSize = tail.getUint32(eocd + 12, true), cdOff = tail.getUint32(eocd + 16, true);
+  const cd = new DataView(await blob.slice(cdOff, cdOff + cdSize).arrayBuffer());
+  const out = [];
+  let p = 0;
+  for (let k = 0; k < n && p + 46 <= cd.byteLength && cd.getUint32(p, true) === 0x02014b50; k++) {
+    const nl = cd.getUint16(p + 28, true), xl = cd.getUint16(p + 30, true), cl = cd.getUint16(p + 32, true);
+    out.push({
+      name: new TextDecoder().decode(new Uint8Array(cd.buffer, cd.byteOffset + p + 46, nl)), method: cd.getUint16(p + 10, true),
+      csize: cd.getUint32(p + 20, true), usize: cd.getUint32(p + 24, true), off: cd.getUint32(p + 42, true),
+    });
+    p += 46 + nl + xl + cl;
+  }
+  return out;
+}
+/** Primer modelo 3D dentro de un .zip (o null). */
+export const zipModel = async (blob) => (await zipEntries(blob)).find((e) => !e.name.endsWith('/') && modelFormat(e.name) && !packOf(e.name)) || null;
+/** Devuelve el archivo del modelo listo para leer (descomprimido si hace falta). */
+export async function unpackModel(blob, pack) {
+  if (!pack) return blob;
+  if (typeof DecompressionStream === 'undefined') throw new Error('Este navegador no puede descomprimir el archivo: descomprímelo antes de subirlo');
+  const inflate = (b, fmt) => new Response(b.stream().pipeThrough(new DecompressionStream(fmt))).blob();
+  if (pack === 'gz') return inflate(blob, 'gzip');
+  const e = await zipModel(blob);
+  if (!e) throw new Error('El .zip no contiene ningún modelo 3D (IFC, FBX, GLB u OBJ)');
+  const head = new DataView(await blob.slice(e.off, e.off + 30).arrayBuffer());
+  const start = e.off + 30 + head.getUint16(26, true) + head.getUint16(28, true);
+  const data = blob.slice(start, start + e.csize);
+  if (e.method === 0) return data;
+  if (e.method === 8) return inflate(data, 'deflate-raw');
+  throw new Error('El .zip usa una compresión que no se puede leer (guárdalo con «deflate»)');
+}
 
 // ---------- Librerías (bajo demanda) ----------
 let libsP = null;
@@ -37,10 +85,115 @@ function loadIfcApi() {
     const api = new WebIFC.IfcAPI();
     api.SetWasmPath(IFC_BASE, true);
     await api.Init(undefined, true); // un solo hilo: GitHub Pages no permite crossOriginIsolated
+    api.W = WebIFC; // constantes de tipos IFC
     return api;
   })();
   ifcApiP.catch(() => (ifcApiP = null));
   return ifcApiP;
+}
+/** Suelta el lector IFC: su memoria (cientos de MB con modelos grandes) no se puede reducir, solo liberar entera. */
+function releaseIfcApi() {
+  ifcApiP = null;
+}
+
+/**
+ * Lee de una vez los datos que muestra el panel de propiedades de todos los elementos con geometría (atributos,
+ * materiales y conjuntos de propiedades y cantidades, también los de su tipo), recorriendo las relaciones del archivo
+ * una sola vez. Así se puede cerrar el lector IFC y liberar su memoria. Cede el hilo a menudo (va en segundo plano).
+ */
+async function extractIfcProps(api, modelID, elements, cancelled = () => false) {
+  const W = api.W;
+  const data = new Map();
+  for (const id of elements.keys()) data.set(id, { attrs: {}, mats: [], psets: [] });
+  let last = performance.now();
+  const tick = async () => {
+    if (performance.now() - last < 25) return false;
+    await new Promise((r) => setTimeout(r, 0));
+    last = performance.now();
+    return cancelled();
+  };
+  const line = (id) => {
+    try {
+      return api.GetLine(modelID, id, false) || {};
+    } catch {
+      return {};
+    }
+  };
+  const ids = (type) => {
+    if (type == null) return [];
+    const v = api.GetLineIDsWithType(modelID, type);
+    const out = [];
+    for (let i = 0; i < v.size(); i++) out.push(v.get(i));
+    return out;
+  };
+  const refs = (x) => (Array.isArray(x) ? x : x ? [x] : []).map((r) => r?.value).filter((v) => v != null);
+  // Atributos
+  for (const [id, d] of data) {
+    const l = line(id);
+    d.attrs = { Name: ifcVal(l.Name), ObjectType: ifcVal(l.ObjectType), Tag: ifcVal(l.Tag), Description: ifcVal(l.Description), PredefinedType: ifcVal(l.PredefinedType), GlobalId: ifcVal(l.GlobalId) };
+    if (await tick()) return null;
+  }
+  // Conjuntos de propiedades (cada uno se lee una vez aunque lo compartan muchos elementos)
+  const psetCache = new Map();
+  const pset = (pid) => {
+    if (!psetCache.has(pid)) {
+      const ps = line(pid);
+      const rows = refs(ps.HasProperties || ps.Quantities).map((rid) => {
+        const p = line(rid);
+        return [ifcVal(p.Name), ifcVal(p.NominalValue ?? p.LengthValue ?? p.AreaValue ?? p.VolumeValue ?? p.CountValue ?? p.WeightValue ?? p.TimeValue)];
+      }).filter(([k, v]) => k && v !== '');
+      psetCache.set(pid, rows.length ? { id: pid, title: ifcVal(ps.Name) || 'Propiedades', rows } : null);
+    }
+    return psetCache.get(pid);
+  };
+  const addPset = (elId, pid) => {
+    const d = data.get(elId);
+    const ps = d && pset(pid);
+    if (ps && !d.psets.includes(ps)) d.psets.push(ps);
+  };
+  for (const rid of ids(W.IFCRELDEFINESBYPROPERTIES)) {
+    const r = line(rid);
+    const objs = refs(r.RelatedObjects).filter((o) => data.has(o));
+    if (objs.length) for (const pid of refs(r.RelatingPropertyDefinition)) for (const o of objs) addPset(o, pid);
+    if (await tick()) return null;
+  }
+  for (const rid of ids(W.IFCRELDEFINESBYTYPE)) {
+    const r = line(rid);
+    const objs = refs(r.RelatedObjects).filter((o) => data.has(o));
+    if (!objs.length) continue;
+    const t = line(refs(r.RelatingType)[0]);
+    for (const pid of refs(t.HasPropertySets)) for (const o of objs) addPset(o, pid);
+    if (await tick()) return null;
+  }
+  // Materiales (material simple, capas, listas y constituyentes)
+  const matCache = new Map();
+  const matNames = (mid, depth = 0) => {
+    if (depth > 4) return [];
+    if (matCache.has(mid)) return matCache.get(mid);
+    const m = line(mid);
+    let out = [];
+    if (m.ForLayerSet) out = matNames(refs(m.ForLayerSet)[0], depth + 1);
+    else if (m.MaterialLayers) out = refs(m.MaterialLayers).flatMap((l) => matNames(refs(line(l).Material)[0], depth + 1));
+    else if (m.Materials) out = refs(m.Materials).flatMap((x) => matNames(x, depth + 1));
+    else if (m.MaterialConstituents) out = refs(m.MaterialConstituents).flatMap((c) => matNames(refs(line(c).Material)[0], depth + 1));
+    else if (m.ForProfileSet) out = matNames(refs(m.ForProfileSet)[0], depth + 1);
+    else if (m.MaterialProfiles) out = refs(m.MaterialProfiles).flatMap((pp) => matNames(refs(line(pp).Material)[0], depth + 1));
+    else if (m.Name) out = [ifcVal(m.Name)];
+    matCache.set(mid, out);
+    return out;
+  };
+  for (const rid of ids(W.IFCRELASSOCIATESMATERIAL)) {
+    const r = line(rid);
+    const objs = refs(r.RelatedObjects).filter((o) => data.has(o));
+    if (!objs.length) continue;
+    const names = matNames(refs(r.RelatingMaterial)[0]);
+    for (const o of objs) {
+      const d = data.get(o);
+      for (const n of names) if (n && !d.mats.includes(n)) d.mats.push(n);
+    }
+    if (await tick()) return null;
+  }
+  return data;
 }
 
 // ---------- IFC ----------
@@ -83,6 +236,34 @@ const ifcVal = (v) => {
 };
 
 /**
+ * Lista numérica que crece por bloques (Float32Array/Uint32Array): con modelos de millones de triángulos, las listas
+ * normales de JavaScript ocupan ~4 veces más memoria y el teléfono se queda sin ella al abrir el modelo.
+ */
+function grow(Type) {
+  let a = new Type(4096);
+  return {
+    n: 0,
+    /** Asegura sitio para `k` valores más; devuelve { a, i } para escribir a partir de la posición actual. */
+    reserve(k) {
+      if (this.n + k > a.length) {
+        let cap = a.length;
+        while (cap < this.n + k) cap *= 2;
+        const b = new Type(cap);
+        b.set(a.subarray(0, this.n));
+        a = b;
+      }
+      return { a, i: this.n };
+    },
+    /** Copia ajustada al tamaño final (la de trabajo se libera). */
+    done() {
+      const out = a.slice(0, this.n);
+      a = null;
+      return out;
+    },
+  };
+}
+
+/**
  * Convierte un IFC en mallas de three.js. Para que un modelo con miles de elementos se mueva con fluidez en el móvil,
  * las geometrías se juntan por tipo y color (pocas mallas); cada malla guarda qué tramo de triángulos es de cada elemento
  * (para seleccionar, resaltar y ocultar elementos sueltos).
@@ -107,18 +288,23 @@ async function parseIfc(THREE, buf) {
       const c = pg.color;
       const key = `${type}|${c.x.toFixed(3)},${c.y.toFixed(3)},${c.z.toFixed(3)},${c.w.toFixed(2)}`;
       let b = buckets.get(key);
-      if (!b) buckets.set(key, (b = { key, type, color: c, pos: [], nor: [], idx: [], ranges: [] }));
+      if (!b) buckets.set(key, (b = { key, type, color: c, pos: grow(Float32Array), nor: grow(Float32Array), idx: grow(Uint32Array), ranges: [] }));
       m4.fromArray(pg.flatTransformation);
       n3.getNormalMatrix(m4);
-      const base = b.pos.length / 3;
+      const base = b.pos.n / 3;
+      const P = b.pos.reserve(verts.length / 2), Nn = b.nor.reserve(verts.length / 2);
       for (let k = 0; k < verts.length; k += 6) {
         v.set(verts[k], verts[k + 1], verts[k + 2]).applyMatrix4(m4);
-        b.pos.push(v.x, v.y, v.z);
+        P.a[P.i++] = v.x; P.a[P.i++] = v.y; P.a[P.i++] = v.z;
         v.set(verts[k + 3], verts[k + 4], verts[k + 5]).applyMatrix3(n3).normalize();
-        b.nor.push(v.x, v.y, v.z);
+        Nn.a[Nn.i++] = v.x; Nn.a[Nn.i++] = v.y; Nn.a[Nn.i++] = v.z;
       }
-      const start = b.idx.length;
-      for (let k = 0; k < idx.length; k++) b.idx.push(idx[k] + base);
+      b.pos.n = P.i;
+      b.nor.n = Nn.i;
+      const start = b.idx.n;
+      const I = b.idx.reserve(idx.length);
+      for (let k = 0; k < idx.length; k++) I.a[I.i++] = idx[k] + base;
+      b.idx.n = I.i;
       b.ranges.push({ id, start, count: idx.length });
       el.parts.push({ bucket: b, start, count: idx.length });
       geo.delete();
@@ -128,11 +314,11 @@ async function parseIfc(THREE, buf) {
   root.name = 'IFC';
   const groups = new Map();
   for (const b of buckets.values()) {
-    if (!b.idx.length) continue;
+    if (!b.idx.n) continue;
     const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(b.pos, 3));
-    g.setAttribute('normal', new THREE.Float32BufferAttribute(b.nor, 3));
-    b.fullIndex = new Uint32Array(b.idx);
+    g.setAttribute('position', new THREE.BufferAttribute(b.pos.done(), 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(b.nor.done(), 3));
+    b.fullIndex = b.idx.done();
     g.setIndex(new THREE.BufferAttribute(b.fullIndex.slice(), 1));
     b.visRanges = b.ranges.map((r) => ({ ...r, vstart: r.start }));
     b.pos = b.nor = b.idx = null;
@@ -287,7 +473,7 @@ export function openModelViewer({ model = null, blob = null, name = '', canEdit 
   wrap.innerHTML = `
     <header class="m3d-bar">
       <button type="button" class="icon-btn" data-act="close" aria-label="Cerrar el modelo">${icon('back')}</button>
-      <div class="m3d-title"><strong>${esc(title)}</strong><small>${esc(FORMAT_LABEL[format] || '')}${model?.size ? ` · ${mb(model.size)}` : ''}</small></div>
+      <div class="m3d-title"><strong>${esc(title)}</strong><small>${esc(FORMAT_LABEL[format] || '')}${model?.size ? ` · ${mb(model.size)}` : ''}${model?.pack ? ' comprimido' : ''}</small></div>
       <button type="button" class="icon-btn" data-act="help" aria-label="Cómo moverse por el modelo">${icon('info')}</button>
     </header>
     <div class="m3d-stage">
@@ -369,7 +555,19 @@ export function openModelViewer({ model = null, blob = null, name = '', canEdit 
     }
     if (closed) return;
     msg('Leyendo el archivo...');
-    const file = blob || (model ? await fileBlob(model.fileId) : null);
+    let file = blob || (model ? await fileBlob(model.fileId) : null);
+    const pack = model ? model.pack : packOf(name);
+    if (file && pack) {
+      msg('Descomprimiendo el modelo...');
+      try {
+        file = await unpackModel(file, pack);
+      } catch (e) {
+        logError('Visor 3D: descomprimir')(e);
+        msg(e?.message || 'No se pudo descomprimir el modelo.');
+        wrap.querySelector('.m3d-spin')?.remove();
+        return;
+      }
+    }
     if (!file) {
       msg('El archivo del modelo no está disponible en este dispositivo.');
       wrap.querySelector('.m3d-spin')?.remove();
@@ -391,7 +589,7 @@ export function openModelViewer({ model = null, blob = null, name = '', canEdit 
       return;
     }
     if (closed) {
-      parsed.ifc?.api.CloseModel(parsed.ifc.modelID);
+      parsed.ifc?.api?.CloseModel(parsed.ifc.modelID);
       return;
     }
     api = mountScene(libs, parsed);
@@ -659,6 +857,41 @@ export function openModelViewer({ model = null, blob = null, name = '', canEdit 
       return `${fmtNum(s.x)} × ${fmtNum(s.y)} × ${fmtNum(s.z)}${ifc ? ' m' : ''}`;
     };
 
+    /** Propiedades leídas en el momento del lector IFC (mientras no se han extraído todas en segundo plano). */
+    async function liveIfcInfo(id) {
+      const { api: ia, modelID } = ifc;
+      ifc.busy = (ifc.busy || 0) + 1; // mientras tanto no se cierra el lector
+      try {
+        const l = ia.GetLine(modelID, id, false) || {};
+        const d = { attrs: { Name: ifcVal(l.Name), ObjectType: ifcVal(l.ObjectType), Tag: ifcVal(l.Tag), Description: ifcVal(l.Description), PredefinedType: ifcVal(l.PredefinedType), GlobalId: ifcVal(l.GlobalId) }, mats: [], psets: [] };
+        try {
+          // Materiales y propiedades del elemento y de su tipo (la API los da por separado)
+          const mats = [...(await ia.properties.getMaterialsProperties(modelID, id, true)), ...(await ia.properties.getMaterialsProperties(modelID, id, true, true).catch(() => []))];
+          d.mats = [...new Set(mats.map((m) => ifcVal(m?.Name)).filter(Boolean))];
+        } catch {
+          /* sin materiales */
+        }
+        try {
+          const own = await ia.properties.getPropertySets(modelID, id, true);
+          const fromType = await ia.properties.getPropertySets(modelID, id, true, true).catch(() => []);
+          const seen = new Set();
+          for (const ps of [...(own || []), ...(fromType || [])]) {
+            if (!ps || seen.has(ps.expressID)) continue;
+            seen.add(ps.expressID);
+            const rows = (ps.HasProperties || ps.Quantities || [])
+              .map((p) => [ifcVal(p?.Name), ifcVal(p?.NominalValue ?? p?.LengthValue ?? p?.AreaValue ?? p?.VolumeValue ?? p?.CountValue ?? p?.WeightValue ?? p?.TimeValue)])
+              .filter(([k, v]) => k && v !== '');
+            if (rows.length) d.psets.push({ title: ifcVal(ps.Name) || 'Propiedades', rows });
+          }
+        } catch (e) {
+          logError('Visor 3D: propiedades IFC')(e);
+        }
+        return d;
+      } finally {
+        ifc.busy--;
+      }
+    }
+
     async function describe(s) {
       if (s.kind === 'obj') {
         const o = s.obj;
@@ -671,45 +904,22 @@ export function openModelViewer({ model = null, blob = null, name = '', canEdit 
         for (const [k, v] of Object.entries(o.userData || {})) if (v != null && typeof v !== 'object' && !/^(layerName|count|name)$/.test(k)) rows.push([k, String(v)]);
         return { title: nameOf(o) || nameOf(o.parent) || 'Elemento', subtitle: path.split(' › ').pop() || '', sections: [{ title: '', rows }] };
       }
-      const { api: ia, modelID } = ifc;
-      const line = ia.GetLine(modelID, s.id, false) || {};
       const type = ifc.elements.get(s.id)?.type || '';
+      const d = ifc.props?.get(s.id) || (await liveIfcInfo(s.id));
+      const a = d.attrs;
       const base = [
-        ['Nombre', ifcVal(line.Name)],
-        ['Tipo', ifcVal(line.ObjectType)],
+        ['Nombre', a.Name],
+        ['Tipo', a.ObjectType],
+        ['Material', d.mats.join(', ')],
         ['Categoría IFC', `${ifcTypeLabel(type)} (${type})`],
-        ['Marca', ifcVal(line.Tag)],
-        ['Descripción', ifcVal(line.Description)],
-        ['Tipo predefinido', ifcVal(line.PredefinedType)],
-        ['GlobalId', ifcVal(line.GlobalId)],
+        ['Marca', a.Tag],
+        ['Descripción', a.Description],
+        ['Tipo predefinido', a.PredefinedType],
+        ['GlobalId', a.GlobalId],
         ['Tamaño', objSize(hlMeshes)],
       ].filter(([, v]) => v);
-      const sections = [{ title: '', rows: base }];
-      try {
-        // Materiales del elemento y de su tipo (como las propiedades, la API los da por separado)
-        const mats = [...(await ia.properties.getMaterialsProperties(modelID, s.id, true)), ...(await ia.properties.getMaterialsProperties(modelID, s.id, true, true).catch(() => []))];
-        const names = [...new Set((mats || []).map((m) => ifcVal(m?.Name)).filter(Boolean))];
-        if (names.length) base.splice(2, 0, ['Material', names.join(', ')]);
-      } catch {
-        /* sin materiales */
-      }
-      try {
-        // Propiedades del elemento y las de su tipo (la API las devuelve por separado)
-        const own = await ia.properties.getPropertySets(modelID, s.id, true);
-        const fromType = await ia.properties.getPropertySets(modelID, s.id, true, true).catch(() => []);
-        const seen = new Set();
-        const psets = [...(own || []), ...(fromType || [])].filter((p) => p && !seen.has(p.expressID) && seen.add(p.expressID));
-        for (const ps of psets) {
-          const props = ps.HasProperties || ps.Quantities || [];
-          const rows = props
-            .map((p) => [ifcVal(p?.Name), ifcVal(p?.NominalValue ?? p?.LengthValue ?? p?.AreaValue ?? p?.VolumeValue ?? p?.CountValue ?? p?.WeightValue ?? p?.TimeValue)])
-            .filter(([k, v]) => k && v !== '');
-          if (rows.length) sections.push({ title: ifcVal(ps.Name) || 'Propiedades', rows });
-        }
-      } catch (e) {
-        logError('Visor 3D: propiedades IFC')(e);
-      }
-      return { title: ifcVal(line.Name) || ifcTypeLabel(type), subtitle: ifcTypeLabel(type), sections };
+      const sections = [{ title: '', rows: base }, ...d.psets.map((p) => ({ title: p.title, rows: p.rows }))];
+      return { title: a.Name || ifcTypeLabel(type), subtitle: ifcTypeLabel(type), sections };
     }
 
     let selToken = 0;
@@ -1115,7 +1325,9 @@ export function openModelViewer({ model = null, blob = null, name = '', canEdit 
       edgeCache.set(key, out);
       return out;
     };
-    const elementName = (s) => (s.kind === 'ifc' ? ifcVal(ifc.api.GetLine(ifc.modelID, s.id, false)?.Name) || ifcTypeLabel(ifc.elements.get(s.id)?.type) : nameOf(s.obj) || 'Objeto');
+    const elementName = (s) => (s.kind === 'ifc'
+      ? (ifc.props ? ifc.props.get(s.id)?.attrs.Name : ifcVal(ifc.api.GetLine(ifc.modelID, s.id, false)?.Name)) || ifcTypeLabel(ifc.elements.get(s.id)?.type)
+      : nameOf(s.obj) || 'Objeto');
     measureTool = createMeasure({
       THREE, stage, canvas, camera, requestRender,
       pick(cx, cy) {
@@ -1323,6 +1535,25 @@ export function openModelViewer({ model = null, blob = null, name = '', canEdit 
     });
     applyQuality(startPref === 'auto' ? quality.auto : startPref);
 
+    // IFC: en segundo plano se leen todas las propiedades y después se cierra el lector para liberar su memoria
+    if (ifc) {
+      setTimeout(async () => {
+        if (closed || !ifc.api) return; // el visor se cerró antes de empezar
+        try {
+          const props = await extractIfcProps(ifc.api, ifc.modelID, ifc.elements, () => closed);
+          if (!props || closed) return;
+          ifc.props = props;
+          while (ifc.busy > 0) await new Promise((r) => setTimeout(r, 50));
+          if (closed) return;
+          ifc.api.CloseModel(ifc.modelID);
+          ifc.api = null;
+          releaseIfcApi();
+        } catch (e) {
+          logError('Visor 3D: leer propiedades IFC')(e);
+        }
+      }, 400);
+    }
+
     resize();
     viewFrom(STD_VIEWS[0].dir, false);
 
@@ -1347,7 +1578,10 @@ export function openModelViewer({ model = null, blob = null, name = '', canEdit 
       });
       renderer.dispose();
       renderer.forceContextLoss?.();
-      if (ifc) ifc.api.CloseModel(ifc.modelID);
+      if (ifc?.api) {
+        ifc.api.CloseModel(ifc.modelID);
+        ifc.api = null;
+      }
     };
 
     return {
