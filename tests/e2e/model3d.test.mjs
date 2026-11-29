@@ -304,3 +304,24 @@ test('modelo de ejemplo: se descarga Snowdon Towers comprimido y la casa de ejem
   await expectNoErrors(page, errors);
   await context.close();
 });
+
+test('modelo de ejemplo: si la descarga está bloqueada (vista previa de Claude, sin red) se explica y se puede subir a mano', async () => {
+  const { page, context, errors } = await newPhone(browser);
+  await context.route(/raw\.githubusercontent\.com/, (route) => route.abort());
+  await openApp(page, server.url);
+  const pid = await loadDemo(page);
+  await page.goto(`${server.url}#/p/${pid}/models`);
+  await page.click('.model-empty [data-sample]');
+  await page.waitForSelector('.modal');
+  assert.match(await page.locator('.modal').innerText(), /No se pudo descargar el ejemplo[\s\S]*Subir el archivo descargado/);
+  assert.ok(await page.locator('.modal a[href*="snowdon-towers.ifc.gz"]').count(), 'enlace para descargarlo a mano');
+  // Subir el archivo descargado a mano: cuenta como el ejemplo
+  const chooser = page.waitForEvent('filechooser');
+  await page.click('.modal [data-upload]');
+  const gz = gzipSync(await readFile(new URL('./fixtures/muro.ifc', import.meta.url)));
+  await (await chooser).setFiles([{ name: 'Muro.ifc.gz', mimeType: 'application/gzip', buffer: gz }]);
+  await page.waitForSelector('.model-card');
+  // No es un fallo de la app: no va al registro de errores
+  await expectNoErrors(page, errors);
+  await context.close();
+});

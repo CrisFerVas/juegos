@@ -40,6 +40,8 @@ export async function uploadModels(ctx) {
     const fileId = await saveFile(ctx.project.id, f, f.name);
     const doc = {
       id: uid(), projectId: ctx.project.id, name: f.name.replace(/\.gz$/i, '').replace(/\.[^.]+$/, ''), format, fileId, size: f.size, ...(pack ? { pack } : {}),
+      // El ejemplo descargado a mano cuenta como el ejemplo (no se vuelve a ofrecer)
+      ...(f.name === 'snowdon-towers.ifc.gz' && f.size === SAMPLE.size ? { name: SAMPLE.name, sample: true } : {}),
       views: [], upZ: false, author: userName(), createdAt: Date.now(), updatedAt: Date.now(),
     };
     await db.put('models', doc);
@@ -95,10 +97,46 @@ async function downloadSample(ctx, btn, refresh) {
     pt.done('Snowdon Towers está listo: ábrelo para recorrerlo', 'Modelo de ejemplo');
     await refresh();
   } catch (e) {
-    logError('Modelos 3D: modelo de ejemplo')(e);
-    pt.fail(e?.message || 'No se pudo descargar el modelo de ejemplo');
     btn.disabled = false;
+    // «Failed to fetch» = no se pudo conectar (sin red o bloqueado, p. ej. en la vista previa de Claude): no es un fallo de
+    // la app, así que no va al registro de errores; se explica y se ofrece descargarlo a mano y subirlo.
+    const blocked = e instanceof TypeError;
+    if (!blocked) logError('Modelos 3D: modelo de ejemplo')(e);
+    pt.close();
+    sampleFailedDialog(ctx, blocked ? null : e?.message, refresh);
   }
+}
+
+/** No se pudo descargar el ejemplo: por qué y cómo conseguirlo igualmente. */
+function sampleFailedDialog(ctx, detail, refresh) {
+  const preview = /claudeusercontent\.com|claude\.ai/.test(location.hostname);
+  const { el, close } = modal({
+    title: 'No se pudo descargar el ejemplo',
+    sheet: true,
+    body: `
+      <p>${detail ? esc(detail) : preview
+        ? 'Estás en la <strong>vista previa de Claude</strong>, que bloquea las descargas desde otras webs. En la app (GitHub Pages o instalada en el teléfono) funciona.'
+        : 'No hay conexión con el servidor del ejemplo, o tu red lo bloquea. Inténtalo de nuevo más tarde.'}</p>
+      <p class="muted small">También puedes descargarlo tú (Snowdon Towers, ${esc(SAMPLE.credit)}, 30 MB, <code>.ifc.gz</code>) y subirlo
+        con «Subir modelo»: se abre igual, sin descomprimirlo.</p>
+      <div class="row-gap">
+        <a class="btn" href="${esc(SAMPLE.url)}" target="_blank" rel="noopener" download>${icon('download', 18)} Descargar el archivo</a>
+        <button type="button" class="btn" data-copy>Copiar el enlace</button>
+        <button type="button" class="btn btn-primary" data-upload>${icon('upload', 18)} Subir el archivo descargado</button>
+      </div>`,
+  });
+  el.querySelector('[data-copy]').addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(SAMPLE.url);
+      toast('Enlace copiado: pégalo en el navegador para descargar el modelo');
+    } catch {
+      toast(SAMPLE.url, 'info', { title: 'Enlace del modelo de ejemplo', duration: 15000 });
+    }
+  });
+  el.querySelector('[data-upload]').addEventListener('click', async () => {
+    close();
+    if ((await uploadModels(ctx)).length) await refresh();
+  });
 }
 
 export async function trashModel(model) {

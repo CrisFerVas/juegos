@@ -2,7 +2,7 @@
 // Ejecutar: npm run test:e2e
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { serveApp, launch, newPhone, openApp, loadDemo, expectNoErrors, countStore, until, settle } from './helpers.mjs';
+import { serveApp, launch, newPhone, openApp, loadDemo, expectNoErrors, countStore, until, settle, quietBackupPrompt } from './helpers.mjs';
 
 let server;
 let browser;
@@ -272,6 +272,7 @@ test('visor: los iconos del plano se ven pequeños con el plano entero y crecen 
 test('visor en escritorio: modo «solo el plano» oculta los menús laterales y se recuerda', async () => {
   const context = await browser.newContext({ viewport: { width: 1500, height: 850 } });
   await context.route(/cdnjs\.cloudflare\.com|cdn\.jsdelivr\.net/, (r) => r.abort());
+  await quietBackupPrompt(context);
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));

@@ -825,8 +825,15 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     envolvente (en edificios alargados el modelo quedaba pequeño, ~70 % en el móvil y menos en PC) → ahora ajusta la
     distancia en 4 pasos hasta que una muestra de ~6.000 vértices visibles (`fitSample`; las esquinas de la caja sobraban
     mucho porque un edificio no es un bloque) ocupa ~80 % de la pantalla. `_debug.bbox()` para depurar.
+93. **Descarga del ejemplo bloqueada** (informe del usuario desde la **vista previa de Claude** en la app de escritorio de
+    Windows: «TypeError: Failed to fetch» en `addSampleModel`). La vista previa no deja conectar con otras webs
+    (`raw.githubusercontent.com`); en GitHub Pages sí funciona (probado con la descarga real). Ahora, si la descarga falla por
+    red (`TypeError`), **no se registra como error** de la app y sale el diálogo «No se pudo descargar el ejemplo»
+    (`sampleFailedDialog`): explica la causa (en la vista previa lo dice expresamente, por `location.hostname`), enlace
+    «Descargar el archivo», «Copiar el enlace» y «Subir el archivo descargado» (abre la subida). Un `snowdon-towers.ifc.gz`
+    subido a mano con el tamaño exacto cuenta como el ejemplo (`sample: true`). Prueba e2e con la descarga abortada.
 ## Estado actual (para retomar)
-- Última versión publicada: **v98** (`CACHE` en `sw.js`; revisión en PC y encuadre, nº 92), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v99** (`CACHE` en `sw.js`; descarga del ejemplo bloqueada, nº 93), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
   `GOOGLE_CLIENT_ID` de `js/drivebackup.js`, subir `CACHE`, publicar y explicarle «Conectar Google Drive»).
@@ -909,7 +916,8 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   contenedor de pruebas ambos CDN están bloqueados: `helpers.mjs` sirve los archivos de `node_modules` (npm
   `pdfjs-dist@4.10.38`, `pdf-lib@1.17.1`) con `Access-Control-Allow-Origin: *` (el `import()` de otro origen lo exige).
   El SW guarda en caché lo que viene de cdnjs y de jsDelivr.
-- En la vista previa de Claude: sin cámara, sin descargas, sin `window.open`/imprimir.
+- En la vista previa de Claude: sin cámara, sin descargas, sin `window.open`/imprimir y **sin conexión a otras webs** (p. ej.
+  `raw.githubusercontent.com`: «Failed to fetch»). Los informes cuya dirección es `*.claudeusercontent.com` vienen de ahí.
 - Nombres de descarga solo en ASCII (`safeName` en `exportplan.js`): Chrome sin interfaz descarta el nombre
   si lleva tildes o «–» y guarda como «download». La fuente del PDF exportado es Helvetica estándar (WinAnsi):
   símbolos fuera de ese juego se sustituyen (→ por ->) o salen como «?».
@@ -921,6 +929,9 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   zoom de página en Android no se pueden reproducir en las pruebas; hay que confirmarlos en el teléfono.
 - Pruebas de pellizco en Playwright: usar CDP `Input.dispatchTouchEvent` con varios `touchPoints`
   (genera eventos pointer reales; los `PointerEvent` sintéticos fallan en `setPointerCapture`).
+- **Pruebas e2e y la hora**: el aviso diario de copia (`promptBackup`, 21:00 de la hora del navegador; en el contenedor,
+  UTC) salía encima de la pantalla y rompía 11 pruebas si se ejecutaban después de las 21:00. `quietBackupPrompt(context)` de
+  `helpers.mjs` (ya incluido en `newPhone`) lo aplaza con `obraplan.driveBackup.snoozeUntil`; usarlo en contextos propios.
 - `page.waitForFunction` de Playwright **no espera a las promesas** (las da por verdaderas): para esperar a IndexedDB usar
   `until(page, fn)` de `tests/e2e/helpers.mjs`.
 - Con View Transitions, `startViewTransition` aplica el cambio de forma asíncrona: tras `saveThemeConfig` o un cambio de

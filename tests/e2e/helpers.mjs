@@ -74,6 +74,7 @@ export async function newPhone(browser, { serviceWorkers = 'block' } = {}) {
     route.fulfill({ body: await readFile(join(ROOT, CDN[name])), contentType: 'text/javascript', headers: { 'Access-Control-Allow-Origin': '*' } });
   });
   await context.route(/fonts\.googleapis|accounts\.google\.com|googleapis\.com/, (route) => route.abort());
+  await quietBackupPrompt(context);
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
@@ -81,6 +82,20 @@ export async function newPhone(browser, { serviceWorkers = 'block' } = {}) {
     if (m.type() === 'error' && !/Failed to load resource|net::ERR_FAILED/.test(m.text())) errors.push(`console: ${m.text()}`);
   });
   return { page, context, errors };
+}
+
+/**
+ * El aviso diario de copia de seguridad sale a las 21:00 (hora del navegador): sin esto, las pruebas que se ejecutan después
+ * de esa hora se encuentran un diálogo encima. Se aplaza 10 años salvo que la prueba ya haya puesto su propio estado.
+ */
+export async function quietBackupPrompt(context) {
+  await context.addInitScript(() => {
+    try {
+      if (!localStorage.getItem('obraplan.driveBackup')) localStorage.setItem('obraplan.driveBackup', JSON.stringify({ snoozeUntil: Date.now() + 3.15e11 }));
+    } catch {
+      /* sin almacenamiento */
+    }
+  });
 }
 
 /** Abre la app y espera a que pinte la primera pantalla. */
