@@ -69,7 +69,8 @@ function greeting() {
 }
 
 export async function renderProjects(view) {
-  const [projects, tasks, sheets] = await Promise.all([db.all('projects'), db.all('tasks'), db.all('sheets')]);
+  const [projects, allTasks, sheets] = await Promise.all([db.all('projects'), db.all('tasks'), db.all('sheets')]);
+  const tasks = allTasks.filter((t) => !t.trashedAt); // las de la papelera no cuentan (nº 81)
   projects.sort((a, b) => b.updatedAt - a.updatedAt);
   const pname = Object.fromEntries(projects.map((p) => [p.id, p.name]));
   const weekEnd = isoDay(7);

@@ -92,7 +92,7 @@
         const out = {};
         stores.forEach((n) => {
           const r = tx.objectStore(n).getAll();
-          r.onsuccess = () => (out[n] = r.result);
+          r.onsuccess = () => (out[n] = n === 'tasks' ? r.result.filter((t) => !t.trashedAt) : r.result); // sin las de la papelera
         });
         tx.oncomplete = () => {
           db.close();

@@ -139,7 +139,7 @@ export async function renderPlans(view, ctx, params = new URLSearchParams()) {
         <label class="searchbar">${icon('search', 20)}<input type="search" id="q" placeholder="Buscar planos o carpetas" value="${esc(view.dataset.q || '')}" /></label>
         ${ctx.sheets.length ? `<button class="btn" id="export-pdf" title="Descargar planos en PDF con anotaciones">${icon('download', 18)}<span class="btn-label">Descargar PDF</span></button>` : ''}
         ${allPaths.length ? `<button class="btn" id="toggle-all" title="${opened.size ? 'Plegar todas las carpetas' : 'Desplegar todas las carpetas'}">${icon(opened.size ? 'chevronUp' : 'chevronDown', 18)}<span class="btn-label">${opened.size ? 'Plegar todo' : 'Desplegar todo'}</span></button>` : ''}
-        <a class="btn trash-btn" id="trash-btn" href="#/p/${project.id}/trash" title="Papelera" aria-label="Papelera${ctx.trash?.length ? ` (${ctx.trash.length})` : ''}">${icon('trash', 18)}${ctx.trash?.length ? `<span class="trash-count">${ctx.trash.length}</span>` : ''}</a>
+        <a class="btn trash-btn" id="trash-btn" href="#/p/${project.id}/trash" title="Papelera" aria-label="Papelera${ctx.trashTotal() ? ` (${ctx.trashTotal()})` : ''}">${icon('trash', 18)}${ctx.trashTotal() ? `<span class="trash-count">${ctx.trashTotal()}</span>` : ''}</a>
         <button class="btn write" id="new-folder" title="Nueva carpeta" aria-label="Nueva carpeta">${icon('folderPlus', 18)}<span class="btn-label">Carpeta</span></button>
         <button class="btn btn-primary write hide-sm" id="upload">${icon('upload', 18)} Subir planos</button>
       </div>

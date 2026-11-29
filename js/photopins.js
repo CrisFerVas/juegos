@@ -6,9 +6,10 @@ import { db, uid, fileUrl, fileBlob, saveFile, deleteFile } from './db.js';
 import { esc, modal, toast, confirmDialog, choosePhotos, userName, fmtDateTime, ICON_PHOTO_PIN } from './ui.js';
 import { savePhotos } from './media.js';
 import { mountAnnotatedPhoto, openPhotoAnnotator, deletePhotoMarkups, copyPhotoMarkups } from './photoannotate.js';
+import { trashPin, trashPart } from './trashitems.js';
 
 export async function loadPhotoPins(projectId, sheetId) {
-  return (await db.byProject('markups', projectId)).filter((m) => m.type === 'photo' && m.sheetId === sheetId);
+  return (await db.byProject('markups', projectId)).filter((m) => m.type === 'photo' && m.sheetId === sheetId && !m.trashedAt);
 }
 
 /** HTML de los iconos de cámara (en la capa de pines, tamaño constante en pantalla). */
@@ -91,7 +92,7 @@ export function photoPinMenu(pin, { view, move, remove }) {
       <div class="photo-source">
         <button type="button" class="source-btn" data-act="view">${ICON_EYE}<span><strong>Ver ${n > 1 ? 'fotos' : 'foto'}</strong><small>Abrir, anotar o añadir más</small></span></button>
         <button type="button" class="source-btn" data-act="move">${ICON_MOVE}<span><strong>Mover</strong><small>Toca el nuevo punto en el plano</small></span></button>
-        <button type="button" class="source-btn source-danger" data-act="remove">${ICON_TRASH}<span><strong>Eliminar</strong><small>${n > 1 ? `Borra el punto y sus ${n} fotos` : 'Borra el punto y su foto'}</small></span></button>
+        <button type="button" class="source-btn source-danger" data-act="remove">${ICON_TRASH}<span><strong>Eliminar</strong><small>${n > 1 ? `Las lleva a la papelera (30 días)` : 'La lleva a la papelera (30 días)'}</small></span></button>
       </div>`,
   });
   const acts = { view, move, remove };
@@ -103,32 +104,24 @@ export function photoPinMenu(pin, { view, move, remove }) {
   );
 }
 
-/** Borra del todo los archivos de unas fotos y sus anotaciones. */
-export async function purgePhotoFiles(ctx, ids) {
-  for (const id of ids) {
-    await deleteFile(id);
-    await deletePhotoMarkups(ctx.project.id, id);
-  }
-}
-
 /**
  * Elimina un punto de fotos tras confirmar. Devuelve true si se eliminó.
- * Con `keepFiles`, los archivos se conservan (para poder deshacer) y quien llama decide cuándo borrarlos.
+ * Va a la papelera del proyecto (nº 81); `keepFiles` (visor con deshacer) solo cambia el aviso.
  */
 export async function deletePhotoPin(ctx, pin, { keepFiles = false } = {}) {
   const n = pin.photoIds.length;
-  if (!(await confirmDialog(n > 1 ? `¿Eliminar este punto y sus ${n} fotos?` : '¿Eliminar esta foto del plano?'))) return false;
-  await db.del('markups', pin.id);
-  if (!keepFiles) await purgePhotoFiles(ctx, pin.photoIds);
-  toast(`${n > 1 ? 'Fotos eliminadas' : 'Foto eliminada'}${keepFiles ? ' · puedes deshacerlo con ↶' : ''}`);
+  if (!(await confirmDialog(n > 1 ? `¿Eliminar este punto y sus ${n} fotos? Irán a la papelera durante 30 días.` : '¿Eliminar esta foto del plano? Irá a la papelera durante 30 días.'))) return false;
+  // A la papelera con el mismo id: deshacer en el visor (↶) lo recupera tal cual
+  await trashPin(pin);
+  toast(`${n > 1 ? 'Fotos en la papelera' : 'Foto en la papelera'}${keepFiles ? ' · puedes deshacerlo con ↶' : ''}`);
   return true;
 }
 
 /**
  * Visor de las fotos de un punto. Con `record(antes, después)` (copias del punto, o null si no existe)
- * los borrados se pueden deshacer: los archivos no se eliminan y se avisa con `deferFiles(ids)`.
+ * los borrados se pueden deshacer; lo que se quita va a la papelera del proyecto (nº 81).
  */
-export async function openPhotoViewer(ctx, pin, { canEdit, onChange, onCreateTask, record = null, deferFiles = null }) {
+export async function openPhotoViewer(ctx, pin, { canEdit, onChange, onCreateTask, record = null }) {
   const snap = () => structuredClone(pin);
   let index = 0;
   let current = null; // foto montada (con anotaciones)
@@ -219,23 +212,17 @@ export async function openPhotoViewer(ctx, pin, { canEdit, onChange, onCreateTas
         index = Math.min(index, pin.photoIds.length - 1);
         draw();
       }
+      await trashPart({ ...before, id: pin.id, projectId: pin.projectId, sheetId: pin.sheetId, type: 'photo' }, [id]);
       if (record) {
         record(before, pin.photoIds.length ? snap() : null);
-        deferFiles?.([id]);
-        toast('Foto eliminada · puedes deshacerlo con ↶');
-      } else {
-        await purgePhotoFiles(ctx, [id]);
-        toast('Foto eliminada');
-      }
+        toast('Foto en la papelera · puedes deshacerlo con ↶');
+      } else toast('Foto en la papelera');
       onChange?.();
     });
     root.querySelector('[data-pv=delete-all]')?.addEventListener('click', async () => {
       const before = snap();
       if (!(await deletePhotoPin(ctx, pin, { keepFiles: !!record }))) return;
-      if (record) {
-        record(before, null);
-        deferFiles?.(before.photoIds);
-      }
+      if (record) record(before, null);
       close();
       onChange?.();
     });

@@ -94,12 +94,17 @@ export function navigate(hash) {
 async function loadContext(projectId) {
   const project = await db.get('projects', projectId);
   if (!project) return null;
-  const [members, allSheets, tasks, folders] = await Promise.all([
+  const [members, allSheets, allTasks, folders, markups] = await Promise.all([
     db.byProject('members', projectId),
     db.byProject('sheets', projectId),
     db.byProject('tasks', projectId),
     db.byProject('folders', projectId),
+    db.byProject('markups', projectId),
   ]);
+  // Tareas, fotos, adjuntos y enlaces en la papelera (nº 81): solo se ven en la Papelera
+  const tasks = allTasks.filter((t) => !t.trashedAt);
+  const trashTasks = allTasks.filter((t) => t.trashedAt).sort((a, b) => b.trashedAt - a.trashedAt);
+  const trashPins = markups.filter((m) => m.trashedAt && ['photo', 'attach', 'link'].includes(m.type)).sort((a, b) => b.trashedAt - a.trashedAt);
   members.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
   // Los planos de la papelera no aparecen en ningún sitio salvo en la Papelera
   const sheets = allSheets.filter((s) => !s.trashedAt);
@@ -111,6 +116,9 @@ async function loadContext(projectId) {
     members,
     sheets,
     trash,
+    trashTasks,
+    trashPins,
+    trashTotal() { return this.trash.length + this.trashTasks.length + this.trashPins.length; },
     tasks,
     folders,
     member: (id) => members.find((m) => m.id === id),
@@ -221,7 +229,7 @@ async function route() {
 
   current = { ctx };
   // Lo que lleva más de 30 días en la papelera se borra definitivamente (en segundo plano)
-  if (ctx.trash.some((t) => t.trashedAt < Date.now() - 30 * 86400000)) import('./views/trash.js').then((m) => m.purgeExpired(ctx)).catch(logError('Papelera: borrar caducados'));
+  if ([...ctx.trash, ...ctx.trashTasks, ...ctx.trashPins].some((t) => t.trashedAt < Date.now() - 30 * 86400000)) import('./views/trash.js').then((m) => m.purgeExpired(ctx)).catch(logError('Papelera: borrar caducados'));
   const readonly = !canEdit(projectId);
   document.body.classList.toggle('readonly', readonly);
   const fullBleed = section === 'plans' && rest[0];
@@ -241,7 +249,7 @@ async function route() {
             </a>`).join('')}
         </nav>
         <a href="#/p/${projectId}/trash" class="nav-item ${section === 'trash' ? 'active' : ''}" data-trash-link>
-          <span class="nav-icon">${icon('trash')}</span><span>Papelera</span>${ctx.trash.length ? `<span class="nav-count">${ctx.trash.length}</span>` : ''}
+          <span class="nav-icon">${icon('trash')}</span><span>Papelera</span>${ctx.trashTotal() ? `<span class="nav-count">${ctx.trashTotal()}</span>` : ''}
         </a>
         <div class="nav-title">Tareas</div>
         <nav class="nav">

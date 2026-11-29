@@ -794,3 +794,61 @@ test('visor con teclado (PC): Ctrl+D copia, Supr elimina, Intro termina la líne
   await expectNoErrors(page, errors);
   await context.close();
 });
+
+test('papelera: tareas y fotos del plano van a la papelera, se restauran y se eliminan definitivamente', async () => {
+  const { page, context, errors } = await newPhone(browser);
+  await openApp(page, server.url);
+  const pid = await loadDemo(page);
+  const { taskId, sid, fileId } = await page.evaluate(async (p) => {
+    const { db, saveFile } = await import('/js/db.js');
+    const sheet = (await db.byProject('sheets', p)).sort((a, b) => a.name.localeCompare(b.name))[0];
+    const task = (await db.byProject('tasks', p)).sort((a, b) => a.number - b.number)[0];
+    const c = document.createElement('canvas'); c.width = c.height = 8;
+    const blob = await new Promise((r) => c.toBlob(r, 'image/png'));
+    const fileId = await saveFile(p, blob, 'foto.png');
+    await db.put('markups', { id: 'foto-1', projectId: p, sheetId: sheet.id, type: 'photo', points: [[0.15, 0.85]], photoIds: [fileId], createdAt: Date.now() });
+    return { taskId: task.id, sid: sheet.id, fileId };
+  }, pid);
+  const get = (store, id) => page.evaluate(async ([s, i]) => (await import('/js/db.js')).db.get(s, i), [store, id]);
+
+  // Tarea: Editar › 🗑 › confirmar → en la papelera (no se borra)
+  await page.goto(`${server.url}#/p/${pid}/tasks?task=${taskId}`);
+  await page.reload();
+  await page.waitForSelector('.drawer [data-act=edit]');
+  await page.click('.drawer [data-act=edit]');
+  await page.click('.drawer [data-act=delete]');
+  await page.click('.modal [type=submit]');
+  await until(page, (id) => import('/js/db.js').then((m) => m.db.get('tasks', id)).then((t) => !!t?.trashedAt), taskId);
+
+  // Foto del plano: pulsación larga › Eliminar › confirmar → en la papelera; ↶ la recupera; se vuelve a eliminar
+  await page.goto(`${server.url}#/p/${pid}/plans/${sid}`);
+  await page.waitForSelector('[data-photo-pin="foto-1"]', { timeout: 15000 });
+  await settle(page);
+  const pin = await page.locator('[data-photo-pin="foto-1"]').boundingBox();
+  await page.mouse.move(pin.x + pin.width / 2, pin.y + pin.height / 2);
+  await page.mouse.down();
+  await page.waitForTimeout(700);
+  await page.mouse.up();
+  await page.click('.modal [data-act=remove]');
+  await page.click('.modal [type=submit]');
+  await until(page, () => import('/js/db.js').then((m) => m.db.get('markups', 'foto-1')).then((d) => !!d?.trashedAt));
+  await page.click('#hist-undo');
+  await until(page, () => import('/js/db.js').then((m) => m.db.get('markups', 'foto-1')).then((d) => d && !d.trashedAt));
+  await page.click('#hist-redo');
+  await until(page, () => import('/js/db.js').then((m) => m.db.get('markups', 'foto-1')).then((d) => !!d?.trashedAt));
+
+  // Papelera: dos apartados; restaurar la tarea; eliminar la foto definitivamente (borra su archivo)
+  await page.goto(`${server.url}#/p/${pid}/trash`);
+  await page.reload();
+  await page.waitForSelector('.trash-item');
+  assert.match(await page.locator('#view').innerText(), /tareas[\s\S]*fotos y adjuntos/i);
+  await page.click(`[data-restore="task:${taskId}"]`);
+  await until(page, (id) => import('/js/db.js').then((m) => m.db.get('tasks', id)).then((t) => t && !t.trashedAt), taskId);
+  await page.waitForSelector('[data-purge="pin:foto-1"]');
+  await page.click('[data-purge="pin:foto-1"]');
+  await page.click('.modal [type=submit]');
+  await until(page, () => import('/js/db.js').then((m) => m.db.get('markups', 'foto-1')).then((d) => !d));
+  assert.equal(await get('files', fileId), undefined);
+  await expectNoErrors(page, errors);
+  await context.close();
+});

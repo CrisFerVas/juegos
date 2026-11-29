@@ -3,6 +3,7 @@ import { esc, modal, toast, confirmDialog, fmtDateTime, fmtDate, choosePhotos, u
 import { savePhotos } from '../media.js';
 import { mountAnnotatedPhoto, openPhotoAnnotator, deletePhotoMarkups } from '../photoannotate.js';
 import { canEdit, isTaskOwner } from '../sync.js';
+import { trashTask, restoreTask } from '../trashitems.js';
 
 let drawer = null;
 
@@ -428,14 +429,10 @@ async function renderEdit(ctx, task) {
     renderDrawer(ctx, task);
   };
   drawer.querySelector('[data-act=delete]').onclick = async () => {
-    if (!(await confirmDialog(`¿Eliminar la tarea #${task.number}? Esta acción no se puede deshacer.`))) return;
-    for (const id of task.photoIds) {
-      await deleteFile(id);
-      await deletePhotoMarkups(ctx.project.id, id);
-    }
-    await db.del('tasks', task.id);
+    if (!(await confirmDialog(`¿Eliminar la tarea #${task.number}? Irá a la papelera del proyecto durante 30 días.`))) return;
+    await trashTask(task);
     closeTaskDrawer();
-    toast('Tarea eliminada');
+    toast(`Tarea #${task.number} en la papelera`, 'ok', { action: { label: 'Deshacer', run: async () => { await restoreTask(task); ctx.reload?.().then(() => ctx.rerender()); } } });
     notify(ctx, { ...task, deleted: true });
   };
 

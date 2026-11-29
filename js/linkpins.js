@@ -9,6 +9,7 @@ import { esc, modal, toast, confirmDialog, pickFiles, userName, fmtDateTime } fr
 import { icon } from './icons.js';
 import { normPath, prettyPath } from './folders.js';
 import { mountAnnotatedPhoto } from './photoannotate.js';
+import { trashPin, trashPart, restorePin } from './trashitems.js';
 import { isVideo, needsCompression, compressVideo, canCompressVideo, MAX_SHORT, FPS } from './video.js';
 
 export const ICON_LINK = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>';
@@ -17,7 +18,7 @@ const ICON_VIDEO = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" 
 const ICON_FILE = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5"/></svg>';
 
 export async function loadLinkPins(projectId, sheetId) {
-  return (await db.byProject('markups', projectId)).filter((m) => (m.type === 'link' || m.type === 'attach') && m.sheetId === sheetId);
+  return (await db.byProject('markups', projectId)).filter((m) => (m.type === 'link' || m.type === 'attach') && m.sheetId === sheetId && !m.trashedAt);
 }
 
 const sheetLabel = (s) => (s ? (s.docId ? `${s.docName} · pág. ${s.docPage}` : s.name) : '');
@@ -258,14 +259,16 @@ export async function openAttachViewer(ctx, pin, { canEdit, onChange }) {
     });
     root.querySelectorAll('[data-del]').forEach((b) =>
       b.addEventListener('click', async () => {
-        if (!(await confirmDialog('¿Quitar este archivo?'))) return;
-        pin.fileIds = pin.fileIds.filter((x) => x !== b.dataset.del);
-        await deleteFile(b.dataset.del);
-        if (pin.fileIds.length) await db.put('markups', pin);
-        else {
-          await db.del('markups', pin.id);
+        if (!(await confirmDialog('¿Quitar este archivo? Irá a la papelera durante 30 días.'))) return;
+        if (pin.fileIds.length > 1) {
+          await trashPart(pin, [b.dataset.del], 'fileIds');
+          pin.fileIds = pin.fileIds.filter((x) => x !== b.dataset.del);
+          await db.put('markups', pin);
+        } else {
+          await trashPin(pin);
           close();
         }
+        toast('Archivo en la papelera');
         onChange?.();
         if (pin.fileIds.length) draw();
       })
@@ -283,11 +286,10 @@ export async function openAttachViewer(ctx, pin, { canEdit, onChange }) {
 /** Elimina un enlace o un punto de adjuntos (con sus archivos) tras confirmar. */
 export async function deleteLinkPin(ctx, pin) {
   const msg = pin.type === 'link' ? '¿Eliminar este enlace del plano? El plano enlazado no se borra.'
-    : `¿Eliminar este punto y ${pin.fileIds.length > 1 ? `sus ${pin.fileIds.length} archivos` : 'su archivo'}?`;
+    : `¿Eliminar este punto y ${pin.fileIds.length > 1 ? `sus ${pin.fileIds.length} archivos` : 'su archivo'}? Irá a la papelera durante 30 días.`;
   if (!(await confirmDialog(msg))) return false;
-  await db.del('markups', pin.id);
-  for (const id of pin.fileIds || []) await deleteFile(id);
-  toast(pin.type === 'link' ? 'Enlace eliminado' : 'Adjuntos eliminados');
+  await trashPin(pin);
+  toast(pin.type === 'link' ? 'Enlace en la papelera' : 'Adjuntos en la papelera', 'ok', { action: { label: 'Deshacer', run: async () => { await restorePin(pin); ctx.rerender?.(); } } });
   return true;
 }
 

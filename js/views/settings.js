@@ -111,7 +111,7 @@ export async function renderReminders(box, ctx = null) {
   if (ctx) tasks = ctx.tasks.map((t) => ({ ...t, projectName: ctx.project.name }));
   else {
     const projects = new Map((await db.all('projects')).map((x) => [x.id, x.name]));
-    tasks = (await db.all('tasks')).map((t) => ({ ...t, projectName: projects.get(t.projectId) || '' }));
+    tasks = (await db.all('tasks')).filter((t) => !t.trashedAt).map((t) => ({ ...t, projectName: projects.get(t.projectId) || '' }));
   }
   const scope = ctx ? 'en este proyecto' : 'en tus proyectos';
   const p = reminderPlan(tasks, cfg);

@@ -2,6 +2,7 @@ import { db, STATUSES, statusOf, isOverdue, saveTask, deleteFile, fileUrl } from
 import { esc, avatar, fmtDate, download, toast, confirmDialog, userName } from '../ui.js';
 import { openTaskDrawer, newTaskForm } from './taskDetail.js';
 import { canEdit, isTaskOwner } from '../sync.js';
+import { trashTask, restoreTask } from '../trashitems.js';
 
 // Los filtros se mantienen mientras la sesión esté abierta.
 const filters = { q: '', status: 'open', category: '', assignee: '', sheet: '', overdue: false, sort: 'number', mode: 'list', expanded: false };
@@ -172,12 +173,12 @@ export function renderTasks(view, ctx, params) {
   view.querySelector('#bulk-delete')?.addEventListener('click', async () => {
     const own = mine();
     if (!own.length) return toast('Solo puedes eliminar las tareas que creaste tú', 'warn');
-    if (!(await confirmDialog(`¿Eliminar ${own.length} tarea(s)?${skippedNote(own.length)}`))) return;
-    for (const t of own) {
-      for (const pid of t.photoIds || []) await deleteFile(pid);
-      await db.del('tasks', t.id);
-    }
-    toast(`Tareas eliminadas${skippedNote(own.length)}`);
+    if (!(await confirmDialog(`¿Eliminar ${own.length} tarea(s)? Irán a la papelera del proyecto durante 30 días.${skippedNote(own.length)}`))) return;
+    for (const t of own) await trashTask(t);
+    toast(`${own.length} tarea(s) en la papelera${skippedNote(own.length)}`, 'ok', {
+      action: { label: 'Deshacer', run: async () => { for (const t of own) await restoreTask(t); await ctx.reload?.(); ctx.rerender(); } },
+    });
+    await ctx.reload?.();
     selected.clear();
     ctx.rerender();
   });

@@ -1,10 +1,12 @@
-// Papelera del proyecto: planos y documentos eliminados (se conservan 30 días; luego se borran solos).
+// Papelera del proyecto: planos y documentos, tareas (nº 81) y fotos, adjuntos y enlaces del plano (nº 81) eliminados.
+// Se conservan 30 días; luego se borran solos.
 import { fileUrl } from '../db.js';
 import { esc, toast, confirmDialog, fmtDateTime } from '../ui.js';
 import { icon } from '../icons.js';
 import { canEdit } from '../sync.js';
 import { prettyPath, normPath } from '../folders.js';
 import { purgeSheet, restoreSheet } from './plans.js';
+import { restoreTask, purgeTask, restorePin, purgePin } from '../trashitems.js';
 
 export const TRASH_DAYS = 30;
 const DAY = 86400000;
@@ -14,7 +16,15 @@ export async function purgeExpired(ctx) {
   const limit = Date.now() - TRASH_DAYS * DAY;
   const old = (ctx.trash || []).filter((s) => s.trashedAt < limit);
   for (const s of old) await purgeSheet(ctx, s);
-  return old.length;
+  const oldTasks = (ctx.trashTasks || []).filter((t) => t.trashedAt < limit);
+  for (const t of oldTasks) await purgeTask(ctx, t);
+  const oldPins = (ctx.trashPins || []).filter((m) => m.trashedAt < limit);
+  for (const m of oldPins) await purgePin(ctx, m);
+  if (oldTasks.length || oldPins.length) {
+    ctx.trashTasks = ctx.trashTasks.filter((t) => !oldTasks.includes(t));
+    ctx.trashPins = ctx.trashPins.filter((m) => !oldPins.includes(m));
+  }
+  return old.length + oldTasks.length + oldPins.length;
 }
 
 /** Agrupa las páginas de un mismo documento en un solo elemento. */
@@ -34,85 +44,133 @@ function groups(trash) {
   return out;
 }
 
+const PIN_LABEL = { photo: 'Fotos del plano', attach: 'Adjuntos del plano', link: 'Enlace a otro plano' };
+
 export async function renderTrash(view, ctx) {
   ctx.onTaskChanged = null;
   const purged = await purgeExpired(ctx);
-  if (purged) toast(`${purged} plano(s) con más de ${TRASH_DAYS} días se borraron definitivamente`, 'info');
+  if (purged) toast(`${purged} elemento(s) con más de ${TRASH_DAYS} días se borraron definitivamente`, 'info');
   const editable = canEdit(ctx.project.id);
-  const items = groups(ctx.trash || []);
-  const thumbs = Object.fromEntries(await Promise.all(items.map(async (g) => [g.key, await fileUrl(g.sheets[0].thumbId || g.sheets[0].fileId)])));
-  const daysLeft = (s) => Math.max(0, Math.ceil((s.trashedAt + TRASH_DAYS * DAY - Date.now()) / DAY));
+  const daysLeft = (x) => Math.max(0, Math.ceil((x.trashedAt + TRASH_DAYS * DAY - Date.now()) / DAY));
+  const sheetName = (id) => ctx.sheet(id)?.name || (ctx.trash || []).find((s) => s.id === id)?.name || 'Plano eliminado';
+  const sheetTrashed = (id) => !ctx.sheet(id) && (ctx.trash || []).some((s) => s.id === id);
+
+  // Elementos de la papelera en tres apartados, cada uno con su miniatura, restaurar y eliminar definitivamente
+  const entries = [];
+  for (const g of groups(ctx.trash || [])) {
+    const s = g.sheets[0];
+    entries.push({
+      section: 'Planos', key: g.key, name: g.name, sub: prettyPath(normPath(s.folder)), at: s.trashedAt, by: s.trashedBy, left: daysLeft(s),
+      thumb: () => fileUrl(s.thumbId || s.fileId), badge: g.doc ? `${g.sheets.length} págs.` : '',
+      restore: async () => {
+        for (const x of g.sheets) await restoreSheet(x.id);
+        toast(`«${g.name}» vuelve a Planos · ${prettyPath(normPath(s.folder))}`, 'ok', { title: 'Restaurado', action: { label: 'Abrir', run: () => (location.hash = `#/p/${ctx.project.id}/plans/${s.id}`) } });
+      },
+      purgeMsg: () => {
+        const linked = ctx.tasks.filter((t) => g.sheets.some((x) => x.id === t.sheetId)).length;
+        return `¿Eliminar definitivamente «${g.name}»? Se borran el plano, sus versiones, anotaciones, fotos y adjuntos. No se puede deshacer.${linked ? ` Sus ${linked} tarea(s) se conservan sin ubicación en plano.` : ''}`;
+      },
+      purge: async () => { for (const x of g.sheets) await purgeSheet(ctx, x); },
+    });
+  }
+  for (const t of ctx.trashTasks || []) {
+    entries.push({
+      section: 'Tareas', key: `task:${t.id}`, name: `#${t.number} ${t.title}`, sub: t.sheetId ? `${sheetName(t.sheetId)}${sheetTrashed(t.sheetId) ? ' (en la papelera)' : ''}` : 'Sin plano', at: t.trashedAt, by: t.trashedBy, left: daysLeft(t),
+      thumb: () => (t.photoIds?.[0] ? fileUrl(t.photoIds[0]) : null), icon: 'tasks',
+      restore: async () => {
+        await restoreTask(t);
+        toast(`Tarea #${t.number} restaurada`, 'ok', { title: 'Restaurada', action: { label: 'Abrir', run: () => (location.hash = `#/p/${ctx.project.id}/tasks?task=${t.id}`) } });
+      },
+      purgeMsg: () => `¿Eliminar definitivamente la tarea #${t.number}${t.photoIds?.length ? ` y sus ${t.photoIds.length} foto(s)` : ''}? No se puede deshacer.`,
+      purge: () => purgeTask(ctx, t),
+    });
+  }
+  for (const m of ctx.trashPins || []) {
+    const n = (m.photoIds || m.fileIds || []).length;
+    entries.push({
+      section: 'Fotos y adjuntos', key: `pin:${m.id}`,
+      name: m.type === 'link' ? `${PIN_LABEL.link}${m.label ? ` · ${m.label}` : ''}` : `${PIN_LABEL[m.type]}${n > 1 ? ` · ${n} archivos` : ''}`,
+      sub: `${sheetName(m.sheetId)}${sheetTrashed(m.sheetId) ? ' (en la papelera)' : ''}`, at: m.trashedAt, by: m.trashedBy, left: daysLeft(m),
+      thumb: () => (m.type === 'photo' && m.photoIds?.[0] ? fileUrl(m.photoIds[0]) : null), icon: m.type === 'photo' ? 'camera' : m.type === 'link' ? 'open' : 'layers',
+      restore: async () => {
+        await restorePin(m);
+        toast(sheetTrashed(m.sheetId) ? 'Restaurado: se verá cuando restaures también su plano' : 'Restaurado en su sitio del plano', 'ok', {
+          title: 'Restaurado',
+          action: ctx.sheet(m.sheetId) ? { label: 'Abrir', run: () => (location.hash = `#/p/${ctx.project.id}/plans/${m.sheetId}`) } : undefined,
+        });
+      },
+      purgeMsg: () => `¿Eliminar definitivamente ${m.type === 'photo' ? (n > 1 ? `estas ${n} fotos` : 'esta foto') : m.type === 'link' ? 'este enlace' : n > 1 ? `estos ${n} archivos` : 'este archivo'}? No se puede deshacer.`,
+      purge: () => purgePin(ctx, m),
+    });
+  }
+  const thumbs = Object.fromEntries(await Promise.all(entries.map(async (e) => [e.key, await Promise.resolve(e.thumb()).catch(() => null)])));
+  const sections = ['Planos', 'Tareas', 'Fotos y adjuntos'].map((title) => ({ title, list: entries.filter((e) => e.section === title) })).filter((x) => x.list.length);
+
+  const item = (e) => `
+          <article class="trash-item" data-key="${esc(e.key)}">
+            <div class="trash-thumb${thumbs[e.key] ? '' : ' trash-thumb-ico'}">${thumbs[e.key] ? `<img src="${thumbs[e.key]}" alt="" loading="lazy" />` : icon(e.icon || 'trash', 28)}${e.badge ? `<span class="doc-pages">${e.badge}</span>` : ''}</div>
+            <div class="trash-info">
+              <strong title="${esc(e.name)}">${esc(e.name)}</strong>
+              <small class="muted">${esc(e.sub)}</small>
+              <small class="muted">Eliminado ${esc(fmtDateTime(e.at))}${e.by ? ` · ${esc(e.by)}` : ''}</small>
+              <small class="${e.left <= 3 ? 'text-danger' : 'muted'}">${e.left === 0 ? 'Se borrará hoy' : `Se borrará en ${e.left} día${e.left === 1 ? '' : 's'}`}</small>
+            </div>
+            ${editable ? `
+            <div class="trash-actions">
+              <button class="btn btn-sm btn-primary" data-restore="${esc(e.key)}">${icon('restore', 16)} Restaurar</button>
+              <button class="btn btn-sm" data-purge="${esc(e.key)}" aria-label="Eliminar definitivamente">${icon('close', 16)}<span class="btn-label">Eliminar</span></button>
+            </div>` : ''}
+          </article>`;
 
   view.innerHTML = `
     <div class="page-head">
       <div>
         <h1 class="sec-title">Papelera</h1>
-        <p class="muted">Los planos eliminados se guardan aquí ${TRASH_DAYS} días. Después se borran solos.</p>
+        <p class="muted">Los planos, tareas, fotos y adjuntos eliminados se guardan aquí ${TRASH_DAYS} días. Después se borran solos.</p>
       </div>
-      ${items.length && editable ? `<div class="actions"><button class="btn btn-danger" id="empty-trash">${icon('trash', 18)} Vaciar papelera</button></div>` : ''}
+      ${entries.length && editable ? `<div class="actions"><button class="btn btn-danger" id="empty-trash">${icon('trash', 18)} Vaciar papelera</button></div>` : ''}
     </div>
-    ${items.length ? `
-      <div class="trash-list">
-        ${items.map((g) => {
-          const s = g.sheets[0];
-          const left = daysLeft(s);
-          return `
-          <article class="trash-item" data-key="${esc(g.key)}">
-            <div class="trash-thumb"><img src="${thumbs[g.key]}" alt="" loading="lazy" />${g.doc ? `<span class="doc-pages">${g.sheets.length} págs.</span>` : ''}</div>
-            <div class="trash-info">
-              <strong title="${esc(g.name)}">${esc(g.name)}</strong>
-              <small class="muted">${esc(prettyPath(normPath(s.folder)))}</small>
-              <small class="muted">Eliminado ${esc(fmtDateTime(s.trashedAt))}${s.trashedBy ? ` · ${esc(s.trashedBy)}` : ''}</small>
-              <small class="${left <= 3 ? 'text-danger' : 'muted'}">${left === 0 ? 'Se borrará hoy' : `Se borrará en ${left} día${left === 1 ? '' : 's'}`}</small>
-            </div>
-            ${editable ? `
-            <div class="trash-actions">
-              <button class="btn btn-sm btn-primary" data-restore="${esc(g.key)}">${icon('restore', 16)} Restaurar</button>
-              <button class="btn btn-sm" data-purge="${esc(g.key)}" aria-label="Eliminar definitivamente">${icon('close', 16)}<span class="btn-label">Eliminar</span></button>
-            </div>` : ''}
-          </article>`;
-        }).join('')}
-      </div>` : `
+    ${sections.length ? sections.map((sec) => `
+      <h2 class="folder-title trash-section">${sec.title} <span class="muted small">${sec.list.length}</span></h2>
+      <div class="trash-list">${sec.list.map(item).join('')}</div>`).join('') : `
       <div class="empty trash-empty">
         <div class="trash-empty-ico">${icon('trash', 44)}</div>
         <h2>La papelera está vacía</h2>
-        <p class="muted">Cuando elimines un plano o un documento aparecerá aquí durante ${TRASH_DAYS} días por si necesitas recuperarlo.</p>
+        <p class="muted">Cuando elimines un plano, una tarea, fotos o adjuntos aparecerán aquí durante ${TRASH_DAYS} días por si necesitas recuperarlos.</p>
       </div>`}`;
 
-  const byKey = new Map(items.map((g) => [g.key, g]));
+  const byKey = new Map(entries.map((e) => [e.key, e]));
   const leave = async (key, cls) => {
     const el = view.querySelector(`.trash-item[data-key="${CSS.escape(key)}"]`);
     if (!el) return;
     el.classList.add(cls);
     await new Promise((r) => setTimeout(r, 380));
   };
-  view.querySelectorAll('[data-restore]').forEach((b) => b.addEventListener('click', async () => {
-    const g = byKey.get(b.dataset.restore);
-    await leave(g.key, 'restoring');
-    for (const s of g.sheets) await restoreSheet(s.id);
-    const where = prettyPath(normPath(g.sheets[0].folder));
-    toast(`«${g.name}» vuelve a Planos · ${where}`, 'ok', {
-      title: 'Restaurado',
-      action: { label: 'Abrir', run: () => (location.hash = `#/p/${ctx.project.id}/plans/${g.sheets[0].id}`) },
-    });
+  const refresh = async () => {
+    await ctx.reload();
     ctx.rerender();
+  };
+  view.querySelectorAll('[data-restore]').forEach((b) => b.addEventListener('click', async () => {
+    const e = byKey.get(b.dataset.restore);
+    await leave(e.key, 'restoring');
+    await e.restore();
+    await refresh();
   }));
   view.querySelectorAll('[data-purge]').forEach((b) => b.addEventListener('click', async () => {
-    const g = byKey.get(b.dataset.purge);
-    const linked = ctx.tasks.filter((t) => g.sheets.some((s) => s.id === t.sheetId)).length;
-    if (!(await confirmDialog(`¿Eliminar definitivamente «${g.name}»? Se borran el plano, sus versiones, anotaciones, fotos y adjuntos. No se puede deshacer.${linked ? ` Sus ${linked} tarea(s) se conservan sin ubicación en plano.` : ''}`, { okLabel: 'Eliminar definitivamente' }))) return;
-    await leave(g.key, 'purging');
-    for (const s of g.sheets) await purgeSheet(ctx, s);
-    toast(`«${g.name}» eliminado definitivamente`, 'ok');
-    ctx.rerender();
+    const e = byKey.get(b.dataset.purge);
+    if (!(await confirmDialog(e.purgeMsg(), { okLabel: 'Eliminar definitivamente' }))) return;
+    await leave(e.key, 'purging');
+    await e.purge();
+    toast('Eliminado definitivamente', 'ok');
+    await refresh();
   }));
   view.querySelector('#empty-trash')?.addEventListener('click', async () => {
-    const n = (ctx.trash || []).length;
-    if (!(await confirmDialog(`¿Vaciar la papelera? Se borran definitivamente ${n} plano(s) con sus anotaciones, fotos y adjuntos. No se puede deshacer.`, { okLabel: 'Vaciar papelera' }))) return;
+    const n = entries.length;
+    if (!(await confirmDialog(`¿Vaciar la papelera? Se borran definitivamente ${n} elemento(s) (planos con sus anotaciones, tareas, fotos y adjuntos). No se puede deshacer.`, { okLabel: 'Vaciar papelera' }))) return;
     view.querySelectorAll('.trash-item').forEach((el, i) => setTimeout(() => el.classList.add('purging'), i * 60));
-    await new Promise((r) => setTimeout(r, 380 + n * 60));
-    for (const s of [...ctx.trash]) await purgeSheet(ctx, s);
+    await new Promise((r) => setTimeout(r, 380 + Math.min(n, 20) * 60));
+    for (const e of entries) await e.purge();
     toast('Papelera vacía', 'ok');
-    ctx.rerender();
+    await refresh();
   });
 }

@@ -80,7 +80,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 | `js/drivebackup.js`, `js/backupui.js` | Copia incremental en Google Drive (API REST + Google Identity Services) y su aviso diario |
 | `js/devicebackup.js` | Copia en el dispositivo: .zip (datos.json + archivos/) en Descargas o en una carpeta elegida; restaurar |
 | `js/views/appsettings.js`, `js/prefs.js` | Configuración de la app (`#/config/<sección>`, menú ⚙) y preferencias del usuario (sincronizar, restablecer) |
-| `js/views/trash.js` | Papelera del proyecto (`#/p/:id/trash`): restaurar, eliminar definitivamente, vaciar, caducidad 30 días |
+| `js/views/trash.js`, `js/trashitems.js` | Papelera del proyecto (`#/p/:id/trash`): planos, tareas, fotos, adjuntos y enlaces; restaurar, eliminar definitivamente, vaciar, caducidad 30 días |
 | `js/errorlog.js` | Registro de errores (script clásico, antes que la app): `self.ObraErrors` (`log/list/clear/report/onError`), localStorage `obraplan.errorLog` (60), pantalla de rescate |
 | `js/errors.js`, `js/views/diagnostics.js` | `logError('Contexto')` para `.catch`; ⚙ › Diagnóstico (estado, errores, «Copiar informe») y `lastBackupAt()` |
 | `js/progresschart.js` | Gráfico «Avance de la obra» del Panel (curva, pendientes, ritmo, categorías; tabla) |
@@ -642,8 +642,21 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     píxel a píxel antes/después (47 capturas, incluidos el menú lateral y el menú ⚙), 0 diferencias (script de capturas con fecha fija, sin animaciones ni lienzo nítido; no está
     en el repo, se rehace con `serveApp`/`loadDemo` de `helpers.mjs`). Trampa: el orden de `db.byProject('sheets')` no es
     fijo; para capturas, ordenar por nombre.
+81. **Papelera también para tareas, fotos del plano, adjuntos y enlaces** (auditoría). `js/trashitems.js`: eliminar pone
+    `trashedAt`/`trashedBy` (`trashTask`, `trashPin`, `trashPart` = solo unas fotos/archivos de un punto, como un punto
+    aparte en el mismo sitio) en vez de borrar; `restoreTask/restorePin` lo quitan; `purgeTask/purgePin` borran de verdad
+    (archivos y anotaciones de fotos; `purgePin` no borra un archivo que otro punto aún usa). `loadContext` separa
+    `ctx.tasks`/`ctx.trashTasks` y carga `ctx.trashPins` (markups `photo/attach/link` con `trashedAt`); `ctx.trashTotal()`
+    para los contadores (menú lateral, botón 🗑 de Planos). Lo de la papelera no se ve en ningún otro sitio: listas,
+    visor (`loadPhotoPins`/`loadLinkPins`), inicio (`projects.js`), CSV de Ajustes y avisos (`reminders-core.js`).
+    Ficha de tarea, borrado en bloque y adjuntos/enlaces: aviso con «Deshacer». **Visor**: ya no hay borrado diferido al
+    salir del plano (`deferPurge`/`purgePhotoFiles` eliminados): el punto va a la papelera con su mismo id y ↶ lo recupera
+    (`setPhotoPin` sobrescribe el documento sin `trashedAt`; quitar un punto = `trashPin`); en `applyHist` las fotos que
+    vuelven salen de la papelera (`untrashPhotos`) y las que se quitan de un punto que sigue entran (`trashPart`).
+    Pantalla Papelera con apartados «Planos», «Tareas», «Fotos y adjuntos»; caducidad de 30 días para todo
+    (`purgeExpired`). Prueba e2e «papelera: tareas y fotos del plano».
 ## Estado actual (para retomar)
-- Última versión publicada: **v83** (`CACHE` en `sw.js`), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v85** (`CACHE` en `sw.js`), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
   `GOOGLE_CLIENT_ID` de `js/drivebackup.js`, subir `CACHE`, publicar y explicarle «Conectar Google Drive»).
@@ -662,7 +675,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   (sin borrar datos de Chrome) → instalar de nuevo desde Chrome → restaurar el .zip si faltara algo.
 - Desde este contenedor **no se puede abrir `crisfervas.github.io`** (el proxy lo rechaza): para saber si GitHub Pages ya
   publicó, mirar las ejecuciones «pages build and deployment» con `mcp__github__actions_list`.
-- Ofrecido y sin respuesta: que la papelera recoja también tareas, fotos y adjuntos eliminados; que el responsable de una
+- Ofrecido y sin respuesta: que el responsable de una
   tarea (o el administrador) pueda cambiar su estado aunque no la haya creado.
 - Al usuario se le dio (nº 60) un texto de contexto para que Gemini diseñara nombre e icono; eligió PlanMark y el icono
   del plano azul con casco, pin y regla.
@@ -674,10 +687,9 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 - CI de GitHub Actions desde la v47 (la primera ejecución pasó en verde).
 
 ## Pendiente / ideas
-- **Auditoría v78, pendiente** (orden acordado con el usuario): papelera de tareas/fotos/adjuntos → el responsable o el admin cambian el estado de tareas ajenas →
+- **Auditoría v78, pendiente** (orden acordado con el usuario): el responsable o el admin cambian el estado de tareas ajenas →
   pantalla «Novedades» con «Funciona / No funciona» → copia en Drive (falta el ID de Google).
 - Fase 3 de la auditoría: «Novedades» por versión con casillas Funciona / No funciona.
-- Papelera para tareas, fotos y adjuntos (hoy solo planos y documentos).
 - **Paso 2 del recorte**: dentro del recuadro, detectar automáticamente los bordes del ducto (render del PDF de
   esa zona, relleno desde el trazo hasta las líneas, cerrar huecos, ignorar textos) y recortar a esa forma.
   El usuario compartió un plano real para probarlo (`1.- ANDÉN ESTACIÓN 02`, A0 girado 270°); **no está en el

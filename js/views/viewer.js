@@ -4,7 +4,8 @@ import { openTaskDrawer, newTaskForm, canModifyTask } from './taskDetail.js';
 import { canEdit } from '../sync.js';
 import { createPdfLayer, pdfPageWidthMm } from '../hires.js';
 import { createCompare } from '../compare.js';
-import { loadPhotoPins, photoPinsHTML, addPhotoPin, openPhotoViewer, photoPinMenu, deletePhotoPin, purgePhotoFiles } from '../photopins.js';
+import { loadPhotoPins, photoPinsHTML, addPhotoPin, openPhotoViewer, photoPinMenu, deletePhotoPin } from '../photopins.js';
+import { trashPart, trashPin, untrashPhotos } from '../trashitems.js';
 import { createMarkupLayer, MARKUP_COLORS } from '../markup.js';
 import { openExportDialog } from '../exportplan.js';
 import { createFindBar } from '../findtext.js';
@@ -982,7 +983,7 @@ export async function renderViewer(view, ctx, sheetId, params) {
   async function setPhotoPin(ref, data) {
     const existing = await db.get('markups', ref.id);
     if (!data) {
-      if (existing) await db.del('markups', ref.id);
+      if (existing && !existing.trashedAt) await trashPin(existing); // a la papelera (nº 81), no se borra
       return;
     }
     if (!existing) {
@@ -996,9 +997,12 @@ export async function renderViewer(view, ctx, sheetId, params) {
     if (entry.src === 'markup') return dir === 'undo' ? markup.undo() : markup.redo();
     const target = dir === 'undo' ? entry.before : entry.after;
     if (entry.src === 'photo') {
+      const prev = dir === 'undo' ? entry.after : entry.before;
       await setPhotoPin(entry.ref, target);
-      // Las fotos que dejen de usarse se eliminarán al salir del plano (si no se rehace)
-      deferPurge([...(entry.before?.photoIds || []), ...(entry.after?.photoIds || [])]);
+      // Papelera (nº 81): las fotos que vuelven salen de ella; las que se quitan de un punto que sigue, entran
+      const now = target?.photoIds || [], was = prev?.photoIds || [];
+      await untrashPhotos(ctx.project.id, now.filter((id) => !was.includes(id)), entry.ref.id);
+      if (target && prev) await trashPart({ ...prev, projectId: ctx.project.id, sheetId: prev.sheetId || sheet.id, type: 'photo' }, was.filter((id) => !now.includes(id)));
       await reloadPhotos();
     } else if (entry.src === 'task') {
       const task = await db.get('tasks', entry.taskId);
@@ -1041,25 +1045,6 @@ export async function renderViewer(view, ctx, sheetId, params) {
     syncHistButtons();
     if (state.mode === 'draw') syncMarkupBar();
   }
-  // Archivos de fotos borradas: se eliminan al salir del plano si ningún punto de fotos los usa
-  const pendingPurge = new Set();
-  const deferPurge = (ids) => ids.forEach((id) => pendingPurge.add(id));
-  async function purgeDeleted() {
-    if (!pendingPurge.size) return;
-    const ids = [...pendingPurge];
-    pendingPurge.clear();
-    const used = new Set((await db.byProject('markups', ctx.project.id)).filter((m) => m.type === 'photo').flatMap((m) => m.photoIds || []));
-    await purgePhotoFiles(ctx, ids.filter((id) => !used.has(id)));
-  }
-  const viewerHash = location.hash.split('?')[0];
-  const onLeave = () => {
-    if (location.hash.split('?')[0] === viewerHash) return;
-    window.removeEventListener('hashchange', onLeave);
-    purgeDeleted();
-  };
-  window.addEventListener('hashchange', onLeave);
-  window.addEventListener('pagehide', () => purgeDeleted(), { once: true });
-
   async function movePhotoTo(id, p) {
     const doc = photoPins.find((x) => x.id === id);
     setMode('view');
@@ -1116,7 +1101,6 @@ export async function renderViewer(view, ctx, sheetId, params) {
         const before = structuredClone(doc);
         if (await deletePhotoPin(ctx, doc, { keepFiles: true })) {
           recordPhoto(doc.id, before, null);
-          deferPurge(before.photoIds);
           await reloadPhotos();
           drawPins();
         }
@@ -1128,7 +1112,6 @@ export async function renderViewer(view, ctx, sheetId, params) {
     openPhotoViewer(ctx, doc, {
       canEdit: canEdit(ctx.project.id),
       record: (before, after) => recordPhoto(doc.id, before, after),
-      deferFiles: (ids) => deferPurge(ids),
       onChange: async () => {
         await reloadPhotos();
         drawPins();
