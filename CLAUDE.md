@@ -395,9 +395,19 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     almacenamiento, diagnostico, acerca, restablecer). Se usan en el menú ⚙ (40 px), la barra lateral de Configuración
     (26 px) y los títulos de cada tarjeta (30 px). CSS `.app-ico` al final de `styles.css`. Sección nueva → añadir su
     dibujo y colores en `appicons.js` (si no, usa el de «acerca»).
+49. **Pantalla de inicio renovada** (`renderProjects` en `views/projects.js`; el usuario la veía «demasiado básica»):
+    saludo según la hora con el nombre (`userName()`; «Yo» = sin nombre) y fecha; 4 tarjetas de resumen de todos los
+    proyectos (proyectos, tareas abiertas, vencidas —roja si hay—, vencen esta semana); bloque **«Requiere atención»**
+    (vencidas + las que vencen en ≤ 7 días, la más urgente primero, máx. 5, chip «Vencida hace N días / Vence mañana…»;
+    tocar → `#/p/:id/tasks?task=` abre la ficha); encabezado «Proyectos» con buscador (si hay > 3) e importar (icono).
+    Tarjetas de proyecto con **portada** (miniatura del primer plano por carpeta y nombre, `fileUrl(thumbId)`; sin planos,
+    degradado con cuadrícula del color propio del proyecto `projectHue` —estable por id—), insignia del código, globo
+    «N vencidas», barra de progreso (% de tareas cerradas), abiertas, planos y «Actualizado hoy a las…/ayer/hace N días».
+    Entrada escalonada (`--i`). `html:has(body.home-screen)` pinta el color del tema al estirar la página.
+    Prueba e2e «pantalla de inicio».
 
 ## Estado actual (para retomar)
-- Última versión publicada: **v48** (`CACHE` en `sw.js`), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v49** (`CACHE` en `sw.js`), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
   `GOOGLE_CLIENT_ID` de `js/drivebackup.js`, subir `CACHE`, publicar y explicarle «Conectar Google Drive»).
