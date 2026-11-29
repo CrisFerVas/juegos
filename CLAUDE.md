@@ -909,8 +909,14 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 104. **Sin botón «Quitar selección» en el panel de detalles del 3D** (petición del usuario, PC y Android): el ✕ de arriba del
     panel (`.m3d-info-x`) cierra los detalles del elemento (`data-info="close"` → `select(null)`) mientras hay uno elegido;
     sin selección (estado vacío en PC) sigue apagando el panel (`panel-off`). Quedan Centrar / Ocultar / Aislar (y Todo).
+105. **Inicio en los temas claros: fondo blanco y tarjetas con el color del tema** (petición del usuario, PC y Android). Bloque
+    final de `styles.css` (nº 105), solo en claro: `html[data-theme="light"]` y, con «Como el sistema», `@media
+    (prefers-color-scheme: light) html:not([data-theme="dark"])` (mismas reglas dos veces). Página y `html` en blanco sin viñeta;
+    textos con `--text`/`--muted`; tarjetas de proyecto, aviso de copia y pantalla vacía con degradado suave del tema
+    (`--grad-a` 14 % → `--grad-b` 24 % sobre blanco), borde y sombra teñidos; botón principal y `.fab` vuelven al degradado del
+    tema; botón de importar y buscador teñidos. En oscuro no cambia nada (sigue el degradado hundido del nº 64).
 ## Estado actual (para retomar)
-- Última versión publicada: **v110** (`CACHE` en `sw.js`; ✕ cierra los detalles del 3D, nº 104), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v111** (`CACHE` en `sw.js`; inicio claro con tarjetas del color del tema, nº 105), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
   `GOOGLE_CLIENT_ID` de `js/drivebackup.js`, subir `CACHE`, publicar y explicarle «Conectar Google Drive»).

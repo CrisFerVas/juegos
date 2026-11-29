@@ -2654,3 +2654,63 @@ body.m3d-open { overflow: hidden; }
   .m3d.phone.docked .m3d-info-actions .lbl-long { display: none; }
   .m3d.phone.docked .m3d-info-actions .lbl-short { display: inline; }
 }
+
+/* nº 105: inicio en los temas CLAROS (PC y Android): fondo blanco y las tarjetas con el color del tema */
+html[data-theme="light"] body.home-screen,
+html[data-theme="light"]:has(body.home-screen) { background: #ffffff; }
+html[data-theme="light"] body.home-screen::after { background: none; }
+html[data-theme="light"] body.home-screen .page-head .muted,
+html[data-theme="light"] body.home-screen .page-head .sec-title,
+html[data-theme="light"] body.home-screen #view > .muted,
+html[data-theme="light"] body.home-screen #view > .muted .link,
+html[data-theme="light"] body.home-screen .home-projects-head h2,
+html[data-theme="light"] body.home-screen .home-hello h1 { color: var(--text); }
+html[data-theme="light"] body.home-screen .home-hello p,
+html[data-theme="light"] body.home-screen .page-head .muted { color: var(--muted); opacity: 1; }
+html[data-theme="light"] body.home-screen .project-card,
+html[data-theme="light"] body.home-screen .backup-warning,
+html[data-theme="light"] body.home-screen .empty {
+  background: linear-gradient(160deg, color-mix(in srgb, var(--grad-a, var(--accent)) 14%, #fff), color-mix(in srgb, var(--grad-b, var(--accent)) 24%, #fff));
+  border: 1px solid color-mix(in srgb, var(--grad-b, var(--accent)) 22%, #fff);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .06), 0 10px 26px -12px color-mix(in srgb, var(--grad-b, var(--accent)) 45%, transparent);
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+html[data-theme="light"] body.home-screen .backup-warning { border-left: 5px solid var(--warn, #f59e0b); }
+html[data-theme="light"] body.home-screen .project-card:hover { border-color: var(--accent); }
+html[data-theme="light"] body.home-screen .btn-primary,
+html[data-theme="light"] body.home-screen .fab { background: var(--grad, var(--accent)); color: var(--on-accent, #fff); border-color: transparent; }
+html[data-theme="light"] body.home-screen .home-tool,
+html[data-theme="light"] body.home-screen .home-search {
+  background: color-mix(in srgb, var(--grad-a, var(--accent)) 12%, #fff); color: var(--text);
+  border: 1px solid color-mix(in srgb, var(--grad-b, var(--accent)) 22%, #fff);
+}
+@media (prefers-color-scheme: light) {
+html:not([data-theme="dark"]) body.home-screen,
+html:not([data-theme="dark"]):has(body.home-screen) { background: #ffffff; }
+html:not([data-theme="dark"]) body.home-screen::after { background: none; }
+html:not([data-theme="dark"]) body.home-screen .page-head .muted,
+html:not([data-theme="dark"]) body.home-screen .page-head .sec-title,
+html:not([data-theme="dark"]) body.home-screen #view > .muted,
+html:not([data-theme="dark"]) body.home-screen #view > .muted .link,
+html:not([data-theme="dark"]) body.home-screen .home-projects-head h2,
+html:not([data-theme="dark"]) body.home-screen .home-hello h1 { color: var(--text); }
+html:not([data-theme="dark"]) body.home-screen .home-hello p,
+html:not([data-theme="dark"]) body.home-screen .page-head .muted { color: var(--muted); opacity: 1; }
+html:not([data-theme="dark"]) body.home-screen .project-card,
+html:not([data-theme="dark"]) body.home-screen .backup-warning,
+html:not([data-theme="dark"]) body.home-screen .empty {
+  background: linear-gradient(160deg, color-mix(in srgb, var(--grad-a, var(--accent)) 14%, #fff), color-mix(in srgb, var(--grad-b, var(--accent)) 24%, #fff));
+  border: 1px solid color-mix(in srgb, var(--grad-b, var(--accent)) 22%, #fff);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .06), 0 10px 26px -12px color-mix(in srgb, var(--grad-b, var(--accent)) 45%, transparent);
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+html:not([data-theme="dark"]) body.home-screen .backup-warning { border-left: 5px solid var(--warn, #f59e0b); }
+html:not([data-theme="dark"]) body.home-screen .project-card:hover { border-color: var(--accent); }
+html:not([data-theme="dark"]) body.home-screen .btn-primary,
+html:not([data-theme="dark"]) body.home-screen .fab { background: var(--grad, var(--accent)); color: var(--on-accent, #fff); border-color: transparent; }
+html:not([data-theme="dark"]) body.home-screen .home-tool,
+html:not([data-theme="dark"]) body.home-screen .home-search {
+  background: color-mix(in srgb, var(--grad-a, var(--accent)) 12%, #fff); color: var(--text);
+  border: 1px solid color-mix(in srgb, var(--grad-b, var(--accent)) 22%, #fff);
+}
+}
