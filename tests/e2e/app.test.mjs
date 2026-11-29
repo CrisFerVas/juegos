@@ -276,3 +276,35 @@ test('visor: los iconos del plano se ven pequeños con el plano entero y crecen 
   await expectNoErrors(page, errors);
   await context.close();
 });
+
+test('visor en escritorio: modo «solo el plano» oculta los menús laterales y se recuerda', async () => {
+  const context = await browser.newContext({ viewport: { width: 1500, height: 850 } });
+  await context.route(/cdnjs\.cloudflare\.com/, (r) => r.abort());
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await openApp(page, server.url);
+  const pid = await loadDemo(page);
+  const sid = await page.evaluate(async (p) => (await import('/js/db.js')).db.byProject('sheets', p).then((l) => l[0].id), pid);
+  await page.goto(`${server.url}#/p/${pid}/plans/${sid}`);
+  await page.waitForSelector('#focus-toggle');
+  await settle(page);
+  assert.ok(await page.locator('.shell > .sidebar').isVisible());
+  assert.ok(await page.locator('.viewer-list').isVisible());
+  const before = (await page.locator('#canvas').boundingBox()).width;
+  await page.click('#focus-toggle');
+  await page.waitForTimeout(600);
+  assert.equal(await page.locator('.shell > .sidebar').isVisible(), false);
+  assert.equal(await page.locator('.viewer-list').isVisible(), false);
+  assert.ok(await page.locator('#view-rail').isVisible(), 'la barra de herramientas sigue');
+  const after = (await page.locator('#canvas').boundingBox()).width;
+  assert.ok(after > before + 400, `el plano ocupa más ancho (${before} → ${after})`);
+  await page.reload();
+  await page.waitForSelector('#focus-toggle');
+  assert.equal(await page.getAttribute('#focus-toggle', 'aria-pressed'), 'true', 'se recuerda');
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(600);
+  assert.ok(await page.locator('.shell > .sidebar').isVisible());
+  assert.deepEqual(errors, []);
+  await context.close();
+});

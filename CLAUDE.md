@@ -449,9 +449,15 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     en `saveThemeConfig`). Ficha de tarea entra/sale deslizándose (`closeTaskDrawerAnimated` para ✕ y Atrás).
     **Pruebas**: durante una transición la página no responde (~0,45 s) → `settle(page)` de `helpers.mjs` antes de
     interactuar tras navegar o cambiar de tema.
+56. **Visor en escritorio: modo «solo el plano»** (botón `#focus-toggle` con iconos `focus`/`unfocus` en la barra del
+    visor, solo ≥ 901 px; tecla **F** para alternar y **Esc** para salir en modo normal). `setFocus` pone `.viewer-focus`
+    en el `.shell` de esa pantalla (no en `body`: otras pantallas no se ven afectadas): la columna del menú lateral se
+    anima a 0 (`grid-template-columns`, curva `--ease-mac`) y se cierra la lista de tareas (se restaura al salir); al
+    terminar, `fit()` ajusta el plano al espacio nuevo. Se recuerda en `localStorage obraplan.viewerFocus`. Quedan la
+    barra superior, la barra de herramientas y el chip de versión. Prueba e2e «solo el plano».
 
 ## Estado actual (para retomar)
-- Última versión publicada: **v55** (`CACHE` en `sw.js`), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v56** (`CACHE` en `sw.js`), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
   `GOOGLE_CLIENT_ID` de `js/drivebackup.js`, subir `CACHE`, publicar y explicarle «Conectar Google Drive»).

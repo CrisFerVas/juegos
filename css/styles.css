@@ -1733,3 +1733,15 @@ html[data-nav="theme"]::view-transition-group(*) { animation-duration: 0s; }
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
+
+/* ---------- Visor: modo «solo el plano» en escritorio (nº 56) ---------- */
+.focus-btn { display: none; }
+@media (min-width: 901px) {
+  .focus-btn { display: grid; }
+  .shell { transition: grid-template-columns .42s var(--ease-mac); }
+  .shell.no-anim { transition: none; }
+  .shell > .sidebar { overflow-x: hidden; transition: opacity .25s var(--ease-mac); }
+  .shell.viewer-focus { grid-template-columns: 0 1fr; }
+  .shell.viewer-focus > .sidebar { opacity: 0; visibility: hidden; pointer-events: none; }
+  .focus-btn[aria-pressed="true"] { background: color-mix(in srgb, var(--bar-text) 14%, transparent); }
+}

@@ -64,6 +64,7 @@ export async function renderViewer(view, ctx, sheetId, params) {
         <select id="sheet-switch" class="sheet-switch" aria-label="Cambiar de plano">
           ${sheetOptions(ctx, sheet.id)}
         </select>
+        <button class="icon-btn focus-btn" id="focus-toggle" title="Ver solo el plano (F)" aria-label="Ver solo el plano" aria-pressed="false">${icon('focus')}</button>
         <button class="icon-btn" id="filters-toggle" title="Qué mostrar en el plano" aria-label="Capas y filtros" aria-expanded="false">${icon('eye')}</button>
         <a class="icon-btn" href="#/" title="Inicio: todos los proyectos" aria-label="Inicio: todos los proyectos">${icon('home')}</a>
         <button class="icon-btn" id="viewer-more" title="Más opciones" aria-label="Más opciones" aria-expanded="false">${icon('more')}</button>
@@ -937,6 +938,54 @@ export async function renderViewer(view, ctx, sheetId, params) {
   try { if (localStorage.getItem('obraplan.railCollapsed') === '1') setRailCollapsed(true); } catch { /* sin almacenamiento */ }
   railToggle.onclick = () => setRailCollapsed(!viewRail.classList.contains('collapsed'));
   for (const el of [viewRail, view.querySelector('#version-chip'), view.querySelector('.page-nav')]) el?.addEventListener('pointerdown', (e) => e.stopPropagation());
+  // ---------- Modo «solo el plano» (escritorio): oculta el menú lateral y la lista de tareas ----------
+  const FOCUS_KEY = 'obraplan.viewerFocus';
+  const shell = view.closest('.shell');
+  const focusBtn = view.querySelector('#focus-toggle');
+  let listBeforeFocus = state.listOpen;
+  const setFocus = (on, { remember = true, animate = true } = {}) => {
+    if (!shell) return;
+    shell.classList.toggle('viewer-focus', on);
+    if (!animate) shell.classList.add('no-anim');
+    focusBtn.setAttribute('aria-pressed', String(on));
+    focusBtn.innerHTML = icon(on ? 'unfocus' : 'focus');
+    focusBtn.title = on ? 'Mostrar los menús (F o Esc)' : 'Ver solo el plano (F)';
+    if (on) {
+      listBeforeFocus = state.listOpen;
+      state.listOpen = false;
+    } else state.listOpen = listBeforeFocus;
+    drawPins();
+    // Cuando el lienzo termina de cambiar de tamaño, el plano se ajusta al nuevo espacio
+    setTimeout(() => {
+      shell.classList.remove('no-anim');
+      fit();
+    }, animate ? 440 : 30);
+    if (remember) {
+      try {
+        localStorage.setItem(FOCUS_KEY, on ? '1' : '');
+      } catch {
+        /* sin almacenamiento */
+      }
+    }
+  };
+  const isDesk = () => matchMedia('(min-width: 901px)').matches;
+  focusBtn.onclick = () => setFocus(!shell?.classList.contains('viewer-focus'));
+  try {
+    if (isDesk() && localStorage.getItem(FOCUS_KEY) === '1') setFocus(true, { remember: false, animate: false });
+  } catch {
+    /* sin almacenamiento */
+  }
+  const focusKeys = (e) => {
+    if (!view.isConnected) return document.removeEventListener('keydown', focusKeys);
+    if (!isDesk() || e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('input, textarea, select, [contenteditable]')) return;
+    if (document.querySelector('#modal-root > *, .drawer')) return;
+    if (e.key === 'f' || e.key === 'F') {
+      e.preventDefault();
+      setFocus(!shell?.classList.contains('viewer-focus'));
+    } else if (e.key === 'Escape' && shell?.classList.contains('viewer-focus') && state.mode === 'view') setFocus(false);
+  };
+  document.addEventListener('keydown', focusKeys);
+
   view.querySelector('#toggle-list').onclick = () => {
     state.listOpen = !state.listOpen;
     drawPins();
