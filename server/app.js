@@ -11,7 +11,7 @@ const PUBLIC_ENTRIES = new Set(['index.html', 'manifest.webmanifest', 'sw.js', '
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.svg': 'image/svg+xml', '.json': 'application/json', '.webmanifest': 'application/manifest+json',
-  '.png': 'image/png', '.jpg': 'image/jpeg', '.ico': 'image/x-icon',
+  '.png': 'image/png', '.jpg': 'image/jpeg', '.ico': 'image/x-icon', '.wasm': 'application/wasm',
 };
 const SESSION_TTL = 30 * 86400000;
 const MAX_JSON = 25 * 1024 * 1024;

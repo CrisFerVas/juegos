@@ -79,17 +79,54 @@ function loadThree() {
 }
 
 let ifcApiP = null;
+// El wasm de web-ifc (1,3 MB) va con la app: no depende de jsDelivr, el SW lo guarda al usarlo y funciona donde no se
+// puede descargar de otra web (p. ej. la vista previa de Claude bloquea el wasm del CDN aunque deja cargar el script).
+export const IFC_WASM_LOCAL = new URL('../vendor/web-ifc/', import.meta.url).href;
+/** Error al descargar las librerías del visor (red, sin conexión o bloqueo del sitio): no es un fallo de la app. */
+export class LibLoadError extends Error {
+  constructor(what, cause) {
+    super(`No se pudo cargar ${what}`);
+    this.libLoad = true;
+    this.cause = cause;
+  }
+}
+async function initIfc(WebIFC, base) {
+  const api = new WebIFC.IfcAPI();
+  api.SetWasmPath(base, true);
+  await api.Init(undefined, true); // un solo hilo: GitHub Pages no permite crossOriginIsolated
+  return api;
+}
 function loadIfcApi() {
   ifcApiP ||= (async () => {
-    const WebIFC = await import(`${IFC_BASE}web-ifc-api.js`);
-    const api = new WebIFC.IfcAPI();
-    api.SetWasmPath(IFC_BASE, true);
-    await api.Init(undefined, true); // un solo hilo: GitHub Pages no permite crossOriginIsolated
+    let WebIFC;
+    try {
+      WebIFC = await import(`${IFC_BASE}web-ifc-api.js`);
+    } catch (e) {
+      throw new LibLoadError('el lector de IFC', e);
+    }
+    let api;
+    try {
+      api = await initIfc(WebIFC, IFC_WASM_LOCAL);
+    } catch {
+      try {
+        api = await initIfc(WebIFC, IFC_BASE); // respaldo: el del CDN
+      } catch (e) {
+        throw new LibLoadError('el lector de IFC', e);
+      }
+    }
     api.W = WebIFC; // constantes de tipos IFC
     return api;
   })();
   ifcApiP.catch(() => (ifcApiP = null));
   return ifcApiP;
+}
+/** Mensaje para el usuario cuando no se pueden descargar las librerías del visor. */
+export function libLoadMessage(what) {
+  if (/claudeusercontent\.com|claude\.ai/.test(location.hostname)) {
+    return `La vista previa de Claude no deja cargar ${what}. Abre el modelo en la app instalada o en GitHub Pages (crisfervas.github.io/juegos). Los modelos GLB, FBX y OBJ sí se ven aquí.`;
+  }
+  if (!navigator.onLine) return `Sin conexión: la primera vez se necesita internet para descargar ${what}.`;
+  return `No se pudo descargar ${what}. Comprueba la conexión e inténtalo de nuevo.`;
 }
 /** Suelta el lector IFC: su memoria (cientos de MB con modelos grandes) no se puede reducir, solo liberar entera. */
 function releaseIfcApi() {
@@ -555,8 +592,8 @@ export function openModelViewer({ model = null, blob = null, name = '', canEdit 
     try {
       libs = await loadThree();
     } catch (e) {
-      logError('Visor 3D: cargar three.js')(e);
-      msg(navigator.onLine ? 'No se pudo cargar el visor 3D. Inténtalo de nuevo.' : 'Sin conexión: la primera vez se necesita internet para descargar el visor 3D.');
+      // Fallo de red o bloqueo del sitio al descargar three.js: no es un error de la app.
+      msg(libLoadMessage('el visor 3D'));
       wrap.querySelector('.m3d-spin')?.remove();
       return;
     }
@@ -588,6 +625,11 @@ export function openModelViewer({ model = null, blob = null, name = '', canEdit 
     try {
       parsed = await parseModel(libs.THREE, format, buf);
     } catch (e) {
+      if (e?.libLoad) {
+        msg(libLoadMessage('el lector de IFC'));
+        wrap.querySelector('.m3d-spin')?.remove();
+        return;
+      }
       logError('Visor 3D: abrir modelo')(e);
       msg(format === 'gltf'
         ? 'No se pudo abrir el glTF. Si usa archivos aparte (.bin, texturas), expórtalo como GLB (un solo archivo).'

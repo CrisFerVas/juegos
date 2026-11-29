@@ -271,6 +271,42 @@ test('modelos 3D comprimidos: .ifc.gz y .ifczip se guardan comprimidos y se abre
   await context.close();
 });
 
+test('lector IFC: usa el wasm de la propia app y, si no se puede descargar, lo explica sin registrar un error', async () => {
+  const { page, context, errors } = await newPhone(browser);
+  // Como en la vista previa de Claude: el wasm del CDN no se puede descargar.
+  const wasm = [];
+  await context.route('**/*.wasm', (route) => {
+    wasm.push(route.request().url());
+    return route.request().url().includes('jsdelivr') ? route.abort() : route.fallback();
+  });
+  await openApp(page, server.url);
+  const pid = await loadDemo(page);
+  await page.goto(`${server.url}#/p/${pid}/models`);
+  await page.waitForSelector('.model-empty');
+  await upload(page, [{ name: 'Muro.ifc', mimeType: 'application/octet-stream', buffer: await readFile(new URL('./fixtures/muro.ifc', import.meta.url)) }]);
+  await page.waitForSelector('.model-card');
+  await page.click('.model-card [data-open]');
+  await page.waitForFunction(() => document.querySelector('.m3d canvas') && !document.querySelector('.m3d-loading') && document.querySelector('.m3d')._m3d(), null, { timeout: 30000 });
+  assert.ok(wasm.some((u) => u.includes('/vendor/web-ifc/web-ifc.wasm')), 'el wasm sale de la propia app');
+  assert.ok(!wasm.some((u) => u.includes('jsdelivr')), 'no hace falta el CDN');
+  await page.click('[data-act=close]');
+  await page.waitForSelector('.m3d', { state: 'detached' });
+  // Ahora no se puede descargar ningún wasm (y el lector ya se soltó al terminar de leer las propiedades).
+  await context.unroute('**/*.wasm');
+  await context.route('**/*.wasm', (route) => route.abort());
+  await page.evaluate(() => caches.keys().then((ks) => Promise.all(ks.map((k) => caches.delete(k)))));
+  await page.click('.model-card [data-open]');
+  await page.waitForFunction(() => /No se pudo descargar el lector de IFC/.test(document.querySelector('.m3d-msg')?.textContent || ''), null, { timeout: 30000 });
+  assert.equal(await page.locator('.m3d-spin').count(), 0);
+  await page.click('[data-act=close]');
+  // web-ifc escribe en la consola sus intentos fallidos de descarga: son de la prueba, no de la app.
+  const own = errors.filter((e) => !/wasm|ArrayBuffer instantiation/.test(e));
+  errors.length = 0;
+  errors.push(...own);
+  await expectNoErrors(page, errors); // ni «Algo ha fallado» ni entradas en el registro
+  await context.close();
+});
+
 test('modelo de ejemplo: se descarga Snowdon Towers comprimido y la casa de ejemplo antigua se quita', async () => {
   const { page, context, errors } = await newPhone(browser);
   // La descarga de raw.githubusercontent.com se sustituye por el IFC de prueba comprimido
