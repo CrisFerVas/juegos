@@ -2355,3 +2355,4 @@ body.home-screen::after {
 .sidebar .sidebar-head { color: var(--text); } /* el menú lateral es de cristal claro, no de color de barra */
 .viewer-pop .pop-title, .viewer-pop .action-item, .viewer-pop .action-item svg, .app-menu-title, .sp-folder { color: color-mix(in srgb, var(--text) 82%, var(--muted)); }
 .sp-item.current .sp-check { color: color-mix(in srgb, var(--accent) 70%, var(--text)); }
+.app-menu-item small { color: color-mix(in srgb, var(--text) 72%, var(--muted)); }

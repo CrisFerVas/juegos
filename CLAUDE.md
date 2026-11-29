@@ -687,8 +687,22 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     (icono propio en `appicons.js`): lista con título, resumen y «✓ Visto / N pasos», casilla de mostrarlos solos y «Volver
     a mostrarlos todos». En navegadores automatizados (`navigator.webdriver`) no salen solos salvo que se active
     `obraplan.tutorialsAuto = '1'` (así no estorban en las pruebas). Prueba e2e «tutoriales».
+85. **Contraste en los temas claros** (captura del usuario: desplegable de enlaces con letras blancas sobre cristal claro).
+    Causa general: desde el cristal del nº 76 varios elementos tienen fondo claro pero seguían con el color de la barra
+    (`--bar-text`, blanco en Acero/Obra claros). **Inspección automática** (script en el scratchpad, no en el repo): 4 temas en
+    modo claro × móvil y PC × 18 pantallas y menús abiertos; para cada texto/icono visible calcula el contraste contra su
+    fondo efectivo (componiendo capas semitransparentes; ojo: Chrome devuelve los `color-mix` como `color(srgb …)`) y lista
+    los < 3:1. Arreglos: `.flyout`, `.flyout .markup-tool`, `.flyout-item` y las muestras de grosor con `var(--text)`;
+    `.sidebar .sidebar-head` con `var(--text)` (nombre del proyecto en el menú lateral); `.seg-toggle button.active` (Lista /
+    Tablero) con fondo `--accent` (antes texto blanco sobre `--accent-soft`); títulos e iconos tenues del cristal
+    (`.pop-title`, `.action-item`, `.app-menu-title`, `.sp-folder`, descripciones del menú ⚙) más oscuros; ✓ del selector.
+    En `theme.js`, en claro, `--grad` y `--home-a` empiezan en `mix(g1, g2, 55)` (los degradados de Naranja Obra y Verde
+    Esmeralda arrancaban tan claros que el texto blanco de botones, opción activa y saludo del inicio no se leía).
+    Resultado: de 63 avisos reales a 0 (quedan las baldosas de color de los iconos de Configuración, decorativas, y
+    3 casos justo en 3:1). Regla: **texto sobre cristal/superficie → `--text`/`--muted`; sobre `--bar` → `--bar-text`;
+    sobre `--accent`/`--grad` → `--on-accent`**.
 ## Estado actual (para retomar)
-- Última versión publicada: **v89** (`CACHE` en `sw.js`), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v90** (`CACHE` en `sw.js`), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
   `GOOGLE_CLIENT_ID` de `js/drivebackup.js`, subir `CACHE`, publicar y explicarle «Conectar Google Drive»).
