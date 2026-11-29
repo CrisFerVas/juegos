@@ -298,7 +298,8 @@ async function seedDemo() {
     { title: 'Validar acabados de cocina con cliente', status: 'p3', category: 'Acabados', a: 4, due: 14, s: 1, x: 0.8, y: 0.3, loc: 'Cocina' },
     { title: 'Solicitar certificado de instalación eléctrica', status: 'p2', category: 'Electricidad', a: 2, due: 7, s: -1, loc: '' },
   ];
-  for (const t of demoTasks) {
+  // Fechas repartidas en las últimas semanas, para que el ejemplo tenga una curva de avance realista
+  for (const [idx, t] of demoTasks.entries()) {
     const task = await createTask(project, {
       title: t.title, status: t.status, category: t.category, assigneeId: members[t.a].id,
       dueDate: d(t.due), startDate: d(t.due - 7), location: t.loc,
@@ -307,10 +308,10 @@ async function seedDemo() {
         ? [{ id: uid(), text: 'Inspección visual', done: true }, { id: uid(), text: 'Fotografiar estado actual', done: false }, { id: uid(), text: 'Aprobar solución', done: false }]
         : [],
     }, 'Laura Gómez');
-    if (!statusOf(t.status).open) {
-      task.completedAt = Date.now() - 86400000 * 2;
-      await db.put('tasks', task);
-    }
+    task.createdAt = Date.now() - 86400000 * (40 - idx * 4);
+    if (task.activity?.[0]) task.activity[0].at = task.createdAt;
+    if (!statusOf(t.status).open) task.completedAt = task.createdAt + 86400000 * (t.status === 'verified' ? 6 : 12);
+    await db.put('tasks', task);
     if (t.status === 'p1') {
       task.comments.push({ id: uid(), by: 'Laura Gómez', at: Date.now() - 3600000, text: 'Por favor, revisar antes del viernes.' });
       await db.put('tasks', task);

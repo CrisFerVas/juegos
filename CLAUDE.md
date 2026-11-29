@@ -80,6 +80,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 | `js/views/trash.js` | Papelera del proyecto (`#/p/:id/trash`): restaurar, eliminar definitivamente, vaciar, caducidad 30 días |
 | `js/errorlog.js` | Registro de errores (script clásico, antes que la app): `self.ObraErrors` (`log/list/clear/report/onError`), localStorage `obraplan.errorLog` (60), pantalla de rescate |
 | `js/errors.js`, `js/views/diagnostics.js` | `logError('Contexto')` para `.catch`; ⚙ › Diagnóstico (estado, errores, «Copiar informe») y `lastBackupAt()` |
+| `js/progresschart.js` | Gráfico «Avance de la obra» del Panel (curva, pendientes, ritmo, categorías; tabla) |
 | `js/theme.js` | Temas: modo claro/oscuro/sistema + tema de color (predefinidos o personalizado) como variables CSS |
 
 ## Funcionalidades hechas (en orden)
@@ -455,9 +456,19 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     anima a 0 (`grid-template-columns`, curva `--ease-mac`) y se cierra la lista de tareas (se restaura al salir); al
     terminar, `fit()` ajusta el plano al espacio nuevo. Se recuerda en `localStorage obraplan.viewerFocus`. Quedan la
     barra superior, la barra de herramientas y el chip de versión. Prueba e2e «solo el plano».
+57. **Gráfico «Avance de la obra»** al final del Panel (`js/progresschart.js`, SVG propio sin librerías; guía de la skill
+    dataviz: una sola escala, marcas finas, rejilla discreta, leyenda con 2 series + etiquetas directas al final, detalle
+    al pasar, vista de tabla). Selector de 4 vistas (recordado en `obraplan.dashChart`): **Avance** (curva acumulada:
+    total de tareas en gris discontinuo frente a cerradas en azul con área), **Pendientes** (abiertas en el tiempo,
+    área), **Ritmo** (cerradas por periodo, columnas con esquinas superiores redondeadas) y **Categorías** (% cerrado por
+    categoría). `progressSeries(tasks, now)`: un punto por semana (lunes) desde la primera tarea, o por mes si pasa de
+    26 semanas; cierre = `completedAt` (o `updatedAt` en tareas antiguas cerradas). Colores fijos de la paleta de
+    referencia (`--viz-1` #257de0 claro / #338ced oscuro, `--viz-ref` gris), no el color del tema. Se redibuja al
+    cambiar el ancho (`ResizeObserver`). El proyecto de ejemplo reparte ahora `createdAt` en las últimas 6 semanas y
+    `completedAt` de las cerradas, para que la curva tenga forma. Prueba e2e «gráfico de avance».
 
 ## Estado actual (para retomar)
-- Última versión publicada: **v56** (`CACHE` en `sw.js`), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v58** (`CACHE` en `sw.js`), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
   `GOOGLE_CLIENT_ID` de `js/drivebackup.js`, subir `CACHE`, publicar y explicarle «Conectar Google Drive»).

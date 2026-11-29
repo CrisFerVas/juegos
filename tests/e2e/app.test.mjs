@@ -308,3 +308,51 @@ test('visor en escritorio: modo «solo el plano» oculta los menús laterales y 
   assert.deepEqual(errors, []);
   await context.close();
 });
+
+test('panel: gráfico de avance con 4 vistas, detalle al pasar y tabla', async () => {
+  const { page, context, errors } = await newPhone(browser);
+  await openApp(page, server.url);
+  const pid = await loadDemo(page);
+  // Cálculo de la serie (lógica pura)
+  const s = await page.evaluate(async () => {
+    const { progressSeries, categoryProgress } = await import('/js/progresschart.js');
+    const d = 86400000;
+    const now = Date.now();
+    const tasks = [
+      { createdAt: now - 20 * d, status: 'p1' },
+      { createdAt: now - 15 * d, status: 'done', completedAt: now - 3 * d, category: 'A' },
+      { createdAt: now - 2 * d, status: 'p2', category: 'A' },
+    ];
+    const r = progressSeries(tasks, now);
+    const last = r.points[r.points.length - 1];
+    return { unit: r.unit, last, cats: categoryProgress(tasks) };
+  });
+  assert.equal(s.unit, 'semana');
+  assert.deepEqual([s.last.total, s.last.closed, s.last.open], [3, 1, 2]);
+  assert.deepEqual(s.cats.map((c) => [c.label, c.closed, c.total]), [['A', 1, 2], ['Sin categoría', 0, 1]]);
+
+  await page.goto(`${server.url}#/p/${pid}/dashboard`);
+  await page.waitForSelector('#progress-chart .viz-svg');
+  await settle(page);
+  assert.match(await page.locator('#progress-chart .viz-sub').innerText(), /2 de 10 tareas cerradas/);
+  assert.equal(await page.locator('#progress-chart .viz-line').count(), 2);
+  await page.locator('#progress-chart').scrollIntoViewIfNeeded();
+  const b2 = await page.locator('#progress-chart .viz-hit').boundingBox();
+  await page.mouse.move(b2.x + b2.width - 4, b2.y + 40);
+  await page.waitForSelector('#progress-chart .viz-tip:not([hidden])');
+  assert.match(await page.locator('#progress-chart .viz-tip').innerText(), /Total 10/);
+  for (const v of ['pendientes', 'ritmo']) {
+    await page.click(`[data-view=${v}]`);
+    await page.waitForSelector('#progress-chart .viz-svg');
+  }
+  assert.ok((await page.locator('#progress-chart .viz-bar').count()) >= 1);
+  await page.click('[data-view=categoria]');
+  assert.equal(await page.locator('#progress-chart .viz-cat').count(), 7);
+  await page.click('#progress-chart .viz-table-btn');
+  assert.equal(await page.locator('#progress-chart .viz-tbl tbody tr').count(), 7);
+  // Se recuerda la vista elegida
+  await page.reload();
+  await page.waitForSelector('#progress-chart [data-view=categoria][aria-selected=true]');
+  await expectNoErrors(page, errors);
+  await context.close();
+});

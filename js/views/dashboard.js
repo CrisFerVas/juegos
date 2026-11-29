@@ -1,6 +1,7 @@
 import { STATUSES, statusOf, isOverdue, todayISO } from '../db.js';
 import { esc, avatar, fmtDate } from '../ui.js';
 import { openTaskDrawer, newTaskForm } from './taskDetail.js';
+import { renderProgressChart } from '../progresschart.js';
 
 function bars(rows, total) {
   if (!rows.length) return '<p class="muted small">Sin datos</p>';
@@ -83,7 +84,9 @@ export function renderDashboard(view, ctx) {
           .map((a) => `<li data-task="${a.task.id}"><span class="muted small">${new Date(a.at).toLocaleString('es', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}</span> <strong>#${a.task.number}</strong> ${esc(a.text)}${a.by ? ` <span class="muted">· ${esc(a.by)}</span>` : ''}</li>`)
           .join('') || '<li class="muted small">Sin actividad</li>'}</ul>
       </section>
-    </div>`;
+    </div>
+    <section class="card viz-card" id="progress-chart" aria-label="Gráfico de avance de la obra"></section>`;
+  renderProgressChart(view.querySelector('#progress-chart'), tasks);
 
   view.querySelectorAll('[data-task]').forEach((el) => el.addEventListener('click', () => openTaskDrawer(ctx, el.dataset.task)));
   view.querySelector('#new-task').addEventListener('click', () => newTaskForm(ctx));
