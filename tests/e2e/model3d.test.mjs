@@ -449,6 +449,11 @@ test('visor 3D en el teléfono: barra plegada abajo a la derecha, crece hacia ar
     return row.scrollWidth <= row.clientWidth + 1 && [...row.querySelectorAll('.btn')].every((b) => b.scrollWidth <= b.clientWidth + 1);
   });
   assert.ok(fit, 'los botones del panel caben completos');
+  // nº 104: sin botón «Quitar»; el ✕ del panel cierra los detalles (quita la selección)
+  assert.equal(await page.locator('.m3d-info-actions .btn').count(), 3);
+  await page.click('.m3d-info-x');
+  await page.waitForSelector('.m3d:not(.has-sel)', { state: 'attached' });
+  assert.equal(await page.evaluate(() => document.querySelector('.m3d')._m3d().selected()), null);
   await expectNoErrors(page, errors);
   await context.close();
 });

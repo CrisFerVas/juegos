@@ -538,7 +538,7 @@ export function openModelViewer({ model = null, blob = null, name = '', canEdit 
     <aside class="m3d-info hidden" aria-label="Propiedades">
       <div class="m3d-dock-grip" aria-hidden="true"></div>
       <div class="m3d-dock-head"><strong>Propiedades</strong>
-        <button type="button" class="icon-btn icon-btn-sm" data-info="panel-off" title="Ocultar el panel (I)" aria-label="Ocultar el panel de propiedades">✕</button></div>
+        <button type="button" class="icon-btn icon-btn-sm m3d-info-x" data-info="panel-off" title="Ocultar el panel (I)" aria-label="Ocultar el panel de propiedades">✕</button></div>
       <div class="m3d-info-body" aria-live="polite"></div>
     </aside>
     <div class="m3d-hint hidden"></div>`;
@@ -1071,6 +1071,11 @@ export function openModelViewer({ model = null, blob = null, name = '', canEdit 
       requestRender();
       const tok = ++selToken;
       wrap.classList.toggle('has-sel', !!s);
+      // ✕ del panel: con un elemento elegido cierra sus detalles (quita la selección); sin él, apaga el panel (nº 104)
+      const x = info.querySelector('.m3d-info-x');
+      x.dataset.info = s ? 'close' : 'panel-off';
+      x.title = s ? 'Cerrar los detalles (Esc)' : 'Ocultar el panel (I)';
+      x.setAttribute('aria-label', s ? 'Cerrar los detalles del elemento' : 'Ocultar el panel de propiedades');
       if (!s) {
         setPivot(null);
         infoBody.innerHTML = EMPTY_INFO;
@@ -1094,7 +1099,6 @@ export function openModelViewer({ model = null, blob = null, name = '', canEdit 
           <button type="button" class="btn btn-sm" data-info="hide">Ocultar</button>
           <button type="button" class="btn btn-sm" data-info="isolate">Aislar</button>
           ${hiddenIfc.size || hiddenObjs.size ? '<button type="button" class="btn btn-sm" data-info="showall" aria-label="Mostrar todo"><span class="lbl-long">Mostrar todo</span><span class="lbl-short">Todo</span></button>' : ''}
-          <button type="button" class="btn btn-sm" data-info="close" aria-label="Quitar selección"><span class="lbl-long">Quitar selección</span><span class="lbl-short">Quitar</span></button>
         </div>`;
     }
 
