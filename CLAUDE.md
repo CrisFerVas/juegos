@@ -81,6 +81,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 | `js/errorlog.js` | Registro de errores (script clásico, antes que la app): `self.ObraErrors` (`log/list/clear/report/onError`), localStorage `obraplan.errorLog` (60), pantalla de rescate |
 | `js/errors.js`, `js/views/diagnostics.js` | `logError('Contexto')` para `.catch`; ⚙ › Diagnóstico (estado, errores, «Copiar informe») y `lastBackupAt()` |
 | `js/progresschart.js` | Gráfico «Avance de la obra» del Panel (curva, pendientes, ritmo, categorías; tabla) |
+| `js/fx.js` | Efectos de escritorio: inclinación 3D de tarjetas con reflejo que sigue al ratón |
 | `js/theme.js` | Temas: modo claro/oscuro/sistema + tema de color (predefinidos o personalizado) como variables CSS |
 
 ## Funcionalidades hechas (en orden)
@@ -466,9 +467,20 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     referencia (`--viz-1` #257de0 claro / #338ced oscuro, `--viz-ref` gris), no el color del tema. Se redibuja al
     cambiar el ancho (`ResizeObserver`). El proyecto de ejemplo reparte ahora `createdAt` en las últimas 6 semanas y
     `completedAt` de las cerradas, para que la curva tenga forma. Prueba e2e «gráfico de avance».
+58. **Escritorio con profundidad y efectos 3D** (solo ≥ 901 px; la inclinación solo con ratón y sin «reducir movimiento»):
+    `js/fx.js` (`startDesktopFx` en `boot`): un `pointermove` delegado inclina `.project-card, .sheet-card, .kpi,
+    .home-stat` hacia el puntero (`--rx/--ry`, máx. 6°, menos en tarjetas anchas) con reflejo de luz (`::after` radial en
+    `--mx/--my`, `soft-light`), se elevan y «se hunden» al pulsar (`.fx-press`). Fondo ambiental: `body::before` fijo con
+    dos manchas `--grad-a/--grad-b` difuminadas (no en la pantalla de inicio). Tarjetas, carpetas, menú lateral y ficha de
+    tarea de **cristal** (82–90 % opacas + `backdrop-filter` blur/saturate), radio 16 px y sombra en capas
+    (`--shadow-3d`, `--shadow-3d-hi`); opción activa del menú con el degradado del tema y brillo; botones que se elevan.
+    Diálogos: entran girando desde atrás con desenfoque (`modal-in-3d`) y fondo desenfocado 12 px; ficha de tarea con
+    giro desde el borde. Transiciones de pantalla en escritorio con perspectiva (`vt3-*`: push/pop con `rotateY` y blur,
+    zoom con desenfoque). Tarjetas del Panel y de Configuración aparecen al desplazarse con `animation-timeline: view()`
+    (nativo, sin JS; en reposo se ven completas).
 
 ## Estado actual (para retomar)
-- Última versión publicada: **v58** (`CACHE` en `sw.js`), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v59** (`CACHE` en `sw.js`), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
   `GOOGLE_CLIENT_ID` de `js/drivebackup.js`, subir `CACHE`, publicar y explicarle «Conectar Google Drive»).
