@@ -580,6 +580,17 @@ test('buscar texto dentro de los planos PDF: resultados en Planos y el visor cen
   assert.ok((await centerGap()) < 8);
   await page.click('[data-find="close"]');
   assert.equal(await page.locator('.find-hit').count(), 0);
+  // Al desaparecer el PDF, su texto guardado se limpia
+  const left = await page.evaluate(async () => {
+    const { db } = await import('/js/db.js');
+    const { pruneOrphanText } = await import('/js/plantext.js');
+    const before = (await db.metaKeys('plantext:')).length;
+    const sheet = await db.get('sheets', 'clima-1');
+    await db.del('files', sheet.pdfFileId);
+    await pruneOrphanText();
+    return [before, (await db.metaKeys('plantext:')).length];
+  });
+  assert.deepEqual(left, [2, 0]);
   await expectNoErrors(page, errors);
   await context.close();
 });

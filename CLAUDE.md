@@ -615,8 +615,16 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     en las tarjetas del resumen del Panel y en los resultados de texto. Diferencias que se mantienen a propósito: el
     cristal de los menús (nº 76) no se aplica al menú lateral fijo del escritorio; las barras en fila del nº 67 solo con
     poca altura en horizontal. Prueba e2e «visor con teclado (PC)». `docs/prompt-obraplan.txt` actualizado.
+78. **Auditoría (v78) · arreglos rápidos**. (a) El texto de los PDF se lee **en segundo plano** al abrir Planos
+    (`warmTextIndex(sheets, clave)` en `plantext.js`: una vez por sesión y proyecto —la clave incluye el nº de planos, así que
+    tras subir uno se vuelve a lanzar—, de uno en uno con `requestIdleCallback`, pausas y solo con la app visible) → la
+    primera búsqueda ya es inmediata. (b) Al borrar un PDF para siempre (`releasePdf`) se borra su texto guardado
+    (`forgetPdfText`); `pruneOrphanText` limpia el de PDF que ya no existen (p. ej. proyectos borrados) al terminar el
+    calentamiento. `db.metaDel` y `db.metaKeys(prefijo)` nuevos. (c) Texto alternativo en las imágenes de los informes de
+    tareas y partes. **No hecho**: comprimir los iconos PNG (~460 KB): sin `pngquant` (instalarlo no se permitió) la
+    cuantización de Pillow deja ruido visible en el degradado del icono; se dejaron como están.
 ## Estado actual (para retomar)
-- Última versión publicada: **v78** (`CACHE` en `sw.js`), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v79** (`CACHE` en `sw.js`), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
   `GOOGLE_CLIENT_ID` de `js/drivebackup.js`, subir `CACHE`, publicar y explicarle «Conectar Google Drive»).
@@ -647,6 +655,9 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 - CI de GitHub Actions desde la v47 (la primera ejecución pasó en verde).
 
 ## Pendiente / ideas
+- **Auditoría v78, pendiente** (orden acordado con el usuario): pdf.js 4.x → dividir `viewer.js` y unificar `styles.css`
+  (24 `!important`) → papelera de tareas/fotos/adjuntos → el responsable o el admin cambian el estado de tareas ajenas →
+  pantalla «Novedades» con «Funciona / No funciona» → copia en Drive (falta el ID de Google).
 - Fases 3 y 4 de la auditoría: «Novedades» por versión con casillas Funciona / No funciona; dividir `viewer.js` y
   unificar los estilos sobrescritos de `styles.css` (con las pruebas e2e como red).
 - Actualizar pdf.js a 4.x o superior (hoy 3.11.174 mitigado con `isEvalSupported: false`); revisar API de `hires.js`/`media.js`.

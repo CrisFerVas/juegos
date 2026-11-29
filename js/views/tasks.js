@@ -318,7 +318,7 @@ async function printReport(ctx, list) {
       ${ctx.sheet(t.sheetId) ? `<span><b>Plano:</b> ${esc(ctx.sheet(t.sheetId).name)}</span>` : ''}</div>
       ${t.description ? `<p>${esc(t.description)}</p>` : ''}
       ${t.checklist.length ? `<ul>${t.checklist.map((c) => `<li>${c.done ? '☑' : '☐'} ${esc(c.text)}</li>`).join('')}</ul>` : ''}
-      ${photos[t.id].length ? `<div class="photos">${photos[t.id].map((u) => `<img src="${u}">`).join('')}</div>` : ''}
+      ${photos[t.id].length ? `<div class="photos">${photos[t.id].map((u) => `<img src="${u}" alt="Foto de la tarea">`).join('')}</div>` : ''}
     </div>`;
   }).join('')}
   <script>window.onload=()=>setTimeout(()=>window.print(),300)<\/script>

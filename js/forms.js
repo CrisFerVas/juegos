@@ -191,8 +191,8 @@ export async function printForm(form, project, members = []) {
     <span><b>Redactado por:</b> ${esc(form.author || '')}</span><span><b>Estado:</b> ${form.status === 'closed' ? 'Cerrado' : 'Borrador'}</span></div>
   ${sum.total ? `<div class="sum"><span style="color:#16a34a"><b>${sum.ok}</b> conformes</span><span style="color:#dc2626"><b>${sum.nc}</b> no conformes</span><span><b>${sum.na}</b> no aplica</span>${sum.pending ? `<span class="muted"><b>${sum.pending}</b> sin revisar</span>` : ''}</div>` : ''}
   ${form.template.sections.map((s) => `<h2>${esc(s.title)}</h2>${s.fields.map((fd) => `<div class="row"><div class="label">${esc(fd.label)}</div><div>${valueHTML(fd)}</div></div>`).join('')}`).join('')}
-  ${photos.filter(Boolean).length ? `<h2>Fotos</h2><div class="photos">${photos.filter(Boolean).map((u) => `<img src="${u}">`).join('')}</div>` : ''}
-  ${signature ? `<h2>Firma</h2><div class="sign"><img src="${signature}"><div>${esc(form.signature.name || '')} · ${esc(fmtDateTime(form.signature.at))}</div></div>` : ''}
+  ${photos.filter(Boolean).length ? `<h2>Fotos</h2><div class="photos">${photos.filter(Boolean).map((u) => `<img src="${u}" alt="Foto">`).join('')}</div>` : ''}
+  ${signature ? `<h2>Firma</h2><div class="sign"><img src="${signature}" alt="Firma"><div>${esc(form.signature.name || '')} · ${esc(fmtDateTime(form.signature.at))}</div></div>` : ''}
   <script>window.onload=()=>setTimeout(()=>window.print(),300)<\/script></body></html>`);
   w.document.close();
   return true;

@@ -130,6 +130,9 @@ export const db = {
     }),
   metaGet: (key) => run('meta', 'readonly', (tx) => tx.objectStore('meta').get(key)).then((r) => r?.value),
   metaSet: (key, value) => run('meta', 'readwrite', (tx) => tx.objectStore('meta').put({ key, value })),
+  metaDel: (key) => run('meta', 'readwrite', (tx) => tx.objectStore('meta').delete(key)),
+  /** Claves del almacén interno que empiezan por `prefix`. */
+  metaKeys: (prefix) => run('meta', 'readonly', (tx) => tx.objectStore('meta').getAllKeys()).then((ks) => (ks || []).filter((k) => String(k).startsWith(prefix))),
 };
 
 export function uid() {

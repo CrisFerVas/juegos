@@ -1,7 +1,8 @@
 import { db, saveFile, deleteFile, fileUrl, uid, statusOf } from '../db.js';
 import { esc, modal, toast, progressToast, confirmDialog, pickFiles, userName, trackOverlay, throwToTrash } from '../ui.js';
 import { icon } from '../icons.js';
-import { hasText, searchSheets, fold } from '../plantext.js';
+import { hasText, searchSheets, fold, forgetPdfText, warmTextIndex } from '../plantext.js';
+import { logError } from '../errors.js';
 import { canEdit } from '../sync.js';
 import { fileToSheets, pdfPageCount, isPdf } from '../media.js';
 import { openExportDialog } from '../exportplan.js';
@@ -182,6 +183,7 @@ export async function renderPlans(view, ctx, params = new URLSearchParams()) {
   }
 
   if (view.querySelector('#text-results')) runTextSearch(view, ctx, view.dataset.q.trim());
+  warmTextIndex(ctx.sheets, ctx.project.id + ':' + ctx.sheets.length); // texto de los PDF listo para buscar (nº 78)
   const qInput = view.querySelector('#q');
   qInput.addEventListener('input', () => {
     view.dataset.q = qInput.value;
@@ -692,6 +694,7 @@ async function releasePdf(ctx, pdfFileId, sheetId, exceptVersion = null) {
   const all = [...ctx.sheets, ...(ctx.trash || [])]; // también lo usan las páginas que están en la papelera
   if (all.some((s) => (s.id !== sheetId ? usedBy(s) : (s.versions || []).some((v) => v !== exceptVersion && v.pdfFileId === pdfFileId)))) return;
   await deleteFile(pdfFileId);
+  await forgetPdfText(pdfFileId).catch(logError('Texto del plano')); // su texto leído para la búsqueda
 }
 
 /**

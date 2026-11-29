@@ -79,3 +79,49 @@ export async function searchSheets(sheets, q, { onResult, onProgress, isCancelle
     onProgress?.(++done, list.length);
   }
 }
+
+/** Borra el texto guardado de un PDF que ya no existe (al eliminar un plano o una versión para siempre). */
+export async function forgetPdfText(pdfFileId) {
+  if (!pdfFileId) return;
+  const keys = await db.metaKeys(`${KEY}${pdfFileId}:`);
+  for (const k of keys) {
+    memo.delete(k);
+    await db.metaDel(k);
+  }
+}
+
+/** Limpieza general: quita el texto guardado de PDF que ya no están en el dispositivo (p. ej. proyectos borrados). */
+export async function pruneOrphanText() {
+  const keys = await db.metaKeys(KEY);
+  const ids = [...new Set(keys.map((k) => k.slice(KEY.length).split(':')[0]))];
+  for (const id of ids) if (!(await db.get('files', id))) await forgetPdfText(id);
+}
+
+/**
+ * Lee en segundo plano el texto de los planos que aún no lo tienen guardado (una vez por sesión y proyecto), para que
+ * la primera búsqueda sea inmediata. Va de uno en uno, con pausas y solo con la app a la vista, para no frenar el móvil.
+ */
+const warmed = new Set();
+export function warmTextIndex(sheets, key = '') {
+  if (warmed.has(key)) return;
+  warmed.add(key);
+  const list = sheets.filter(hasText);
+  const idle = () => new Promise((r) => (self.requestIdleCallback ? requestIdleCallback(() => r(), { timeout: 3000 }) : setTimeout(r, 400)));
+  const visible = () => new Promise((r) => {
+    if (document.visibilityState === 'visible') return r();
+    const on = () => document.visibilityState === 'visible' && (document.removeEventListener('visibilitychange', on), r());
+    document.addEventListener('visibilitychange', on);
+  });
+  (async () => {
+    await new Promise((r) => setTimeout(r, 2500)); // que la pantalla termine de abrirse
+    for (const sheet of list) {
+      const k = keyOf(sheet);
+      if (memo.has(k) || Array.isArray(await db.metaGet(k).catch(() => null))) continue;
+      await visible();
+      await idle();
+      await sheetTextIndex(sheet).catch(() => {}); // PDF no disponible: se intentará al buscar
+      await new Promise((r) => setTimeout(r, 600));
+    }
+    await pruneOrphanText().catch(() => {});
+  })();
+}
