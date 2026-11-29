@@ -579,6 +579,7 @@ export function openModelViewer({ model = null, blob = null, name = '', canEdit 
       e.preventDefault();
       if (!pop.classList.contains('hidden')) return closePop();
       if (api?.selected()) return api.select(null);
+      if (api?.pivot()) return api.clearPivot(); // primero se quita el punto de giro; un segundo Esc cierra
       close();
     } else if (api && (e.key === 'f' || e.key === 'F')) {
       api.fit();
@@ -681,7 +682,8 @@ export function openModelViewer({ model = null, blob = null, name = '', canEdit 
           <li><strong>Mover</strong>: arrastra con dos dedos. Ratón: <strong>botón central</strong> (o el derecho).</li>
           <li><strong>Acercar</strong>: pellizca. Ratón: <strong>rueda</strong>, hacia el punto elegido o, si no hay, hacia el cursor.</li>
           <li><strong>Punto de giro</strong>: con el ratón, un clic en un elemento lo elige: se gira y se acerca alrededor de ese punto
-            (punto verde). Clic en el vacío o Esc lo quita. Doble clic con el botón central: ajustar todo.</li>
+            (punto verde). También <strong>Ctrl + Mayús + botón central</strong> (como Navisworks): arrastra hasta un punto del modelo y suelta
+            para fijarlo sin elegir el elemento. Clic en el vacío o Esc lo quita. Doble clic con el botón central: ajustar todo.</li>
           <li><strong>Centrar</strong>: doble toque (o doble clic) sobre un elemento.</li>
           <li><strong>Elegir</strong>: un toque muestra el nombre, el tipo y las propiedades; puedes ocultarlo o aislarlo.</li>
           <li><strong>Panel de propiedades</strong>: el botón ▯ de la barra (tecla I) lo muestra a un lado, sin tapar el modelo, o lo apaga.
@@ -1350,6 +1352,7 @@ export function openModelViewer({ model = null, blob = null, name = '', canEdit 
       if (e.pointerType !== 'mouse' || precise) return;
       if (e.button === 1) {
         e.preventDefault(); // sin el desplazamiento automático del navegador
+        if (e.ctrlKey) return startPivotPick(e); // Ctrl (+ Mayús) + central: elegir el punto de giro, como en Navisworks
         const now = performance.now();
         if (now - lastMiddle < 350) {
           lastMiddle = -Infinity;
@@ -1376,6 +1379,7 @@ export function openModelViewer({ model = null, blob = null, name = '', canEdit 
         controls.dispatchEvent({ type: 'start' }); // calidad básica: menos resolución mientras se mueve
         canvas.classList.add(mdrag.mode === 'pan' ? 'm3d-panning' : 'm3d-orbiting');
         if (mdrag.mode === 'orbit') {
+          clearTimeout(pivotHide);
           pivotMark.position.copy(pivot || controls.target);
           pivotMark.visible = true;
         }
@@ -1386,6 +1390,60 @@ export function openModelViewer({ model = null, blob = null, name = '', canEdit 
       if (mdrag.mode === 'orbit') orbitBy(dx, dy);
       else panBy(dx, dy);
     });
+    // Ctrl + Mayús + botón central (Navisworks; también vale solo Ctrl): la esfera verde sigue al modelo bajo el cursor y,
+    // al soltar, ese punto pasa a ser el punto de giro y de zoom
+    let pivotPick = null, pickQueued = false, pivotHide = 0;
+    function startPivotPick(e) {
+      cancelAnimationFrame(anim);
+      clearTimeout(pivotHide);
+      pivotPick = { id: e.pointerId, x: e.clientX, y: e.clientY, point: null };
+      try {
+        canvas.setPointerCapture(e.pointerId);
+      } catch {
+        /* el puntero ya no existe */
+      }
+      canvas.classList.add('m3d-picking');
+      updatePivotPick();
+    }
+    function updatePivotPick() {
+      pickQueued = false;
+      if (!pivotPick) return;
+      const hit = pickAt(pivotPick.x, pivotPick.y);
+      pivotPick.point = hit ? hit.hit.point.clone() : null;
+      pivotMark.visible = !!hit;
+      if (hit) pivotMark.position.copy(hit.hit.point);
+      requestRender();
+    }
+    canvas.addEventListener('pointermove', (e) => {
+      if (!pivotPick || e.pointerId !== pivotPick.id) return;
+      pivotPick.x = e.clientX;
+      pivotPick.y = e.clientY;
+      if (!pickQueued) {
+        pickQueued = true;
+        requestAnimationFrame(updatePivotPick); // una búsqueda por fotograma
+      }
+    });
+    const endPivotPick = (e) => {
+      if (!pivotPick || e.pointerId !== pivotPick.id) return;
+      if (e.type === 'pointerup') {
+        pivotPick.x = e.clientX;
+        pivotPick.y = e.clientY;
+        updatePivotPick();
+        if (pivotPick.point) setPivot(pivotPick.point);
+        else toast('Suelta sobre el modelo para fijar el punto de giro', 'info', { key: 'm3d-pivot', duration: 2200 });
+      }
+      pivotPick = null;
+      canvas.classList.remove('m3d-picking');
+      // La esfera se deja ver un momento en su sitio nuevo
+      pivotHide = setTimeout(() => {
+        if (mdrag?.mode === 'orbit') return;
+        pivotMark.visible = false;
+        requestRender();
+      }, e.type === 'pointerup' && pivot ? 700 : 0);
+    };
+    canvas.addEventListener('pointerup', endPivotPick);
+    canvas.addEventListener('pointercancel', endPivotPick);
+
     const endMouseDrag = (e) => {
       if (!mdrag || e.pointerId !== mdrag.id) return;
       if (mdrag.started) controls.dispatchEvent({ type: 'end' });
@@ -1898,6 +1956,8 @@ export function openModelViewer({ model = null, blob = null, name = '', canEdit 
       select,
       selected: () => sel,
       togglePanel,
+      pivot: () => pivot,
+      clearPivot: () => setPivot(null),
       measure: measureTool,
       toggleMeasure,
       async saveThumb() {

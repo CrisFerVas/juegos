@@ -861,8 +861,15 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     elemento…» si no hay selección; en el **móvil en vertical** va abajo (40 % del alto) y solo con un elemento elegido
     (`.has-sel`). Las capas flotantes se apartan con `--dock-r`/`--dock-b` (barra, menús, pista, panel de medir).
     Prueba e2e «visor 3D en PC» (`newPhone(browser, { desktop: true })` = 1440×900 con ratón).
+96. **Ctrl + Mayús + botón central = elegir el punto de giro** (el usuario recordaba «Ctrl + una tecla del ratón» de
+    Navisworks; según la ayuda de Autodesk «Mouse Wheel and Middle Button Navigation», Mayús + central gira alrededor del
+    punto de giro y **Ctrl + Mayús + central**, arrastrando hasta un punto del modelo, lo mueve allí). `startPivotPick` en
+    `model3d.js` (también vale solo Ctrl + central): cursor en cruz, la esfera verde sigue al modelo bajo el cursor (una
+    búsqueda por fotograma) y al soltar ese punto es `pivot` **sin elegir el elemento**; soltar en el vacío avisa. Se ve
+    700 ms en su sitio. **Esc**: primero quita la selección, luego el punto de giro y después cierra el visor (antes, con un
+    punto de giro sin selección, Esc cerraba). `api.pivot/clearPivot`. Prueba e2e «visor 3D en PC» ampliada.
 ## Estado actual (para retomar)
-- Última versión publicada: **v101** (`CACHE` en `sw.js`; ratón como Navisworks y panel lateral en 3D, nº 95), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v102** (`CACHE` en `sw.js`; Ctrl + Mayús + central fija el punto de giro, nº 96), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
   `GOOGLE_CLIENT_ID` de `js/drivebackup.js`, subir `CACHE`, publicar y explicarle «Conectar Google Drive»).

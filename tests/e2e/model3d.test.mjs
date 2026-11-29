@@ -313,6 +313,23 @@ test('visor 3D en PC: ratón como Navisworks (rueda, botón central, Mayús + ce
   // Esc quita la selección y el punto de giro
   await page.keyboard.press('Escape');
   assert.equal((await cam()).pivot, null);
+  // Ctrl + Mayús + botón central (Navisworks): arrastrar hasta un punto del modelo y soltar fija el punto de giro sin elegir nada
+  await page.keyboard.down('Control');
+  await page.keyboard.down('Shift');
+  await page.mouse.move(box.x + 30, box.y + 30);
+  await page.mouse.down({ button: 'middle' });
+  await page.mouse.move(cx, cy, { steps: 5 });
+  await page.mouse.up({ button: 'middle' });
+  await page.keyboard.up('Shift');
+  await page.keyboard.up('Control');
+  c0 = await cam();
+  assert.ok(c0.pivot, 'punto de giro fijado con Ctrl + Mayús + central');
+  assert.equal(await page.evaluate(() => document.querySelector('.m3d')._m3d().selected()), null, 'sin elegir el elemento');
+  const pick = await page.evaluate(([x, y]) => document.querySelector('.m3d')._m3d()._debug.pickAt(x, y).hit.point.toArray(), [cx, cy]);
+  assert.ok(dist(c0.pivot, pick) < 1e-6, 'el punto es el de debajo del cursor al soltar');
+  await page.keyboard.press('Escape'); // quita el punto de giro, no cierra el visor
+  assert.equal((await cam()).pivot, null);
+  assert.equal(await page.locator('.m3d').count(), 1);
 
   // Ancho del panel arrastrando su borde
   const w0 = (await page.locator('.m3d-info').boundingBox()).width;

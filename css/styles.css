@@ -2564,6 +2564,7 @@ body.m3d-open { overflow: hidden; }
 .m3d-stage { grid-column: 1; grid-row: 2; }
 .m3d-stage canvas.m3d-orbiting { cursor: grabbing; }
 .m3d-stage canvas.m3d-panning { cursor: move; }
+.m3d-stage canvas.m3d-picking { cursor: crosshair; }
 .m3d-dock-head, .m3d-dock-grip { display: none; }
 .m3d.docked { --dock-r: var(--dock-w, 360px); grid-template-columns: minmax(0, 1fr) var(--dock-w, 360px); }
 .m3d.docked .m3d-info {
