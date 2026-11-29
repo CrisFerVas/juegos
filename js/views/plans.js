@@ -1,6 +1,7 @@
 import { db, saveFile, deleteFile, fileUrl, uid, statusOf } from '../db.js';
 import { esc, modal, toast, progressToast, confirmDialog, pickFiles, userName, trackOverlay, throwToTrash } from '../ui.js';
 import { icon } from '../icons.js';
+import { hasText, searchSheets, fold } from '../plantext.js';
 import { canEdit } from '../sync.js';
 import { fileToSheets, pdfPageCount, isPdf } from '../media.js';
 import { openExportDialog } from '../exportplan.js';
@@ -149,7 +150,8 @@ export async function renderPlans(view, ctx, params = new URLSearchParams()) {
           <span class="folder-text"><strong>${esc(baseName(p))}</strong><small class="muted">${parentOf(p) ? esc(prettyPath(parentOf(p))) + ' · ' : ''}${sheetsIn(ctx, p, true).length} plano(s)</small></span>
         </a>`).join('')}</div>` : ''}
       ${shown.length ? `<h2 class="folder-title">Planos <span class="muted small">${shown.length}</span></h2>${sheetGrid(shown)}` : ''}
-      ${!shown.length && !searchFolders.length ? '<div class="empty"><p class="muted">No hay planos ni carpetas que coincidan.</p></div>' : ''}` : `
+      ${!shown.length && !searchFolders.length ? '<div class="empty" id="no-match"><p class="muted">No hay planos ni carpetas que coincidan.</p></div>' : ''}
+      ${q.trim().length >= 2 && ctx.sheets.some(hasText) ? '<section class="text-results" id="text-results" aria-live="polite"></section>' : ''}` : `
       <div class="folder-list">
         ${rootFolders.map(folderCard).join('')}
         ${allPaths.length || ctx.sheets.length ? `<button class="folder-add write" id="add-folder">${icon('folderPlus')}<span>Nueva carpeta</span></button>` : ''}
@@ -179,6 +181,7 @@ export async function renderPlans(view, ctx, params = new URLSearchParams()) {
     }
   }
 
+  if (view.querySelector('#text-results')) runTextSearch(view, ctx, view.dataset.q.trim());
   const qInput = view.querySelector('#q');
   qInput.addEventListener('input', () => {
     view.dataset.q = qInput.value;
@@ -689,4 +692,50 @@ async function releasePdf(ctx, pdfFileId, sheetId, exceptVersion = null) {
   const all = [...ctx.sheets, ...(ctx.trash || [])]; // también lo usan las páginas que están en la papelera
   if (all.some((s) => (s.id !== sheetId ? usedBy(s) : (s.versions || []).some((v) => v !== exceptVersion && v.pdfFileId === pdfFileId)))) return;
   await deleteFile(pdfFileId);
+}
+
+/**
+ * Búsqueda de palabras escritas dentro de los planos PDF (nº 70). Se lanza poco después de dejar de escribir;
+ * los resultados enlazan al visor con `?find=`, que centra y resalta la coincidencia.
+ */
+let textSearchSeq = 0;
+function runTextSearch(view, ctx, q) {
+  const box = view.querySelector('#text-results');
+  const seq = ++textSearchSeq;
+  const cancelled = () => seq !== textSearchSeq || !box.isConnected;
+  box.innerHTML = `<h2 class="folder-title">Texto dentro de los planos</h2><p class="tr-status muted small"><span class="tr-spin"></span>Buscando «${esc(q)}» en los planos...</p><div class="tr-list"></div>`;
+  const list = box.querySelector('.tr-list');
+  const status = box.querySelector('.tr-status');
+  const f = fold(q);
+  const snippet = (s) => {
+    const i = fold(s).indexOf(f);
+    if (i < 0) return esc(s);
+    return `${esc(s.slice(0, i))}<mark>${esc(s.slice(i, i + q.length))}</mark>${esc(s.slice(i + q.length))}`;
+  };
+  let found = 0;
+  setTimeout(() => {
+    if (cancelled()) return;
+    searchSheets(ctx.sheets, q, {
+      isCancelled: cancelled,
+      onProgress: (n, total) => {
+        if (n < total) status.innerHTML = `<span class="tr-spin"></span>Buscando «${esc(q)}»... ${n} de ${total} planos`;
+        else status.textContent = found ? `${found} plano(s) con «${q}»` : `«${q}» no aparece escrito en ningún plano`;
+      },
+      onResult: ({ sheet, matches }) => {
+        found++;
+        view.querySelector('#no-match')?.remove();
+        const label = sheet.docId ? `${sheet.docName} · pág. ${sheet.docPage}` : sheet.name;
+        const texts = [...new Set(matches.map((m) => m.s))].slice(0, 3);
+        list.insertAdjacentHTML('beforeend', `
+          <a class="tr-item" href="#/p/${ctx.project.id}/plans/${sheet.id}?find=${encodeURIComponent(q)}">
+            <span class="tr-ico">${icon('search', 18)}</span>
+            <span class="tr-text"><strong>${esc(label)}</strong>
+              <small class="muted">${normPath(sheet.folder) ? esc(prettyPath(normPath(sheet.folder))) + ' · ' : ''}${matches.length} coincidencia${matches.length === 1 ? '' : 's'}</small>
+              <span class="tr-snips">${texts.map((t) => `<span class="tr-snip">${snippet(t)}</span>`).join('')}</span>
+            </span>
+            ${icon('chevronRight', 18)}
+          </a>`);
+      },
+    });
+  }, 350);
 }

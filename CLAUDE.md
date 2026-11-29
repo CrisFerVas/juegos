@@ -83,6 +83,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 | `js/errors.js`, `js/views/diagnostics.js` | `logError('Contexto')` para `.catch`; ⚙ › Diagnóstico (estado, errores, «Copiar informe») y `lastBackupAt()` |
 | `js/progresschart.js` | Gráfico «Avance de la obra» del Panel (curva, pendientes, ritmo, categorías; tabla) |
 | `js/fx.js` | Efectos de escritorio: inclinación 3D de tarjetas con reflejo que sigue al ratón |
+| `js/plantext.js` | Índice del texto de los PDF (posición de cada palabra) y búsqueda en los planos (nº 70) |
 | `js/theme.js` | Temas (nº 51): modo claro/oscuro/sistema + 4 temas con paleta clara y oscura y degradado (`THEMES`), hoja `<style id="theme-vars">` |
 
 ## Funcionalidades hechas (en orden)
@@ -551,8 +552,21 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     **Desplegables de la barra en horizontal en la esquina**: `.rail-group` pasa a `position: static` (el `.flyout` se
     coloca respecto a la barra entera) → encima del extremo derecho de la barra, más compactos (colores 28 px) y con
     animación `fly-up`. Prueba e2e «no se dibuja fuera de la hoja».
+70. **Buscar texto escrito dentro de los planos** (p. ej. el nombre de un equipo) y buscador sin el recuadro azul interior.
+    `js/plantext.js`: `sheetTextIndex(sheet)` lee el texto de la página con pdf.js (`getTextContent`) y guarda
+    `[{ s, b: [x0,y0,x1,y1] }]` (0-1 de la hoja; caja calculada con `Util.transform(viewport.transform, item.transform)`, vale
+    con páginas giradas) en el almacén interno `meta` (`plantext:v1:<pdfFileId>:<página>`; no va en copias ni se sincroniza,
+    se rehace si falta). `fold` = sin mayúsculas ni tildes. Solo planos PDF (las imágenes no tienen texto; no hay OCR).
+    **Planos**: con ≥ 2 letras en el buscador aparece «Texto dentro de los planos» (`runTextSearch`, 350 ms después de
+    escribir, con avance «N de M planos» y cancelación si se sigue escribiendo): plano, carpeta, nº de coincidencias y trozos
+    con la palabra marcada → `#/p/:id/plans/:sheetId?find=<texto>`. **Visor**: `?find=` o ⋮ › «Buscar texto en el plano»
+    → barra `.find-bar` («texto» 1/N ˄ ˅ ✕), zoom animado (`.stage.glide`) centrado en la coincidencia y recuadros
+    `.find-hit` (la actual en naranja con 3 pulsos) que se desvanecen a los 4 s; ˄ ˅ pasan de una a otra.
+    Buscador: el `box-shadow` de foco de los `input` (bloque macOS) se quita dentro de `.searchbar`/`.sp-search`; la barra
+    entera marca el foco (borde + halo del color del tema). Prueba e2e «buscar texto dentro de los planos PDF» (PDF generado
+    con pdf-lib, página normal y girada 90°).
 ## Estado actual (para retomar)
-- Última versión publicada: **v69** (`CACHE` en `sw.js`), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v71** (`CACHE` en `sw.js`), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
   `GOOGLE_CLIENT_ID` de `js/drivebackup.js`, subir `CACHE`, publicar y explicarle «Conectar Google Drive»).

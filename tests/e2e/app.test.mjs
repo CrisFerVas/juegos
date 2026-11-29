@@ -519,3 +519,67 @@ test('anotar: no se dibuja fuera de la hoja y los trazos que salen se quedan en 
   await expectNoErrors(page, errors);
   await context.close();
 });
+
+test('buscar texto dentro de los planos PDF: resultados en Planos y el visor centra y resalta la palabra', async () => {
+  const { PDFDocument, StandardFonts, degrees } = await import('pdf-lib');
+  const pdf = await PDFDocument.create();
+  const font = await pdf.embedFont(StandardFonts.Helvetica);
+  const p1 = pdf.addPage([842, 595]);
+  p1.drawText('Ventilacion general', { x: 60, y: 540, size: 14, font });
+  p1.drawText('UMA-01 Climatizadora', { x: 100, y: 120, size: 10, font });
+  const p2 = pdf.addPage([842, 595]);
+  p2.setRotation(degrees(90));
+  p2.drawText('UMA-07 Cubierta', { x: 400, y: 300, size: 10, font });
+  const b64 = Buffer.from(await pdf.save()).toString('base64');
+
+  const { page, context, errors } = await newPhone(browser);
+  await openApp(page, server.url);
+  const pid = await loadDemo(page);
+  await page.evaluate(async ({ p, b64 }) => {
+    const { db, saveFile, uid } = await import('/js/db.js');
+    const { fileToSheets } = await import('/js/media.js');
+    const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+    const file = new File([bytes], 'climatizacion.pdf', { type: 'application/pdf' });
+    const { pdf, sheets } = await fileToSheets(file, () => {});
+    const pdfFileId = await saveFile(p, pdf, file.name);
+    for (const s of sheets) {
+      await db.put('sheets', { id: `clima-${s.pdfPage}`, projectId: p, name: s.name, folder: 'Climatización', version: 1,
+        fileId: await saveFile(p, s.blob, s.name), thumbId: await saveFile(p, s.thumb, s.name), width: s.width, height: s.height,
+        pdfFileId, pdfPage: s.pdfPage, createdAt: Date.now() });
+    }
+  }, { p: pid, b64 });
+  await page.goto(`${server.url}#/p/${pid}/plans`);
+  await page.reload(); // los planos se añadieron por debajo: se vuelve a cargar el proyecto
+  await page.waitForSelector('#q');
+  await settle(page);
+  await page.fill('#q', 'uma-0');
+  await page.waitForSelector('.tr-item', { timeout: 15000 });
+  await page.waitForFunction(() => /2 plano/.test(document.querySelector('.tr-status')?.textContent || ''), null, { timeout: 15000 });
+  assert.equal(await page.locator('.tr-item').count(), 2);
+  assert.match(await page.locator('.tr-item').first().innerText(), /UMA-01/);
+  // Sin el recuadro de foco del propio campo dentro de la barra
+  assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('#q')).boxShadow), 'none');
+
+  // Página 1: la palabra queda en el centro de la pantalla, resaltada
+  await page.click('.tr-item[href*="clima-1"]');
+  await page.waitForSelector('#find-bar:not(.hidden)', { timeout: 15000 });
+  await page.waitForTimeout(700);
+  assert.equal(await page.locator('#find-bar .find-n').innerText(), '1 / 1');
+  const centerGap = () => page.evaluate(() => {
+    const h = document.querySelector('.find-hit.current').getBoundingClientRect();
+    const c = document.querySelector('#canvas').getBoundingClientRect();
+    return Math.hypot(h.left + h.width / 2 - (c.left + c.width / 2), h.top + h.height / 2 - (c.top + c.height / 2));
+  });
+  assert.ok((await centerGap()) < 8, `lejos del centro: ${await centerGap()}`);
+  const hit = await page.evaluate(() => { const s = document.querySelector('.find-hit.current').style; return [parseFloat(s.left), parseFloat(s.top)]; });
+  assert.ok(Math.abs(hit[0] - (100 / 842) * 100) < 1.5 && Math.abs(hit[1] - ((595 - 120 - 10) / 595) * 100) < 3, JSON.stringify(hit));
+  // Página girada: también la encuentra donde está
+  await page.goto(`${server.url}#/p/${pid}/plans/clima-2?find=UMA-07`);
+  await page.waitForSelector('#find-bar:not(.hidden)', { timeout: 15000 });
+  await page.waitForTimeout(700);
+  assert.ok((await centerGap()) < 8);
+  await page.click('[data-find="close"]');
+  assert.equal(await page.locator('.find-hit').count(), 0);
+  await expectNoErrors(page, errors);
+  await context.close();
+});
