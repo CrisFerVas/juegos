@@ -868,8 +868,12 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     búsqueda por fotograma) y al soltar ese punto es `pivot` **sin elegir el elemento**; soltar en el vacío avisa. Se ve
     700 ms en su sitio. **Esc**: primero quita la selección, luego el punto de giro y después cierra el visor (antes, con un
     punto de giro sin selección, Esc cerraba). `api.pivot/clearPivot`. Prueba e2e «visor 3D en PC» ampliada.
+97. **Panel de propiedades del 3D en el móvil = 1/4 del visor** (captura del usuario: ocupaba demasiado). En vertical,
+    `--dock-h: max(25%, 150px)` (fila de la rejilla y `--dock-b`); compacto: sin el título «Propiedades» (queda el ✕ en la
+    esquina), nombre del elemento en una línea con la categoría al lado, propiedades a .78rem con su propio scroll y los
+    botones en una fila que se desliza. Comprobación en la prueba e2e de modelos 3D (proporción 0,25 y scroll interno).
 ## Estado actual (para retomar)
-- Última versión publicada: **v102** (`CACHE` en `sw.js`; Ctrl + Mayús + central fija el punto de giro, nº 96), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v103** (`CACHE` en `sw.js`; panel 3D del móvil a 1/4, nº 97), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
   `GOOGLE_CLIENT_ID` de `js/drivebackup.js`, subir `CACHE`, publicar y explicarle «Conectar Google Drive»).

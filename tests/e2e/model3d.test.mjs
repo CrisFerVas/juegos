@@ -107,6 +107,14 @@ test('modelos 3D: subir GLB e IFC, ver propiedades, capas, corte, vistas, enlace
   await page.waitForTimeout(600);
   await tapCenter(page);
   await page.waitForSelector('.m3d-info:not(.hidden) .m3d-props dl');
+  // En el móvil en vertical el panel ocupa 1/4 del visor y las propiedades se desplazan dentro (nº 97)
+  const dock = await page.evaluate(() => {
+    const i = document.querySelector('.m3d-info').getBoundingClientRect(), w = document.querySelector('.m3d').getBoundingClientRect();
+    const p = document.querySelector('.m3d-props');
+    return { ratio: i.height / w.height, scroll: getComputedStyle(p).overflowY === 'auto' && p.getBoundingClientRect().bottom <= i.bottom };
+  });
+  assert.ok(Math.abs(dock.ratio - 0.25) < 0.01, `panel = 1/4 del visor (${dock.ratio})`);
+  assert.ok(dock.scroll, 'las propiedades se desplazan dentro del panel');
   const info = await page.locator('.m3d-info').innerText();
   assert.match(info, /Pilar P1/);
   assert.match(info, /Hormigón/);

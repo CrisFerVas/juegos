@@ -2581,8 +2581,25 @@ body.m3d-open { overflow: hidden; }
 .m3d-tool[data-act=panel].active { background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); }
 /* Teléfono en vertical: el panel va abajo y solo ocupa sitio con un elemento elegido */
 @media (max-width: 900px) and (orientation: portrait) {
-  .m3d.docked { --dock-r: 0px; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) 40%; --dock-b: 40%; }
-  .m3d.docked .m3d-info { grid-column: 1; grid-row: 3; border-left: 0; border-top: 1px solid var(--border); border-radius: 18px 18px 0 0; }
+  /* 1/4 del visor (nº 97): el nombre en una línea, las propiedades con su propio scroll y los botones en una fila deslizable */
+  .m3d.docked { --dock-r: 0px; --dock-h: max(25%, 150px); grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) var(--dock-h); --dock-b: var(--dock-h); }
+  .m3d.docked .m3d-info {
+    grid-column: 1; grid-row: 3; border-left: 0; border-top: 1px solid var(--border); border-radius: 16px 16px 0 0;
+    padding: 6px 10px calc(6px + env(safe-area-inset-bottom, 0px)); gap: 2px;
+  }
+  .m3d.docked .m3d-dock-head { position: absolute; top: 4px; right: 4px; z-index: 1; }
+  .m3d.docked .m3d-dock-head strong { display: none; }
+  .m3d.docked .m3d-dock-head .icon-btn { width: 30px; height: 30px; }
+  .m3d.docked .m3d-info-head { padding-right: 32px; }
+  .m3d.docked .m3d-info-head > div { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+  .m3d.docked .m3d-info-head strong { font-size: .9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; min-width: 0; }
+  .m3d.docked .m3d-info-head small { font-size: .74rem; white-space: nowrap; flex: none; }
+  .m3d.docked .m3d-props { margin: 2px 0 4px; }
+  .m3d.docked .m3d-props h4 { margin: 6px 0 2px; font-size: .66rem; }
+  .m3d.docked .m3d-props dl { font-size: .78rem; gap: 1px 8px; grid-template-columns: minmax(80px, 38%) 1fr; }
+  .m3d.docked .m3d-info-actions { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: 5px; flex: none; }
+  .m3d.docked .m3d-info-actions::-webkit-scrollbar { display: none; }
+  .m3d.docked .m3d-info-actions .btn { flex: none; padding: 4px 11px; min-height: 30px; font-size: .8rem; }
   .m3d.docked:not(.has-sel) { grid-template-rows: auto minmax(0, 1fr); --dock-b: 0px; }
   .m3d.docked:not(.has-sel) .m3d-info { display: none; }
 }
