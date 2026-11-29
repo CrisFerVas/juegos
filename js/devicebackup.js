@@ -10,6 +10,7 @@
 
 import { db, STORES } from './db.js';
 import { exportPrefs, importPrefs } from './prefs.js';
+import { logError } from './errors.js';
 
 const FOLDER_KEY = 'backupFolder';
 export const FIXED_NAME = 'ObraPlan-copia-de-seguridad.zip';
@@ -21,7 +22,7 @@ export const savedFolder = async () => (memFolder !== undefined ? memFolder : db
 export async function chooseFolder() {
   const dir = await window.showDirectoryPicker({ id: 'obraplan-copias', mode: 'readwrite', startIn: 'documents' });
   memFolder = dir;
-  await db.metaSet(FOLDER_KEY, dir).catch(() => {}); // se recuerda para las próximas veces
+  await db.metaSet(FOLDER_KEY, dir).catch(logError('Copia: recordar carpeta')); // se recuerda para las próximas veces
   return dir;
 }
 export const forgetFolder = () => {
@@ -191,7 +192,7 @@ export async function restoreFromZip(file, onProgress = () => {}) {
     if (s === 'files') continue;
     for (const row of snap.stores[s] || []) await db.put(s, row);
   }
-  if (snap.prefs) await importPrefs(snap.prefs).catch(() => {});
+  if (snap.prefs) await importPrefs(snap.prefs).catch(logError('Restaurar preferencias (zip)'));
   return { projects: (snap.stores.projects || []).length, files: restoredFiles, date: snap.exportedAt };
 }
 

@@ -9,6 +9,7 @@ import { FLASH_MODES } from '../camera.js';
 import { renderThemeCard, renderReminders } from './settings.js';
 import { renderBackupCard, fmtBytes } from '../backupui.js';
 import { resetPrefs } from '../prefs.js';
+import { renderDiagnostics } from './diagnostics.js';
 
 /** Secciones (también son las opciones del menú ⚙ de la barra). */
 export const CONFIG_SECTIONS = [
@@ -18,17 +19,27 @@ export const CONFIG_SECTIONS = [
   { id: 'avisos', label: 'Avisos de tareas', icon: 'alert', desc: 'Recordatorios de pendientes' },
   { id: 'copia', label: 'Copia de seguridad', icon: 'upload', desc: 'En el teléfono o en Google Drive' },
   { id: 'almacenamiento', label: 'Almacenamiento', icon: 'layers', desc: 'Espacio que ocupa la app' },
+  { id: 'diagnostico', label: 'Diagnóstico', icon: 'alert', desc: 'Errores registrados e informe' },
   { id: 'acerca', label: 'Acerca de la app', icon: 'settings', desc: 'Versión y actualizaciones' },
   { id: 'restablecer', label: 'Restablecer la app', icon: 'undo', desc: 'Configuración como recién instalada', danger: true },
 ];
 
-const ver = async () => {
+/** Versión instalada (nombre de la caché del service worker, p. ej. «v47»). */
+export const appVersion = async () => {
   try {
     const keys = (await caches.keys()).filter((k) => /^obraplan-v\d+$/.test(k)).sort((a, b) => Number(b.slice(10)) - Number(a.slice(10)));
-    return keys[0]?.replace('obraplan-', '') || '—';
+    if (keys[0]) return keys[0].replace('obraplan-', '');
   } catch {
-    return '—';
+    /* sin Cache API */
   }
+  // Sin service worker instalado (p. ej. primera visita): se lee del propio sw.js
+  try {
+    const m = (await (await fetch('sw.js', { cache: 'no-store' })).text()).match(/obraplan-(v\d+)/);
+    if (m) return `${m[1]} (sin instalar)`;
+  } catch {
+    /* sin conexión */
+  }
+  return '—';
 };
 
 export async function renderAppSettings(view, section = '') {
@@ -90,6 +101,11 @@ export async function renderAppSettings(view, section = '') {
         <section class="card config-card" id="sec-almacenamiento">
           <h3>${icon('layers', 20)} Almacenamiento</h3>
           <div id="storage-body"><p class="muted small">Calculando...</p></div>
+        </section>
+
+        <section class="card config-card" id="sec-diagnostico">
+          <h3>${icon('alert', 20)} Diagnóstico</h3>
+          <div id="diag-body"><p class="muted small">Cargando...</p></div>
         </section>
 
         <section class="card config-card" id="sec-acerca">
@@ -215,8 +231,10 @@ export async function renderAppSettings(view, section = '') {
     });
   })();
 
+  renderDiagnostics(view.querySelector('#diag-body'));
+
   // Acerca de
-  ver().then((v) => (view.querySelector('#app-version').textContent = v));
+  appVersion().then((v) => (view.querySelector('#app-version').textContent = v));
   view.querySelector('#check-update').addEventListener('click', async (e) => {
     e.currentTarget.disabled = true;
     try {

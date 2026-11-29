@@ -1,4 +1,5 @@
 // Utilidades de interfaz: escape, modales, avisos, formato de fechas.
+export { logError } from './errors.js';
 
 export const $ = (sel, root = document) => root.querySelector(sel);
 export const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];

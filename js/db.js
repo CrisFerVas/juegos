@@ -66,10 +66,26 @@ export function enableTracking(callback) {
 
 const outboxEntry = (store, id, projectId, op) => ({ key: `${store}:${id}`, store, id, projectId, op, at: Date.now() + Math.random() });
 
+// Datos de versiones antiguas, importados o de copias: se completan al leerlos los campos que las pantallas dan
+// por hechos (listas vacías, textos vacíos). No se reescriben en la base de datos hasta que se guarden.
+const ARRAY_FIELDS = {
+  projects: ['categories'],
+  tasks: ['tags', 'checklist', 'photoIds', 'comments', 'activity'],
+};
+const TEXT_FIELDS = { tasks: ['title', 'status', 'category', 'assigneeId', 'location', 'description', 'sheetId', 'dueDate', 'startDate'], members: ['name'], sheets: ['name', 'folder'] };
+const DEFAULTS = { projects: { categories: () => [...DEFAULT_CATEGORIES] }, tasks: { status: () => 'p2', activity: () => [] } };
+function normalize(store, obj) {
+  if (!obj || typeof obj !== 'object') return obj;
+  for (const k of ARRAY_FIELDS[store] || []) if (!Array.isArray(obj[k])) obj[k] = DEFAULTS[store]?.[k]?.() ?? [];
+  for (const k of TEXT_FIELDS[store] || []) if (obj[k] == null) obj[k] = DEFAULTS[store]?.[k]?.() ?? '';
+  return obj;
+}
+const normalizeAll = (store) => (list) => (ARRAY_FIELDS[store] || TEXT_FIELDS[store] ? list.map((o) => normalize(store, o)) : list);
+
 export const db = {
-  get: (store, id) => run(store, 'readonly', (tx) => tx.objectStore(store).get(id)),
-  all: (store) => run(store, 'readonly', (tx) => tx.objectStore(store).getAll()),
-  byProject: (store, projectId) => run(store, 'readonly', (tx) => tx.objectStore(store).index('projectId').getAll(projectId)),
+  get: (store, id) => run(store, 'readonly', (tx) => tx.objectStore(store).get(id)).then((o) => normalize(store, o)),
+  all: (store) => run(store, 'readonly', (tx) => tx.objectStore(store).getAll()).then(normalizeAll(store)),
+  byProject: (store, projectId) => run(store, 'readonly', (tx) => tx.objectStore(store).index('projectId').getAll(projectId)).then(normalizeAll(store)),
 
   async put(store, obj) {
     if (!tracking || !STORES.includes(store)) {

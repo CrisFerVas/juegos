@@ -51,7 +51,7 @@ Requiere **Node.js 22.5 o superior** (sin dependencias: usa el SQLite integrado 
 
 ```bash
 npm start            # http://localhost:3000
-npm test             # pruebas de la API
+npm test             # todo: comprobaciones + pruebas de la API + pruebas de la app (Playwright)
 ```
 
 Variables de entorno: `PORT` (3000), `HOST` (0.0.0.0) y `DATA_DIR` (`./data`: base de datos SQLite y archivos subidos).
@@ -74,6 +74,19 @@ docker run -p 3000:3000 -v obraplan-data:/data obraplan
 
 Para publicarla en internet sirve cualquier plataforma que ejecute Node o Docker con un **disco persistente** montado en `DATA_DIR`
 (Render, Railway, Fly.io, un VPS...). Pon delante HTTPS (estas plataformas lo incluyen) y haz copias de la carpeta de datos.
+
+### Pruebas y publicación de versiones
+
+```bash
+npm install                            # solo para las pruebas (Playwright, pdf.js y pdf-lib locales)
+npx playwright install chromium        # la primera vez
+npm run check                          # sintaxis, importaciones entre módulos, lista del service worker y versión
+npm run test:server                    # pruebas de la API
+npm run test:e2e                       # pruebas de la app en un teléfono simulado (tests/e2e)
+npm run release                        # versión nueva: sube CACHE de sw.js, regenera su lista de archivos y la versión
+```
+
+GitHub Actions (`.github/workflows/ci.yml`) ejecuta todo en cada subida.
 
 ### Modo local (sin servidor)
 

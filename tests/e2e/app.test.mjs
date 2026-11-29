@@ -1,0 +1,179 @@
+// Flujos principales de la app en un teléfono simulado (modo local, sin servidor).
+// Ejecutar: npm run test:e2e
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { serveApp, launch, newPhone, openApp, loadDemo, expectNoErrors, countStore, until } from './helpers.mjs';
+
+let server;
+let browser;
+before(async () => {
+  server = await serveApp();
+  browser = await launch();
+});
+after(async () => {
+  await browser?.close();
+  await server?.close();
+});
+
+test('arranca, carga el proyecto de ejemplo y recorre todas las pantallas sin errores', async () => {
+  const { page, context, errors } = await newPhone(browser);
+  await openApp(page, server.url);
+  assert.ok(await page.locator('.empty').isVisible(), 'sin proyectos se ve el estado vacío');
+  assert.ok(await page.evaluate(() => document.body.classList.contains('home-screen')), 'la pantalla de inicio lleva su fondo');
+
+  const pid = await loadDemo(page);
+  assert.equal(await page.evaluate(() => document.body.classList.contains('home-screen')), false);
+  for (const section of ['dashboard', 'plans', 'tasks', 'forms', 'team', 'settings', 'trash']) {
+    await page.goto(`${server.url}#/p/${pid}/${section}`);
+    await page.waitForSelector('.appbar', { timeout: 10000 });
+    await page.waitForTimeout(250);
+  }
+  // Botón Inicio de la barra superior
+  await page.click('.appbar-home');
+  await page.waitForSelector('.project-card');
+  assert.equal(await page.locator('.project-card').count(), 1);
+
+  for (const sec of ['', 'apariencia', 'copia', 'almacenamiento', 'diagnostico', 'acerca']) {
+    await page.goto(`${server.url}#/config/${sec}`);
+    await page.waitForSelector('#sec-acerca');
+  }
+  await page.waitForSelector('#diag-body .kv');
+  await expectNoErrors(page, errors);
+  await context.close();
+});
+
+test('visor: crear una tarea en el plano, anotar y deshacer/rehacer', async () => {
+  const { page, context, errors } = await newPhone(browser);
+  await openApp(page, server.url);
+  const pid = await loadDemo(page);
+  const sheetId = await page.evaluate(async (p) => (await import('/js/db.js')).db.byProject('sheets', p).then((l) => l[0].id), pid);
+  await page.goto(`${server.url}#/p/${pid}/plans/${sheetId}`);
+  await page.waitForSelector('#stage img, #stage canvas', { timeout: 15000 });
+  await page.waitForTimeout(500);
+  const tasksBefore = await countStore(page, 'tasks');
+
+  // Nueva tarea: botón de la barra y toque en el centro del plano
+  await page.click('#add-mode');
+  const box = await page.locator('#stage').boundingBox();
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await page.fill('.modal input[name="title"]', 'Revisar rejilla de impulsión');
+  await page.click('.modal button[type="submit"]');
+  await until(page, (n) => import('/js/db.js').then((m) => m.db.all('tasks')).then((l) => l.length === n + 1), tasksBefore, { timeout: 10000 });
+  // Se abre la ficha de la tarea nueva: Atrás la cierra
+  await page.waitForFunction(() => document.body.classList.contains('drawer-open'));
+  await page.goBack();
+  await page.waitForFunction(() => !document.body.classList.contains('drawer-open'));
+  await page.waitForTimeout(300);
+
+  // Anotar un rectángulo
+  const saved = () => page.locator('.markups-saved > *').count();
+  const before = await saved();
+  await page.click('#markup-mode');
+  await page.click('[data-group-btn="shapes"]');
+  await page.click('.flyout [data-tool="rect"], [data-group="shapes"] [data-tool="rect"]');
+  const cx = box.x + box.width / 2;
+  const cy = box.y + box.height / 2;
+  await page.mouse.move(cx - 60, cy - 40);
+  await page.mouse.down();
+  await page.mouse.move(cx, cy, { steps: 5 });
+  await page.mouse.move(cx + 60, cy + 40, { steps: 5 });
+  await page.mouse.up();
+  await page.waitForFunction((n) => document.querySelectorAll('.markups-saved > *').length === n + 1, before, { timeout: 5000 });
+
+  await page.click('#markup-undo');
+  await page.waitForFunction((n) => document.querySelectorAll('.markups-saved > *').length === n, before);
+  await page.click('#markup-redo');
+  await page.waitForFunction((n) => document.querySelectorAll('.markups-saved > *').length === n + 1, before);
+  await page.click('#markup-done');
+  assert.equal(await saved(), before + 1);
+  await expectNoErrors(page, errors);
+  await context.close();
+});
+
+test('papelera: mover un plano y restaurarlo con sus tareas', async () => {
+  const { page, context, errors } = await newPhone(browser);
+  await openApp(page, server.url);
+  const pid = await loadDemo(page);
+  const sheetsActive = () => page.evaluate(async (p) => (await import('/js/db.js')).db.byProject('sheets', p).then((l) => l.filter((s) => !s.trashedAt).length), pid);
+  const total = await sheetsActive();
+  const tasks = await countStore(page, 'tasks');
+
+  // Abrir la carpeta y el diálogo de edición del primer plano
+  if (!(await page.locator('[data-edit]').first().isVisible())) await page.locator('.folder-toggle').first().click();
+  await page.locator('[data-edit]').first().click();
+  await page.click('.modal #del');
+  await until(page, (n) => import('/js/db.js').then((m) => m.db.all('sheets')).then((l) => l.filter((s) => !s.trashedAt).length === n - 1), total, { timeout: 10000 });
+
+  await page.goto(`${server.url}#/p/${pid}/trash`);
+  await page.click('[data-restore]');
+  await until(page, (n) => import('/js/db.js').then((m) => m.db.all('sheets')).then((l) => l.filter((s) => !s.trashedAt).length === n), total, { timeout: 10000 });
+  assert.equal(await countStore(page, 'tasks'), tasks, 'las tareas del plano se conservan');
+  await expectNoErrors(page, errors);
+  await context.close();
+});
+
+test('copia de seguridad .zip: se crea y se restaura en un teléfono vacío', async () => {
+  const a = await newPhone(browser);
+  await openApp(a.page, server.url);
+  await loadDemo(a.page);
+  const counts = {};
+  for (const s of ['projects', 'sheets', 'tasks', 'files', 'markups']) counts[s] = await countStore(a.page, s);
+  const zipB64 = await a.page.evaluate(async () => {
+    const { buildBackupZip } = await import('/js/devicebackup.js');
+    const r = await buildBackupZip();
+    const blob = r.blob || r;
+    const buf = new Uint8Array(await blob.arrayBuffer());
+    let s = '';
+    for (let i = 0; i < buf.length; i += 0x8000) s += String.fromCharCode(...buf.subarray(i, i + 0x8000));
+    return btoa(s);
+  });
+  assert.ok(zipB64.length > 1000, 'el zip tiene contenido');
+  await expectNoErrors(a.page, a.errors);
+  await a.context.close();
+
+  const b = await newPhone(browser);
+  await openApp(b.page, server.url);
+  assert.equal(await countStore(b.page, 'projects'), 0);
+  await b.page.evaluate(async (data) => {
+    const bin = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
+    const { restoreFromZip } = await import('/js/devicebackup.js');
+    await restoreFromZip(new File([bin], 'copia.zip', { type: 'application/zip' }));
+  }, zipB64);
+  for (const [s, n] of Object.entries(counts)) assert.equal(await countStore(b.page, s), n, `almacén ${s} restaurado`);
+  await expectNoErrors(b.page, b.errors);
+  await b.context.close();
+});
+
+test('migración: los datos de una base de datos antigua (v1) siguen apareciendo', async () => {
+  const { page, context, errors } = await newPhone(browser);
+  // Primero se crea, sin la app, una base de datos como la de las primeras versiones
+  await page.goto(`${server.url}icons/icon.svg`);
+  await page.evaluate(
+    () =>
+      new Promise((resolve, reject) => {
+        const req = indexedDB.open('obraplan', 1);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          db.createObjectStore('projects', { keyPath: 'id' });
+          for (const s of ['members', 'sheets', 'tasks', 'files']) db.createObjectStore(s, { keyPath: 'id' }).createIndex('projectId', 'projectId');
+        };
+        req.onsuccess = () => {
+          const tx = req.result.transaction(['projects', 'tasks'], 'readwrite');
+          tx.objectStore('projects').put({ id: 'p-antiguo', name: 'Proyecto antiguo', createdAt: 1, updatedAt: 1 });
+          tx.objectStore('tasks').put({ id: 't1', projectId: 'p-antiguo', number: 1, title: 'Tarea antigua', status: 'p2', createdAt: 1, updatedAt: 1 });
+          tx.oncomplete = () => (req.result.close(), resolve());
+          tx.onerror = () => reject(tx.error);
+        };
+        req.onerror = () => reject(req.error);
+      })
+  );
+  await openApp(page, server.url);
+  await page.waitForSelector('.project-card');
+  assert.match(await page.locator('.project-card h3').innerText(), /Proyecto antiguo/);
+  await page.click('.project-card');
+  await page.waitForSelector('.appbar');
+  await page.goto(`${server.url}#/p/p-antiguo/tasks`);
+  await page.waitForFunction(() => document.querySelector('#view').innerText.includes('Tarea antigua'), null, { timeout: 10000 });
+  await expectNoErrors(page, errors);
+  await context.close();
+});

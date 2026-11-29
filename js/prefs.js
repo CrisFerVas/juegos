@@ -7,6 +7,7 @@
 // - `resetPrefs` deja la app como recién instalada sin tocar los datos de los proyectos.
 
 import { applyTheme } from './theme.js';
+import { logError } from './errors.js';
 
 /** Claves de localStorage que son preferencias del usuario (se sincronizan). */
 const SYNCED = {
@@ -128,12 +129,12 @@ export async function startPrefsSync(api, remote) {
   const localAt = Number(ls.get(STAMP_KEY)) || 0;
   if (remote?.updatedAt > localAt) await importPrefs(remote);
   lastSent = await fingerprint();
-  if (!remote || localAt > (remote.updatedAt || 0)) push(api).catch(() => {});
+  if (!remote || localAt > (remote.updatedAt || 0)) push(api).catch(logError('Preferencias: subir'));
   const check = async () => {
     const fp = await fingerprint();
     if (fp === lastSent) return;
     ls.set(STAMP_KEY, String(Date.now()));
-    push(api).catch(() => {});
+    push(api).catch(logError('Preferencias: subir'));
   };
   setInterval(check, 5000);
   document.addEventListener('visibilitychange', () => document.hidden && check());

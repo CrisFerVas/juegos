@@ -93,7 +93,7 @@ export const isPdf = (file) => file.type === 'application/pdf' || /\.pdf$/i.test
 export async function pdfPageCount(file) {
   if (!isPdf(file)) return 0;
   const pdfjs = await loadPdfJs();
-  const pdf = await pdfjs.getDocument({ data: await file.arrayBuffer() }).promise;
+  const pdf = await pdfjs.getDocument({ data: await file.arrayBuffer(), isEvalSupported: false }).promise;
   const n = pdf.numPages;
   await pdf.destroy();
   return n;
@@ -103,7 +103,7 @@ export async function fileToSheets(file, onProgress = () => {}) {
   const base = file.name.replace(/\.[^.]+$/, '');
   if (file.type === 'application/pdf' || /\.pdf$/i.test(file.name)) {
     const pdfjs = await loadPdfJs();
-    const pdf = await pdfjs.getDocument({ data: await file.arrayBuffer() }).promise;
+    const pdf = await pdfjs.getDocument({ data: await file.arrayBuffer(), isEvalSupported: false }).promise;
     const sheets = [];
     for (let i = 1; i <= pdf.numPages; i++) {
       onProgress(i, pdf.numPages);

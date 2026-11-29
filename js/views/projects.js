@@ -3,6 +3,35 @@ import { icon } from '../icons.js';
 import { esc, modal, toast, pickFiles, fmtDateTime, MEMBER_COLORS } from '../ui.js';
 import { demoFloorPlan } from '../media.js';
 import { session, roleOf, ROLE_LABELS } from '../sync.js';
+import { lastBackupAt } from './diagnostics.js';
+
+const BACKUP_WARN_DAYS = 7;
+const NAG_KEY = 'obraplan.backupNagUntil';
+
+/** Aviso en la pantalla de inicio si los datos (solo en este dispositivo) llevan días sin copia. */
+function backupWarning(hasProjects) {
+  if (session.mode === 'server' || !hasProjects) return '';
+  let until = 0;
+  try {
+    until = Number(localStorage.getItem(NAG_KEY)) || 0;
+  } catch {
+    /* sin localStorage */
+  }
+  if (Date.now() < until) return '';
+  const last = lastBackupAt();
+  const days = last ? Math.floor((Date.now() - last) / 86400000) : null;
+  if (days !== null && days < BACKUP_WARN_DAYS) return '';
+  return `
+    <div class="card backup-warning" id="backup-warning" role="alert">
+      <strong>${days === null ? 'Aún no tienes ninguna copia de seguridad' : `Tu última copia de seguridad es de hace ${days} días`}</strong>
+      <p class="small">Tus proyectos, planos y fotos solo están guardados en este dispositivo. Si se pierde o se borran los datos del navegador, no se pueden recuperar.</p>
+      <div class="actions">
+        <button type="button" class="btn btn-primary btn-sm" id="backup-now">Hacer copia ahora</button>
+        <a class="btn btn-sm" href="#/config/copia">Opciones</a>
+        <button type="button" class="link small" id="backup-later">Recordar en 3 días</button>
+      </div>
+    </div>`;
+}
 
 export async function renderProjects(view) {
   const [projects, tasks] = await Promise.all([db.all('projects'), db.all('tasks')]);
@@ -23,6 +52,7 @@ export async function renderProjects(view) {
         <button class="btn btn-primary hide-sm" id="new">+ Nuevo proyecto</button>
       </div>
     </div>
+    ${backupWarning(projects.length > 0)}
     ${projects.length === 0 ? `
       <div class="empty">
         <div class="empty-icon">🏗️</div>
@@ -58,6 +88,21 @@ export async function renderProjects(view) {
       </p>
       <button class="fab mobile-only" id="new-fab" aria-label="Nuevo proyecto">${icon('plus', 28)}</button>`}
   `;
+
+  view.querySelector('#backup-now')?.addEventListener('click', async (e) => {
+    e.currentTarget.disabled = true;
+    const { doDeviceBackup } = await import('../backupui.js');
+    if (await doDeviceBackup()) view.querySelector('#backup-warning')?.remove();
+    else e.target.disabled = false;
+  });
+  view.querySelector('#backup-later')?.addEventListener('click', () => {
+    try {
+      localStorage.setItem(NAG_KEY, String(Date.now() + 3 * 86400000));
+    } catch {
+      /* sin localStorage */
+    }
+    view.querySelector('#backup-warning')?.remove();
+  });
 
   const openNew = () => projectForm();
   view.querySelector('#new')?.addEventListener('click', openNew);

@@ -9,6 +9,7 @@
 
 import { db, STORES } from './db.js';
 import { exportPrefs, importPrefs } from './prefs.js';
+import { logError } from './errors.js';
 
 /** ID de cliente de OAuth (Google Cloud › Credenciales). Público: no es un secreto. */
 export const GOOGLE_CLIENT_ID = '';
@@ -263,7 +264,7 @@ export async function restoreBackup(onProgress = () => {}) {
     if (s === 'files') continue;
     for (const row of snap.stores[s] || []) await db.put(s, row);
   }
-  if (snap.prefs) await importPrefs(snap.prefs).catch(() => {});
+  if (snap.prefs) await importPrefs(snap.prefs).catch(logError('Restaurar preferencias (Drive)'));
   saveState({ uploaded, connected: true });
   return { projects: (snap.stores.projects || []).length, files: Object.keys(uploaded).length, date: snap.exportedAt };
 }

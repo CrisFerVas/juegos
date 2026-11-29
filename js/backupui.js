@@ -1,5 +1,6 @@
 // Copias de seguridad: en el dispositivo (.zip en Descargas o en una carpeta elegida) y en Google Drive (incremental).
 // Tarjeta de configuración, aviso diario (tamaño + WiFi/datos) y programación.
+import { logError } from './errors.js';
 import { esc, modal, toast, progressToast, confirmDialog, fmtDateTime, pickFiles } from './ui.js';
 import {
   driveConfigured, driveReady, backupState, setBackupState, connectDrive, disconnectDrive, estimateBackup, connectionType,
@@ -28,7 +29,7 @@ export async function doDeviceBackup() {
     return true;
   } catch (err) {
     if (err?.name === 'AbortError') pt.close();
-    else pt.fail(err.message || 'No se pudo guardar la copia', 'La copia no se completó');
+    else logError('Copia en el dispositivo')(err), pt.fail(err.message || 'No se pudo guardar la copia', 'La copia no se completó');
     return false;
   }
 }
@@ -41,6 +42,7 @@ export async function doBackup() {
     pt.done(`${fmtBytes(r.bytes)} subidos · ${r.uploaded} archivo(s) nuevo(s)${r.deleted ? ` · ${r.deleted} eliminado(s)` : ''}`, 'Copia guardada en Drive');
     return true;
   } catch (err) {
+    logError('Copia en Google Drive')(err);
     pt.fail(err.message || 'No se pudo completar la copia', 'La copia no se completó');
     return false;
   }
@@ -253,6 +255,7 @@ export async function renderBackupCard(box) {
       pt.done(`${r.projects} proyecto(s) y ${r.files} archivo(s) · copia del ${new Date(r.date).toLocaleString('es')}`, 'Copia restaurada');
       setTimeout(() => location.reload(), 1500);
     } catch (err) {
+      logError('Restaurar copia')(err);
       pt.fail(err.message, 'No se pudo restaurar');
     }
   });
@@ -301,6 +304,7 @@ function renderDrive(box, refresh) {
       pt.done(`${r.projects} proyecto(s) y ${r.files} archivo(s) · copia del ${new Date(r.date).toLocaleString('es')}`, 'Copia restaurada');
       setTimeout(() => location.reload(), 1500);
     } catch (err) {
+      logError('Restaurar copia')(err);
       pt.fail(err.message, 'No se pudo restaurar');
     }
   });

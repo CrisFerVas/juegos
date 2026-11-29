@@ -1,0 +1,112 @@
+// Ayudantes de las pruebas de extremo a extremo (Playwright + node:test, sin servidor de la API: modo local).
+// - Sirve la app con un servidor estático propio (puerto libre).
+// - Sustituye las librerías de cdnjs (pdf.js, pdf-lib) por las de node_modules: pruebas sin red y deterministas.
+// - Cada página registra los errores de JavaScript; `expectNoErrors` hace fallar la prueba si hubo alguno.
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { join, extname, normalize } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { chromium, devices } from 'playwright';
+import assert from 'node:assert/strict';
+
+export const ROOT = fileURLToPath(new URL('../..', import.meta.url));
+const MIME = {
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.json': 'application/json', '.webmanifest': 'application/manifest+json',
+  '.png': 'image/png', '.jpg': 'image/jpeg', '.pdf': 'application/pdf',
+};
+
+/** Servidor estático de la carpeta del proyecto. `overrides`: { '/ruta': cuerpo } para simular archivos rotos. */
+export function serveApp(overrides = {}) {
+  const server = createServer(async (req, res) => {
+    const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+    if (overrides[path] != null) {
+      res.writeHead(200, { 'Content-Type': MIME[extname(path)] || 'text/plain', 'Cache-Control': 'no-store' });
+      return res.end(overrides[path]);
+    }
+    const file = normalize(join(ROOT, path.endsWith('/') ? `${path}index.html` : path));
+    if (!file.startsWith(ROOT) || /[\\/](node_modules|server|tests|\.git)[\\/]/.test(file.slice(ROOT.length - 1))) {
+      res.writeHead(404);
+      return res.end();
+    }
+    try {
+      const body = await readFile(file);
+      res.writeHead(200, { 'Content-Type': MIME[extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-store' });
+      res.end(body);
+    } catch {
+      res.writeHead(404);
+      res.end();
+    }
+  });
+  return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve({ url: `http://127.0.0.1:${server.address().port}/`, close: () => new Promise((r) => server.close(r)) })));
+}
+
+const CDN = {
+  'pdf.min.js': 'node_modules/pdfjs-dist/build/pdf.min.js',
+  'pdf.worker.min.js': 'node_modules/pdfjs-dist/build/pdf.worker.min.js',
+  'pdf-lib.min.js': 'node_modules/pdf-lib/dist/pdf-lib.min.js',
+};
+
+export async function launch() {
+  return chromium.launch(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {});
+}
+
+/**
+ * Página nueva como un teléfono (Pixel 7) en un contexto limpio (IndexedDB vacía).
+ * Devuelve { page, context, errors }: `errors` acumula errores de JS de la página.
+ */
+export async function newPhone(browser, { serviceWorkers = 'block' } = {}) {
+  const context = await browser.newContext({ ...devices['Pixel 7'], deviceScaleFactor: 1, serviceWorkers, locale: 'es-ES' });
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await context.route(/cdnjs\.cloudflare\.com/, async (route) => {
+    const name = new URL(route.request().url()).pathname.split('/').pop();
+    if (!CDN[name]) return route.abort();
+    route.fulfill({ body: await readFile(join(ROOT, CDN[name])), contentType: 'text/javascript' });
+  });
+  await context.route(/fonts\.googleapis|accounts\.google\.com|googleapis\.com/, (route) => route.abort());
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
+  page.on('console', (m) => {
+    if (m.type() === 'error' && !/Failed to load resource|net::ERR_FAILED/.test(m.text())) errors.push(`console: ${m.text()}`);
+  });
+  return { page, context, errors };
+}
+
+/** Abre la app y espera a que pinte la primera pantalla. */
+export async function openApp(page, url, hash = '#/') {
+  await page.goto(url + hash);
+  await page.waitForFunction(() => window.__obraplanBooted && document.querySelector('#view')?.children.length > 0, null, { timeout: 15000 });
+}
+
+/** Crea el proyecto de ejemplo desde la pantalla de inicio y espera a estar en sus planos. */
+export async function loadDemo(page) {
+  await page.click('#demo');
+  await page.waitForURL(/#\/p\/[^/]+\/plans/, { timeout: 15000 });
+  await page.waitForSelector('.folder-card, .sheet-card', { timeout: 15000 });
+  return page.evaluate(() => location.hash.split('/')[2]);
+}
+
+/** Falla si la página tuvo errores de JS o si el registro de errores de la app no está vacío. */
+export async function expectNoErrors(page, errors) {
+  const logged = await page.evaluate(() => self.ObraErrors?.list() || []).catch(() => []);
+  assert.deepEqual([...errors, ...logged.map((e) => `registro: ${e.where}: ${e.msg}`)], []);
+}
+
+/** Cuenta documentos de un almacén de IndexedDB. */
+export const countStore = (page, store) =>
+  page.evaluate(async (s) => (await import('/js/db.js')).db.all(s).then((l) => l.length), store);
+
+/**
+ * Espera a que `fn` (que se ejecuta en la página y puede ser asíncrona, p. ej. consultas a IndexedDB) devuelva
+ * un valor verdadero. (page.waitForFunction no espera a las promesas: las da por buenas enseguida.)
+ */
+export async function until(page, fn, arg, { timeout = 10000, interval = 100 } = {}) {
+  const end = Date.now() + timeout;
+  for (;;) {
+    const v = await page.evaluate(fn, arg);
+    if (v) return v;
+    if (Date.now() > end) throw new Error(`until: no se cumplió en ${timeout} ms: ${fn.toString().slice(0, 160)}`);
+    await new Promise((r) => setTimeout(r, interval));
+  }
+}

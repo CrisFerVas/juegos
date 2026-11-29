@@ -15,7 +15,7 @@ export function openDoc(fileId) {
       const blob = await fileBlob(fileId);
       if (!blob) throw new Error('PDF no disponible');
       const pdfjs = await loadPdfJs();
-      return pdfjs.getDocument({ data: new Uint8Array(await blob.arrayBuffer()) }).promise;
+      return pdfjs.getDocument({ data: new Uint8Array(await blob.arrayBuffer()), isEvalSupported: false }).promise;
     })();
     p.catch(() => docs.delete(fileId));
     docs.set(fileId, p);

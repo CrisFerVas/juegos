@@ -1,0 +1,28 @@
+# Comprobaciones automáticas en cada subida: sintaxis e importaciones, service worker y versión,
+# pruebas de la API del servidor y pruebas de la app en un teléfono simulado (Chromium).
+name: Pruebas
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  pruebas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Instalar Chromium para las pruebas
+        run: npx playwright install --with-deps chromium
+      - name: Comprobaciones estáticas
+        run: npm run check
+      - name: Pruebas del servidor
+        run: npm run test:server
+      - name: Pruebas de la app (Playwright)
+        run: npm run test:e2e

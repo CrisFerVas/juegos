@@ -1510,3 +1510,18 @@ body.home-screen .empty { border-color: transparent; box-shadow: 0 6px 22px rgba
 body.home-screen .fab { background: var(--surface); color: var(--accent); box-shadow: 0 6px 20px rgba(0, 0, 0, .35); }
 body.home-screen .fab:hover { background: var(--surface-2); }
 body.home-screen .btn-primary { background: var(--surface); color: var(--accent); border-color: transparent; }
+
+/* Aviso de copia de seguridad antigua (pantalla de inicio) */
+.backup-warning { margin-bottom: 16px; border: 0; border-left: 5px solid var(--warn, #f59e0b); box-shadow: 0 6px 22px rgba(0, 0, 0, .22); }
+.backup-warning p { margin: 6px 0 10px; }
+.backup-warning .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+/* ⚙ › Diagnóstico */
+.diag-title { display: flex; align-items: center; gap: 8px; margin: 16px 0 8px; }
+.diag-list { list-style: none; margin: 0 0 12px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.diag-list li { border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); }
+.diag-list summary { display: grid; gap: 2px; padding: 8px 12px; cursor: pointer; font-size: .88rem; }
+.diag-when { color: var(--muted); font-size: .78rem; }
+.diag-msg { overflow-wrap: anywhere; }
+.diag-list pre { margin: 0; padding: 8px 12px 12px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: .75rem; color: var(--muted); }
+.diag-report { width: 100%; min-height: 180px; margin-top: 10px; font: .75rem ui-monospace, monospace; }

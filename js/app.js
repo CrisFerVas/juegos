@@ -1,5 +1,5 @@
 import { db } from './db.js';
-import { esc, toast, initials, trackOverlay, modal } from './ui.js';
+import { esc, toast, initials, trackOverlay, modal, logError } from './ui.js';
 import { icon } from './icons.js';
 import { applyTheme } from './theme.js';
 import { statusOf, isOverdue } from './db.js';
@@ -99,12 +99,12 @@ async function loadContext(projectId) {
     db.byProject('tasks', projectId),
     db.byProject('folders', projectId),
   ]);
-  members.sort((a, b) => a.name.localeCompare(b.name));
+  members.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
   // Los planos de la papelera no aparecen en ningún sitio salvo en la Papelera
   const sheets = allSheets.filter((s) => !s.trashedAt);
   const trash = allSheets.filter((s) => s.trashedAt).sort((a, b) => b.trashedAt - a.trashedAt);
-  sheets.sort((a, b) => (a.folder || '').localeCompare(b.folder || '') || a.name.localeCompare(b.name, 'es', { numeric: true }));
-  tasks.sort((a, b) => b.number - a.number);
+  sheets.sort((a, b) => (a.folder || '').localeCompare(b.folder || '') || (a.name || '').localeCompare(b.name || '', 'es', { numeric: true }));
+  tasks.sort((a, b) => (b.number || 0) - (a.number || 0));
   const ctx = {
     project,
     members,
@@ -220,7 +220,7 @@ async function route() {
 
   current = { ctx };
   // Lo que lleva más de 30 días en la papelera se borra definitivamente (en segundo plano)
-  if (ctx.trash.some((t) => t.trashedAt < Date.now() - 30 * 86400000)) import('./views/trash.js').then((m) => m.purgeExpired(ctx)).catch(() => {});
+  if (ctx.trash.some((t) => t.trashedAt < Date.now() - 30 * 86400000)) import('./views/trash.js').then((m) => m.purgeExpired(ctx)).catch(logError('Papelera: borrar caducados'));
   const readonly = !canEdit(projectId);
   document.body.classList.toggle('readonly', readonly);
   const fullBleed = section === 'plans' && rest[0];
@@ -296,7 +296,10 @@ async function route() {
   };
   const render = renderers[section] || renderers.plans;
   ctx.rerender = async () => {
+    // Si mientras tanto se cambió de pantalla, no se vuelve a pintar esta encima de la nueva
+    if (token !== renderToken) return;
     await ctx.reload();
+    if (token !== renderToken) return;
     await render();
   };
   await render();
@@ -328,6 +331,8 @@ async function openInvite(token) {
 
 // ---------- Arranque ----------
 async function boot() {
+  window.__obraplanBooted = true; // la pantalla de rescate de errorlog.js ya no hace falta
+  watchErrors();
   applyTheme();
   // Pide al navegador que no borre los datos locales (IndexedDB) cuando le falte espacio.
   navigator.storage?.persist?.().catch(() => {});
@@ -360,8 +365,21 @@ async function boot() {
   afterRecovery();
   startReminders();
   // Preferencias de la cuenta (tema, fotos, avisos...): se aplican aquí y los cambios se guardan en el servidor
-  if (session.mode === 'server') api('/me').then((r) => startPrefsSync(api, r.prefs)).catch(() => {});
+  if (session.mode === 'server') api('/me').then((r) => startPrefsSync(api, r.prefs)).catch(logError('Preferencias de la cuenta'));
   if (session.mode !== 'server') startBackupScheduler(); // con servidor, los datos ya se copian en él
+}
+
+/** Avisa (como mucho una vez cada 30 s) de los errores inesperados, con acceso al registro de Diagnóstico. */
+function watchErrors() {
+  let lastToast = 0;
+  self.ObraErrors?.onError((entry) => {
+    if (Date.now() - lastToast < 30000) return;
+    lastToast = Date.now();
+    toast(entry.msg, 'error', {
+      title: 'Algo ha fallado',
+      action: { label: 'Ver detalles', run: () => navigate('#/config/diagnostico') },
+    });
+  });
 }
 
 /** Tras recuperar la contraseña con un código, recuerda cuántos quedan. */

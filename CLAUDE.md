@@ -24,7 +24,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   - *Local*: sin servidor (GitHub Pages, vista previa). Datos solo en IndexedDB del navegador.
   - *Equipo*: si responde `api/health`, pide login; sincroniza con el servidor.
 - **Servidor** (`server/`): Node ≥ 22.5, sin dependencias, SQLite integrado (`node:sqlite`).
-  `npm start` (PORT, HOST, DATA_DIR=./data), `npm test` (19 tests de la API: `api.test.js`, `account.test.js`),
+  `npm start` (PORT, HOST, DATA_DIR=./data), `npm run test:server` (19 tests de la API: `api.test.js`, `account.test.js`),
   `npm run admin -- reset-password <email>` / `users` (`server/admin.js`). `Dockerfile` incluido (no probado).
 - **Datos** (`js/db.js`, IndexedDB versión 5). Almacenes sincronizados:
   `projects, members, sheets, tasks, files, markups, forms, templates, folders`. Internos: `outbox`, `meta`.
@@ -36,6 +36,20 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   Archivos aparte: `PUT/GET /api/files/:id` (máx. 500 MB, guardado en streaming).
 - **Roles**: admin / miembro / seguidor (solo lectura, clase CSS `.readonly .write{display:none}`).
 - **Autoría de tareas**: solo quien crea una tarea puede modificarla o borrarla (`createdById`; ver nº 44).
+
+## Proceso de trabajo (obligatorio, nº 47)
+- **Definición de «terminado»**: `npm run release` (sube `CACHE`, regenera la lista `SHELL` de `sw.js`, versión `0.NN.0` en
+  `package.json` y aquí) → `npm test` en verde (= `check` + `test:server` + `test:e2e`) → prueba e2e nueva si la función es
+  importante → actualizar este archivo → commit + push → vista previa. **No editar `CACHE` ni `SHELL` a mano.**
+- `npm run check` (`scripts/check.mjs`, sin dependencias): sintaxis de todos los .js, que cada `import { x } from './y.js'`
+  exista y exporte `x` (un fallo así deja la app en blanco en el teléfono), `SHELL` = archivos reales, versión coherente
+  entre `sw.js`, `package.json` y CLAUDE.md, y lo que carga `index.html`.
+- Pruebas e2e en `tests/e2e/*.test.mjs` (node:test + Playwright 1.63.0, devDependency; `.npmrc` con `omit=optional` para no
+  instalar `canvas`): `helpers.mjs` sirve la app con un servidor estático propio, emula Pixel 7, sustituye cdnjs por
+  pdf.js/pdf-lib de `node_modules` y `expectNoErrors` falla si hubo errores de JS **o** entradas en el registro de errores.
+  Cubren: recorrer todas las pantallas, tarea en plano + anotar + deshacer/rehacer, papelera, copia .zip y restaurar en
+  un teléfono vacío, migración desde una base v1, registro de errores/Diagnóstico, pantalla de rescate, aviso de copia.
+- CI: `.github/workflows/ci.yml` (Node 22, `npm ci`, `playwright install --with-deps chromium`, check + servidor + e2e).
 
 ## Módulos clave
 | Archivo | Función |
@@ -64,6 +78,8 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 | `js/devicebackup.js` | Copia en el dispositivo: .zip (datos.json + archivos/) en Descargas o en una carpeta elegida; restaurar |
 | `js/views/appsettings.js`, `js/prefs.js` | Configuración de la app (`#/config/<sección>`, menú ⚙) y preferencias del usuario (sincronizar, restablecer) |
 | `js/views/trash.js` | Papelera del proyecto (`#/p/:id/trash`): restaurar, eliminar definitivamente, vaciar, caducidad 30 días |
+| `js/errorlog.js` | Registro de errores (script clásico, antes que la app): `self.ObraErrors` (`log/list/clear/report/onError`), localStorage `obraplan.errorLog` (60), pantalla de rescate |
+| `js/errors.js`, `js/views/diagnostics.js` | `logError('Contexto')` para `.catch`; ⚙ › Diagnóstico (estado, errores, «Copiar informe») y `lastBackupAt()` |
 | `js/theme.js` | Temas: modo claro/oscuro/sistema + tema de color (predefinidos o personalizado) como variables CSS |
 
 ## Funcionalidades hechas (en orden)
@@ -357,9 +373,25 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     `.sidebar-head`. La lista de proyectos pone `body.home-screen` (`route()` en `app.js`, solo con hash `#/`): fondo degradado
     del color principal del tema (`--accent` → 72 % con negro), textos en `var(--on-accent, #fff)`, tarjetas sin borde con sombra
     y el `.fab`/`.btn-primary` invertidos (fondo `--surface`, icono `--accent`).
+47. **Auditoría y sistema de mejora (fases 1 y 2).** Fase 1 (red de seguridad): ver «Proceso de trabajo» arriba
+    (`check`, `release`, pruebas e2e en el repo, CI). Fase 2 (ver lo que pasa en el teléfono): `js/errorlog.js` se carga
+    con `<script>` antes del módulo y guarda errores no controlados, promesas rechazadas y fallos de carga de recursos;
+    si a los 6 s de `load` la app no arrancó (`window.__obraplanBooted` lo pone `boot()`), pinta una **pantalla de rescate**
+    («tus datos no se han borrado», Recargar, Copiar informe). Con la app en marcha, cada error nuevo muestra un aviso
+    «Algo ha fallado» con «Ver detalles» → `#/config/diagnostico` (máx. 1 cada 30 s). ⚙ › **Diagnóstico**: versión
+    (si no hay SW, se lee de `sw.js`: «vNN (sin instalar)»), modo, espacio, protección contra borrado, recuento de datos,
+    última copia, errores desplegables, «Copiar informe» (sin datos de proyectos) y «Borrar registro». Los `.catch(() => {})`
+    con importancia (preferencias, restaurar, copias, papelera) ahora usan `logError`. **Aviso de copia** en la pantalla de
+    inicio (modo local, con proyectos) si nunca hubo copia o la última (dispositivo o Drive) tiene ≥ 7 días: «Hacer copia
+    ahora» (`doDeviceBackup`), «Opciones», «Recordar en 3 días» (`obraplan.backupNagUntil`).
+    **Fallos reales encontrados por las pruebas y corregidos**: (1) proyectos/tareas de versiones antiguas sin `categories`,
+    `checklist`, `photoIds`… rompían Tareas → `db.get/all/byProject` completan esos campos al leer (`normalize` en `db.js`);
+    (2) `ctx.rerender()` tras cambiar de pantalla repintaba la pantalla anterior encima → comprueba `renderToken`.
+    **Seguridad**: pdf.js 3.11.174 tiene la vulnerabilidad CVE-2024-4367 (JS arbitrario al abrir un PDF malicioso):
+    todas las llamadas a `getDocument` llevan `isEvalSupported: false` (mitigación oficial). Pendiente: actualizar pdf.js a 4.x+.
 
 ## Estado actual (para retomar)
-- Última versión publicada: **v46** (`CACHE` en `sw.js`), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v47** (`CACHE` en `sw.js`), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
   `GOOGLE_CLIENT_ID` de `js/drivebackup.js`, subir `CACHE`, publicar y explicarle «Conectar Google Drive»).
@@ -370,12 +402,15 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   tarea (o el administrador) pueda cambiar su estado aunque no la haya creado.
 - `docs/prompt-obraplan.txt`: prompt autocontenido con la especificación de la app para probar otras IA (actualizarlo si
   se añaden funciones importantes).
-- Pruebas end-to-end: scripts de Playwright en el directorio temporal de la sesión (no en el repo). Patrón que funciona:
-  servir con `python3 -m http.server 8123` (en segundo plano con `run_in_background`), Playwright con `devices['Pixel 7']`,
-  interceptar `cdnjs.cloudflare.com` con pdf.js/pdf-lib locales (npm) y, para Drive, simular `googleapis.com` y
-  `accounts.google.com`; servidor de equipo con `PORT=8124 DATA_DIR=<tmp> node server/index.js`.
+- Pruebas end-to-end: en el repo (`tests/e2e`, `npm run test:e2e`). Para pruebas manuales puntuales, el mismo patrón:
+  `serveApp/newPhone` de `tests/e2e/helpers.mjs`; para Drive, simular `googleapis.com` y `accounts.google.com`; servidor
+  de equipo con `PORT=8124 DATA_DIR=<tmp> node server/index.js`.
+- CI de GitHub Actions añadido en la v47: comprobar en la pestaña Actions del repo que la primera ejecución pasa.
 
 ## Pendiente / ideas
+- Fases 3 y 4 de la auditoría: «Novedades» por versión con casillas Funciona / No funciona; dividir `viewer.js` y
+  unificar los estilos sobrescritos de `styles.css` (con las pruebas e2e como red).
+- Actualizar pdf.js a 4.x o superior (hoy 3.11.174 mitigado con `isEvalSupported: false`); revisar API de `hires.js`/`media.js`.
 - Papelera para tareas, fotos y adjuntos (hoy solo planos y documentos).
 - **Paso 2 del recorte**: dentro del recuadro, detectar automáticamente los bordes del ducto (render del PDF de
   esa zona, relleno desde el trazo hasta las líneas, cerrar huecos, ignorar textos) y recortar a esa forma.
@@ -413,5 +448,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   zoom de página en Android no se pueden reproducir en las pruebas; hay que confirmarlos en el teléfono.
 - Pruebas de pellizco en Playwright: usar CDP `Input.dispatchTouchEvent` con varios `touchPoints`
   (genera eventos pointer reales; los `PointerEvent` sintéticos fallan en `setPointerCapture`).
-- Las pruebas end-to-end (Playwright) se escribieron en el directorio temporal de la sesión, **no están en el repo**;
-  convendría añadir una carpeta `tests/` con las principales si se retoma el proyecto.
+- `page.waitForFunction` de Playwright **no espera a las promesas** (las da por verdaderas): para esperar a IndexedDB usar
+  `until(page, fn)` de `tests/e2e/helpers.mjs`.
+- `node --check` no detecta importaciones de nombres que no existen: por eso `scripts/check.mjs` las revisa aparte
+  (análisis con expresiones regulares: `export const/function/class`, `export { }` y `export const { a, b } = obj`).

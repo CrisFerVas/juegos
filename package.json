@@ -1,6 +1,6 @@
 {
   "name": "obraplan",
-  "version": "0.2.0",
+  "version": "0.47.0",
   "description": "Gestión de obra: planos, tareas en plano, equipo y sincronización multiusuario.",
   "private": true,
   "type": "module",
@@ -9,7 +9,16 @@
   },
   "scripts": {
     "start": "node --disable-warning=ExperimentalWarning server/index.js",
-    "test": "node --disable-warning=ExperimentalWarning --test \"server/test/*.test.js\"",
+    "check": "node scripts/check.mjs",
+    "release": "node scripts/release.mjs",
+    "test": "npm run check && npm run test:server && npm run test:e2e",
+    "test:server": "node --disable-warning=ExperimentalWarning --test \"server/test/*.test.js\"",
+    "test:e2e": "node --test --test-concurrency=1 \"tests/e2e/*.test.mjs\"",
     "admin": "node --disable-warning=ExperimentalWarning server/admin.js"
+  },
+  "devDependencies": {
+    "pdf-lib": "1.17.1",
+    "pdfjs-dist": "3.11.174",
+    "playwright": "1.63.0"
   }
 }
