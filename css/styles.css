@@ -2287,3 +2287,4 @@ body.home-screen::after {
 .trash-section:first-of-type { margin-top: 4px; }
 .trash-thumb-ico { display: grid; place-items: center; background: var(--surface-2); color: var(--muted); filter: none; }
 .tv-status { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 16px; } /* cambiar el estado sin poder editar la tarea (nº 82) */
+.home-projects-head + .project-grid + .backup-warning, .project-grid + .backup-warning { margin-top: 16px; }

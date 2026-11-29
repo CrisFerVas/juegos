@@ -39,7 +39,6 @@ const isoDay = (offset = 0) => {
   const d = new Date(Date.now() + offset * DAY);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
-const daysUntil = (iso) => Math.round((new Date(`${iso}T12:00`) - new Date(`${isoDay()}T12:00`)) / DAY);
 
 /** «hace 3 días», «ayer», «hoy a las 10:40». */
 function ago(ts) {
@@ -50,14 +49,6 @@ function ago(ts) {
   if (days === 1) return `ayer a las ${time}`;
   if (days < 7) return `hace ${days} días`;
   return fmtDateTime(ts);
-}
-
-function dueLabel(t) {
-  const n = daysUntil(t.dueDate);
-  if (n < 0) return { text: n === -1 ? 'Venció ayer' : `Vencida hace ${-n} días`, cls: 'late' };
-  if (n === 0) return { text: 'Vence hoy', cls: 'today' };
-  if (n === 1) return { text: 'Vence mañana', cls: 'soon' };
-  return { text: `Vence en ${n} días`, cls: 'soon' };
 }
 
 function greeting() {
@@ -72,13 +63,7 @@ export async function renderProjects(view) {
   const [projects, allTasks, sheets] = await Promise.all([db.all('projects'), db.all('tasks'), db.all('sheets')]);
   const tasks = allTasks.filter((t) => !t.trashedAt); // las de la papelera no cuentan (nº 81)
   projects.sort((a, b) => b.updatedAt - a.updatedAt);
-  const pname = Object.fromEntries(projects.map((p) => [p.id, p.name]));
-  const weekEnd = isoDay(7);
-  const open = tasks.filter((t) => statusOf(t.status).open && pname[t.projectId]);
-  const overdue = open.filter(isOverdue);
-  const thisWeek = open.filter((t) => t.dueDate && !isOverdue(t) && t.dueDate <= weekEnd);
-  // Lo que pide atención: vencidas y las que vencen en los próximos 7 días, la más urgente primero
-  const attention = [...overdue, ...thisWeek].sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.status.localeCompare(b.status));
+  // Inicio = solo los proyectos (nº 83): el resumen de tareas está en el Panel de cada proyecto
 
   const stats = (pid) => {
     const t = tasks.filter((x) => x.projectId === pid);
@@ -142,37 +127,7 @@ export async function renderProjects(view) {
           </a>`;
         }).join('')}
       </div>
-      <section class="home-summary" aria-label="Resumen de tus obras">
-        <div class="home-sec-head"><h2>Resumen</h2></div>
-      
-      <div class="home-stats">
-        <div class="home-stat"><strong>${projects.length}</strong><span>${projects.length === 1 ? 'Proyecto' : 'Proyectos'}</span></div>
-        <div class="home-stat"><strong>${open.length}</strong><span>Tareas abiertas</span></div>
-        <div class="home-stat ${overdue.length ? 'is-late' : ''}"><strong>${overdue.length}</strong><span>Vencidas</span></div>
-        <div class="home-stat"><strong>${thisWeek.length}</strong><span>Vencen esta semana</span></div>
-      </div>
-    ${backupWarning(projects.length > 0)}
-    ${attention.length ? `
-      <section class="card home-attention">
-        <div class="home-sec-head"><h2>${icon('alert', 18)} Requiere atención</h2><span class="muted small">${attention.length}</span></div>
-        <ul class="attention-list">
-          ${attention.slice(0, 5).map((t) => {
-            const due = dueLabel(t);
-            const st = statusOf(t.status);
-            return `
-            <li><a href="#/p/${t.projectId}/tasks?task=${t.id}">
-              <span class="status-dot" style="--c:${st.color}" title="${esc(st.label)}"></span>
-              <span class="attention-text"><strong>${esc(t.title)}</strong><small>${esc(pname[t.projectId])} · #${t.number}${t.location ? ` · ${esc(t.location)}` : ''}</small></span>
-              <span class="due-chip ${due.cls}">${due.text}</span>
-            </a></li>`;
-          }).join('')}
-        </ul>
-        ${attention.length > 5 ? `<p class="muted small attention-more">y ${attention.length - 5} más en sus proyectos</p>` : ''}
-      </section>` : ''}
-      </section>
-      <p class="muted small center home-demo">
-        <button class="link" id="demo">Cargar proyecto de ejemplo</button>
-      </p>
+      ${backupWarning(projects.length > 0)}
       <button class="fab mobile-only" id="new-fab" aria-label="Nuevo proyecto">${icon('plus', 28)}</button>`}
   `;
 

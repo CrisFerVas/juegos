@@ -178,18 +178,15 @@ test('migración: los datos de una base de datos antigua (v1) siguen apareciendo
   await context.close();
 });
 
-test('pantalla de inicio: resumen, «Requiere atención» abre la tarea y buscador de proyectos', async () => {
+test('pantalla de inicio: solo los proyectos (sin resumen) y buscador de proyectos', async () => {
   const { page, context, errors } = await newPhone(browser);
   await openApp(page, server.url);
   await loadDemo(page);
   await page.click('.appbar-home');
-  await page.waitForSelector('.home-stats');
-  // El ejemplo tiene 8 tareas abiertas y 2 vencidas
-  const stats = await page.locator('.home-stat strong').allInnerTexts();
-  assert.deepEqual(stats.slice(0, 3), ['1', '8', '2']);
-  assert.ok(await page.locator('.home-stat.is-late').isVisible(), 'las vencidas se resaltan');
-  assert.ok((await page.locator('.attention-list li').count()) >= 2);
-  assert.match(await page.locator('.attention-list li').first().innerText(), /Vencida|Venció/);
+  await page.waitForSelector('.project-card');
+  // El resumen de tareas está en el Panel de cada proyecto, no en el inicio
+  assert.equal(await page.locator('.home-stats, .home-attention, .home-summary').count(), 0);
+  assert.match(await page.locator('.project-card').first().innerText(), /8\s*abiertas/);
   // Portada con la miniatura del primer plano
   await page.waitForFunction(() => document.querySelector('.project-cover img')?.src.startsWith('blob:'));
 
@@ -202,11 +199,6 @@ test('pantalla de inicio: resumen, «Requiere atención» abre la tarea y buscad
   await page.waitForSelector('#project-search');
   await page.fill('#project-search', 'colegio');
   assert.equal(await page.locator('.project-card:visible').count(), 1);
-  await page.fill('#project-search', '');
-
-  await page.locator('.attention-list a').first().click();
-  await page.waitForFunction(() => document.body.classList.contains('drawer-open'));
-  assert.match(page.url(), /tasks\?task=/);
   await expectNoErrors(page, errors);
   await context.close();
 });

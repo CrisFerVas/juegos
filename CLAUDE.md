@@ -412,8 +412,8 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     «N vencidas», barra de progreso (% de tareas cerradas), abiertas, planos y «Actualizado hoy a las…/ayer/hace N días».
     Entrada escalonada (`--i`). `html:has(body.home-screen)` pinta el color del tema al estirar la página.
     Prueba e2e «pantalla de inicio».
-    **Orden** (pedido por el usuario, v50): saludo compacto → **Proyectos** primero → al bajar, sección `.home-summary`
-    «Resumen» con las 4 tarjetas, el aviso de copia y «Requiere atención» → «Cargar proyecto de ejemplo».
+    **Orden** (pedido por el usuario, v50): saludo compacto → **Proyectos** primero → … (desde la v87 el resumen y «Requiere
+    atención» ya no están en el inicio, nº 83).
 50. Inicio: proyectos primero (ver nº 49).
 51. **Temas nuevos** (sustituyen a los 9 de color y al Personalizado del nº 39; paleta aprobada por el usuario en
     https://claude.ai/artifact/2mC8pAH5iJf5RVj4nYmTi2). Modo **Claro / Oscuro / Como el sistema** (por defecto sistema) +
@@ -666,8 +666,13 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     `status`, `completedAt` y las líneas «Estado: …» del historial. En modo local no cambia nada (todo es del usuario).
     Prueba del servidor nueva (20 en total) y prueba manual con dos cuentas reales (Ben, responsable, completó la tarea de
     Ana: el servidor guardó el estado y no el título).
+83. **Inicio = solo los proyectos** (petición del usuario con captura: el resumen ya está en el Panel de cada proyecto).
+    Se quitaron de `renderProjects` la sección «Resumen» (4 tarjetas) y «Requiere atención», y el enlace «Cargar proyecto
+    de ejemplo» cuando ya hay proyectos (sigue en la pantalla vacía). Queda: saludo, «Proyectos» (buscador si hay > 3,
+    importar, nuevo) con sus tarjetas y, debajo, el **aviso de copia de seguridad** (solo si no hay copia en 7 días: se
+    mantiene a propósito porque los datos solo están en el teléfono). Prueba e2e «pantalla de inicio» actualizada.
 ## Estado actual (para retomar)
-- Última versión publicada: **v86** (`CACHE` en `sw.js`), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v87** (`CACHE` en `sw.js`), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
   `GOOGLE_CLIENT_ID` de `js/drivebackup.js`, subir `CACHE`, publicar y explicarle «Conectar Google Drive»).
