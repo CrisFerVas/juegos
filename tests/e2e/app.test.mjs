@@ -231,7 +231,7 @@ test('temas: 4 temas en claro/oscuro, «Como el sistema» sigue al teléfono y l
   await settle(page);
   await page.click('[data-mode="dark"]');
   await settle(page);
-  assert.equal((await css('--bg')).toUpperCase(), '#0A1020');
+  assert.equal((await css('--bg')).toUpperCase(), '#060A15');
   assert.equal((await css('--accent')).toUpperCase(), '#3B82F6');
   assert.equal(await page.getAttribute('meta[name=theme-color]', 'content'), '#0B1530');
 
@@ -241,12 +241,12 @@ test('temas: 4 temas en claro/oscuro, «Como el sistema» sigue al teléfono y l
   await page.emulateMedia({ colorScheme: 'light' });
   assert.equal((await css('--bg')).toUpperCase(), '#EEF3FB');
   await page.emulateMedia({ colorScheme: 'dark' });
-  assert.equal((await css('--bg')).toUpperCase(), '#0A1020');
+  assert.equal((await css('--bg')).toUpperCase(), '#060A15');
 
   // Se conserva al recargar (sin destellos: la hoja la pone index.html antes de la app)
   await page.reload();
   assert.equal(await page.evaluate(() => !!document.getElementById('theme-vars')), true);
-  assert.equal((await css('--bg')).toUpperCase(), '#0A1020');
+  assert.equal((await css('--bg')).toUpperCase(), '#060A15');
   await expectNoErrors(page, errors);
   await context.close();
 });

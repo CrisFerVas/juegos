@@ -503,9 +503,16 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     cristal que entra girando desde el borde (`rotateY`), opciones en píldora; diálogos y hojas inferiores con giro y
     desenfoque (`m-modal-in`, `m-sheet-in`), ficha de tarea con giro (`m-drawer-in`); transiciones de pantalla con
     perspectiva y desenfoque (`m-vt-*`); tarjetas del Panel/Configuración que aparecen al desplazarse.
+62. Fluidez al hacer scroll en Android (v62).
+63. **Más profundidad en los temas oscuros** (petición del usuario con captura: las carpetas casi no se distinguían del
+    fondo). Paletas oscuras: fondo más hundido y superficies más claras (Acero `#060A15`/`#17223A`, Naranja
+    `#0B0806`/`#271F18`, Verde `#050D0A`/`#172821`, Sistema superficie `#202023`). `schemeVars` añade `--bg-edge` (fondo
+    oscurecido 65 % hacia los bordes; en claro = `--bg`), `--card-top` (superficie +6 % de blanco) y `--card-shadow`
+    (sombra fuerte con línea de luz arriba). Al final de `styles.css`: viñeta fija `body:not(.home-screen)::after`
+    (z −2), tarjetas/carpetas con degradado `--card-top → --surface` y `.folder-body` como bandeja más oscura.
 
 ## Estado actual (para retomar)
-- Última versión publicada: **v62** (`CACHE` en `sw.js`), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v63** (`CACHE` en `sw.js`), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
   `GOOGLE_CLIENT_ID` de `js/drivebackup.js`, subir `CACHE`, publicar y explicarle «Conectar Google Drive»).

@@ -2048,3 +2048,25 @@ html[data-nav="theme"]::view-transition-group(*) { animation-duration: 0s; }
     @keyframes m-reveal { from { opacity: 0; transform: translateY(24px) scale(.96); filter: blur(5px); } }
   }
 }
+
+/* =========================================================================
+   Profundidad en los temas oscuros (nº 63): fondo más hundido (viñeta hacia --bg-edge) y
+   tarjetas/carpetas más claras con luz arriba y sombra marcada. En claro las variables valen lo de siempre.
+   ========================================================================= */
+body { isolation: isolate; }
+body:not(.home-screen)::after {
+  content: ''; position: fixed; inset: 0; z-index: -2; pointer-events: none;
+  background: radial-gradient(120% 85% at 50% 0%, var(--bg) 0%, var(--bg-edge, var(--bg)) 100%);
+}
+:is(.card, .kpi, .folder-card, .sheet-card) {
+  background: linear-gradient(180deg, var(--card-top, var(--surface)), var(--surface));
+  box-shadow: var(--card-shadow, var(--shadow));
+}
+@media (max-width: 900px) {
+  :is(.card, .kpi, .folder-card, .sheet-card) {
+    background: linear-gradient(180deg,
+      color-mix(in srgb, var(--card-top, var(--surface)) 94%, transparent),
+      color-mix(in srgb, var(--surface) 92%, transparent));
+  }
+}
+.folder-body { background: color-mix(in srgb, var(--bg-edge, var(--bg)) 35%, transparent); }
