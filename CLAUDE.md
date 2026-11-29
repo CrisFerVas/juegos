@@ -529,8 +529,15 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     centrado al abrir. Animación tipo menú del sistema: entra con muelle desde arriba-izquierda (escala .72 + desenfoque),
     filas escalonadas, sale encogiendo; fondo apenas oscurecido. `trackOverlay` (Atrás cierra). Los elementos son enlaces
     `<a href>` (como el menú ⚙). Prueba e2e «selector de planos».
+67. **Visor con el teléfono en horizontal** (captura del usuario: en horizontal la barra vertical de anotar no cabía y faltaban
+    iconos). Bloque final de `styles.css`, `@media (orientation: landscape) and (max-height: 540px)`: `.tool-rail` (barra del
+    visor y de anotar) pasa a una **fila abajo a la derecha** (botones 40 px, separadores verticales, ▾ girado), los
+    `.flyout` se abren **hacia arriba** alineados a la derecha, `.markup-ctx` (escala, Terminar, recorte) y `.page-nav`
+    arriba a la izquierda, barra superior más baja (46 px). Con > 900 px de ancho (teléfonos grandes en horizontal salen
+    con el diseño de escritorio) se oculta el menú lateral del proyecto en el visor (`.shell.shell-full`). Prueba e2e
+    «visor en horizontal» (880×400: ningún botón fuera de la pantalla).
 ## Estado actual (para retomar)
-- Última versión publicada: **v66** (`CACHE` en `sw.js`), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v67** (`CACHE` en `sw.js`), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
   `GOOGLE_CLIENT_ID` de `js/drivebackup.js`, subir `CACHE`, publicar y explicarle «Conectar Google Drive»).

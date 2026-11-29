@@ -432,3 +432,26 @@ test('visor: selector de planos desplegable con carpetas, buscador y Atrás', as
   await expectNoErrors(page, errors);
   await context.close();
 });
+
+test('visor en horizontal: todas las herramientas de la barra y de anotar caben en la pantalla', async () => {
+  const { page, context, errors } = await newPhone(browser);
+  await openApp(page, server.url);
+  const pid = await loadDemo(page);
+  const sid = await page.evaluate(async (p) => (await import('/js/db.js')).db.byProject('sheets', p).then((l) => l[0].id), pid);
+  await page.setViewportSize({ width: 880, height: 400 });
+  await page.goto(`${server.url}#/p/${pid}/plans/${sid}`);
+  await page.waitForSelector('#stage img, #stage canvas', { timeout: 15000 });
+  const outside = (sel) => page.evaluate((s) => [...document.querySelectorAll(s)]
+    .filter((b) => b.offsetParent)
+    .filter((b) => { const r = b.getBoundingClientRect(); return r.top < 0 || r.left < 0 || r.bottom > innerHeight || r.right > innerWidth; })
+    .map((b) => b.id || b.dataset.tool || b.dataset.groupBtn || b.className), sel);
+  assert.deepEqual(await outside('#view-rail .rail-btn'), []);
+  await page.click('#markup-mode');
+  await page.waitForSelector('#markup-bar:not(.hidden)');
+  assert.deepEqual(await outside('.markup-rail .rail-btn'), []);
+  // El desplegable de color se abre entero dentro de la pantalla
+  await page.click('[data-group-btn="style"]');
+  assert.deepEqual(await outside('.rail-group.open .flyout .markup-color'), []);
+  await expectNoErrors(page, errors);
+  await context.close();
+});

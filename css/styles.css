@@ -2125,3 +2125,36 @@ body.home-screen::after {
 .sp-check { flex: none; color: var(--accent); display: grid; }
 .sp-empty { margin: 14px; text-align: center; font-size: .85rem; color: var(--muted); }
 @media (prefers-reduced-motion: reduce) { .sheet-picker, .sp-item, .sheet-picker-wrap { animation: none !important; } }
+
+/* =========================================================================
+   Teléfono en horizontal (nº 67): poca altura → las barras del visor pasan a una fila abajo a la derecha,
+   los desplegables se abren hacia arriba y la barra superior es más baja. El menú lateral del proyecto se oculta
+   en el visor (en teléfonos anchos, > 900 px en horizontal, saldría el diseño de escritorio).
+   ========================================================================= */
+@media (orientation: landscape) and (max-height: 540px) {
+  .viewer-toolbar { min-height: 46px; padding-top: calc(1px + env(safe-area-inset-top, 0px)); padding-bottom: 1px; }
+  .viewer-toolbar .icon-btn { width: 40px; height: 40px; }
+  .sheet-switch { height: 40px; font-size: 1rem; }
+  .tool-rail {
+    flex-direction: row; top: auto; bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+    right: calc(8px + env(safe-area-inset-right, 0px)); transform: none; max-height: none; max-width: calc(100% - 200px);
+  }
+  .rail-tools { flex-direction: row; }
+  .rail-btn { width: 40px; height: 40px; }
+  .rail-btn svg { width: 22px; height: 22px; }
+  .rail-sep { width: 1px; height: 26px; margin: 0 4px; }
+  .rail-done { margin-top: 0; margin-left: 4px; }
+  .rail-toggle svg { transform: rotate(-90deg); }
+  .tool-rail.collapsed .rail-toggle svg { transform: rotate(90deg); }
+  /* Desplegables de herramientas y de color: encima de la barra, alineados a la derecha del botón */
+  .flyout { top: auto; bottom: calc(100% + 10px); right: 0; transform: none; }
+  .flyout-style { max-height: calc(100vh - 150px); overflow: auto; }
+  /* Escala, Terminar y botones de recorte: arriba a la izquierda (abajo está la barra) */
+  .markup-ctx { top: 8px; bottom: auto; left: calc(8px + env(safe-area-inset-left, 0px)); transform: none; max-width: calc(100% - 16px); border-radius: 14px; justify-content: flex-start; }
+  .version-chip { height: 36px; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); }
+  .page-nav { left: calc(10px + env(safe-area-inset-left, 0px)); right: auto; top: 8px; bottom: auto; transform: none; }
+}
+@media (orientation: landscape) and (max-height: 540px) and (min-width: 901px) {
+  .shell.shell-full { grid-template-columns: 0 1fr; }
+  .shell.shell-full > .sidebar { opacity: 0; visibility: hidden; pointer-events: none; margin: 0; border-width: 0; }
+}
