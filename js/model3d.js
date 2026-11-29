@@ -529,9 +529,15 @@ export function openModelViewer({ model = null, blob = null, name = '', canEdit 
       <button type="button" class="m3d-tool" data-pop="layers" title="Capas" aria-label="Capas">${icon('layers')}</button>
       <button type="button" class="m3d-tool" data-pop="section" title="Plano de corte" aria-label="Plano de corte">${icon('section')}</button>
       <button type="button" class="m3d-tool" data-act="measure" title="Medir (M)" aria-label="Medir">${icon('ruler')}</button>
+      <button type="button" class="m3d-tool" data-act="panel" title="Panel de propiedades (I)" aria-label="Panel de propiedades" aria-pressed="false">${icon('sidepanel')}</button>
     </nav>
     <div class="m3d-pop hidden" role="dialog"></div>
-    <div class="m3d-info hidden" aria-live="polite"></div>
+    <aside class="m3d-info hidden" aria-label="Propiedades">
+      <div class="m3d-dock-grip" aria-hidden="true"></div>
+      <div class="m3d-dock-head"><strong>Propiedades</strong>
+        <button type="button" class="icon-btn icon-btn-sm" data-info="panel-off" title="Ocultar el panel (I)" aria-label="Ocultar el panel de propiedades">✕</button></div>
+      <div class="m3d-info-body" aria-live="polite"></div>
+    </aside>
     <div class="m3d-hint hidden"></div>`;
   document.body.appendChild(wrap);
   document.body.classList.add('m3d-open');
@@ -576,6 +582,8 @@ export function openModelViewer({ model = null, blob = null, name = '', canEdit 
       close();
     } else if (api && (e.key === 'f' || e.key === 'F')) {
       api.fit();
+    } else if (api && (e.key === 'i' || e.key === 'I')) {
+      api.togglePanel();
     }
   }
   document.addEventListener('keydown', onKey);
@@ -652,7 +660,7 @@ export function openModelViewer({ model = null, blob = null, name = '', canEdit 
     const h = wrap.querySelector('.m3d-hint');
     h.innerHTML = touch
       ? '<strong>1 dedo</strong> girar · <strong>2 dedos</strong> mover y zoom · <strong>toque</strong> elegir · <strong>doble toque</strong> centrar'
-      : '<strong>Arrastrar</strong> girar · <strong>botón derecho</strong> mover · <strong>rueda</strong> zoom · <strong>clic</strong> elegir · <strong>doble clic</strong> centrar';
+      : '<strong>Rueda</strong> zoom · <strong>botón central</strong> mover · <strong>Mayús + central</strong> o <strong>arrastrar</strong> girar · <strong>clic</strong> elegir y girar alrededor';
     h.classList.remove('hidden');
     setTimeout(() => h.classList.add('hidden'), 6000);
     h.addEventListener('click', () => h.classList.add('hidden'));
@@ -669,11 +677,15 @@ export function openModelViewer({ model = null, blob = null, name = '', canEdit 
       sheet: true,
       body: `
         <ul class="m3d-help">
-          <li><strong>Girar</strong>: arrastra con un dedo (o con el ratón).</li>
-          <li><strong>Mover</strong>: arrastra con dos dedos (o con el botón derecho).</li>
-          <li><strong>Acercar</strong>: pellizca (o usa la rueda): se acerca hacia donde apuntas.</li>
-          <li><strong>Centrar</strong>: doble toque sobre un elemento para girar alrededor de él.</li>
+          <li><strong>Girar</strong>: arrastra con un dedo. Ratón: <strong>Mayús + botón central</strong> (como Navisworks) o arrastrar con el izquierdo.</li>
+          <li><strong>Mover</strong>: arrastra con dos dedos. Ratón: <strong>botón central</strong> (o el derecho).</li>
+          <li><strong>Acercar</strong>: pellizca. Ratón: <strong>rueda</strong>, hacia el punto elegido o, si no hay, hacia el cursor.</li>
+          <li><strong>Punto de giro</strong>: con el ratón, un clic en un elemento lo elige: se gira y se acerca alrededor de ese punto
+            (punto verde). Clic en el vacío o Esc lo quita. Doble clic con el botón central: ajustar todo.</li>
+          <li><strong>Centrar</strong>: doble toque (o doble clic) sobre un elemento.</li>
           <li><strong>Elegir</strong>: un toque muestra el nombre, el tipo y las propiedades; puedes ocultarlo o aislarlo.</li>
+          <li><strong>Panel de propiedades</strong>: el botón ▯ de la barra (tecla I) lo muestra a un lado, sin tapar el modelo, o lo apaga.
+            En PC se ensancha arrastrando su borde.</li>
           <li><strong>Corte</strong>: secciona el modelo en planta o en alzado para ver el interior.</li>
         </ul>
         <p class="muted small">Formatos: FBX (Navisworks: Archivo › Exportar › FBX), IFC (Revit: Archivo › Exportar › IFC), GLB y OBJ.
@@ -710,10 +722,17 @@ export function openModelViewer({ model = null, blob = null, name = '', canEdit 
     const holder = new THREE.Group(); // gira el modelo si su eje vertical es Z
     holder.add(root);
     scene.add(holder);
+    // Punto de giro (como la esfera verde de Navisworks): se ve mientras se gira con el ratón
+    const pivotMark = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), new THREE.MeshBasicMaterial({ color: 0x2fd27a, depthTest: false, transparent: true, opacity: 0.9 }));
+    pivotMark.renderOrder = 999;
+    pivotMark.visible = false;
+    scene.add(pivotMark);
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.screenSpacePanning = true;
     controls.zoomToCursor = true;
     controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
+    // Con ratón la navegación es propia, al estilo Navisworks (ver «Ratón» más abajo); el táctil sigue con OrbitControls
+    controls.mouseButtons = { LEFT: null, MIDDLE: null, RIGHT: null };
 
     let upZ = !!model?.upZ;
     holder.rotation.x = upZ ? -Math.PI / 2 : 0;
@@ -728,6 +747,7 @@ export function openModelViewer({ model = null, blob = null, name = '', canEdit 
       camera.near = Math.max(size * 1e-5, dist * 0.002);
       camera.far = dist + size * 6;
       camera.updateProjectionMatrix();
+      if (pivotMark.visible) pivotMark.scale.setScalar(camera.position.distanceTo(pivotMark.position) * 0.011);
       renderer.render(scene, camera);
       measureTool?.afterRender(); // cotas y lupa: justo después de dibujar (la lupa copia el lienzo)
     };
@@ -854,6 +874,7 @@ export function openModelViewer({ model = null, blob = null, name = '', canEdit 
     const hiddenIfc = new Set(); // elementos IFC ocultos
     const hiddenObjs = new Set(); // mallas ocultas (otros formatos)
     let sel = null; // { key, kind: 'ifc'|'obj', id?, obj? }
+    let pivot = null; // punto de giro y de zoom elegido con un clic del ratón
     let lastTap = { t: -Infinity, x: 0, y: 0 }; // para reconocer el doble toque
 
     const visibleChain = (o) => {
@@ -1014,23 +1035,26 @@ export function openModelViewer({ model = null, blob = null, name = '', canEdit 
     }
 
     let selToken = 0;
+    const infoBody = info.querySelector('.m3d-info-body');
+    const EMPTY_INFO = `<p class="m3d-info-empty">${matchMedia('(pointer: coarse)').matches ? 'Toca' : 'Haz clic en'} un elemento para ver sus propiedades.</p>`;
     async function select(s) {
       sel = s;
       highlight(s);
       requestRender();
       const tok = ++selToken;
+      wrap.classList.toggle('has-sel', !!s);
       if (!s) {
-        info.classList.add('hidden');
+        setPivot(null);
+        infoBody.innerHTML = EMPTY_INFO;
         return;
       }
-      info.classList.remove('hidden');
-      info.innerHTML = '<p class="muted small">Leyendo propiedades...</p>';
+      if (!panelOn) return; // panel apagado: solo se resalta
+      infoBody.innerHTML = '<p class="muted small">Leyendo propiedades...</p>';
       const d = await describe(s);
       if (tok !== selToken) return;
-      info.innerHTML = `
+      infoBody.innerHTML = `
         <div class="m3d-info-head">
           <div><strong>${esc(d.title)}</strong>${d.subtitle ? `<small>${esc(d.subtitle)}</small>` : ''}</div>
-          <button type="button" class="icon-btn icon-btn-sm" data-info="close" aria-label="Cerrar">✕</button>
         </div>
         <div class="m3d-props">
           ${d.sections.map((sec) => `
@@ -1042,13 +1066,74 @@ export function openModelViewer({ model = null, blob = null, name = '', canEdit 
           <button type="button" class="btn btn-sm" data-info="hide">Ocultar</button>
           <button type="button" class="btn btn-sm" data-info="isolate">Aislar</button>
           ${hiddenIfc.size || hiddenObjs.size ? '<button type="button" class="btn btn-sm" data-info="showall">Mostrar todo</button>' : ''}
+          <button type="button" class="btn btn-sm" data-info="close">Quitar selección</button>
         </div>`;
     }
+
+    // Panel de propiedades fijo a un lado (no tapa el modelo: el 3D se estrecha); se enciende y apaga
+    const PANEL_KEY = 'obraplan.m3dPanel', DOCK_W_KEY = 'obraplan.m3dDockW';
+    let panelOn = localStorage.getItem(PANEL_KEY) !== '0';
+    const panelBtn = wrap.querySelector('[data-act=panel]');
+    const savedW = Number(localStorage.getItem(DOCK_W_KEY));
+    if (savedW) wrap.style.setProperty('--dock-w', `${savedW}px`);
+    function setPanel(on, save = true) {
+      panelOn = on;
+      wrap.classList.toggle('docked', on);
+      info.classList.toggle('hidden', !on);
+      panelBtn.classList.toggle('active', on);
+      panelBtn.setAttribute('aria-pressed', String(on));
+      if (save) {
+        try {
+          localStorage.setItem(PANEL_KEY, on ? '1' : '0');
+        } catch {
+          /* sin almacenamiento */
+        }
+      }
+      if (on) select(sel);
+    }
+    const togglePanel = () => {
+      setPanel(!panelOn);
+      toast(panelOn ? 'Panel de propiedades encendido' : 'Panel de propiedades apagado: al elegir un elemento solo se resalta', 'info', { key: 'm3d-panel', duration: 2200 });
+    };
+    panelBtn.addEventListener('click', togglePanel);
+    infoBody.innerHTML = EMPTY_INFO;
+    setPanel(panelOn, false);
+    // Ancho del panel: arrastrando su borde (PC)
+    wrap.querySelector('.m3d-dock-grip').addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      const grip = e.currentTarget;
+      grip.setPointerCapture(e.pointerId);
+      grip.classList.add('dragging');
+      const right = wrap.getBoundingClientRect().right;
+      let w = 0;
+      const move = (ev) => {
+        w = Math.round(Math.min(Math.max(right - ev.clientX, 260), Math.min(640, wrap.clientWidth * 0.6)));
+        wrap.style.setProperty('--dock-w', `${w}px`);
+      };
+      const up = () => {
+        grip.classList.remove('dragging');
+        grip.removeEventListener('pointermove', move);
+        grip.removeEventListener('pointerup', up);
+        grip.removeEventListener('pointercancel', up);
+        if (w) {
+          try {
+            localStorage.setItem(DOCK_W_KEY, String(w));
+          } catch {
+            /* sin almacenamiento */
+          }
+        }
+      };
+      grip.addEventListener('pointermove', move);
+      grip.addEventListener('pointerup', up);
+      grip.addEventListener('pointercancel', up);
+    });
     info.addEventListener('click', (e) => {
       lastTap.t = -Infinity; // el siguiente toque en el modelo no cuenta como doble toque
       const act = e.target.closest('[data-info]')?.dataset.info;
       if (!act) return;
-      if (act === 'close') select(null);
+      if (act === 'panel-off') togglePanel();
+      else if (act === 'close') select(null);
       else if (act === 'focus') focusOn(hlMeshes);
       else if (act === 'hide') {
         hideSel([sel]);
@@ -1176,11 +1261,144 @@ export function openModelViewer({ model = null, blob = null, name = '', canEdit 
         }
         return;
       }
-      select(hit ? (sel?.key === hit.sel.key ? null : hit.sel) : null);
+      // Con ratón, el clic en un elemento lo elige y fija el punto de giro y de zoom (otro clic en él: nuevo punto)
+      const mouse = e.pointerType === 'mouse';
+      const next = hit ? (!mouse && sel?.key === hit.sel.key ? null : hit.sel) : null;
+      select(next);
+      if (next && mouse) setPivot(hit.hit.point);
     };
     canvas.addEventListener('pointerup', endPointer);
     canvas.addEventListener('pointercancel', endPointer);
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+    // ---------- Ratón al estilo Navisworks ----------
+    // Rueda = acercar/alejar (hacia el punto de giro elegido o, si no hay, hacia el cursor) · botón central = mover ·
+    // Mayús + central o botón izquierdo = girar alrededor del punto de giro · botón derecho = mover · doble clic central = ajustar
+    const UP = new THREE.Vector3(0, 1, 0);
+    function setPivot(p) {
+      pivot = p ? p.clone() : null;
+    }
+    const forward = () => camera.getWorldDirection(new THREE.Vector3());
+    const depthOf = (p) => p.clone().sub(camera.position).dot(forward());
+    /** OrbitControls mira a su «target»: se deja sobre la línea de vista, a la profundidad del punto de referencia. */
+    const syncTarget = (ref) => {
+      const d = Math.max(depthOf(ref), size * 1e-3);
+      controls.target.copy(camera.position).addScaledVector(forward(), d);
+    };
+    const orbitBy = (dx, dy) => {
+      const c = pivot || controls.target.clone();
+      const h = stage.clientHeight || 1;
+      camera.updateMatrixWorld();
+      const right = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0).normalize();
+      const elev = Math.asin(THREE.MathUtils.clamp(forward().y, -1, 1));
+      const lim = Math.PI / 2 - 0.01; // sin pasar por la vertical (el modelo no se da la vuelta)
+      const pitch = THREE.MathUtils.clamp(elev - (2 * Math.PI * dy) / h, -lim, lim) - elev;
+      const q = new THREE.Quaternion().setFromAxisAngle(right, pitch).premultiply(new THREE.Quaternion().setFromAxisAngle(UP, (-2 * Math.PI * dx) / h));
+      camera.position.sub(c).applyQuaternion(q).add(c);
+      camera.quaternion.premultiply(q);
+      syncTarget(c);
+      requestRender();
+    };
+    let panDepth = 1;
+    const panBy = (dx, dy) => {
+      const k = (2 * panDepth * Math.tan((camera.fov * Math.PI) / 360)) / (stage.clientHeight || 1);
+      camera.updateMatrixWorld();
+      const right = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0).normalize();
+      const up = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1).normalize();
+      const move = right.multiplyScalar(-dx * k).addScaledVector(up, dy * k);
+      camera.position.add(move);
+      controls.target.add(move);
+      requestRender();
+    };
+    /** Punto bajo el cursor: el del modelo o, si no hay nada, el de la línea del cursor a la profundidad del «target». */
+    const pointUnder = (x, y) => {
+      const hit = pickAt(x, y);
+      if (hit) return hit.hit.point.clone();
+      setRay(x, y);
+      const d = Math.max(depthOf(controls.target), size * 1e-3);
+      const dir = raycaster.ray.direction;
+      return camera.position.clone().addScaledVector(dir, d / Math.max(dir.dot(forward()), 1e-3));
+    };
+    let wheelRef = null, wheelAt = { t: -Infinity, x: 0, y: 0 };
+    const zoomAt = (x, y, deltaY) => {
+      const now = performance.now();
+      // En una tanda seguida de la rueda el punto no cambia (y no se busca en el modelo en cada paso)
+      if (pivot) wheelRef = pivot;
+      else if (!wheelRef || now - wheelAt.t > 250 || Math.hypot(x - wheelAt.x, y - wheelAt.y) > 4) wheelRef = pointUnder(x, y);
+      wheelAt = { t: now, x, y };
+      const steps = THREE.MathUtils.clamp(deltaY / 100, -4, 4);
+      const k = Math.pow(0.85, -steps); // < 1 acerca, > 1 aleja
+      const p = wheelRef;
+      if (k < 1 && camera.position.distanceTo(p) * k < size * 2e-4) return;
+      if (k > 1 && camera.position.distanceTo(p) * k > size * 50) return;
+      camera.position.sub(p).multiplyScalar(k).add(p);
+      controls.target.sub(p).multiplyScalar(k).add(p);
+      requestRender();
+    };
+    stage.addEventListener('wheel', (e) => {
+      if (!e.target.closest('canvas')) return;
+      e.preventDefault();
+      e.stopPropagation(); // OrbitControls no recibe la rueda (escucha en el lienzo)
+      cancelAnimationFrame(anim);
+      closePop();
+      const dy = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaMode === 2 ? e.deltaY * 400 : e.deltaY;
+      zoomAt(e.clientX, e.clientY, dy);
+    }, { capture: true, passive: false });
+
+    let mdrag = null, lastMiddle = -Infinity;
+    canvas.addEventListener('pointerdown', (e) => {
+      if (e.pointerType !== 'mouse' || precise) return;
+      if (e.button === 1) {
+        e.preventDefault(); // sin el desplazamiento automático del navegador
+        const now = performance.now();
+        if (now - lastMiddle < 350) {
+          lastMiddle = -Infinity;
+          return fit();
+        }
+        lastMiddle = now;
+      }
+      const mode = e.button === 1 ? (e.shiftKey ? 'orbit' : 'pan') : e.button === 2 ? 'pan' : e.button === 0 ? (e.shiftKey ? 'pan' : 'orbit') : null;
+      if (!mode) return;
+      cancelAnimationFrame(anim);
+      if (mode === 'pan') panDepth = Math.max(depthOf(pointUnder(e.clientX, e.clientY)), size * 1e-3);
+      mdrag = { mode, id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, started: false };
+      try {
+        canvas.setPointerCapture(e.pointerId);
+      } catch {
+        /* el puntero ya no existe */
+      }
+    });
+    canvas.addEventListener('pointermove', (e) => {
+      if (!mdrag || e.pointerId !== mdrag.id) return;
+      if (!mdrag.started) {
+        if (Math.hypot(e.clientX - mdrag.x0, e.clientY - mdrag.y0) < 3) return;
+        mdrag.started = true;
+        controls.dispatchEvent({ type: 'start' }); // calidad básica: menos resolución mientras se mueve
+        canvas.classList.add(mdrag.mode === 'pan' ? 'm3d-panning' : 'm3d-orbiting');
+        if (mdrag.mode === 'orbit') {
+          pivotMark.position.copy(pivot || controls.target);
+          pivotMark.visible = true;
+        }
+      }
+      const dx = e.clientX - mdrag.x, dy = e.clientY - mdrag.y;
+      mdrag.x = e.clientX;
+      mdrag.y = e.clientY;
+      if (mdrag.mode === 'orbit') orbitBy(dx, dy);
+      else panBy(dx, dy);
+    });
+    const endMouseDrag = (e) => {
+      if (!mdrag || e.pointerId !== mdrag.id) return;
+      if (mdrag.started) controls.dispatchEvent({ type: 'end' });
+      canvas.classList.remove('m3d-panning', 'm3d-orbiting');
+      mdrag = null;
+      if (pivotMark.visible) {
+        pivotMark.visible = false;
+        requestRender();
+      }
+    };
+    canvas.addEventListener('pointerup', endMouseDrag);
+    canvas.addEventListener('pointercancel', endMouseDrag);
+    canvas.addEventListener('auxclick', (e) => e.preventDefault());
 
     // ---------- Plano de corte ----------
     const clipPlane = new THREE.Plane(new THREE.Vector3(0, -1, 0), 0);
@@ -1679,6 +1897,7 @@ export function openModelViewer({ model = null, blob = null, name = '', canEdit 
       fit,
       select,
       selected: () => sel,
+      togglePanel,
       measure: measureTool,
       toggleMeasure,
       async saveThumb() {
@@ -1717,7 +1936,7 @@ export function openModelViewer({ model = null, blob = null, name = '', canEdit 
         onChange?.();
       },
       // Para las pruebas
-      _debug: { scene, camera, controls, pickAt, root, ifc, clip, hiddenIfc, holder, viewFrom, render, flyTo,
+      _debug: { scene, camera, controls, pickAt, pivot: () => pivot, root, ifc, clip, hiddenIfc, holder, viewFrom, render, flyTo,
         bbox: () => (measure(), [box.min.toArray(), box.max.toArray()]),
         quality: () => ({
           ...quality, ratio: renderer.getPixelRatio(), shadows: renderer.shadowMap.enabled, aa: !!renderer.getContextAttributes()?.antialias,

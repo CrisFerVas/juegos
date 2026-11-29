@@ -113,7 +113,7 @@ test('modelos 3D: subir GLB e IFC, ver propiedades, capas, corte, vistas, enlace
   assert.match(info, /Tamaño/);
   // Ocultar el pilar → al tocar el mismo punto sale la losa
   await page.click('[data-info=hide]');
-  await page.waitForSelector('.m3d-info.hidden', { state: 'attached' });
+  await page.waitForSelector('.m3d:not(.has-sel)', { state: 'attached' });
   await tapCenter(page);
   await page.waitForFunction(() => /Losa/.test(document.querySelector('.m3d-info')?.innerText || ''));
   await page.click('[data-info=close]');
@@ -240,6 +240,100 @@ function makeZip(name, data) {
   end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(1, 8); end.writeUInt16LE(1, 10); end.writeUInt32LE(46 + nm.length, 12); end.writeUInt32LE(cdOff, 16);
   return Buffer.concat([local, nm, comp, cd, nm, end]);
 }
+
+test('visor 3D en PC: ratón como Navisworks (rueda, botón central, Mayús + central, punto de giro) y panel de propiedades lateral', async () => {
+  const { page, context, errors } = await newPhone(browser, { desktop: true });
+  await openApp(page, server.url);
+  const pid = await loadDemo(page);
+  await page.goto(`${server.url}#/p/${pid}/models`);
+  await page.waitForSelector('.model-empty');
+  await upload(page, [{ name: 'Muro.ifc', mimeType: 'application/octet-stream', buffer: await readFile(new URL('./fixtures/muro.ifc', import.meta.url)) }]);
+  await page.waitForSelector('.model-card');
+  await page.click('.model-card [data-open]');
+  await waitViewer(page);
+  const cam = () => page.evaluate(() => {
+    const d = document.querySelector('.m3d')._m3d()._debug;
+    return { pos: d.camera.position.toArray(), target: d.controls.target.toArray(), pivot: d.pivot()?.toArray() || null };
+  });
+  const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+  const box = await page.locator('.m3d canvas[data-engine]').boundingBox();
+  const cx = box.x + box.width / 2, cy = box.y + box.height / 2;
+
+  // Panel de propiedades encendido por defecto: columna a la derecha que estrecha el 3D (no lo tapa)
+  assert.ok(await page.locator('.m3d.docked .m3d-info').isVisible());
+  assert.match(await page.locator('.m3d-info').innerText(), /Haz clic en un elemento/);
+  const panel = await page.locator('.m3d-info').boundingBox();
+  assert.ok(box.x + box.width <= panel.x + 1, 'el lienzo acaba donde empieza el panel');
+
+  // Rueda: acerca hacia el cursor (sin punto de giro)
+  let c0 = await cam();
+  await page.mouse.move(cx, cy);
+  await page.mouse.wheel(0, -300);
+  let c1 = await cam();
+  assert.ok(dist(c1.pos, c1.target) < dist(c0.pos, c0.target) * 0.7, 'acerca');
+  await page.mouse.wheel(0, 300);
+  c1 = await cam();
+  assert.ok(Math.abs(dist(c1.pos, c1.target) - dist(c0.pos, c0.target)) < dist(c0.pos, c0.target) * 0.02, 'alejar vuelve a la misma distancia');
+
+  // Botón central: mueve (cámara y objetivo se desplazan igual, la dirección de la vista no cambia)
+  c0 = await cam();
+  await page.mouse.down({ button: 'middle' });
+  await page.mouse.move(cx + 120, cy + 40, { steps: 6 });
+  await page.mouse.up({ button: 'middle' });
+  c1 = await cam();
+  const d0 = c0.target.map((v, i) => v - c0.pos[i]), d1 = c1.target.map((v, i) => v - c1.pos[i]);
+  assert.ok(dist(c0.pos, c1.pos) > 0.01, 'se ha movido');
+  assert.ok(dist(d0, d1) < 1e-6, 'sin girar');
+
+  // Clic en un elemento: se elige, sus propiedades salen en el panel y fija el punto de giro
+  await page.click('[data-act=fit]');
+  await page.waitForTimeout(600);
+  await page.mouse.click(cx, cy);
+  await page.waitForSelector('.m3d-info .m3d-props dl');
+  c0 = await cam();
+  assert.ok(c0.pivot, 'punto de giro elegido');
+  const r0 = dist(c0.pos, c0.pivot);
+  // Mayús + botón central: gira alrededor del punto (la distancia al punto no cambia) y muestra la esfera verde
+  await page.keyboard.down('Shift');
+  await page.mouse.move(cx, cy);
+  await page.mouse.down({ button: 'middle' });
+  await page.mouse.move(cx + 80, cy + 30, { steps: 4 });
+  assert.ok(await page.evaluate(() => document.querySelector('.m3d')._m3d()._debug.scene.children.some((o) => o.isMesh && o.visible && o.renderOrder === 999)));
+  await page.mouse.move(cx + 160, cy + 60, { steps: 4 });
+  await page.mouse.up({ button: 'middle' });
+  await page.keyboard.up('Shift');
+  c1 = await cam();
+  assert.ok(dist(c0.pos, c1.pos) > 0.05, 'ha girado');
+  assert.ok(Math.abs(dist(c1.pos, c1.pivot) - r0) < r0 * 1e-3, 'gira alrededor del punto elegido');
+  // La rueda acerca hacia el punto elegido (aunque el cursor esté en otro sitio)
+  await page.mouse.move(box.x + 40, box.y + 40);
+  await page.mouse.wheel(0, -200);
+  c1 = await cam();
+  assert.ok(dist(c1.pos, c1.pivot) < r0 * 0.8, 'acerca hacia el punto de giro');
+  // Esc quita la selección y el punto de giro
+  await page.keyboard.press('Escape');
+  assert.equal((await cam()).pivot, null);
+
+  // Ancho del panel arrastrando su borde
+  const w0 = (await page.locator('.m3d-info').boundingBox()).width;
+  const grip = await page.locator('.m3d-dock-grip').boundingBox();
+  await page.mouse.move(grip.x + 4, grip.y + 200);
+  await page.mouse.down();
+  await page.mouse.move(grip.x - 96, grip.y + 200, { steps: 5 });
+  await page.mouse.up();
+  assert.ok((await page.locator('.m3d-info').boundingBox()).width > w0 + 80, 'panel más ancho');
+
+  // Apagar el panel (botón o tecla I): el 3D ocupa todo el ancho; se recuerda
+  await page.keyboard.press('i');
+  await page.waitForSelector('.m3d-info.hidden', { state: 'attached' });
+  const full = await page.locator('.m3d canvas[data-engine]').boundingBox();
+  assert.ok(full.width > box.width + 200);
+  assert.equal(await page.evaluate(() => localStorage.getItem('obraplan.m3dPanel')), '0');
+  await page.click('[data-act=panel]');
+  assert.ok(await page.locator('.m3d-info').isVisible());
+  await expectNoErrors(page, errors);
+  await context.close();
+});
 
 test('modelos 3D comprimidos: .ifc.gz y .ifczip se guardan comprimidos y se abren', async () => {
   const { page, context, errors } = await newPhone(browser);

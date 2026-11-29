@@ -842,8 +842,27 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     conexión). Lo mismo si falla three.js. `.wasm` → `application/wasm` en `server/app.js` y `helpers.mjs`. Prueba e2e
     «lector IFC» (wasm del CDN bloqueado → abre con el propio; todo bloqueado → mensaje sin errores). Falta confirmar que la
     vista previa deja cargar el wasm propio (se publica en `files` del artefacto).
+95. **Visor 3D: ratón como Navisworks y panel de propiedades lateral** (petición del usuario). **Ratón** (navegación propia en
+    `model3d.js`, bloque «Ratón al estilo Navisworks»; `controls.mouseButtons` = null, así OrbitControls solo maneja el táctil):
+    **rueda** = acercar/alejar escalando cámara y `target` alrededor de un punto (factor 0,85 por paso; nunca se atasca al
+    llegar al objetivo) —el **punto de giro** si hay uno, si no el punto del modelo bajo el cursor (se busca una vez por tanda
+    de rueda)—; la rueda se intercepta en `.m3d-stage` en captura para que no llegue a OrbitControls; **botón central** = mover
+    (el punto agarrado sigue al cursor, `panDepth`), **Mayús + central** o **arrastrar con el izquierdo** = girar alrededor del
+    punto de giro (`orbitBy`: guiñada en Y del mundo + cabeceo con tope en la vertical, rota posición y orientación; después
+    `syncTarget` deja el `target` en la línea de vista), botón derecho = mover, **doble clic central** = ajustar. **Clic** en un
+    elemento (ratón) lo elige y fija `pivot` = punto tocado (otro clic en el mismo elemento cambia el punto, no lo deselecciona);
+    `select(null)` (clic en el vacío, Esc, «Quitar selección») lo quita. Esfera verde (`pivotMark`, `renderOrder` 999, sin
+    profundidad) mientras se gira. Eventos `start/end` de los controles a mano (calidad básica baja resolución al moverse).
+    El táctil no cambia (1 dedo gira, 2 mueven/zoom, doble toque centra). **Panel de propiedades** (`.m3d-info` es un
+    `<aside>` con `.m3d-dock-head` + `.m3d-info-body`): botón `data-act=panel` de la barra (icono `sidepanel`, tecla **I**),
+    encendido por defecto, `localStorage obraplan.m3dPanel` ('0' = apagado: al elegir solo se resalta). Encendido →
+    `.m3d.docked`: columna de la rejilla de `.m3d` a la derecha (`--dock-w`, 360 px; en PC se ensancha arrastrando
+    `.m3d-dock-grip`, 260–640 px, `obraplan.m3dDockW`; en horizontal en el móvil `min(300px, 42vw)`) con «Haz clic en un
+    elemento…» si no hay selección; en el **móvil en vertical** va abajo (40 % del alto) y solo con un elemento elegido
+    (`.has-sel`). Las capas flotantes se apartan con `--dock-r`/`--dock-b` (barra, menús, pista, panel de medir).
+    Prueba e2e «visor 3D en PC» (`newPhone(browser, { desktop: true })` = 1440×900 con ratón).
 ## Estado actual (para retomar)
-- Última versión publicada: **v100** (`CACHE` en `sw.js`; wasm de web-ifc propio, nº 94), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v101** (`CACHE` en `sw.js`; ratón como Navisworks y panel lateral en 3D, nº 95), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
   `GOOGLE_CLIENT_ID` de `js/drivebackup.js`, subir `CACHE`, publicar y explicarle «Conectar Google Drive»).

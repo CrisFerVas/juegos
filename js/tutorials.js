@@ -141,8 +141,8 @@ export const TUTORIALS = [
   {
     id: 'modelos3d-visor', icon: 'cube', title: 'Recorrer un modelo 3D', summary: 'Girar, cortar, capas, propiedades y vistas guardadas',
     steps: [
-      { title: 'Moverte', text: '<b>1 dedo</b> gira, <b>2 dedos</b> mueven y hacen zoom hacia donde apuntas. <b>Doble toque</b> sobre un elemento centra el giro en él. En PC: arrastrar, botón derecho y rueda.' },
-      { title: 'Elegir un elemento', text: 'Un toque lo resalta en naranja y muestra su nombre, tipo, tamaño y propiedades (en IFC, todas las de Revit). Puedes <b>Centrar</b>, <b>Ocultar</b> o <b>Aislar</b>.' },
+      { title: 'Moverte', text: '<b>1 dedo</b> gira, <b>2 dedos</b> mueven y hacen zoom hacia donde apuntas. <b>Doble toque</b> sobre un elemento centra el giro en él. En PC, como en Navisworks: <b>rueda</b> zoom, <b>botón central</b> mover, <b>Mayús + central</b> (o arrastrar) girar; un <b>clic</b> en un elemento lo fija como punto de giro y de zoom (punto verde).' },
+      { title: 'Elegir un elemento', text: 'Un toque lo resalta en naranja y muestra su nombre, tipo, tamaño y propiedades (en IFC, todas las de Revit). Puedes <b>Centrar</b>, <b>Ocultar</b> o <b>Aislar</b>. Las propiedades salen en un <b>panel a un lado</b> que no tapa el modelo; el botón ▯ de la barra (tecla I) lo enciende o lo apaga.' },
       { title: 'Corte y capas', text: 'El <b>plano de corte</b> secciona el modelo en planta o en alzado para ver el interior. En <b>Capas</b> ocultas especialidades o tipos de elemento.' },
       { title: 'Calidad de imagen', text: 'En <b>Vistas › Calidad de imagen</b>: <b>Básico</b> para teléfonos sencillos (más fluido), <b>Medio</b> equilibrado y <b>Alto</b> con resolución completa, sombras y aristas. Por defecto se elige sola según tu teléfono.' },
       { title: 'Medir', text: 'El botón de la <b>regla</b> abre las mediciones: distancias, ángulos, áreas, distancia mínima entre dos objetos y coordenadas.' },

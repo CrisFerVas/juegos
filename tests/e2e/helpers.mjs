@@ -55,8 +55,10 @@ export async function launch() {
  * Página nueva como un teléfono (Pixel 7) en un contexto limpio (IndexedDB vacía).
  * Devuelve { page, context, errors }: `errors` acumula errores de JS de la página.
  */
-export async function newPhone(browser, { serviceWorkers = 'block' } = {}) {
-  const context = await browser.newContext({ ...devices['Pixel 7'], deviceScaleFactor: 1, serviceWorkers, locale: 'es-ES' });
+export async function newPhone(browser, { serviceWorkers = 'block', desktop = false } = {}) {
+  // desktop: PC con ratón (1440×900) en vez del teléfono
+  const device = desktop ? { viewport: { width: 1440, height: 900 } } : devices['Pixel 7'];
+  const context = await browser.newContext({ ...device, deviceScaleFactor: 1, serviceWorkers, locale: 'es-ES' });
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   // pdf.js (jsDelivr) y pdf-lib (cdnjs) se sirven desde node_modules; pdf.js es un módulo ES: necesita CORS
   await context.route(/cdnjs\.cloudflare\.com|cdn\.jsdelivr\.net/, async (route) => {
