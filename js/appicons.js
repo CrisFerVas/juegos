@@ -39,6 +39,11 @@ const GLYPHS = {
     <circle cx="12" cy="12" r="8.8" fill="${W}"/>
     <circle cx="12" cy="7.9" r="1.4" fill="currentColor"/>
     <rect x="10.8" y="10.4" width="2.4" height="7" rx="1.2" fill="currentColor"/>`,
+  tutoriales: `
+    <path d="M3 6.2c2.6-1.3 5.6-1.2 8.2.4v13c-2.6-1.6-5.6-1.7-8.2-.4z" fill="${W}"/>
+    <path d="M21 6.2c-2.6-1.3-5.6-1.2-8.2.4v13c2.6-1.6 5.6-1.7 8.2-.4z" fill="${W}" opacity=".85"/>
+    <circle cx="17.6" cy="5.2" r="3.4" fill="#fde047" stroke="${W}" stroke-width="1"/>
+    <path d="M17.6 3.6v2.1M17.6 6.9v.1" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>`,
   restablecer: `
     <path d="M5.6 9A7.2 7.2 0 1 1 5 13.4" fill="none" stroke="${W}" stroke-width="2.6" stroke-linecap="round"/>
     <path d="M3.4 4.6 4.1 10.4 9.5 8.3z" fill="${W}" stroke="${W}" stroke-width="1" stroke-linejoin="round"/>`,
@@ -54,6 +59,7 @@ const COLORS = {
   almacenamiento: ['#3fcfc0', '#0e8c82'],
   diagnostico: ['#ff7a59', '#d9361f'],
   acerca: ['#35588f', '#142c58'],
+  tutoriales: ['#6ee7b7', '#059669'],
   restablecer: ['#ff958c', '#ee4d45'],
 };
 

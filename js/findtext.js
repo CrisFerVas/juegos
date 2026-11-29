@@ -3,6 +3,7 @@
 
 import { esc, toast, modal } from './ui.js';
 import { sheetTextIndex, findInIndex } from './plantext.js';
+import { maybeTutorial } from './tutorials.js';
 
 /**
  * @returns {{ start(q: string): Promise<void>, next(step: number): void, close(): void, active(): boolean }}
@@ -57,6 +58,7 @@ export function createFindBar({ view, sheet, W, H, maxScale, canvas, stage, cent
       return;
     }
     find = { q, matches, i: 0 };
+    maybeTutorial('buscar-texto', 1400);
     findBar.querySelector('.find-q').textContent = `«${q}»`;
     findBar.classList.remove('hidden');
     show(0);

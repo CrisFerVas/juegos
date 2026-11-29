@@ -100,6 +100,9 @@ numeradas y dime en qué orden van. Todo el texto de la interfaz y los comentari
   Solo se puede anotar DENTRO de la hoja (empezar fuera mueve el plano; lo que sale se ajusta al borde).
 - BUSCAR TEXTO escrito en los planos PDF (p. ej. el nombre de un equipo): desde el buscador de Planos aparecen
   los planos que lo contienen; al abrir uno se centra y resalta brevemente la coincidencia (con ˄ ˅ si hay varias).
+- TUTORIALES: una guía corta en pasos por cada función, que sale sola la primera vez que se usa (con «Omitir» y opción de no
+  mostrarlos más) y que siempre está en Configuración › Tutoriales (título corto, resumen y pasos; algunos pasos iluminan el
+  botón del que hablan).
 - PC con teclado: Ctrl+F buscar texto, Ctrl+Z / Ctrl+Y deshacer/rehacer, Supr eliminar y Ctrl+D copiar la
   anotación seleccionada, Intro terminar y Retroceso quitar el último tramo, Esc cerrar.
 - MEDICIONES: calibrar con una cota conocida o con escala 1:N usando el tamaño real del papel del PDF;

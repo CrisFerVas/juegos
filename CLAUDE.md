@@ -87,6 +87,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 | `js/progresschart.js` | Gráfico «Avance de la obra» del Panel (curva, pendientes, ritmo, categorías; tabla) |
 | `js/fx.js` | Efectos de escritorio: inclinación 3D de tarjetas con reflejo que sigue al ratón |
 | `js/plantext.js` | Índice del texto de los PDF (posición de cada palabra) y búsqueda en los planos (nº 70) |
+| `js/tutorials.js` | Tutoriales en pasos de cada función: catálogo, `maybeTutorial` (la primera vez), `openTutorial` (nº 84) |
 | `js/theme.js` | Temas (nº 51): modo claro/oscuro/sistema + 4 temas con paleta clara y oscura y degradado (`THEMES`), hoja `<style id="theme-vars">` |
 
 ## Funcionalidades hechas (en orden)
@@ -671,8 +672,23 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     de ejemplo» cuando ya hay proyectos (sigue en la pantalla vacía). Queda: saludo, «Proyectos» (buscador si hay > 3,
     importar, nuevo) con sus tarjetas y, debajo, el **aviso de copia de seguridad** (solo si no hay copia en 7 días: se
     mantiene a propósito porque los datos solo están en el teléfono). Prueba e2e «pantalla de inicio» actualizada.
+84. **Tutoriales** (`js/tutorials.js`): 16 guías en pasos (`TUTORIALS`: `id`, `icon`, `title` corto, `summary` de una línea,
+    `steps: [{ title, text, target? }]`): primeros pasos, organizar planos, moverte por el plano, tareas en el plano,
+    dibujar y resaltar, líneas/zonas/copias, medir, fotos, enlaces y adjuntos, buscar texto, gestionar tareas, Panel,
+    partes, papelera, copias de seguridad y atajos de teclado (solo PC). **Salen solos la primera vez** que se usa cada
+    función (`maybeTutorial(id)`: `route()` de `app.js` para inicio/Planos/Tareas/Panel/Partes/Papelera/Configuración ›
+    Copia; el visor al abrirse —y en PC, la vez siguiente, «teclado»—, `setMode` (tarea, anotar, fotos), herramientas de
+    línea múltiple/zona y de medir, seleccionar una anotación, 🔗 y la búsqueda de texto). Nunca se apilan ni tapan otra
+    ventana. Ventana `.tut-wrap` > `.tut-card` de cristal (abajo en el móvil, abajo a la derecha en PC) con «Tutorial · título ·
+    2/5», texto, puntos, Omitir/Anterior/Siguiente→«Entendido», casilla «No mostrar tutoriales automáticamente»; un paso con
+    `target` ilumina ese elemento con `.tut-spot` (foco con sombra recortada) y la tarjeta se pasa arriba si lo taparía.
+    Teclado (flechas, Intro, Esc), deslizar para pasar de paso, Atrás cierra (`trackOverlay`). Cerrar u omitir = visto
+    (`obraplan.tutorialsSeen`; `obraplan.tutorialsAuto`; ambos en `SYNCED` de `prefs.js`). **Configuración › Tutoriales**
+    (icono propio en `appicons.js`): lista con título, resumen y «✓ Visto / N pasos», casilla de mostrarlos solos y «Volver
+    a mostrarlos todos». En navegadores automatizados (`navigator.webdriver`) no salen solos salvo que se active
+    `obraplan.tutorialsAuto = '1'` (así no estorban en las pruebas). Prueba e2e «tutoriales».
 ## Estado actual (para retomar)
-- Última versión publicada: **v87** (`CACHE` en `sw.js`), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v89** (`CACHE` en `sw.js`), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
   `GOOGLE_CLIENT_ID` de `js/drivebackup.js`, subir `CACHE`, publicar y explicarle «Conectar Google Drive»).

@@ -3,6 +3,7 @@ import { esc, modal, toast, progressToast, confirmDialog, pickFiles, userName, t
 import { icon } from '../icons.js';
 import { hasText, searchSheets, fold, forgetPdfText, warmTextIndex } from '../plantext.js';
 import { logError } from '../errors.js';
+import { maybeTutorial } from '../tutorials.js';
 import { canEdit } from '../sync.js';
 import { fileToSheets, pdfPageCount, isPdf } from '../media.js';
 import { openExportDialog } from '../exportplan.js';
@@ -726,6 +727,7 @@ function runTextSearch(view, ctx, q) {
       },
       onResult: ({ sheet, matches }) => {
         found++;
+        if (found === 1) maybeTutorial('buscar-texto', 1200);
         view.querySelector('#no-match')?.remove();
         const label = sheet.docId ? `${sheet.docName} · pág. ${sheet.docPage}` : sheet.name;
         const texts = [...new Set(matches.map((m) => m.s))].slice(0, 3);

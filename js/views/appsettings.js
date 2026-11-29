@@ -11,6 +11,7 @@ import { renderThemeCard, renderReminders } from './settings.js';
 import { renderBackupCard, fmtBytes } from '../backupui.js';
 import { resetPrefs } from '../prefs.js';
 import { renderDiagnostics } from './diagnostics.js';
+import { TUTORIALS, openTutorial, tutorialSeen, autoTutorials, setAutoTutorials, resetTutorials } from '../tutorials.js';
 
 /** Secciones (también son las opciones del menú ⚙ de la barra). */
 export const CONFIG_SECTIONS = [
@@ -19,6 +20,7 @@ export const CONFIG_SECTIONS = [
   { id: 'fotos', label: 'Fotos y cámara', icon: 'camera', desc: 'Calidad de las fotos y flash' },
   { id: 'avisos', label: 'Avisos de tareas', icon: 'alert', desc: 'Recordatorios de pendientes' },
   { id: 'copia', label: 'Copia de seguridad', icon: 'upload', desc: 'En el teléfono o en Google Drive' },
+  { id: 'tutoriales', label: 'Tutoriales', icon: 'star', desc: 'Guías de cada función de la app' },
   { id: 'almacenamiento', label: 'Almacenamiento', icon: 'layers', desc: 'Espacio que ocupa la app' },
   { id: 'diagnostico', label: 'Diagnóstico', icon: 'alert', desc: 'Errores registrados e informe' },
   { id: 'acerca', label: 'Acerca de la app', icon: 'settings', desc: 'Versión y actualizaciones' },
@@ -97,6 +99,15 @@ export async function renderAppSettings(view, section = '') {
           <div id="backup-body"></div>
           <hr />
           <p class="muted small">También puedes exportar un proyecto concreto desde sus Ajustes (archivo .json) e importarlo en la lista de proyectos.</p>
+        </section>
+
+        <section class="card config-card" id="sec-tutoriales">
+          <h3>${appIcon('tutoriales', 30)} Tutoriales</h3>
+          <p class="muted small">Guías cortas de cada función. Salen solas la primera vez que usas cada una (puedes omitirlas) y aquí
+            puedes volver a verlas cuando quieras.</p>
+          <div class="tut-list" id="tut-list"></div>
+          <label class="check"><input type="checkbox" id="tut-auto" ${autoTutorials() ? 'checked' : ''} /> Mostrar cada tutorial la primera vez que uso una función</label>
+          <button type="button" class="btn btn-sm" id="tut-reset" style="margin-top:10px">Volver a mostrarlos todos</button>
         </section>
 
         <section class="card config-card" id="sec-almacenamiento">
@@ -233,6 +244,35 @@ export async function renderAppSettings(view, section = '') {
   })();
 
   renderDiagnostics(view.querySelector('#diag-body'));
+
+  // Tutoriales (nº 84)
+  const drawTutList = () => {
+    view.querySelector('#tut-list').innerHTML = TUTORIALS.map((t) => `
+      <button type="button" class="tut-item" data-open-tut="${t.id}">
+        <span class="tut-ico">${icon(t.icon, 18)}</span>
+        <span><strong>${esc(t.title)}</strong><small>${esc(t.summary)}</small></span>
+        <span class="tut-done">${tutorialSeen(t.id) ? '✓ Visto' : `${t.steps.length} pasos`}</span>
+      </button>`).join('');
+  };
+  drawTutList();
+  view.querySelector('#tut-list').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-open-tut]');
+    if (!b) return;
+    openTutorial(b.dataset.openTut);
+    // Al cerrarlo se marca como visto: se refresca la lista
+    const t = setInterval(() => { if (!document.querySelector('.tut-wrap')) { clearInterval(t); if (view.isConnected) drawTutList(); } }, 400);
+  });
+  view.querySelector('#tut-auto').addEventListener('change', (e) => {
+    setAutoTutorials(e.target.checked);
+    toast(e.target.checked ? 'Los tutoriales saldrán la primera vez que uses cada función' : 'Los tutoriales ya no saldrán solos (siguen aquí)', 'ok', { key: 'tut-auto' });
+  });
+  view.querySelector('#tut-reset').addEventListener('click', () => {
+    resetTutorials();
+    setAutoTutorials(true);
+    view.querySelector('#tut-auto').checked = true;
+    drawTutList();
+    toast('Cada tutorial volverá a salir la próxima vez que uses su función', 'ok', { key: 'tut-auto' });
+  });
 
   // Acerca de
   appVersion().then((v) => (view.querySelector('#app-version').textContent = v));

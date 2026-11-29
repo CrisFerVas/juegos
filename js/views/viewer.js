@@ -10,6 +10,7 @@ import { createMarkupLayer, MARKUP_COLORS } from '../markup.js';
 import { openExportDialog } from '../exportplan.js';
 import { createFindBar } from '../findtext.js';
 import { bindViewerKeys } from '../viewerkeys.js';
+import { maybeTutorial, tutorialSeen } from '../tutorials.js';
 import { createLoupe } from '../loupe.js';
 import { icon } from '../icons.js';
 import { openSheetPicker } from './sheetpicker.js';
@@ -178,6 +179,9 @@ export async function renderViewer(view, ctx, sheetId, params) {
 
   const setMode = (mode) => {
     if (mode !== state.mode) markupRef?.deselect();
+    // Tutorial la primera vez que se usa cada modo (nº 84)
+    const tut = { add: 'tareas-plano', draw: 'anotar', photo: 'fotos' }[mode];
+    if (tut && mode !== state.mode) maybeTutorial(tut);
     if (mode !== 'movelink' && state.moveLinkId) state.moveLinkId = null;
     if (mode !== 'movephoto' && state.movePhotoId) {
       state.movePhotoId = null;
@@ -313,6 +317,7 @@ export async function renderViewer(view, ctx, sheetId, params) {
   const selBar = view.querySelector('#sel-bar');
   selBar.addEventListener('pointerdown', (e) => e.stopPropagation());
   markup.onSelectionChange((m) => {
+    if (m) maybeTutorial('formas', 900);
     selBar.classList.toggle('hidden', !m);
     markupBar.classList.toggle('hidden', !!m || state.mode !== 'draw');
     if (m) {
@@ -340,6 +345,8 @@ export async function renderViewer(view, ctx, sheetId, params) {
   function syncMarkupBar() {
     const s = markup.settings;
     markupBar.querySelectorAll('[data-tool]').forEach((b) => b.classList.toggle('active', b.dataset.tool === s.tool));
+    if (['polyline', 'zone'].includes(s.tool)) maybeTutorial('formas');
+    else if (['measure', 'path', 'area', 'calibrate'].includes(s.tool)) maybeTutorial('medir');
     markupBar.querySelectorAll('[data-color]').forEach((b) => b.classList.toggle('active', b.dataset.color === s.color));
     markupBar.querySelectorAll('[data-width]').forEach((b) => b.classList.toggle('active', Number(b.dataset.width) === s.width));
     // Grupos de la barra: muestran la herramienta elegida (o la última usada del grupo)
@@ -919,6 +926,7 @@ export async function renderViewer(view, ctx, sheetId, params) {
   // Enlaces y adjuntos: el botón despliega las dos opciones a la izquierda
   const linksGroup = view.querySelector('[data-vgroup="links"]');
   view.querySelector('#links-btn').onclick = () => {
+    maybeTutorial('enlaces', 300);
     if (state.mode === 'link' || state.mode === 'attach') return setMode('view');
     const open = !linksGroup.classList.contains('open');
     closeFlyouts();
@@ -1222,6 +1230,8 @@ export async function renderViewer(view, ctx, sheetId, params) {
   if (params.get('find')) finder.start(params.get('find'));
   // Atajos de teclado para PC (nº 77; módulo viewerkeys.js)
   bindViewerKeys({ view, markup, finder, isDrawing: () => state.mode === 'draw', redo: () => redoHist(), syncMarkupBar });
+  // Tutoriales del visor: primero cómo moverse por el plano; en el PC, la siguiente vez, los atajos de teclado
+  if (!params.get('find')) maybeTutorial(tutorialSeen('visor') ? 'teclado' : 'visor', 900);
 
   const focusId = params.get('task');
   const focus = focusId && ctx.tasks.find((t) => t.id === focusId && t.sheetId === sheet.id && t.x != null);

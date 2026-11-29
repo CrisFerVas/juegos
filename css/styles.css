@@ -2288,3 +2288,58 @@ body.home-screen::after {
 .trash-thumb-ico { display: grid; place-items: center; background: var(--surface-2); color: var(--muted); filter: none; }
 .tv-status { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 16px; } /* cambiar el estado sin poder editar la tarea (nº 82) */
 .home-projects-head + .project-grid + .backup-warning, .project-grid + .backup-warning { margin-top: 16px; }
+
+/* =========================================================================
+   Tutoriales (nº 84): tarjeta de cristal abajo (móvil) o abajo a la derecha (PC) y foco sobre lo que se explica
+   ========================================================================= */
+.tut-wrap { position: fixed; inset: 0; z-index: 90; background: rgba(6, 8, 12, .42); animation: fade .25s ease both; }
+.tut-wrap.has-spot { background: transparent; }
+.tut-wrap.closing { animation: fade-out .2s ease forwards; }
+.tut-spot {
+  position: fixed; border-radius: 16px; pointer-events: none; box-shadow: 0 0 0 9999px rgba(6, 8, 12, .5), 0 0 0 3px var(--accent), 0 0 24px 6px color-mix(in srgb, var(--accent) 55%, transparent);
+  transition: left .35s var(--ease-mac, ease), top .35s var(--ease-mac, ease), width .35s var(--ease-mac, ease), height .35s var(--ease-mac, ease);
+  animation: tut-pulse 1.8s ease-in-out infinite;
+}
+@keyframes tut-pulse { 50% { box-shadow: 0 0 0 9999px rgba(6, 8, 12, .5), 0 0 0 3px var(--accent), 0 0 34px 12px color-mix(in srgb, var(--accent) 35%, transparent); } }
+.tut-card {
+  position: fixed; left: 12px; right: 12px; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); max-width: 460px; margin: 0 auto;
+  padding: 16px 16px 12px; border-radius: 22px; color: var(--text);
+  background: var(--pane-bg-strong, var(--surface)); border: 1px solid var(--pane-edge, var(--border));
+  -webkit-backdrop-filter: var(--pane-filter, blur(18px)); backdrop-filter: var(--pane-filter, blur(18px));
+  box-shadow: var(--pane-shine, none), 0 30px 70px -20px rgba(0, 0, 0, .6);
+  animation: tut-in .45s var(--ease-spring, ease-out) both;
+}
+.tut-card.tut-top { bottom: auto; top: calc(14px + env(safe-area-inset-top, 0px)); }
+@keyframes tut-in { from { opacity: 0; transform: translateY(24px) scale(.94); filter: blur(6px); } }
+.tut-step-in .tut-text, .tut-step-in #tut-title { animation: tut-step .3s var(--ease-mac, ease-out) both; }
+@keyframes tut-step { from { opacity: 0; transform: translateX(10px); } }
+.tut-head { display: flex; align-items: flex-start; gap: 12px; }
+.tut-head > div { flex: 1; min-width: 0; }
+.tut-ico { width: 40px; height: 40px; flex: none; display: grid; place-items: center; border-radius: 12px; color: #fff; background: var(--grad, var(--accent)); box-shadow: 0 6px 16px -6px color-mix(in srgb, var(--accent) 70%, transparent); }
+.tut-kicker { display: block; font-size: .72rem; color: var(--muted); letter-spacing: .02em; margin-bottom: 2px; }
+.tut-head h2 { margin: 0; font-size: 1.08rem; line-height: 1.25; }
+.tut-x { width: 34px; height: 34px; flex: none; }
+.tut-text { margin: 12px 2px 10px; font-size: .93rem; line-height: 1.5; color: var(--text); }
+.tut-text b { color: var(--accent); font-weight: 650; }
+.tut-dots { display: flex; justify-content: center; gap: 6px; margin: 4px 0 12px; }
+.tut-dots span { width: 6px; height: 6px; border-radius: 99px; background: color-mix(in srgb, var(--text) 25%, transparent); transition: width .3s var(--ease-mac, ease), background-color .2s; }
+.tut-dots span.on { width: 20px; background: var(--accent); }
+.tut-foot { display: flex; align-items: center; gap: 8px; }
+.tut-foot .spacer { flex: 1; }
+.tut-skip { background: transparent; border-color: transparent; color: var(--muted); }
+.tut-off { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: .78rem; color: var(--muted); }
+.tut-off input { width: auto; margin: 0; }
+@media (min-width: 901px) { .tut-card { left: auto; right: 24px; bottom: 24px; width: 420px; margin: 0; } .tut-card.tut-top { top: 24px; } }
+@media (prefers-reduced-motion: reduce) { .tut-wrap, .tut-card, .tut-spot, .tut-step-in .tut-text, .tut-step-in #tut-title { animation: none !important; } }
+
+/* Configuración › Tutoriales */
+.tut-list { display: flex; flex-direction: column; gap: 6px; margin: 10px 0 14px; }
+.tut-item { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--border); background: var(--surface-2); color: inherit; font: inherit; text-align: left; cursor: pointer; transition: background-color .15s, transform .15s; }
+.tut-item:hover { border-color: color-mix(in srgb, var(--accent) 40%, var(--border)); }
+.tut-item:active { transform: scale(.985); }
+.tut-item .tut-ico { width: 34px; height: 34px; border-radius: 10px; }
+.tut-item span:nth-child(2) { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.tut-item strong { font-weight: 600; }
+.tut-item small { color: var(--muted); font-size: .8rem; }
+.tut-item .tut-done { font-size: .72rem; color: var(--muted); flex: none; }
+.config-card label.check { display: flex; align-items: center; gap: 8px; font-size: .88rem; } .config-card label.check input { width: auto; margin: 0; }

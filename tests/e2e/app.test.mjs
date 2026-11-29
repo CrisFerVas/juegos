@@ -844,3 +844,43 @@ test('papelera: tareas y fotos del plano van a la papelera, se restauran y se el
   await expectNoErrors(page, errors);
   await context.close();
 });
+
+test('tutoriales: salen la primera vez (se pueden omitir) y están en Configuración › Tutoriales', async () => {
+  const { page, context, errors } = await newPhone(browser);
+  await page.goto(`${server.url}icons/icon-64.png`);
+  await page.evaluate(() => localStorage.setItem('obraplan.tutorialsAuto', '1')); // en navegadores automatizados están apagados
+  await openApp(page, server.url);
+  // Inicio: «Primeros pasos» sale solo, con pasos que se recorren
+  await page.waitForSelector('.tut-card', { timeout: 5000 });
+  assert.match(await page.locator('.tut-kicker').innerText(), /Primeros pasos · 1\/\d/);
+  await page.click('[data-tut=next]');
+  assert.match(await page.locator('.tut-kicker').innerText(), /2\//);
+  await page.click('[data-tut=prev]');
+  assert.match(await page.locator('.tut-kicker').innerText(), /1\//);
+  await page.click('[data-tut=skip]'); // Omitir
+  await page.waitForFunction(() => !document.querySelector('.tut-wrap'));
+  // Visto: no vuelve a salir solo
+  await page.reload();
+  await page.waitForTimeout(1500);
+  assert.equal(await page.locator('.tut-card').count(), 0);
+  // Al usar otra función por primera vez sale el suyo (Planos)
+  await loadDemo(page);
+  await page.waitForSelector('.tut-card', { timeout: 5000 });
+  assert.match(await page.locator('.tut-kicker').innerText(), /Organizar planos/);
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => !document.querySelector('.tut-wrap'));
+  // Configuración › Tutoriales: lista con título y resumen; abrir uno y recorrerlo hasta «Entendido»
+  await page.goto(`${server.url}#/config/tutoriales`);
+  await page.waitForSelector('.tut-item');
+  assert.ok((await page.locator('.tut-item').count()) >= 12);
+  assert.match(await page.locator('.tut-item', { hasText: 'Primeros pasos' }).innerText(), /Visto/);
+  await page.locator('.tut-item', { hasText: 'Medir distancias' }).click();
+  await page.waitForSelector('.tut-card');
+  for (let k = 0; k < 10 && (await page.locator('.tut-wrap').count()); k++) { await page.click('[data-tut=next]', { timeout: 1500 }).catch(() => {}); await page.waitForTimeout(250); }
+  await page.waitForFunction(() => !document.querySelector('.tut-wrap'));
+  // Volver a mostrarlos todos
+  await page.click('#tut-reset');
+  await page.waitForFunction(() => !/Visto/.test(document.querySelector('#tut-list').innerText));
+  await expectNoErrors(page, errors);
+  await context.close();
+});
