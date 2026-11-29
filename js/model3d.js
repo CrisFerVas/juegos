@@ -285,6 +285,11 @@ async function parseIfc(THREE, buf) {
       const geo = api.GetGeometry(modelID, pg.geometryExpressID);
       const verts = api.GetVertexArray(geo.GetVertexData(), geo.GetVertexDataSize());
       const idx = api.GetIndexArray(geo.GetIndexData(), geo.GetIndexDataSize());
+      if (!idx.length) {
+        // Pieza sin triángulos (Revit exporta algunas): no se dibuja ni debe contar como parte del elemento
+        geo.delete();
+        continue;
+      }
       const c = pg.color;
       const key = `${type}|${c.x.toFixed(3)},${c.y.toFixed(3)},${c.z.toFixed(3)},${c.w.toFixed(2)}`;
       let b = buckets.get(key);
@@ -336,6 +341,8 @@ async function parseIfc(THREE, buf) {
     }
     groups.get(b.type).add(mesh);
   }
+  // Por seguridad: solo cuentan las partes que acabaron en una malla dibujada
+  for (const el of elements.values()) el.parts = el.parts.filter((p) => p.count && p.bucket.mesh);
   // Los espacios (habitaciones) tapan todo: empiezan ocultos
   for (const [type, grp] of groups) if (/^IFC(SPACE|OPENINGELEMENT)$/i.test(type)) grp.visible = false;
   for (const grp of groups.values()) grp.userData.count = new Set(grp.children.flatMap((m) => m.userData.ifcBucket.ranges.map((r) => r.id))).size;

@@ -798,8 +798,15 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     la de propiedades IFC espera a que el lector se haya cerrado. En calidad alta, 2,4 M triángulos superan el límite de
     aristas (1,5 M): se avisa y se dibuja sin ellas; las sombras sí se activan (en el contenedor, con render por software,
     la calidad alta de este modelo es lentísima: no es representativo de un teléfono con GPU).
+90. **Arreglo: «Cannot read properties of undefined (reading 'subarray')» al tocar o medir en un IFC** (informe de errores
+    copiado por el usuario de ⚙ › Diagnóstico, v95, con Snowdon Towers). Revit exporta piezas de geometría **sin
+    triángulos** (37 muros en ese modelo; p. ej. un perfil 0 × 0); si esa pieza tenía un color propio, su grupo de malla
+    quedaba vacío y no se creaba, pero el elemento seguía apuntando a él → `buildHighlight` (seleccionar, distancia
+    mínima) fallaba. `parseIfc` ya no guarda piezas con 0 índices y, por seguridad, filtra las partes sin malla. El IFC de
+    prueba `tests/e2e/fixtures/muro.ifc` lleva ahora una pieza vacía con color propio (la prueba fallaba sin el arreglo).
+    Verificado: los 6.023 elementos de Snowdon Towers se seleccionan sin errores.
 ## Estado actual (para retomar)
-- Última versión publicada: **v95** (`CACHE` en `sw.js`; modelos pesados y comprimidos, nº 89), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v96** (`CACHE` en `sw.js`; arreglo de selección en IFC, nº 90), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
   `GOOGLE_CLIENT_ID` de `js/drivebackup.js`, subir `CACHE`, publicar y explicarle «Conectar Google Drive»).
