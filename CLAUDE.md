@@ -7,6 +7,7 @@ Resumen de todo lo necesario para retomar el trabajo. Documentación de uso en `
 > pendientes, trampas conocidas) en el mismo commit, para que la siguiente sesión pueda continuar desde aquí.
 
 ## Qué es
+**PlanMark** (se llamó ObraPlan hasta la v60; las claves internas siguen siendo `obraplan*`, ver nº 60).
 App web de gestión de obra (inspirada en Fieldwire, con nombre y diseño propios): planos con tareas
 ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, partes e inspecciones.
 **Orientada a móvil y tablet.** Todo el texto de la interfaz y del código está en **español**.
@@ -82,7 +83,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 | `js/errors.js`, `js/views/diagnostics.js` | `logError('Contexto')` para `.catch`; ⚙ › Diagnóstico (estado, errores, «Copiar informe») y `lastBackupAt()` |
 | `js/progresschart.js` | Gráfico «Avance de la obra» del Panel (curva, pendientes, ritmo, categorías; tabla) |
 | `js/fx.js` | Efectos de escritorio: inclinación 3D de tarjetas con reflejo que sigue al ratón |
-| `js/theme.js` | Temas: modo claro/oscuro/sistema + tema de color (predefinidos o personalizado) como variables CSS |
+| `js/theme.js` | Temas (nº 51): modo claro/oscuro/sistema + 4 temas con paleta clara y oscura y degradado (`THEMES`), hoja `<style id="theme-vars">` |
 
 ## Funcionalidades hechas (en orden)
 1. App base: proyectos, panel, planos (PDF multipágina/imagen), visor con tareas en plano, lista/tablero,
@@ -511,8 +512,18 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 - **Pendiente de confirmar en su teléfono** (en las pruebas solo se pudo simular): flash de la cámara, grabación y
   reducción de videos (formato que genera Chrome), «Elegir carpeta» de la copia en el dispositivo, bloqueo del zoom de
   página en menús, y que con la v44+ abrir una tarea ya no muestra el menú lateral (su vídeo era de la v43).
+  Desde la v54: miniaturas/vista previa de la cámara, efectos 3D al tocar y transiciones (v62: fluidez al hacer scroll),
+  y que la instalación funcione en el otro Android (v53, iconos PNG).
+- **Icono de la pantalla de inicio**: el teléfono del usuario aún mostraba «ObraPlan» con el icono viejo (la app instalada
+  guarda nombre e icono del manifiesto al instalarse). La app no puede forzarlo: Chrome lo renueva al abrir la app (como
+  mucho una vez al día, con aviso «Actualizar app») o al reinstalar. Se le explicó: copia en el dispositivo → desinstalar
+  (sin borrar datos de Chrome) → instalar de nuevo desde Chrome → restaurar el .zip si faltara algo.
+- Desde este contenedor **no se puede abrir `crisfervas.github.io`** (el proxy lo rechaza): para saber si GitHub Pages ya
+  publicó, mirar las ejecuciones «pages build and deployment» con `mcp__github__actions_list`.
 - Ofrecido y sin respuesta: que la papelera recoja también tareas, fotos y adjuntos eliminados; que el responsable de una
   tarea (o el administrador) pueda cambiar su estado aunque no la haya creado.
+- Al usuario se le dio (nº 60) un texto de contexto para que Gemini diseñara nombre e icono; eligió PlanMark y el icono
+  del plano azul con casco, pin y regla.
 - `docs/prompt-obraplan.txt`: prompt autocontenido con la especificación de la app para probar otras IA (actualizarlo si
   se añaden funciones importantes).
 - Pruebas end-to-end: en el repo (`tests/e2e`, `npm run test:e2e`). Para pruebas manuales puntuales, el mismo patrón:
@@ -535,7 +546,9 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 - Publicar el servidor (Render/Railway/Fly.io o VPS con disco persistente) cuando el usuario quiera modo equipo real.
 
 ## Preferencias del usuario
-- Responder en español, de forma directa. Usa la app sobre todo en el **móvil** (Android, Chrome).
+- Responder en español, de forma directa. Usa la app sobre todo en el **móvil** (Android, Chrome; Samsung) y también en PC.
+- Le gustan los acabados visuales cuidados (estilo macOS: cristal, profundidad, 3D, transiciones suaves) y prefiere ver
+  una propuesta (p. ej. la paleta) antes de cambios grandes de diseño.
 - Le importa mucho la **calidad de los planos** al hacer zoom (planos de climatización A0/A1).
 - Su plano de prueba es `E-01 VENTILACIÓN VESTÍBULO` (PDF 1414×1000 mm); **no está en el repo**.
 - Tras cada cambio: commit + push a la rama y actualizar la vista previa publicada.
