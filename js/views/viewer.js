@@ -1,17 +1,19 @@
-import { db, STATUSES, statusOf, saveTask, fileUrl, isOverdue, deleteFile, uid } from '../db.js';
-import { esc, toast, avatar, fmtDate, userName, modal, trackOverlay } from '../ui.js';
+import { db, statusOf, saveTask, fileUrl, isOverdue, deleteFile, uid } from '../db.js';
+import { esc, toast, avatar, fmtDate, userName, modal } from '../ui.js';
 import { openTaskDrawer, newTaskForm, canModifyTask } from './taskDetail.js';
 import { canEdit } from '../sync.js';
 import { createPdfLayer, pdfPageWidthMm } from '../hires.js';
 import { createCompare } from '../compare.js';
 import { loadPhotoPins, photoPinsHTML, addPhotoPin, openPhotoViewer, photoPinMenu, deletePhotoPin, purgePhotoFiles } from '../photopins.js';
-import { createMarkupLayer, MARKUP_TOOLS, MARKUP_COLORS, MARKUP_WIDTHS } from '../markup.js';
+import { createMarkupLayer, MARKUP_COLORS } from '../markup.js';
 import { openExportDialog } from '../exportplan.js';
-import { normPath, prettyPath } from '../folders.js';
-import { sheetTextIndex, findInIndex } from '../plantext.js';
+import { createFindBar } from '../findtext.js';
+import { bindViewerKeys } from '../viewerkeys.js';
 import { createLoupe } from '../loupe.js';
 import { icon } from '../icons.js';
-import { loadLinkPins, linkPinsHTML, addLinkPin, addAttachPin, openAttachViewer, linkPinMenu, deleteLinkPin, ICON_LINK, ICON_ATTACH } from '../linkpins.js';
+import { openSheetPicker } from './sheetpicker.js';
+import { viewerHTML, TOOL } from './viewertpl.js';
+import { loadLinkPins, linkPinsHTML, addLinkPin, addAttachPin, openAttachViewer, linkPinMenu, deleteLinkPin } from '../linkpins.js';
 
 const MIN_SCALE = 0.05;
 /** Escala de los iconos del plano según el lado mayor del plano en pantalla (px): 40 % con el plano pequeño, 100 % desde 1600 px. */
@@ -19,15 +21,7 @@ export const pinScaleFor = (planPx) => Math.min(1, Math.max(0.4, planPx / 1600))
 const TAP_TOLERANCE = 6;
 const LONG_PRESS_MS = 450;
 
-const TOOL = Object.fromEntries(MARKUP_TOOLS.map((t) => [t.id, t]));
-const railTool = (id) => `<button class="rail-btn" data-tool="${id}" title="${TOOL[id].n}" aria-label="${TOOL[id].n}">${TOOL[id].i}</button>`;
 const RAIL_GROUPS = { draw: ['pen', 'marker', 'zone', 'eraser'], shapes: ['line', 'polyline', 'arrow', 'rect', 'ellipse', 'cloud'], measure: ['measure', 'path', 'area', 'calibrate'] };
-/** Botón de la barra que despliega a su izquierda las herramientas de un grupo (muestra la última usada). */
-const railGroup = (id, label, tools) => `
-  <div class="rail-group" data-group="${id}">
-    <button class="rail-btn" data-group-btn="${id}" title="${label}" aria-label="${label}">${TOOL[tools[0]].i}</button>
-    <div class="flyout">${tools.map((t) => `<button class="markup-tool" data-tool="${t}" title="${TOOL[t].n}" aria-label="${TOOL[t].n}">${TOOL[t].i}</button>`).join('')}</div>
-  </div>`;
 
 export async function renderViewer(view, ctx, sheetId, params) {
   const sheet = ctx.sheet(sheetId);
@@ -58,145 +52,7 @@ export async function renderViewer(view, ctx, sheetId, params) {
     listOpen: window.innerWidth > 900,
   };
 
-  view.innerHTML = `
-    <div class="viewer">
-      <div class="viewer-toolbar">
-        <a class="icon-btn" href="#/p/${ctx.project.id}/plans${normPath(sheet.folder) ? `?f=${encodeURIComponent(normPath(sheet.folder))}` : ''}" title="Volver a la carpeta del plano" aria-label="Volver">${icon('back')}</a>
-        <button id="sheet-switch" class="sheet-switch" type="button" aria-label="Cambiar de plano" aria-haspopup="listbox" aria-expanded="false">
-          <span class="sheet-switch-name">${esc(sheetLabel(sheet))}</span>${icon('chevronDown', 18)}
-        </button>
-        <button class="icon-btn focus-btn" id="focus-toggle" title="Ver solo el plano (F)" aria-label="Ver solo el plano" aria-pressed="false">${icon('focus')}</button>
-        <button class="icon-btn" id="filters-toggle" title="Qué mostrar en el plano" aria-label="Capas y filtros" aria-expanded="false">${icon('eye')}</button>
-        <a class="icon-btn" href="#/" title="Inicio: todos los proyectos" aria-label="Inicio: todos los proyectos">${icon('home')}</a>
-        <button class="icon-btn" id="viewer-more" title="Más opciones" aria-label="Más opciones" aria-expanded="false">${icon('more')}</button>
-        <div class="viewer-pop status-filters" role="group" aria-label="Qué mostrar en el plano">
-          <p class="pop-title">Tareas por estado</p>
-          <div class="pop-chips">
-            ${STATUSES.map((s) => `<button class="chip active" data-filter="${s.id}" style="--c:${s.color}" title="${s.label}">${s.label}</button>`).join('')}
-          </div>
-          <p class="pop-title">Capas</p>
-          <div class="pop-chips">
-            <button class="chip active" id="filter-photos" style="--c:#3f8cff" title="Mostrar u ocultar las fotos">Fotos</button>
-            <button class="chip active" id="filter-links" style="--c:#f472b6" title="Mostrar u ocultar los enlaces y adjuntos">Enlaces y adjuntos</button>
-            <button class="chip active" id="markup-visible" style="--c:#e11d48" title="Ocultar anotaciones" aria-pressed="true">Anotaciones</button>
-          </div>
-          <div id="color-filter-box" class="hidden">
-            <p class="pop-title">Anotaciones por color</p>
-            <div class="pop-chips" id="color-filters" role="group" aria-label="Mostrar u ocultar anotaciones por color"></div>
-          </div>
-        </div>
-        <div class="viewer-pop viewer-menu" id="viewer-menu" role="menu">
-          <button class="action-item" id="toggle-list" role="menuitem">${icon('list')}<span>Lista de tareas del plano</span></button>
-          ${versions.length ? `<button class="action-item" id="compare-btn" role="menuitem">${icon('compare')}<span>Comparar versiones</span></button>` : ''}
-          <button class="action-item" id="export-pdf" role="menuitem">${icon('download')}<span>Descargar PDF con anotaciones</span></button>
-          ${sheet.pdfFileId ? `<button class="action-item" id="find-text" role="menuitem">${icon('search')}<span>Buscar texto en el plano</span></button>` : ''}
-          <button class="action-item" id="zoom-fit" role="menuitem">${icon('fit')}<span>Ajustar a la pantalla</span></button>
-        </div>
-      </div>
-      <div class="viewer-main">
-        <div class="viewer-canvas" id="canvas">
-          <div class="stage" id="stage" style="width:${W}px;height:${H}px">
-            <img src="${src}" alt="${esc(sheet.name)}" draggable="false" />
-            <div class="pins" id="pins"></div>
-            <div class="find-hits" id="find-hits" aria-hidden="true"></div>
-          </div>
-          <div class="find-bar hidden" id="find-bar" role="status">
-            <span class="find-q"></span><span class="find-n"></span>
-            <button type="button" class="icon-btn" data-find="-1" aria-label="Anterior">${icon('chevronUp', 18)}</button>
-            <button type="button" class="icon-btn" data-find="1" aria-label="Siguiente">${icon('chevronDown', 18)}</button>
-            <button type="button" class="icon-btn" data-find="close" aria-label="Cerrar la búsqueda">${icon('close', 18)}</button>
-          </div>
-          <div class="viewer-hint hidden" id="hint"></div>
-          <div class="tool-rail" id="view-rail" role="toolbar" aria-label="Herramientas del plano">
-            <div class="rail-tools">
-              <button class="rail-btn write" id="add-mode" title="Crear una tarea en el plano" aria-label="Nueva tarea">${icon('pin')}</button>
-              <div class="rail-group write" data-vgroup="links">
-                <button class="rail-btn" id="links-btn" title="Enlaces y adjuntos" aria-label="Enlaces y adjuntos" aria-expanded="false">${ICON_LINK}</button>
-                <div class="flyout flyout-labeled">
-                  <button class="flyout-item" id="link-mode">${ICON_LINK}<span>Enlace a otro plano</span></button>
-                  <button class="flyout-item" id="attach-mode">${ICON_ATTACH}<span>Adjuntar video o archivo</span></button>
-                </div>
-              </div>
-              <button class="rail-btn write" id="photo-mode" title="Añadir fotos en un punto del plano" aria-label="Foto">${icon('camera')}</button>
-              <button class="rail-btn write" id="markup-mode" title="Dibujar, escribir y medir sobre el plano" aria-label="Anotar">${icon('pencil')}</button>
-              <span class="rail-sep write"></span>
-              <button class="rail-btn write" id="hist-undo" title="Deshacer la última acción" aria-label="Deshacer" disabled>${icon('undo')}</button>
-              <button class="rail-btn write" id="hist-redo" title="Rehacer" aria-label="Rehacer" disabled>${icon('redo')}</button>
-              <span class="rail-sep desk-only"></span>
-              <button class="rail-btn desk-only" id="zoom-in" title="Acercar" aria-label="Acercar">${icon('zoomIn')}</button>
-              <button class="rail-btn desk-only" id="zoom-out" title="Alejar" aria-label="Alejar">${icon('zoomOut')}</button>
-            </div>
-            <button class="rail-btn rail-toggle" id="rail-toggle" title="Plegar la barra" aria-label="Plegar o desplegar la barra de herramientas" aria-expanded="true">${icon('chevronDown')}</button>
-          </div>
-          ${docSiblings.length > 1 ? `
-          <nav class="page-nav" aria-label="Páginas del documento">
-            ${pageIdx > 0 ? `<a class="page-nav-btn" href="${pageHref(pageIdx - 1)}" aria-label="Página anterior">${icon('chevronRight')}</a>` : '<span class="page-nav-btn off"></span>'}
-            <span class="page-nav-label">Pág. ${pageIdx + 1} / ${docSiblings.length}</span>
-            ${pageIdx < docSiblings.length - 1 ? `<a class="page-nav-btn" href="${pageHref(pageIdx + 1)}" aria-label="Página siguiente">${icon('chevronRight')}</a>` : '<span class="page-nav-btn off"></span>'}
-          </nav>` : ''}
-          <button class="version-chip" id="version-chip" ${versions.length ? '' : 'disabled'} title="${versions.length ? 'Comparar con versiones anteriores' : 'Versión actual del plano'}">
-            <span>v${sheet.version || 1}${sheet.uploadedAt || sheet.createdAt ? ` · ${vDate.format(sheet.uploadedAt || sheet.createdAt)}` : ''}</span>${versions.length ? icon('chevronUp', 18) : ''}
-          </button>
-          ${versions.length ? `
-          <div class="compare-bar hidden" id="compare-bar" role="toolbar" aria-label="Comparar versiones">
-            <label class="compare-pick">v${sheet.version || 1} (actual) frente a
-              <select id="compare-version">${versions.map((v) => `<option value="${v.version}">v${v.version}${v.uploadedAt ? ` · ${vDate.format(v.uploadedAt)}` : ''}</option>`).join('')}</select>
-            </label>
-            <div class="seg-toggle" role="group" aria-label="Modo de comparación">
-              <button data-cmode="overlay" class="active">Superposición</button>
-              <button data-cmode="curtain">Cortina</button>
-            </div>
-            <div class="compare-legend" id="compare-legend">
-              <span><i style="background:#ff0000"></i>Eliminado</span>
-              <span><i style="background:#0000ff"></i>Nuevo</span>
-              <span><i style="background:#a3a3a3"></i>Sin cambios</span>
-            </div>
-            <button class="icon-btn" id="compare-close" title="Cerrar comparación" aria-label="Cerrar comparación">✕</button>
-          </div>` : ''}
-          <div class="markup-bar hidden" id="sel-bar" role="toolbar" aria-label="Anotación seleccionada">
-            <div class="markup-group"><span class="sel-label">Seleccionada</span></div>
-            <div class="markup-group">
-              ${MARKUP_COLORS.map((c) => `<button class="markup-color" data-sel-color="${c.c}" style="--mc:${c.c}" title="${c.n}" aria-label="Cambiar a ${c.n}"></button>`).join('')}
-            </div>
-            <div class="markup-group">
-              <button class="markup-tool" id="sel-copy" title="Copiar anotación (la copia queda seleccionada para moverla)" aria-label="Copiar anotación"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></button>
-              <button class="markup-tool" id="sel-delete" title="Eliminar anotación" aria-label="Eliminar anotación"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg></button>
-              <button class="btn btn-primary btn-sm" id="sel-done">Listo</button>
-            </div>
-          </div>
-          <div class="markup-layer hidden" id="markup-bar" role="toolbar" aria-label="Herramientas de anotación">
-            <div class="tool-rail markup-rail">
-              <div class="rail-tools">
-                ${railTool('hand')}
-                ${railGroup('draw', 'Lápiz, rotulador, resaltar zona y borrador', ['pen', 'marker', 'zone', 'eraser'])}
-                ${railGroup('shapes', 'Líneas y formas', ['line', 'polyline', 'arrow', 'rect', 'ellipse', 'cloud'])}
-                ${railTool('text')}
-                ${railGroup('measure', 'Medir y calibrar', ['measure', 'path', 'area', 'calibrate'])}
-                ${railTool('clip')}
-                <div class="rail-group" data-group="style">
-                  <button class="rail-btn rail-color" data-group-btn="style" title="Color y grosor" aria-label="Color y grosor"><span class="color-dot"></span></button>
-                  <div class="flyout flyout-style">
-                    <div class="flyout-colors">${MARKUP_COLORS.map((c) => `<button class="markup-color" data-color="${c.c}" style="--mc:${c.c}" title="${c.n}" aria-label="Color ${c.n}"></button>`).join('')}</div>
-                    <div class="flyout-widths">${MARKUP_WIDTHS.map((w) => `<button class="markup-width" data-width="${w.w}" title="${w.n}" aria-label="Grosor ${w.n}"><span style="height:${w.w + 1}px"></span></button>`).join('')}</div>
-                  </div>
-                </div>
-                <span class="rail-sep"></span>
-                <button class="rail-btn" id="markup-undo" title="Deshacer" aria-label="Deshacer">${icon('undo')}</button>
-                <button class="rail-btn" id="markup-redo" title="Rehacer" aria-label="Rehacer">${icon('redo')}</button>
-              </div>
-              <button class="rail-btn rail-done" id="markup-done" title="Terminar de anotar" aria-label="Listo">${icon('check')}</button>
-            </div>
-            <div class="markup-ctx">
-              <button class="scale-chip" id="scale-chip" title="Escala del plano para las mediciones">Sin escala</button>
-              <button class="btn btn-sm btn-primary hidden" id="markup-finish">Terminar</button>
-              <button class="btn btn-sm hidden clip-btn" id="clip-cut" title="Borra el resaltado que queda dentro del recuadro">✂ Borrar dentro</button>
-              <button class="btn btn-sm hidden clip-btn" id="clip-keep" title="Deja solo el resaltado que queda dentro del recuadro">⬚ Dejar solo dentro</button>
-            </div>
-          </div>
-        </div>
-        <aside class="viewer-list" id="list"></aside>
-      </div>
-    </div>`;
+  view.innerHTML = viewerHTML({ ctx, sheet, src, W, H, versions, docSiblings, pageIdx, pageHref, vDate });
 
   const canvas = view.querySelector('#canvas');
   const stage = view.querySelector('#stage');
@@ -372,7 +228,6 @@ export async function renderViewer(view, ctx, sheetId, params) {
     }
     hint.classList.toggle('hidden', !text);
   };
-
 
   // Actualiza sólo los pines (y anotaciones) cuando cambia algo desde el panel lateral u otro usuario.
   ctx.onTaskChanged = async () => {
@@ -1054,35 +909,6 @@ export async function renderViewer(view, ctx, sheetId, params) {
   };
   document.addEventListener('keydown', focusKeys);
 
-  // Atajos de teclado (PC o tablet con teclado; en el móvil táctil no hacen nada) (nº 77)
-  const editKeys = (e) => {
-    if (!view.isConnected) return document.removeEventListener('keydown', editKeys);
-    if (e.target.closest?.('input, textarea, select, [contenteditable]')) return;
-    if (document.querySelector('#modal-root > *, .drawer, .sheet-picker-wrap')) return;
-    const mod = e.ctrlKey || e.metaKey;
-    const k = e.key.toLowerCase();
-    const run = (fn) => { e.preventDefault(); fn(); };
-    // Buscar texto en el plano
-    if (mod && k === 'f' && view.querySelector('#find-text')) return run(() => view.querySelector('#find-text').click());
-    if (find && (e.key === 'Enter' || e.key === 'F3')) return run(() => showFind(find.i + (e.shiftKey ? -1 : 1)));
-    if (find && e.key === 'Escape') return run(closeFind);
-    // Deshacer / rehacer
-    if (mod && k === 'z' && !e.shiftKey) return run(() => (state.mode === 'draw' ? view.querySelector('#markup-undo') : view.querySelector('#hist-undo'))?.click());
-    if (mod && (k === 'y' || (k === 'z' && e.shiftKey))) return run(() => redoHist());
-    // Anotación seleccionada: Supr = eliminar, Ctrl+D = copiar, Esc = soltar
-    if (markup.selected()) {
-      if (e.key === 'Delete' || e.key === 'Backspace') return run(() => view.querySelector('#sel-delete').click());
-      if (mod && k === 'd') return run(() => view.querySelector('#sel-copy').click());
-      if (e.key === 'Escape') return run(() => markup.deselect());
-      return;
-    }
-    // Línea múltiple, zona, recorrido o área a medias: Intro = terminar, Retroceso = quitar el último tramo
-    if (state.mode === 'draw' && markup.multiPending()) {
-      if (e.key === 'Enter') return run(() => view.querySelector('#markup-finish').click());
-      if (e.key === 'Backspace') return run(() => { markup.popVertex(); syncMarkupBar(); });
-    }
-  };
-
   view.querySelector('#toggle-list').onclick = () => {
     state.listOpen = !state.listOpen;
     drawPins();
@@ -1408,75 +1234,11 @@ export async function renderViewer(view, ctx, sheetId, params) {
   fit();
   setMode(state.mode);
   if (params.get('compare')) openCompare(params.get('compare'));
-  // ---------- Buscar texto escrito en el plano (nº 70) ----------
-  const findBar = view.querySelector('#find-bar');
-  const hitsEl = view.querySelector('#find-hits');
-  let find = null; // { q, matches, i }
-  let hitTimer = null;
-  const showFind = (i) => {
-    const { matches } = find;
-    find.i = (i + matches.length) % matches.length;
-    const [x0, y0, x1, y1] = matches[find.i].b;
-    findBar.querySelector('.find-n').textContent = `${find.i + 1} / ${matches.length}`;
-    hitsEl.innerHTML = matches.map((m, k) => {
-      const [a, b, c, d] = m.b;
-      return `<span class="find-hit${k === find.i ? ' current' : ''}" style="left:${a * 100}%;top:${b * 100}%;width:${(c - a) * 100}%;height:${(d - b) * 100}%"></span>`;
-    }).join('');
-    hitsEl.classList.remove('faded');
-    clearTimeout(hitTimer);
-    hitTimer = setTimeout(() => hitsEl.classList.add('faded'), 4200); // resaltado breve
-    // Zoom para que la palabra se lea bien, sin perder el contexto alrededor
-    const r = canvas.getBoundingClientRect();
-    const boxW = Math.max((x1 - x0) * W, (y1 - y0) * H, 1);
-    const target = Math.min(MAX_SCALE, Math.max(fitScale() * 2, (Math.min(r.width, r.height) * 0.4) / boxW));
-    stage.classList.add('glide');
-    centerOn((x0 + x1) / 2, (y0 + y1) / 2, target);
-    setTimeout(() => stage.classList.remove('glide'), 600);
-  };
-  const closeFind = () => {
-    find = null;
-    findBar.classList.add('hidden');
-    hitsEl.innerHTML = '';
-  };
-  async function startFind(q) {
-    q = String(q || '').trim();
-    if (!q) return;
-    showHint('Buscando en el texto del plano...');
-    let matches = [];
-    try {
-      matches = findInIndex(await sheetTextIndex(sheet), q);
-    } catch {
-      showHint('');
-      return toast('No se pudo leer el texto de este plano', 'error', { key: 'find' });
-    }
-    if (!view.isConnected) return;
-    showHint('');
-    if (!matches.length) {
-      closeFind();
-      return toast(`«${q}» no aparece escrito en este plano`, 'info', { key: 'find' });
-    }
-    find = { q, matches, i: 0 };
-    findBar.querySelector('.find-q').textContent = `«${q}»`;
-    findBar.classList.remove('hidden');
-    showFind(0);
-  }
-  findBar.addEventListener('pointerdown', (e) => e.stopPropagation()); // no mover el plano al tocar la barra
-  findBar.addEventListener('click', (e) => {
-    const b = e.target.closest('[data-find]');
-    if (!b || !find) return;
-    if (b.dataset.find === 'close') closeFind();
-    else showFind(find.i + Number(b.dataset.find));
-  });
-  view.querySelector('#find-text')?.addEventListener('click', () => {
-    modal({
-      title: 'Buscar texto en el plano',
-      body: `<label class="field"><span>Palabra o referencia (p. ej. el nombre de un equipo)</span><input name="q" required autocomplete="off" value="${esc(find?.q || '')}" /></label>`,
-      submitLabel: 'Buscar',
-      onSubmit: (v) => { startFind(v.q); },
-    });
-  });
-  if (params.get('find')) startFind(params.get('find'));
-  document.addEventListener('keydown', editKeys); // aquí: usa `find`, que se declara más arriba
+  // ---------- Buscar texto escrito en el plano (nº 70; módulo findtext.js) ----------
+  const finder = createFindBar({ view, sheet, W, H, maxScale: MAX_SCALE, canvas, stage, centerOn, fitScale, showHint });
+  if (params.get('find')) finder.start(params.get('find'));
+  // Atajos de teclado para PC (nº 77; módulo viewerkeys.js)
+  bindViewerKeys({ view, markup, finder, isDrawing: () => state.mode === 'draw', redo: () => redoHist(), syncMarkupBar });
 
   const focusId = params.get('task');
   const focus = focusId && ctx.tasks.find((t) => t.id === focusId && t.sheetId === sheet.id && t.x != null);
@@ -1484,93 +1246,5 @@ export async function renderViewer(view, ctx, sheetId, params) {
     centerOn(focus.x, focus.y, fitScale() * 2.5);
     flash(focus.id);
     openTaskDrawer(ctx, focus.id);
-  }
-}
-
-const sheetLabel = (s) => (s.docId ? `${s.docName} · pág. ${s.docPage}` : s.name);
-
-/**
- * Selector de planos (nº 66): ventana desplegable de cristal bajo el título, compacta, agrupada por carpeta,
- * con miniaturas, buscador y animación al estilo de los menús del sistema (sustituye al <select> nativo).
- */
-async function openSheetPicker(ctx, currentId, btn) {
-  if (document.querySelector('.sheet-picker-wrap')) return;
-  const groups = new Map();
-  for (const s of ctx.sheets) {
-    const f = normPath(s.folder);
-    if (!groups.has(f)) groups.set(f, []);
-    groups.get(f).push(s);
-  }
-  const sorted = [...groups.entries()].sort(([a], [b]) => a.localeCompare(b, 'es', { numeric: true }));
-  const openTasks = (id) => ctx.tasks.filter((t) => t.sheetId === id && statusOf(t.status).open).length;
-  const item = (s, i) => {
-    const n = openTasks(s.id);
-    return `<a class="sp-item${s.id === currentId ? ' current' : ''}" role="option" aria-selected="${s.id === currentId}" href="#/p/${ctx.project.id}/plans/${s.id}" data-name="${esc(sheetLabel(s).toLowerCase())}" style="--i:${i}">
-      <span class="sp-thumb" data-thumb="${s.thumbId || s.fileId}"></span>
-      <span class="sp-name">${esc(sheetLabel(s))}</span>
-      ${n ? `<span class="sp-badge" title="${n} tarea(s) abierta(s)">${n}</span>` : ''}
-      ${s.id === currentId ? `<span class="sp-check">${icon('check', 16)}</span>` : ''}
-    </a>`;
-  };
-  let k = 0;
-  const body = sorted.map(([f, list]) => `<div class="sp-group">
-      ${sorted.length > 1 || f ? `<p class="sp-folder">${esc(prettyPath(f) || 'Sin carpeta')}</p>` : ''}
-      ${list.map((s) => item(s, k++)).join('')}
-    </div>`).join('');
-  const wrap = document.createElement('div');
-  wrap.className = 'sheet-picker-wrap';
-  wrap.innerHTML = `<div class="sheet-picker" role="listbox" aria-label="Planos">
-      ${ctx.sheets.length > 6 ? `<label class="sp-search">${icon('search', 16)}<input type="search" placeholder="Buscar plano" aria-label="Buscar plano" /></label>` : ''}
-      <div class="sp-list">${body}<p class="sp-empty hidden">Ningún plano coincide</p></div>
-    </div>`;
-  const panel = wrap.firstElementChild;
-  const r = btn.getBoundingClientRect();
-  panel.style.top = `${r.bottom + 6}px`;
-  panel.style.left = `${Math.max(8, Math.min(r.left, window.innerWidth - Math.min(380, window.innerWidth - 16) - 8))}px`;
-  document.body.append(wrap);
-  btn.setAttribute('aria-expanded', 'true');
-  let closed = false;
-  const close = () => {
-    if (closed) return;
-    closed = true;
-    btn.setAttribute('aria-expanded', 'false');
-    wrap.classList.add('closing');
-    setTimeout(() => wrap.remove(), 200);
-  };
-  wrap.addEventListener('click', (e) => (e.target === wrap || e.target.closest('a')) && close());
-  trackOverlay(wrap, close);
-  // Con teclado (PC): Esc cierra; el buscador recibe el foco (en el móvil no, para no abrir el teclado)
-  const onKey = (e) => {
-    if (!wrap.isConnected) return document.removeEventListener('keydown', onKey);
-    if (e.key === 'Escape') {
-      e.preventDefault();
-      close();
-    }
-  };
-  document.addEventListener('keydown', onKey);
-  if (matchMedia('(pointer: fine)').matches) setTimeout(() => panel.querySelector('.sp-search input')?.focus(), 60);
-  // El actual, a la vista
-  panel.querySelector('.sp-item.current')?.scrollIntoView({ block: 'center' });
-  const search = panel.querySelector('.sp-search input');
-  if (search) {
-    search.oninput = () => {
-      const q = search.value.trim().toLowerCase();
-      let any = false;
-      panel.querySelectorAll('.sp-group').forEach((g) => {
-        let vis = 0;
-        g.querySelectorAll('.sp-item').forEach((a) => {
-          const on = !q || a.dataset.name.includes(q);
-          a.classList.toggle('hidden', !on);
-          vis += on;
-        });
-        g.classList.toggle('hidden', !vis);
-        any ||= vis > 0;
-      });
-      panel.querySelector('.sp-empty').classList.toggle('hidden', any);
-    };
-  }
-  // Miniaturas (en segundo plano)
-  for (const el of panel.querySelectorAll('[data-thumb]')) {
-    fileUrl(el.dataset.thumb).then((u) => u && (el.style.backgroundImage = `url("${u}")`)).catch(() => {});
   }
 }

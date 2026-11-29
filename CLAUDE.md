@@ -73,7 +73,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 | `js/reminders.js` | Avisos en la app: permiso, ajustes, comprobación cada minuto, sincronización periódica |
 | `js/loupe.js` | Lupa al dibujar con el dedo (imagen + lienzo nítido del PDF + anotaciones en vivo con `<use>`) |
 | `js/views/auth.js`, `js/views/account.js` | Acceso (login/registro/recuperar, invitación) y «Mi cuenta» (`#/account`) |
-| `js/views/viewer.js` | Visor de planos: zoom/paneo/pellizco, pines, modos view/add/place/draw/photo |
+| `js/views/viewer.js` | Visor de planos: zoom/paneo/pellizco, pines, modos view/add/place/draw/photo (plantilla en `viewertpl.js`, selector en `sheetpicker.js`, búsqueda en `findtext.js`, teclado en `viewerkeys.js`) |
 | `js/icons.js` | Iconos SVG de línea por nombre (`icon('pin')`) para menú, barras y visor |
 | `js/linkpins.js` | Enlaces a otros planos (`type:'link'`) y archivos adjuntos (`type:'attach'`) en el plano |
 | `js/video.js` | Reducir videos a 720p / 30 fps (canvas + MediaRecorder) |
@@ -630,8 +630,20 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     `cdn.jsdelivr.net`. Comprobado: subir PDF (normal y girado), búsqueda de texto, redibujado nítido al hacer zoom y
     exportar a PDF, sin errores ni «fake worker». **Confirmar en el teléfono** que los PDF siguen abriendo (la 1.ª vez
     descarga el lector nuevo, ~1,5 MB).
+80. **Auditoría · visor dividido y estilos ordenados.** `viewer.js` (1.576 → ~1.250 líneas) reparte en módulos con límites
+    claros: `js/views/viewertpl.js` (plantilla HTML del visor, `viewerHTML(...)`, y `TOOL`/`railTool`/`railGroup`),
+    `js/views/sheetpicker.js` (`openSheetPicker`, `sheetLabel`), `js/findtext.js` (`createFindBar(...)` → `start/next/
+    close/active`) y `js/viewerkeys.js` (`bindViewerKeys(...)`). La lógica de gestos, pines, anotaciones e historial sigue
+    en `viewer.js` (comparte demasiado estado para separarla sin riesgo). `styles.css`: quitadas **211 declaraciones que
+    nunca se aplicaban** (mismo selector, mismo `@media/@supports` y misma propiedad redefinida más abajo, sin tocar las
+    repetidas dentro de la misma regla, que son respaldos tipo `100vh; 100dvh`) y los `!important` innecesarios del bloque
+    de cristal y de la barra semanal (quedan 14, todos legítimos: utilidades `.hidden`/`.readonly`, impresión, «reducir
+    movimiento»). **Verificación visual**: 11-13 pantallas × 4 configuraciones (móvil oscuro/claro/horizontal y PC) comparadas
+    píxel a píxel antes/después (47 capturas, incluidos el menú lateral y el menú ⚙), 0 diferencias (script de capturas con fecha fija, sin animaciones ni lienzo nítido; no está
+    en el repo, se rehace con `serveApp`/`loadDemo` de `helpers.mjs`). Trampa: el orden de `db.byProject('sheets')` no es
+    fijo; para capturas, ordenar por nombre.
 ## Estado actual (para retomar)
-- Última versión publicada: **v80** (`CACHE` en `sw.js`), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v83** (`CACHE` en `sw.js`), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
   `GOOGLE_CLIENT_ID` de `js/drivebackup.js`, subir `CACHE`, publicar y explicarle «Conectar Google Drive»).
@@ -662,11 +674,9 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 - CI de GitHub Actions desde la v47 (la primera ejecución pasó en verde).
 
 ## Pendiente / ideas
-- **Auditoría v78, pendiente** (orden acordado con el usuario): dividir `viewer.js` y unificar `styles.css`
-  (24 `!important`) → papelera de tareas/fotos/adjuntos → el responsable o el admin cambian el estado de tareas ajenas →
+- **Auditoría v78, pendiente** (orden acordado con el usuario): papelera de tareas/fotos/adjuntos → el responsable o el admin cambian el estado de tareas ajenas →
   pantalla «Novedades» con «Funciona / No funciona» → copia en Drive (falta el ID de Google).
-- Fases 3 y 4 de la auditoría: «Novedades» por versión con casillas Funciona / No funciona; dividir `viewer.js` y
-  unificar los estilos sobrescritos de `styles.css` (con las pruebas e2e como red).
+- Fase 3 de la auditoría: «Novedades» por versión con casillas Funciona / No funciona.
 - Papelera para tareas, fotos y adjuntos (hoy solo planos y documentos).
 - **Paso 2 del recorte**: dentro del recuadro, detectar automáticamente los bordes del ducto (render del PDF de
   esa zona, relleno desde el trazo hasta las líneas, cerrar huecos, ignorar textos) y recortar a esa forma.
