@@ -389,9 +389,15 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     (2) `ctx.rerender()` tras cambiar de pantalla repintaba la pantalla anterior encima → comprueba `renderToken`.
     **Seguridad**: pdf.js 3.11.174 tiene la vulnerabilidad CVE-2024-4367 (JS arbitrario al abrir un PDF malicioso):
     todas las llamadas a `getDocument` llevan `isEvalSupported: false` (mitigación oficial). Pendiente: actualizar pdf.js a 4.x+.
+48. **Iconos de colores en la Configuración de la app** (petición del usuario con una imagen de referencia): `js/appicons.js`
+    → `appIcon(id, size)` = baldosa redondeada con degradado (`--c1` claro → `--c2` oscuro) y dibujo SVG propio en blanco
+    (detalles en `currentColor` = tono oscuro). Ids = los de `CONFIG_SECTIONS` (perfil, apariencia, fotos, avisos, copia,
+    almacenamiento, diagnostico, acerca, restablecer). Se usan en el menú ⚙ (40 px), la barra lateral de Configuración
+    (26 px) y los títulos de cada tarjeta (30 px). CSS `.app-ico` al final de `styles.css`. Sección nueva → añadir su
+    dibujo y colores en `appicons.js` (si no, usa el de «acerca»).
 
 ## Estado actual (para retomar)
-- Última versión publicada: **v47** (`CACHE` en `sw.js`), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v48** (`CACHE` en `sw.js`), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
   `GOOGLE_CLIENT_ID` de `js/drivebackup.js`, subir `CACHE`, publicar y explicarle «Conectar Google Drive»).
@@ -405,7 +411,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 - Pruebas end-to-end: en el repo (`tests/e2e`, `npm run test:e2e`). Para pruebas manuales puntuales, el mismo patrón:
   `serveApp/newPhone` de `tests/e2e/helpers.mjs`; para Drive, simular `googleapis.com` y `accounts.google.com`; servidor
   de equipo con `PORT=8124 DATA_DIR=<tmp> node server/index.js`.
-- CI de GitHub Actions añadido en la v47: comprobar en la pestaña Actions del repo que la primera ejecución pasa.
+- CI de GitHub Actions desde la v47 (la primera ejecución pasó en verde).
 
 ## Pendiente / ideas
 - Fases 3 y 4 de la auditoría: «Novedades» por versión con casillas Funciona / No funciona; dividir `viewer.js` y

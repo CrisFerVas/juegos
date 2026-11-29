@@ -3,6 +3,7 @@
 import { db } from '../db.js';
 import { esc, toast, confirmDialog, userName, setUserName } from '../ui.js';
 import { icon } from '../icons.js';
+import { appIcon } from '../appicons.js';
 import { session, syncNow } from '../sync.js';
 import { photoQuality, setPhotoQuality } from '../media.js';
 import { FLASH_MODES } from '../camera.js';
@@ -52,11 +53,11 @@ export async function renderAppSettings(view, section = '') {
     </div></div>
     <div class="config-layout">
       <nav class="config-nav" aria-label="Secciones">
-        ${CONFIG_SECTIONS.map((s) => `<a href="#/config/${s.id}" class="${s.id === section ? 'on' : ''} ${s.danger ? 'danger' : ''}" data-sec="${s.id}">${icon(s.icon, 18)}<span>${s.label}</span></a>`).join('')}
+        ${CONFIG_SECTIONS.map((s) => `<a href="#/config/${s.id}" class="${s.id === section ? 'on' : ''} ${s.danger ? 'danger' : ''}" data-sec="${s.id}">${appIcon(s.id, 26)}<span>${s.label}</span></a>`).join('')}
       </nav>
       <div class="config-sections">
         <section class="card config-card" id="sec-perfil">
-          <h3>${icon('account', 20)} Perfil</h3>
+          <h3>${appIcon('perfil', 30)} Perfil</h3>
           ${server ? `
             <p><strong>${esc(session.user.name)}</strong><br /><span class="muted small">${esc(session.user.email)}</span></p>
             <a class="btn btn-sm" href="#/account">Mi cuenta (nombre, contraseña, dispositivos)</a>` : `
@@ -65,12 +66,12 @@ export async function renderAppSettings(view, section = '') {
         </section>
 
         <section class="card config-card" id="sec-apariencia">
-          <h3>${icon('palette', 20)} Apariencia y temas</h3>
+          <h3>${appIcon('apariencia', 30)} Apariencia y temas</h3>
           <div id="theme-body"></div>
         </section>
 
         <section class="card config-card" id="sec-fotos">
-          <h3>${icon('camera', 20)} Fotos y cámara</h3>
+          <h3>${appIcon('fotos', 30)} Fotos y cámara</h3>
           <p class="pop-title">Calidad de las fotos</p>
           <div class="seg-choice" role="group" aria-label="Calidad de las fotos">
             <button type="button" data-q="original" class="${photoQuality() === 'original' ? 'on' : ''}">Original</button>
@@ -86,12 +87,12 @@ export async function renderAppSettings(view, section = '') {
         </section>
 
         <section class="card config-card" id="sec-avisos">
-          <h3>${icon('alert', 20)} Avisos de tareas</h3>
+          <h3>${appIcon('avisos', 30)} Avisos de tareas</h3>
           <div id="reminders-body"><p class="muted small">Cargando...</p></div>
         </section>
 
         <section class="card config-card" id="sec-copia">
-          <h3>${icon('upload', 20)} Copia de seguridad</h3>
+          <h3>${appIcon('copia', 30)} Copia de seguridad</h3>
           ${server ? '<p class="muted small">Con tu cuenta del servidor, todos los datos se copian en él cada vez que hay conexión.</p><button type="button" class="btn btn-sm" id="sync-now">Sincronizar ahora</button><hr />' : ''}
           <div id="backup-body"></div>
           <hr />
@@ -99,17 +100,17 @@ export async function renderAppSettings(view, section = '') {
         </section>
 
         <section class="card config-card" id="sec-almacenamiento">
-          <h3>${icon('layers', 20)} Almacenamiento</h3>
+          <h3>${appIcon('almacenamiento', 30)} Almacenamiento</h3>
           <div id="storage-body"><p class="muted small">Calculando...</p></div>
         </section>
 
         <section class="card config-card" id="sec-diagnostico">
-          <h3>${icon('alert', 20)} Diagnóstico</h3>
+          <h3>${appIcon('diagnostico', 30)} Diagnóstico</h3>
           <div id="diag-body"><p class="muted small">Cargando...</p></div>
         </section>
 
         <section class="card config-card" id="sec-acerca">
-          <h3>${icon('settings', 20)} Acerca de la app</h3>
+          <h3>${appIcon('acerca', 30)} Acerca de la app</h3>
           <dl class="kv">
             <dt>Versión</dt><dd id="app-version">…</dd>
             <dt>Modo</dt><dd>${server ? `Equipo (servidor) · ${esc(session.user?.email || '')}` : 'Local: los datos están en este dispositivo'}</dd>
@@ -119,7 +120,7 @@ export async function renderAppSettings(view, section = '') {
         </section>
 
         <section class="card config-card config-danger" id="sec-restablecer">
-          <h3>${icon('undo', 20)} Restablecer la app</h3>
+          <h3>${appIcon('restablecer', 30)} Restablecer la app</h3>
           <p class="small">Vuelve a dejar la configuración como en una <strong>instalación nueva</strong>: tema, fotos y flash,
             avisos, horario de la copia, barra del visor, herramienta de anotación y cámaras detectadas${server ? '' : ', y desconecta Google Drive'}.</p>
           <p class="small"><strong>No se borra ningún dato:</strong> proyectos, planos, fotos, videos, tareas, anotaciones y partes se quedan como están.</p>
@@ -267,6 +268,6 @@ export function appMenuHTML() {
     <div class="app-menu" role="menu">
       <p class="app-menu-title">Configuración de la app</p>
       ${CONFIG_SECTIONS.map((s) => `${s.danger ? '<hr />' : ''}<a href="#/config/${s.id}" role="menuitem" class="app-menu-item ${s.danger ? 'danger' : ''}">
-        <span class="app-menu-ico">${icon(s.icon, 18)}</span><span><strong>${s.label}</strong><small>${s.desc}</small></span></a>`).join('')}
+        ${appIcon(s.id, 40)}<span><strong>${s.label}</strong><small>${s.desc}</small></span></a>`).join('')}
     </div>`;
 }
