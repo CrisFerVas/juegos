@@ -2246,3 +2246,44 @@ body.home-screen::after {
 .progress-week > span { background: linear-gradient(90deg, #f59e0b, #f97316) !important; }
 .progress-note { margin: 6px 0 0; }
 @media (prefers-reduced-motion: reduce) { .kpi-detail-in { animation: none; } }
+
+/* =========================================================================
+   Cristal «premium» en menús y ventanas superpuestas (nº 76): más transparentes, con desenfoque y saturación,
+   para que se note lo que hay debajo sin perder la lectura. El fondo que oscurecía y desenfocaba la pantalla
+   detrás del menú o del diálogo se aligera (si no, el cristal solo dejaría ver una mancha oscura).
+   ========================================================================= */
+:root {
+  --pane-bg: color-mix(in srgb, var(--surface) 62%, transparent);
+  --pane-bg-strong: color-mix(in srgb, var(--surface) 74%, transparent);
+  --pane-filter: saturate(190%) blur(18px);
+  --pane-edge: color-mix(in srgb, var(--text) 13%, transparent);
+  --pane-shine: inset 0 1px 0 rgba(255, 255, 255, .14), inset 0 0 0 .5px rgba(255, 255, 255, .05);
+}
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .app-menu, .viewer-pop, .sheet-picker, .flyout, .fab-menu button {
+    background: var(--pane-bg) !important;
+    -webkit-backdrop-filter: var(--pane-filter); backdrop-filter: var(--pane-filter);
+    border: 1px solid var(--pane-edge) !important;
+    box-shadow: var(--pane-shine), 0 24px 60px -18px rgba(0, 0, 0, .55), 0 6px 16px rgba(0, 0, 0, .18) !important;
+  }
+  /* Diálogos: algo más opacos (tienen formularios que leer) */
+  .modal-backdrop .modal {
+    background: var(--pane-bg-strong);
+    -webkit-backdrop-filter: var(--pane-filter); backdrop-filter: var(--pane-filter);
+    border: 1px solid var(--pane-edge);
+  }
+  .modal-backdrop .modal :is(.modal-head, .modal-foot, header, footer) { background: transparent; }
+  .modal-backdrop { background: rgba(6, 8, 12, .28) !important; -webkit-backdrop-filter: blur(2px) !important; backdrop-filter: blur(2px) !important; }
+  @media (max-width: 900px) {
+    /* Menú lateral del proyecto en el móvil: panel de cristal sobre la pantalla, que se ve detrás */
+    .sidebar {
+      background: var(--pane-bg) !important;
+      -webkit-backdrop-filter: var(--pane-filter); backdrop-filter: var(--pane-filter);
+      border-color: var(--pane-edge) !important;
+      box-shadow: var(--pane-shine), 0 30px 70px -20px rgba(0, 0, 0, .6) !important;
+    }
+    .sidebar .sidebar-head, .sidebar .sidebar-foot { background: transparent !important; }
+    .drawer-scrim { background: rgba(6, 8, 12, .22) !important; -webkit-backdrop-filter: blur(1.5px) !important; backdrop-filter: blur(1.5px) !important; }
+  }
+  .sheet-picker-wrap { background: rgba(6, 8, 12, .12); }
+}

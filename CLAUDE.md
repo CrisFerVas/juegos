@@ -597,8 +597,14 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     + «Ir a Planos». Se quitaron las tarjetas sueltas «Tareas por estado», «Abiertas por responsable/categoría» y
     «Vencidas». **Avance de tareas con dos barras**: «Esta semana» (lunes–domingo: tareas que vencen esta semana o que se
     cerraron esta semana; barra naranja) y «General». Prueba e2e «panel: las tarjetas de resumen despliegan su detalle».
+76. **Cristal «premium» en menús y ventanas superpuestas** (bloque final de `styles.css`): variables `--pane-bg` (62 % de
+    `--surface`), `--pane-bg-strong` (74 %, diálogos), `--pane-filter` (saturate 190 % + blur 18 px), `--pane-edge` y
+    `--pane-shine` (línea de luz interior). Se aplican a `.app-menu`, `.viewer-pop`, `.sheet-picker`, `.flyout`,
+    `.fab-menu button`, `.modal` y, en el móvil, al menú lateral `.sidebar`. El fondo que tapaba la pantalla detrás se
+    aligera (`.drawer-scrim` 22 % + blur 1,5 px, `.modal-backdrop` 28 % + blur 2 px) para que se note lo que hay debajo.
+    Con `!important` porque había varias capas de estilos anteriores (nº 38, 58, 61) para los mismos elementos.
 ## Estado actual (para retomar)
-- Última versión publicada: **v76** (`CACHE` en `sw.js`), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v77** (`CACHE` en `sw.js`), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
   `GOOGLE_CLIENT_ID` de `js/drivebackup.js`, subir `CACHE`, publicar y explicarle «Conectar Google Drive»).
