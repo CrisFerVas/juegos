@@ -2,7 +2,7 @@
 // almacenamiento, sincronización, versión y restablecer. Ruta: #/config o #/config/<sección>.
 import { db } from '../db.js';
 import { syncSelfMember } from '../profile.js';
-import { esc, toast, confirmDialog, userName, setUserName, userProfile, setUserProfile, MEMBER_COLORS } from '../ui.js';
+import { esc, toast, confirmDialog, userName, setUserName, userProfile, setUserProfile, MEMBER_COLORS, initials } from '../ui.js';
 import { icon } from '../icons.js';
 import { appIcon } from '../appicons.js';
 import { session, syncNow } from '../sync.js';
@@ -88,6 +88,10 @@ export async function renderAppSettings(view, section = '') {
           <p class="muted small">Tus datos de contacto, los mismos que se piden a cada colaborador. Tu nombre aparece en comentarios,
             fotos, anotaciones y en el historial; con el email y el teléfono el resto del equipo puede ubicarte.</p>
           <form id="user-form" class="profile-form">
+            <div class="profile-preview" aria-live="polite">
+              <span class="profile-avatar" id="profile-avatar"></span>
+              <span><strong id="profile-name"></strong><small id="profile-sub"></small><small class="muted">Así te verán en Equipo, Tareas y el Panel</small></span>
+            </div>
             <label class="field"><span>Nombre *</span><input name="name" required value="${esc(server ? session.user.name : userName() === 'Yo' ? '' : userName())}" ${server ? 'readonly' : ''} autocomplete="name" /></label>
             <div class="row2">
               <label class="field"><span>Cargo</span><input name="role" value="${esc(profile.role)}" placeholder="Ej. Encargado, Supervisor HVAC" autocomplete="organization-title" /></label>
@@ -192,7 +196,19 @@ export async function renderAppSettings(view, section = '') {
   // Solo se ve la ventana de la opción elegida; las demás quedan ocultas
   view.querySelectorAll('.config-card').forEach((c) => (c.hidden = c.id !== `sec-${section}`));
 
-  // Perfil (nº 125)
+  // Perfil (nº 125): vista previa del círculo con las iniciales, al momento
+  const pForm = view.querySelector('#user-form');
+  const drawAvatar = () => {
+    const name = pForm.name.value.trim();
+    const av = view.querySelector('#profile-avatar');
+    av.textContent = initials(name);
+    av.style.background = pForm.color.value || MEMBER_COLORS[0];
+    view.querySelector('#profile-name').textContent = name || 'Tu nombre';
+    view.querySelector('#profile-sub').textContent = [pForm.role.value.trim(), pForm.company.value.trim()].filter(Boolean).join(' · ');
+  };
+  drawAvatar();
+  pForm.addEventListener('input', drawAvatar);
+  pForm.addEventListener('change', drawAvatar);
   view.querySelector('#user-form')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const f = e.target;

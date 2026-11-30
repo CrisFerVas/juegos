@@ -1160,8 +1160,13 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     En modo equipo el nombre y el email son los de la cuenta (solo lectura, se cambian en Mi cuenta). Prueba e2e «perfil: los
     mismos datos que un colaborador…» (teléfono y PC).
 
+126. **Vista previa del avatar en el Perfil** (pregunta del usuario: «¿para qué son los colores?» → es el color del círculo con
+    las iniciales, `avatar()` de `ui.js`, que se ve en Equipo, Tareas, la ficha, el visor y el Panel). Arriba del formulario
+    `.profile-preview`: `#profile-avatar` (64 px, iniciales con `initials()`, fondo del color elegido, aro como una cuenta de
+    Google), nombre y «cargo · empresa»; se redibuja con cada `input`/`change` del formulario. Prueba e2e del Perfil ampliada.
+
 ## Estado actual (para retomar)
-- Última versión publicada: **v131** (`CACHE` en `sw.js`; perfil con datos de colaborador, nº 125), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v132** (`CACHE` en `sw.js`; vista previa del avatar en el Perfil, nº 126), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
   `GOOGLE_CLIENT_ID` de `js/drivebackup.js`, subir `CACHE`, publicar y explicarle «Conectar Google Drive»).

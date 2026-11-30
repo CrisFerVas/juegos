@@ -679,6 +679,12 @@ for (const desktop of [false, true]) test(`perfil: los mismos datos que un colab
   await settle(page);
   for (const n of ['name', 'role', 'company', 'email', 'phone']) assert.ok(await page.locator(`#user-form [name=${n}]`).isVisible(), n);
   await page.fill('#user-form [name=name]', 'Fernando Prueba');
+  // Vista previa: círculo con las iniciales que cambia de color al elegir otro
+  assert.equal(await page.locator('#profile-avatar').innerText(), 'FP');
+  const bg = () => page.$eval('#profile-avatar', (e) => e.style.backgroundColor);
+  assert.notEqual(await bg(), 'rgb(190, 18, 60)');
+  await page.locator('#user-form .colors label').nth(6).click();
+  assert.equal(await bg(), 'rgb(190, 18, 60)');
   await page.fill('#user-form [name=role]', 'Supervisor HVAC');
   await page.fill('#user-form [name=company]', 'Clima SAC');
   await page.fill('#user-form [name=email]', 'fernando@ejemplo.com');

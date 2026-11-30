@@ -3041,3 +3041,16 @@ html[data-nav="zoom-in"] .sidebar, html[data-nav="zoom-out"] .sidebar { view-tra
 /* nº 125 · Perfil con los datos de colaborador */
 .profile-form .check { margin-top: 6px; }
 .profile-form .row-gap { margin-top: 14px; }
+/* Vista previa del Perfil (nº 126): círculo con las iniciales en el color elegido, como una cuenta de Google */
+.profile-preview { display: flex; align-items: center; gap: 14px; padding: 12px; margin-bottom: 6px; border-radius: 16px; background: color-mix(in srgb, var(--text) 5%, transparent); }
+.profile-preview > span:last-child { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.profile-preview strong { font-size: 1.05rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.profile-preview small { font-size: .82rem; }
+.profile-avatar {
+  flex: none; width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center;
+  color: #fff; font: 600 1.55rem var(--font); letter-spacing: .02em; text-shadow: 0 1px 2px rgba(0, 0, 0, .25);
+  box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px color-mix(in srgb, var(--text) 12%, transparent), 0 6px 16px rgba(0, 0, 0, .25);
+  transition: background-color .25s var(--ease-out, ease), transform .25s var(--ease-spring, ease);
+}
+.profile-form .colors input:checked + span { transform: scale(1.12); }
+.profile-form .colors span { transition: transform .15s; }

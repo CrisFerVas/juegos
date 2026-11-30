@@ -4,6 +4,11 @@
 
 export const CHANGES = [
   {
+    v: 132, date: '2026-11-30', items: [
+      { id: '132-avatar', text: 'Perfil: arriba se ve tu círculo con las iniciales (como en una cuenta de Google), que cambia al momento con el color y el nombre que eliges.' },
+    ],
+  },
+  {
     v: 131, date: '2026-11-30', items: [
       { id: '131-perfil', text: 'Configuración › Perfil pide los mismos datos que un colaborador: nombre, cargo, empresa, email, teléfono y color.' },
       { id: '131-perfil-equipo', text: 'Al guardar el Perfil apareces con esos datos en el Equipo de todos tus proyectos (y en los que crees después), para que todos puedan ubicarte.' },
