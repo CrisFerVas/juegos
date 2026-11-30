@@ -1138,7 +1138,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     `scale(var(--inv))`, así la separación escala con el icono), varias en fila (`--k`). `photoOf(t)` también reconoce las
     tareas antiguas creadas así (misma `y` que el punto, `x` un poco a la derecha y con fotos); `taskPos(t)` da la posición para
     centrar (lista, `?task=`). Mover el punto de fotos (`movePhotoTo`) vincula esas antiguas y las lleva con él; arrastrar la
-    tarea la separa (`photoPinDetached`, se deshace con ↶). Si el punto ya no está, la tarea se dibuja en su `x/y`. Prueba e2e
+    tarea la separa (`photoPinDetached`, se deshace con ↶). Si el punto ya no está, la tarea se dibuja en su `x/y`. `importProject` reasigna `photoPinId`. Prueba e2e
     «fotos del plano: la tarea creada desde una foto queda pegada…» (teléfono y PC, con zoom).
 
 ## Estado actual (para retomar)

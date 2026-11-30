@@ -391,6 +391,7 @@ export async function importProject(backup) {
       sheetId: remap(t.sheetId),
       assigneeId: remap(t.assigneeId),
       photoIds: (t.photoIds || []).map(remap),
+      ...(t.photoPinId ? { photoPinId: remap(t.photoPinId) } : {}),
     });
   }
   return project;
