@@ -4,9 +4,9 @@ import { saveFile } from './db.js';
 
 // pdf.js 4.x (versión «legacy», compatible con navegadores algo más antiguos). Desde la 4.2 corrige la vulnerabilidad
 // CVE-2024-4367; se mantiene además `isEvalSupported: false` en cada getDocument. Es un módulo ES: se carga con import().
-// jsDelivr sirve exactamente los archivos del paquete de npm (el service worker los guarda tras el primer uso).
+// Va con la app en vendor/pdfjs (nº 110, `npm run vendor`): no depende de ningún CDN y el service worker lo precarga.
 export const PDFJS_VERSION = '4.10.38';
-const PDFJS_BASE = `https://cdn.jsdelivr.net/npm/pdfjs-dist@${PDFJS_VERSION}/legacy/build`;
+const PDFJS_BASE = new URL('../vendor/pdfjs', import.meta.url).href;
 let pdfjsPromise;
 
 export function loadPdfJs() {
@@ -14,16 +14,13 @@ export function loadPdfJs() {
   if (pdfjsPromise) return pdfjsPromise;
   pdfjsPromise = import(/* @vite-ignore */ `${PDFJS_BASE}/pdf.min.mjs`)
     .then((lib) => {
-      // El worker (módulo) se crea desde un blob local que importa el del CDN: evita el bloqueo de workers de otro
-      // origen (si aun así falla, pdf.js usa su modo sin worker).
-      const shim = new Blob([`import '${PDFJS_BASE}/pdf.worker.min.mjs';`], { type: 'text/javascript' });
-      lib.GlobalWorkerOptions.workerSrc = URL.createObjectURL(shim);
+      lib.GlobalWorkerOptions.workerSrc = `${PDFJS_BASE}/pdf.worker.min.mjs`; // worker de módulo del mismo origen
       window.pdfjsLib = lib;
       return lib;
     })
     .catch((err) => {
       pdfjsPromise = null;
-      throw new Error(`No se pudo cargar el lector de PDF (¿sin conexión?): ${err?.message || err}`);
+      throw new Error(`No se pudo cargar el lector de PDF: ${err?.message || err}`);
     });
   return pdfjsPromise;
 }

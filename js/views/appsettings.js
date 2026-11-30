@@ -11,6 +11,7 @@ import { renderThemeCard, renderReminders } from './settings.js';
 import { renderBackupCard, fmtBytes } from '../backupui.js';
 import { resetPrefs } from '../prefs.js';
 import { renderDiagnostics } from './diagnostics.js';
+import { renderNews, renderFeedback } from './feedback.js';
 import { TUTORIALS, openTutorial, tutorialSeen, autoTutorials, setAutoTutorials, resetTutorials } from '../tutorials.js';
 
 /** Secciones (también son las opciones del menú ⚙ de la barra). */
@@ -19,8 +20,10 @@ export const CONFIG_SECTIONS = [
   { id: 'apariencia', label: 'Apariencia y temas', icon: 'palette', desc: 'Modo claro u oscuro y colores' },
   { id: 'fotos', label: 'Fotos y cámara', icon: 'camera', desc: 'Calidad de las fotos y flash' },
   { id: 'avisos', label: 'Avisos de tareas', icon: 'alert', desc: 'Recordatorios de pendientes' },
-  { id: 'copia', label: 'Copia de seguridad', icon: 'upload', desc: 'En el teléfono o en Google Drive' },
+  { id: 'copia', label: 'Copia de seguridad', icon: 'upload', desc: 'Guarda y recupera todos tus datos' },
   { id: 'tutoriales', label: 'Tutoriales', icon: 'star', desc: 'Guías de cada función de la app' },
+  { id: 'novedades', label: 'Novedades', icon: 'star', desc: 'Lo nuevo de cada versión: ¿funciona?' },
+  { id: 'comentarios', label: 'Enviar comentarios', icon: 'star', desc: 'Cuenta un fallo o una idea' },
   { id: 'almacenamiento', label: 'Almacenamiento', icon: 'layers', desc: 'Espacio que ocupa la app' },
   { id: 'diagnostico', label: 'Diagnóstico', icon: 'alert', desc: 'Errores registrados e informe' },
   { id: 'acerca', label: 'Acerca de la app', icon: 'settings', desc: 'Versión y actualizaciones' },
@@ -51,7 +54,7 @@ export async function renderAppSettings(view, section = '') {
     <div class="page-head"><div>
       <a href="#/" class="muted small back-link">${icon('back', 16)} Proyectos</a>
       <h1>Configuración</h1>
-      <p class="muted">Ajustes de la app para ti. ${server ? 'Se guardan en tu cuenta y se aplican en todos tus dispositivos.' : 'Se guardan en este dispositivo y viajan en la copia de Google Drive.'}</p>
+      <p class="muted">Ajustes de la app para ti. ${server ? 'Se guardan en tu cuenta y se aplican en todos tus dispositivos.' : 'Se guardan en este dispositivo y viajan en la copia de seguridad.'}</p>
     </div></div>
     <div class="config-layout">
       <nav class="config-nav" aria-label="Secciones">
@@ -108,6 +111,16 @@ export async function renderAppSettings(view, section = '') {
           <div class="tut-list" id="tut-list"></div>
           <label class="check"><input type="checkbox" id="tut-auto" ${autoTutorials() ? 'checked' : ''} /> Mostrar cada tutorial la primera vez que uso una función</label>
           <button type="button" class="btn btn-sm" id="tut-reset" style="margin-top:10px">Volver a mostrarlos todos</button>
+        </section>
+
+        <section class="card config-card" id="sec-novedades">
+          <h3>${appIcon('novedades', 30)} Novedades</h3>
+          <div id="news-body"></div>
+        </section>
+
+        <section class="card config-card" id="sec-comentarios">
+          <h3>${appIcon('comentarios', 30)} Enviar comentarios</h3>
+          <div id="feedback-body"></div>
         </section>
 
         <section class="card config-card" id="sec-almacenamiento">
@@ -167,6 +180,8 @@ export async function renderAppSettings(view, section = '') {
   renderThemeCard(view.querySelector('#theme-body'));
   renderReminders(view.querySelector('#reminders-body'));
   renderBackupCard(view.querySelector('#backup-body'));
+  renderNews(view.querySelector('#news-body'));
+  renderFeedback(view.querySelector('#feedback-body'));
   view.querySelector('#sync-now')?.addEventListener('click', () => syncNow().then(() => toast('Sincronizado')).catch(() => toast('Sin conexión', 'error')));
 
   // Fotos y cámara

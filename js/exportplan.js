@@ -2,14 +2,14 @@
 // - Plano PDF: se copia la página original (vectorial, sin rasterizar) y encima se dibujan las
 //   anotaciones también en vectorial. El resultado se puede ampliar tanto como el PDF original.
 // - Plano de imagen: se incrusta la imagen original sin recomprimir y se dibuja encima.
-// Usa pdf-lib (cdnjs); el service worker lo guarda en caché tras el primer uso.
+// Usa pdf-lib (vendor/pdf-lib, va con la app; el service worker lo precarga).
 
 import { db, fileBlob, statusOf } from './db.js';
 import { openDoc } from './hires.js';
 import { formatLength, formatArea } from './markup.js';
 import { esc, modal, toast, download } from './ui.js';
 
-const PDFLIB_URL = 'https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js';
+const PDFLIB_URL = new URL('../vendor/pdf-lib/pdf-lib.min.js', import.meta.url).href;
 let pdfLibPromise;
 
 export function loadPdfLib() {
@@ -22,7 +22,7 @@ export function loadPdfLib() {
     s.onerror = () => {
       pdfLibPromise = null;
       s.remove();
-      reject(new Error('No se pudo cargar el generador de PDF (¿sin conexión?)'));
+      reject(new Error('No se pudo cargar el generador de PDF'));
     };
     document.head.appendChild(s);
   });

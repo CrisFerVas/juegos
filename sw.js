@@ -1,7 +1,7 @@
 // Service worker: permite usar la app sin conexión (los datos ya viven en IndexedDB)
 // y muestra los avisos de tareas pendientes (sincronización periódica en segundo plano).
 importScripts('js/reminders-core.js');
-const CACHE = 'obraplan-v115';
+const CACHE = 'obraplan-v116';
 const SHELL = [
   './',
   'index.html',
@@ -9,10 +9,14 @@ const SHELL = [
   'icons/icon-64.png',
   'icons/icon-192.png',
   'css/styles.css',
+  'vendor/pdfjs/pdf.min.mjs',
+  'vendor/pdfjs/pdf.worker.min.mjs',
+  'vendor/pdf-lib/pdf-lib.min.js',
   'js/app.js',
   'js/appicons.js',
   'js/backupui.js',
   'js/camera.js',
+  'js/changelog.js',
   'js/compare.js',
   'js/db.js',
   'js/devicebackup.js',
@@ -40,6 +44,7 @@ const SHELL = [
   'js/progresschart.js',
   'js/reminders-core.js',
   'js/reminders.js',
+  'js/samplehouse.js',
   'js/signature.js',
   'js/sync.js',
   'js/theme.js',
@@ -54,6 +59,7 @@ const SHELL = [
   'js/views/auth.js',
   'js/views/dashboard.js',
   'js/views/diagnostics.js',
+  'js/views/feedback.js',
   'js/views/formDetail.js',
   'js/views/forms.js',
   'js/views/models.js',
@@ -87,7 +93,7 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(request.url);
   // La API (datos y archivos de cada usuario) nunca se guarda en caché.
   if (url.pathname.includes('/api/')) return;
-  const cacheable = url.origin === self.location.origin || (url.hostname === 'cdnjs.cloudflare.com' || url.hostname === 'cdn.jsdelivr.net');
+  const cacheable = url.origin === self.location.origin; // las librerías van en vendor/ (nº 110)
   if (!cacheable) return;
   // Archivos de la app: siempre se pregunta al servidor si hay versión nueva (GitHub Pages permite
   // guardarlos 10 min en la caché del navegador y las actualizaciones tardaban en llegar).

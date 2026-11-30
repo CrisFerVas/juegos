@@ -1,0 +1,47 @@
+// Copia las librerías externas de node_modules a vendor/ para que la app no dependa de ningún CDN (nº 110).
+// Uso: npm run vendor (después de cambiar la versión de pdfjs-dist, pdf-lib, three o web-ifc en package.json).
+//  - pdf.js (legacy): pdf.min.mjs + pdf.worker.min.mjs
+//  - pdf-lib: pdf-lib.min.js
+//  - three.js: build/three.module.min.js + los complementos que usa la app y todo lo que ellos importan
+//  - web-ifc: web-ifc-api.js + web-ifc.wasm
+import { copyFileSync, mkdirSync, readFileSync, rmSync, existsSync } from 'node:fs';
+import { dirname, join, posix } from 'node:path';
+import { ROOT } from './project.mjs';
+
+const NM = join(ROOT, 'node_modules');
+const OUT = join(ROOT, 'vendor');
+const copy = (from, to) => {
+  mkdirSync(dirname(join(OUT, to)), { recursive: true });
+  copyFileSync(join(NM, from), join(OUT, to));
+};
+
+rmSync(OUT, { recursive: true, force: true });
+
+copy('pdfjs-dist/legacy/build/pdf.min.mjs', 'pdfjs/pdf.min.mjs');
+copy('pdfjs-dist/legacy/build/pdf.worker.min.mjs', 'pdfjs/pdf.worker.min.mjs');
+copy('pdfjs-dist/LICENSE', 'pdfjs/LICENSE');
+copy('pdf-lib/dist/pdf-lib.min.js', 'pdf-lib/pdf-lib.min.js');
+copy('pdf-lib/LICENSE.md', 'pdf-lib/LICENSE.md');
+copy('web-ifc/web-ifc-api.js', 'web-ifc/web-ifc-api.js');
+copy('web-ifc/web-ifc.wasm', 'web-ifc/web-ifc.wasm');
+copy('web-ifc/LICENSE.md', 'web-ifc/LICENSE.md');
+copy('three/build/three.module.min.js', 'three/build/three.module.min.js');
+copy('three/LICENSE', 'three/LICENSE');
+
+// Complementos de three.js: se siguen sus importaciones relativas («three» lo resuelve el import map)
+const ADDONS = ['controls/OrbitControls.js', 'loaders/GLTFLoader.js', 'loaders/FBXLoader.js', 'loaders/OBJLoader.js'];
+const seen = new Set();
+const walk = (rel) => {
+  if (seen.has(rel)) return;
+  seen.add(rel);
+  const src = readFileSync(join(NM, 'three/examples/jsm', rel), 'utf8');
+  copy(`three/examples/jsm/${rel}`, `three/examples/jsm/${rel}`);
+  for (const m of src.matchAll(/(?:import|export)\s[^'"]*?from\s*['"](\.[^'"]+)['"]|import\s*\(\s*['"](\.[^'"]+)['"]\s*\)/g)) {
+    const spec = m[1] || m[2];
+    const next = posix.normalize(posix.join(posix.dirname(rel), spec));
+    if (!existsSync(join(NM, 'three/examples/jsm', next))) throw new Error(`No existe ${next} (importado por ${rel})`);
+    walk(next);
+  }
+};
+ADDONS.forEach(walk);
+console.log(`vendor/ listo: pdf.js, pdf-lib, web-ifc y three.js con ${seen.size} complementos`);

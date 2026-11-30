@@ -490,11 +490,11 @@ test('modelos 3D comprimidos: .ifc.gz y .ifczip se guardan comprimidos y se abre
 
 test('lector IFC: usa el wasm de la propia app y, si no se puede descargar, lo explica sin registrar un error', async () => {
   const { page, context, errors } = await newPhone(browser);
-  // Como en la vista previa de Claude: el wasm del CDN no se puede descargar.
+  // El lector va con la app (vendor/web-ifc): no se pide nada a ningún CDN
   const wasm = [];
   await context.route('**/*.wasm', (route) => {
     wasm.push(route.request().url());
-    return route.request().url().includes('jsdelivr') ? route.abort() : route.fallback();
+    return route.fallback();
   });
   await openApp(page, server.url);
   const pid = await loadDemo(page);
@@ -524,12 +524,10 @@ test('lector IFC: usa el wasm de la propia app y, si no se puede descargar, lo e
   await context.close();
 });
 
-test('modelo de ejemplo: se descarga Snowdon Towers comprimido y la casa de ejemplo antigua se quita', async () => {
+test('modelo de ejemplo: la vivienda se crea sin descargar nada y la casa de ejemplo antigua se quita', async () => {
   const { page, context, errors } = await newPhone(browser);
-  // La descarga de raw.githubusercontent.com se sustituye por el IFC de prueba comprimido
-  const gz = gzipSync(await readFile(new URL('./fixtures/muro.ifc', import.meta.url)));
-  await context.route(/raw\.githubusercontent\.com/, (route) =>
-    route.fulfill({ body: gz, contentType: 'application/octet-stream', headers: { 'Access-Control-Allow-Origin': '*', 'Content-Length': String(gz.length) } }));
+  const external = [];
+  page.on('request', (r) => { if (!r.url().startsWith(server.url) && !r.url().startsWith('blob:') && !r.url().startsWith('data:')) external.push(r.url()); });
   await openApp(page, server.url);
   const pid = await loadDemo(page);
   // Una casa de ejemplo de una versión anterior (v91-v96) guardada en el teléfono
@@ -541,40 +539,21 @@ test('modelo de ejemplo: se descarga Snowdon Towers comprimido y la casa de ejem
   await page.goto(`${server.url}#/p/${pid}/models`);
   await page.waitForSelector('.model-empty');
   await until(page, () => import('/js/db.js').then((m) => m.db.get('models', 'casa-vieja')).then((d) => !d)); // la casa antigua se quitó
-  assert.match(await page.locator('.model-empty').innerText(), /Snowdon Towers/);
+  assert.match(await page.locator('.model-empty').innerText(), /vivienda de dos plantas/);
+  assert.doesNotMatch(await page.locator('.model-empty').innerText(), /Snowdon/);
 
   await page.click('.model-empty [data-sample]');
   await page.waitForSelector('.model-card', { timeout: 15000 });
   const [doc] = await page.evaluate(async (p) => (await import('/js/db.js')).db.byProject('models', p), pid);
-  assert.equal(doc.name, 'Snowdon Towers (ejemplo)');
-  assert.equal(doc.pack, 'gz');
-  assert.equal(doc.size, gz.length, 'se guarda comprimido');
+  assert.equal(doc.name, 'Vivienda de ejemplo');
+  assert.equal(doc.format, 'ifc');
+  assert.ok(doc.sample);
   assert.equal(await page.locator('[data-sample]').count(), 0, 'ya no se ofrece otra vez');
   await page.click(`[data-open="${doc.id}"]`);
   await page.waitForFunction(() => document.querySelector('.m3d canvas') && !document.querySelector('.m3d-loading') && document.querySelector('.m3d')._m3d(), null, { timeout: 30000 });
   await page.click('[data-pop=layers]');
   assert.match(await page.locator('.m3d-layers').innerText(), /Muros/);
-  await expectNoErrors(page, errors);
-  await context.close();
-});
-
-test('modelo de ejemplo: si la descarga está bloqueada (vista previa de Claude, sin red) se explica y se puede subir a mano', async () => {
-  const { page, context, errors } = await newPhone(browser);
-  await context.route(/raw\.githubusercontent\.com/, (route) => route.abort());
-  await openApp(page, server.url);
-  const pid = await loadDemo(page);
-  await page.goto(`${server.url}#/p/${pid}/models`);
-  await page.click('.model-empty [data-sample]');
-  await page.waitForSelector('.modal');
-  assert.match(await page.locator('.modal').innerText(), /No se pudo descargar el ejemplo[\s\S]*Subir el archivo descargado/);
-  assert.ok(await page.locator('.modal a[href*="snowdon-towers.ifc.gz"]').count(), 'enlace para descargarlo a mano');
-  // Subir el archivo descargado a mano: cuenta como el ejemplo
-  const chooser = page.waitForEvent('filechooser');
-  await page.click('.modal [data-upload]');
-  const gz = gzipSync(await readFile(new URL('./fixtures/muro.ifc', import.meta.url)));
-  await (await chooser).setFiles([{ name: 'Muro.ifc.gz', mimeType: 'application/gzip', buffer: gz }]);
-  await page.waitForSelector('.model-card');
-  // No es un fallo de la app: no va al registro de errores
+  assert.deepEqual(external, [], 'nada se pide fuera de la app');
   await expectNoErrors(page, errors);
   await context.close();
 });

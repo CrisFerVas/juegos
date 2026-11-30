@@ -43,6 +43,8 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 - **Definición de «terminado»**: `npm run release` (sube `CACHE`, regenera la lista `SHELL` de `sw.js`, versión `0.NN.0` en
   `package.json` y aquí) → `npm test` en verde (= `check` + `test:server` + `test:e2e`) → prueba e2e nueva si la función es
   importante → actualizar este archivo → commit + push → vista previa. **No editar `CACHE` ni `SHELL` a mano.**
+- **Novedades**: tras `npm run release`, añadir arriba de `CHANGES` (`js/changelog.js`) lo que cambió para el usuario en la versión
+  nueva (si no, `npm run check` falla).
 - `npm run check` (`scripts/check.mjs`, sin dependencias): sintaxis de todos los .js, que cada `import { x } from './y.js'`
   exista y exporte `x` (un fallo así deja la app en blanco en el teléfono), `SHELL` = archivos reales, versión coherente
   entre `sw.js`, `package.json` y CLAUDE.md, y lo que carga `index.html`.
@@ -91,6 +93,9 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 | `js/tutorials.js` | Tutoriales en pasos de cada función: catálogo, `maybeTutorial` (la primera vez), `openTutorial` (nº 84) |
 | `js/model3d.js`, `js/modelload.js`, `js/views/models.js` | Visor 3D (`model3d.js`), carga de formatos/comprimidos/IFC con three.js + web-ifc bajo demanda (`modelload.js`, nº 109) y sección «Modelos 3D» (nº 86) |
 | `js/measure3d.js` | Mediciones 3D al estilo Navisworks (nº 87); la casa de prueba está en `tests/e2e/fixtures/samplehouse.mjs` (nº 91) |
+| `js/changelog.js`, `js/views/feedback.js` | Novedades por versión con «Funciona / No funciona» y Enviar comentarios (nº 110) |
+| `js/samplehouse.js` | Vivienda de ejemplo 3D generada por código (IFC/GLB), modelo de ejemplo de la app y de las pruebas de mediciones |
+| `vendor/`, `scripts/vendor.mjs` | Librerías externas copiadas de `node_modules` (`npm run vendor`): pdf.js, pdf-lib, three.js, web-ifc |
 | `js/theme.js` | Temas (nº 51): modo claro/oscuro/sistema + 4 temas con paleta clara y oscura y degradado (`THEMES`), hoja `<style id="theme-vars">` |
 
 ## Funcionalidades hechas (en orden)
@@ -950,8 +955,35 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     al CDN) y el `Dockerfile` lo copia; prueba nueva en `api.test.js` (falla sin el arreglo). **Repo**: quitados 3 archivos
     `.whl` de Python (7,3 MB) que se subieron por error; `*.whl` en `.gitignore`. Revisado sin cambios: sin `console.log`,
     `debugger` ni TODO; la caché de direcciones de archivos (`fileUrl`) se libera al borrar.
+110. **Preparación del demo para Play Store (punto 3 de la lista acordada con el usuario).** (a) **Librerías dentro de la app**
+    en `vendor/` (`npm run vendor` = `scripts/vendor.mjs` las copia de `node_modules`: pdf.js 4.10.38 legacy, pdf-lib 1.17.1,
+    three.js 0.170.0 `three.module.min.js` + OrbitControls/GLTF/FBX/OBJ y lo que importan, web-ifc 0.0.77 script + wasm, con sus
+    licencias). Ya no se usa ningún CDN: import map de `index.html` a `./vendor/three/…`, `PDFJS_BASE`/`PDFLIB_URL`/`IFC_BASE`
+    relativos al módulo, worker de pdf.js del mismo origen (sin blob), `sw.js` solo guarda el propio origen. pdf.js y pdf-lib van
+    en `STATIC_SHELL` (`scripts/project.mjs`: se precargan, funcionan sin conexión desde el primer día); three.js y web-ifc
+    (5,7 MB el script) se guardan al usarlos. **Al cambiar la versión de una librería: `npm install` + `npm run vendor`.**
+    `helpers.mjs` ya no sirve los CDN: los **bloquea** (si la app pidiera uno, las pruebas fallarían). (b) **Modelo de ejemplo
+    propio**: la vivienda vuelve a la app (`js/samplehouse.js`; `tests/e2e/fixtures/samplehouse.mjs` la reexporta) y
+    `addSampleModel` la genera en el teléfono como «Vivienda de ejemplo» (IFC, `sample: true`), sin descargas. Snowdon Towers
+    (Autodesk, nº 91/93) ya no se ofrece por licencia; quien lo descargó lo conserva. Las «Casa de ejemplo…» antiguas se siguen
+    borrando (`isOldSampleHouse`). (c) **⚙ › Novedades** (`js/changelog.js` `CHANGES` + `views/feedback.js` `renderNews`): cambios
+    de cada versión con «✓ Funciona / ✗ No funciona» (`obraplan.feedbackMarks`, por dispositivo), comentario y envío.
+    **`npm run check` exige que la primera entrada de `CHANGES` sea la versión actual**: en cada versión, añadir arriba lo que
+    cambió para el usuario (ids estables). Tras actualizar sale una vez el aviso «PlanMark se actualizó a la versión N» con
+    «Ver novedades» (`announceNews` en `app.js`, `unseenNews(hasData)`, `obraplan.newsSeen`; en la 1.ª instalación no).
+    (d) **⚙ › Enviar comentarios** (`renderFeedback`): Algo falla / Una idea / Me gusta + texto + informe técnico opcional
+    (`deviceInfo` de `diagnostics.js` + `ObraErrors.report`). Envío con `sendText`: «Compartir…» (`navigator.share`: WhatsApp,
+    Gmail…; solo si existe), «Correo» (`mailto:` a `FEEDBACK_EMAIL`, vacío = elige quien envía; cuerpo recortado a 1.800
+    caracteres) o «Copiar». Iconos `novedades` y `comentarios` en `appicons.js`. (e) **Bienvenida** la primera vez sin proyectos
+    (`welcome` en `views/projects.js`, `obraplan.welcomed`; en pruebas solo con `obraplan.welcomeAuto = '1'`): qué es, sin
+    conexión, datos en el dispositivo y copias; «Ver un proyecto de ejemplo», «Crear mi primer proyecto», «Tengo una copia».
+    (f) **Modo local sin restos del servidor**: revisados Equipo, Ajustes, Partes y Tareas (limpios); Google Drive sin ID se
+    anuncia como «Próximamente» (sin hablar de OAuth) y los textos de Configuración ya no prometen Drive. Pruebas e2e
+    `tests/e2e/feedback.test.mjs` (bienvenida, novedades con `navigator.share` simulado, comentarios en PC, aviso tras
+    actualizar) y la del modelo de ejemplo comprueba que no se pide nada fuera de la app.
+
 ## Estado actual (para retomar)
-- Última versión publicada: **v115** (`CACHE` en `sw.js`; auditoría general, nº 109), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v116** (`CACHE` en `sw.js`; preparación del demo para Play Store, nº 110), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
   `GOOGLE_CLIENT_ID` de `js/drivebackup.js`, subir `CACHE`, publicar y explicarle «Conectar Google Drive»).
@@ -993,8 +1025,12 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 - CI de GitHub Actions desde la v47 (la primera ejecución pasó en verde).
 
 ## Pendiente / ideas
-- **Auditoría v78, pendiente** (orden acordado con el usuario): pantalla «Novedades» con «Funciona / No funciona» → copia en Drive (falta el ID de Google).
-- Fase 3 de la auditoría: «Novedades» por versión con casillas Funciona / No funciona.
+- **Play Store (demo), lo que queda** (lista dada al usuario el 30/11/2026; el punto 3, la app, está hecho en el nº 110): elegir un
+  **dominio propio** antes de publicar (assetlinks.json en la raíz; cambiar de dirección después pierde los datos de IndexedDB),
+  cuenta de Play Console (25 USD; cuentas personales nuevas: prueba cerrada con 12 personas durante 14 días), política de
+  privacidad, formulario de seguridad de datos, ficha (imagen 1024×500, capturas de teléfono y tablet), empaquetar con
+  Bubblewrap/PWABuilder (TWA) y probar cámara, avisos, descargas y Atrás dentro de la TWA. Poner `FEEDBACK_EMAIL` si el usuario
+  quiere recibir los comentarios en un correo fijo. Copia en Drive: sigue faltando el ID de Google.
 - **Paso 2 del recorte**: dentro del recuadro, detectar automáticamente los bordes del ducto (render del PDF de
   esa zona, relleno desde el trazo hasta las líneas, cerrar huecos, ignorar textos) y recortar a esa forma.
   El usuario compartió un plano real para probarlo (`1.- ANDÉN ESTACIÓN 02`, A0 girado 270°); **no está en el
@@ -1029,7 +1065,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 - Capas del plano (z-index): imagen base < `.hires` < comparación < `.markups` < `.pins`. Encima del lienzo: barras
   `.tool-rail`/`.markup-layer`/`.version-chip` (z 4) y menús de la barra superior (z 10).
 - La clase `.markup-bar` la comparte el editor de fotos (`photoannotate.js`): no cambiarla para el visor.
-- pdf.js **4.10.38** (build `legacy`, módulo ES) desde **jsDelivr** (`cdn.jsdelivr.net/npm/pdfjs-dist@…/legacy/build/pdf.min.mjs`,
+- (Hasta la v115; desde la v116 todo va en `vendor/`, nº 110.) pdf.js **4.10.38** (build `legacy`, módulo ES) desde **jsDelivr** (`cdn.jsdelivr.net/npm/pdfjs-dist@…/legacy/build/pdf.min.mjs`,
   cargado con `import()`; worker de módulo desde un blob que hace `import` del worker del CDN). pdf-lib sigue en cdnjs. En el
   contenedor de pruebas ambos CDN están bloqueados: `helpers.mjs` sirve los archivos de `node_modules` (npm
   `pdfjs-dist@4.10.38`, `pdf-lib@1.17.1`) con `Access-Control-Allow-Origin: *` (el `import()` de otro origen lo exige).

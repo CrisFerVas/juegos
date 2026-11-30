@@ -33,6 +33,55 @@ function backupWarning(hasProjects) {
     </div>`;
 }
 
+const WELCOME_KEY = 'obraplan.welcomed';
+
+/** Bienvenida la primera vez que se abre la app sin proyectos (nº 110). En pruebas automáticas solo si se pide. */
+function shouldWelcome() {
+  try {
+    if (localStorage.getItem(WELCOME_KEY)) return false;
+    return !navigator.webdriver || localStorage.getItem('obraplan.welcomeAuto') === '1';
+  } catch {
+    return false;
+  }
+}
+
+function welcome(view, openNew) {
+  try {
+    localStorage.setItem(WELCOME_KEY, String(Date.now()));
+  } catch {
+    /* sin almacenamiento */
+  }
+  const { el, close } = modal({
+    title: 'Bienvenido a PlanMark',
+    sheet: true,
+    body: `
+      <div class="welcome">
+        <img class="welcome-logo" src="icons/icon-192.png" alt="" />
+        <h3>Tu obra, en tu bolsillo</h3>
+        <p class="muted">Crea un proyecto por obra: dentro tendrás planos, tareas, fotos, partes, panel de avance y modelos 3D.</p>
+        <ul class="welcome-points">
+          <li><span>${icon('plans', 20)}</span><span><strong>Planos nítidos</strong> con tareas, anotaciones y mediciones encima.</span></li>
+          <li><span>${icon('camera', 20)}</span><span><strong>Funciona sin conexión</strong>: en la obra no necesitas internet.</span></li>
+          <li><span>${icon('upload', 20)}</span><span><strong>Tus datos se guardan en este dispositivo.</strong> Haz una copia de seguridad de vez en cuando (⚙ › Copia de seguridad).</span></li>
+        </ul>
+        <div class="welcome-actions">
+          <button type="button" class="btn btn-primary" data-w="demo">Ver un proyecto de ejemplo</button>
+          <button type="button" class="btn" data-w="new">Crear mi primer proyecto</button>
+          <a class="link small" href="#/config/copia" data-w="restore">Tengo una copia de seguridad (.zip)</a>
+        </div>
+      </div>`,
+  });
+  el.querySelector('[data-w=demo]').addEventListener('click', () => {
+    close();
+    view.querySelector('#demo')?.click();
+  });
+  el.querySelector('[data-w=new]').addEventListener('click', () => {
+    close();
+    setTimeout(openNew, 220);
+  });
+  el.querySelector('[data-w=restore]').addEventListener('click', close);
+}
+
 const DAY = 86400000;
 
 const isoDay = (offset = 0) => {
@@ -167,6 +216,7 @@ export async function renderProjects(view) {
     toast('Proyecto de ejemplo creado');
     location.hash = `#/p/${p.id}/plans`;
   });
+  if (!projects.length && shouldWelcome()) welcome(view, openNew);
   view.querySelector('#import')?.addEventListener('click', async () => {
     const [file] = await pickFiles({ accept: '.json,application/json' });
     if (!file) return;

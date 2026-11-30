@@ -8,7 +8,7 @@ import { appVersion } from './appsettings.js';
 const errors = () => self.ObraErrors?.list() || [];
 
 /** Datos del dispositivo que acompañan al informe. */
-async function deviceInfo() {
+export async function deviceInfo() {
   let persisted = null;
   let est = null;
   try {

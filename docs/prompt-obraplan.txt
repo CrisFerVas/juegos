@@ -163,7 +163,7 @@ numeradas y dime en qué orden van. Todo el texto de la interfaz y los comentari
   vistas guardadas, eje vertical Y/Z, miniatura. Enlazar un modelo desde un punto del plano.
 - Mediciones como Navisworks: punto a punto, varios puntos, acumulado, ángulo, área, distancia mínima entre dos objetos y
   coordenadas; imán a vértices y aristas, bloqueos X/Y/Z/perpendicular/paralelo, ΔX/ΔY/ΔZ, unidades, retícula con lupa
-  para el dedo, atajos de teclado en PC; se guardan con las vistas. Modelo de ejemplo pesado (Snowdon Towers de Revit, IFC comprimido de 30 MB) que se descarga al pedirlo.
+  para el dedo, atajos de teclado en PC; se guardan con las vistas. Modelo de ejemplo propio (vivienda de dos plantas en IFC con propiedades) generado en el teléfono, sin descargas.
 - Calidad de imagen Básico / Medio / Alto (automática según el teléfono): resolución, materiales sencillos y menos
   resolución al moverse en gama baja; sombras y aristas en gama alta.
 - Modelos grandes (cientos de MB): geometría en arrays tipados, propiedades extraídas en segundo plano y lector IFC liberado

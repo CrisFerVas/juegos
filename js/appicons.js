@@ -44,6 +44,13 @@ const GLYPHS = {
     <path d="M21 6.2c-2.6-1.3-5.6-1.2-8.2.4v13c2.6-1.6 5.6-1.7 8.2-.4z" fill="${W}" opacity=".85"/>
     <circle cx="17.6" cy="5.2" r="3.4" fill="#fde047" stroke="${W}" stroke-width="1"/>
     <path d="M17.6 3.6v2.1M17.6 6.9v.1" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>`,
+  novedades: `
+    <path d="M12 2.6l2.4 5.2 5.6.6-4.2 3.8 1.2 5.6L12 15l-5 2.8 1.2-5.6L4 8.4l5.6-.6z" fill="${W}"/>
+    <circle cx="19" cy="18.6" r="3.6" fill="#22c55e" stroke="${W}" stroke-width="1.2"/>
+    <path d="M17.4 18.6l1.1 1.1 2-2.1" fill="none" stroke="${W}" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>`,
+  comentarios: `
+    <path d="M5 3.8h14a2.4 2.4 0 0 1 2.4 2.4v8.4a2.4 2.4 0 0 1-2.4 2.4h-7.4L6.6 21v-4H5a2.4 2.4 0 0 1-2.4-2.4V6.2A2.4 2.4 0 0 1 5 3.8z" fill="${W}"/>
+    <circle cx="8" cy="10.4" r="1.3" fill="currentColor"/><circle cx="12" cy="10.4" r="1.3" fill="currentColor"/><circle cx="16" cy="10.4" r="1.3" fill="currentColor"/>`,
   restablecer: `
     <path d="M5.6 9A7.2 7.2 0 1 1 5 13.4" fill="none" stroke="${W}" stroke-width="2.6" stroke-linecap="round"/>
     <path d="M3.4 4.6 4.1 10.4 9.5 8.3z" fill="${W}" stroke="${W}" stroke-width="1" stroke-linejoin="round"/>`,
@@ -60,6 +67,8 @@ const COLORS = {
   diagnostico: ['#ff7a59', '#d9361f'],
   acerca: ['#35588f', '#142c58'],
   tutoriales: ['#6ee7b7', '#059669'],
+  novedades: ['#fcd34d', '#d97706'],
+  comentarios: ['#7dd3fc', '#0284c7'],
   restablecer: ['#ff958c', '#ee4d45'],
 };
 

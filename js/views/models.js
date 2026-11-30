@@ -2,7 +2,7 @@
 // papelera y abrir en el visor 3D (`model3d.js`). Documentos del almacén `models`:
 //   { id, projectId, name, format, fileId, size, thumbId, views: [{ id, name, pos, target, clip }], upZ, createdAt, author }
 import { db, uid, saveFile, fileUrl, fileBlob, deleteFile } from '../db.js';
-import { esc, toast, progressToast, modal, confirmDialog, pickFiles, userName, fmtDateTime, download, logError, fmtSize } from '../ui.js';
+import { esc, toast, modal, confirmDialog, pickFiles, userName, fmtDateTime, download, logError, fmtSize } from '../ui.js';
 import { icon } from '../icons.js';
 import { canEdit } from '../sync.js';
 import { openModelViewer } from '../model3d.js';
@@ -40,8 +40,6 @@ export async function uploadModels(ctx) {
     const fileId = await saveFile(ctx.project.id, f, f.name);
     const doc = {
       id: uid(), projectId: ctx.project.id, name: f.name.replace(/\.gz$/i, '').replace(/\.[^.]+$/, ''), format, fileId, size: f.size, ...(pack ? { pack } : {}),
-      // El ejemplo descargado a mano cuenta como el ejemplo (no se vuelve a ofrecer)
-      ...(f.name === 'snowdon-towers.ifc.gz' && f.size === SAMPLE.size ? { name: SAMPLE.name, sample: true } : {}),
       views: [], upZ: false, author: userName(), createdAt: Date.now(), updatedAt: Date.now(),
     };
     await db.put('models', doc);
@@ -51,34 +49,18 @@ export async function uploadModels(ctx) {
   return created;
 }
 
-// ---------- Modelo de ejemplo (nº 91) ----------
-// Snowdon Towers: proyecto de ejemplo de Autodesk Revit 2026 (arquitectura), exportado a IFC y comprimido (30 MB; 149 MB
-// sin comprimir; 6.023 elementos). No va dentro de la app: se descarga al pedirlo y se guarda comprimido en el teléfono.
-export const SAMPLE = {
-  name: 'Snowdon Towers (ejemplo)',
-  url: 'https://raw.githubusercontent.com/nrhodes1/Tally-viewer/a5b194ed972abd6f327e91a30246004c911ae70f/sample/snowdon-towers.ifc.gz',
-  size: 30226805,
-  credit: 'Proyecto de ejemplo de Autodesk Revit 2026 (arquitectura)',
-};
+// ---------- Modelo de ejemplo (nº 110) ----------
+// Vivienda de dos plantas generada en el propio teléfono (js/samplehouse.js): IFC4 con propiedades, cantidades y
+// materiales en español, sin descargar nada. Sustituye a Snowdon Towers (Autodesk), que no se puede llevar en una app
+// pública; quien ya lo descargó lo conserva (es su archivo).
+export const SAMPLE = { name: 'Vivienda de ejemplo', file: 'vivienda-ejemplo.ifc' };
 
-/** Descarga el modelo de ejemplo y lo añade al proyecto. `onProgress(fracción)`. Devuelve el documento creado. */
-export async function addSampleModel(projectId, onProgress) {
-  const res = await fetch(SAMPLE.url);
-  if (!res.ok) throw new Error(`No se pudo descargar el modelo de ejemplo (error ${res.status})`);
-  const total = Number(res.headers.get('content-length')) || SAMPLE.size;
-  const chunks = [];
-  let got = 0;
-  const reader = res.body.getReader();
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    chunks.push(value);
-    got += value.length;
-    onProgress?.(Math.min(1, got / total));
-  }
-  const blob = new Blob(chunks, { type: 'application/gzip' });
+/** Crea el modelo de ejemplo en el proyecto. Devuelve el documento creado. */
+export async function addSampleModel(projectId) {
+  const { houseIfc } = await import('../samplehouse.js');
+  const blob = new Blob([houseIfc()], { type: 'application/octet-stream' });
   const doc = {
-    id: uid(), projectId, name: SAMPLE.name, format: 'ifc', pack: 'gz', fileId: await saveFile(projectId, blob, 'snowdon-towers.ifc.gz'),
+    id: uid(), projectId, name: SAMPLE.name, format: 'ifc', fileId: await saveFile(projectId, blob, SAMPLE.file),
     size: blob.size, views: [], upZ: false, sample: true, author: 'PlanMark', createdAt: Date.now(), updatedAt: Date.now(),
   };
   await db.put('models', doc);
@@ -88,55 +70,16 @@ export async function addSampleModel(projectId, onProgress) {
 /** La casa de ejemplo de versiones anteriores (v93–v96) ya no se usa: se quita del dispositivo (nº 91). */
 export const isOldSampleHouse = (m) => m.sample && /^Casa de ejemplo/.test(m.name || '');
 
-async function downloadSample(ctx, btn, refresh) {
-  if (!navigator.onLine) return toast('Sin conexión: el modelo de ejemplo se descarga de internet (30 MB)', 'error');
+async function createSample(ctx, btn, refresh) {
   btn.disabled = true;
-  const pt = progressToast('Modelo de ejemplo', 'Descargando Snowdon Towers (30 MB)...');
   try {
-    await addSampleModel(ctx.project.id, (f) => pt.update(`Descargando Snowdon Towers... ${Math.round(f * 100)} %`, f));
-    pt.done('Snowdon Towers está listo: ábrelo para recorrerlo', 'Modelo de ejemplo');
+    await addSampleModel(ctx.project.id);
+    toast('Ábrelo para girarlo, cortarlo, medir y ver las propiedades de cada elemento', 'ok', { title: 'Vivienda de ejemplo lista' });
     await refresh();
   } catch (e) {
     btn.disabled = false;
-    // «Failed to fetch» = no se pudo conectar (sin red o bloqueado, p. ej. en la vista previa de Claude): no es un fallo de
-    // la app, así que no va al registro de errores; se explica y se ofrece descargarlo a mano y subirlo.
-    const blocked = e instanceof TypeError;
-    if (!blocked) logError('Modelos 3D: modelo de ejemplo')(e);
-    pt.close();
-    sampleFailedDialog(ctx, blocked ? null : e?.message, refresh);
+    logError('Modelos 3D: modelo de ejemplo')(e);
   }
-}
-
-/** No se pudo descargar el ejemplo: por qué y cómo conseguirlo igualmente. */
-function sampleFailedDialog(ctx, detail, refresh) {
-  const preview = /claudeusercontent\.com|claude\.ai/.test(location.hostname);
-  const { el, close } = modal({
-    title: 'No se pudo descargar el ejemplo',
-    sheet: true,
-    body: `
-      <p>${detail ? esc(detail) : preview
-        ? 'Estás en la <strong>vista previa de Claude</strong>, que bloquea las descargas desde otras webs. En la app (GitHub Pages o instalada en el teléfono) funciona.'
-        : 'No hay conexión con el servidor del ejemplo, o tu red lo bloquea. Inténtalo de nuevo más tarde.'}</p>
-      <p class="muted small">También puedes descargarlo tú (Snowdon Towers, ${esc(SAMPLE.credit)}, 30 MB, <code>.ifc.gz</code>) y subirlo
-        con «Subir modelo»: se abre igual, sin descomprimirlo.</p>
-      <div class="row-gap">
-        <a class="btn" href="${esc(SAMPLE.url)}" target="_blank" rel="noopener" download>${icon('download', 18)} Descargar el archivo</a>
-        <button type="button" class="btn" data-copy>Copiar el enlace</button>
-        <button type="button" class="btn btn-primary" data-upload>${icon('upload', 18)} Subir el archivo descargado</button>
-      </div>`,
-  });
-  el.querySelector('[data-copy]').addEventListener('click', async () => {
-    try {
-      await navigator.clipboard.writeText(SAMPLE.url);
-      toast('Enlace copiado: pégalo en el navegador para descargar el modelo');
-    } catch {
-      toast(SAMPLE.url, 'info', { title: 'Enlace del modelo de ejemplo', duration: 15000 });
-    }
-  });
-  el.querySelector('[data-upload]').addEventListener('click', async () => {
-    close();
-    if ((await uploadModels(ctx)).length) await refresh();
-  });
 }
 
 export async function trashModel(model) {
@@ -194,9 +137,9 @@ export async function renderModels(view, ctx) {
         </ul>
         ${editable ? `<div class="row-gap model-empty-actions"><button class="btn btn-primary" id="add-model-empty">${icon('upload', 18)} Subir modelo</button>
           <button class="btn" data-sample>${icon('cube', 18)} Probar con el modelo de ejemplo</button></div>
-        <p class="muted small model-sample-note">Ejemplo: <strong>Snowdon Towers</strong>, ${esc(SAMPLE.credit)}. Se descarga al pedirlo (30 MB).</p>` : ''}
+        <p class="muted small model-sample-note">Ejemplo: una <strong>vivienda de dos plantas</strong> con muros, ventanas, escalera, climatización y sus propiedades. Se crea al momento, sin descargar nada.</p>` : ''}
       </div>`}
-    ${models.length && editable && !models.some((m) => m.sample) ? `<button type="button" class="btn btn-sm model-sample-btn" data-sample>${icon('cube', 16)} Añadir el modelo de ejemplo (Snowdon Towers, 30 MB)</button>` : ''}
+    ${models.length && editable && !models.some((m) => m.sample) ? `<button type="button" class="btn btn-sm model-sample-btn" data-sample>${icon('cube', 16)} Añadir el modelo de ejemplo (vivienda)</button>` : ''}
     ${editable ? `<button class="fab write mobile-only" id="models-fab" aria-label="Subir modelo 3D">${icon('plus', 28)}</button>` : ''}`;
 
   const refresh = async () => {
@@ -207,7 +150,7 @@ export async function renderModels(view, ctx) {
     if ((await uploadModels(ctx)).length) await refresh();
   };
   view.querySelectorAll('#add-model, #add-model-empty, #models-fab').forEach((b) => b.addEventListener('click', add));
-  view.querySelectorAll('[data-sample]').forEach((b) => b.addEventListener('click', () => downloadSample(ctx, b, refresh)));
+  view.querySelectorAll('[data-sample]').forEach((b) => b.addEventListener('click', () => createSample(ctx, b, refresh)));
   const byId = (id) => models.find((m) => m.id === id);
   view.querySelectorAll('[data-open]').forEach((b) =>
     b.addEventListener('click', async () => {

@@ -1,6 +1,6 @@
 {
   "name": "obraplan",
-  "version": "0.115.0",
+  "version": "0.116.0",
   "description": "Gestión de obra: planos, tareas en plano, equipo y sincronización multiusuario.",
   "private": true,
   "type": "module",
@@ -11,6 +11,7 @@
     "start": "node --disable-warning=ExperimentalWarning server/index.js",
     "check": "node scripts/check.mjs",
     "release": "node scripts/release.mjs",
+    "vendor": "node scripts/vendor.mjs",
     "test": "npm run check && npm run test:server && npm run test:e2e",
     "test:server": "node --disable-warning=ExperimentalWarning --test \"server/test/*.test.js\"",
     "test:e2e": "node --test --test-concurrency=1 \"tests/e2e/*.test.mjs\"",

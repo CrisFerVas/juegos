@@ -43,7 +43,7 @@ export function renderSettings(view, ctx) {
 
       <section class="card app-config-link">
         <h3>Configuración de la app</h3>
-        <p class="muted small">Tu nombre, apariencia y temas, fotos y cámara, avisos de tareas, copia en Google Drive, almacenamiento y restablecer.
+        <p class="muted small">Tu nombre, apariencia y temas, fotos y cámara, avisos de tareas, copia de seguridad, novedades, comentarios, almacenamiento y restablecer.
           Es la misma para todos tus proyectos.</p>
         <a class="btn btn-primary" href="#/config">Abrir configuración</a>
       </section>

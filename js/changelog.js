@@ -1,0 +1,89 @@
+// Novedades por versión (nº 110). Cada cambio visible lleva un id estable: quien prueba la app marca «Funciona» o «No
+// funciona» en ⚙ › Novedades y envía sus respuestas. La primera entrada debe ser la versión actual (`CACHE` de sw.js):
+// `npm run check` lo comprueba, así que cada versión nueva añade aquí lo que cambió para el usuario.
+
+export const CHANGES = [
+  {
+    v: 116, date: '2026-11-30', items: [
+      { id: '116-novedades', text: 'Esta pantalla: novedades de cada versión, con «Funciona / No funciona» para cada cambio.' },
+      { id: '116-comentarios', text: '⚙ › Enviar comentarios: cuenta un fallo o una idea y envíalo por WhatsApp, correo u otra app, con el informe técnico.' },
+      { id: '116-offline', text: 'El lector de planos PDF, la descarga en PDF y el visor 3D van dentro de la app: ya no dependen de otras webs.' },
+      { id: '116-vivienda', text: 'Modelos 3D: el ejemplo es una vivienda de dos plantas que se crea al momento, sin descargar nada.' },
+      { id: '116-bienvenida', text: 'Bienvenida al abrir la app por primera vez.' },
+    ],
+  },
+  {
+    v: 115, date: '2026-11-29', items: [
+      { id: '115-auditoria', text: 'Revisión general: la app es más ligera y el código más ordenado (no debería notarse nada distinto).' },
+    ],
+  },
+  {
+    v: 114, date: '2026-11-29', items: [
+      { id: '114-fantasma', text: 'PC: al abrir un proyecto ya no aparece un instante el menú lateral encima del inicio.' },
+    ],
+  },
+  {
+    v: 113, date: '2026-11-29', items: [
+      { id: '113-inicio-oscuro', text: 'Inicio en los temas oscuros: fondo negro y tarjetas de proyecto con el color del tema.' },
+      { id: '111-inicio-claro', text: 'Inicio en los temas claros: fondo blanco y tarjetas con el color del tema.' },
+    ],
+  },
+  {
+    v: 112, date: '2026-11-29', items: [
+      { id: '112-papelera', text: 'Papelera: toca un elemento (o «Ver») para ver el plano, la tarea, las fotos o el modelo antes de restaurarlo.' },
+    ],
+  },
+  {
+    v: 110, date: '2026-11-29', items: [
+      { id: '110-3d-panel', text: 'Visor 3D: el ✕ del panel de detalles quita la selección; botones Centrar, Ocultar y Aislar completos en el teléfono.' },
+      { id: '107-3d-barra', text: 'Visor 3D en el teléfono: barra plegada abajo a la derecha (como en los planos) y detalles a la izquierda.' },
+      { id: '106-3d-cara', text: 'Visor 3D: plano de corte desde una cara del modelo (Corte › Cara).' },
+    ],
+  },
+  {
+    v: 105, date: '2026-11-29', items: [
+      { id: '105-barra-plano', text: 'Visor de planos: la barra de herramientas va abajo a la derecha y en el teléfono se abre plegada.' },
+      { id: '101-3d-raton', text: 'Visor 3D en PC: ratón como en Navisworks (rueda, botón central, Mayús + central) y panel de propiedades lateral.' },
+    ],
+  },
+];
+
+export const CURRENT_VERSION = CHANGES[0].v;
+
+const MARKS_KEY = 'obraplan.feedbackMarks';
+const SEEN_KEY = 'obraplan.newsSeen';
+
+/** Respuestas guardadas: { [id]: 'ok' | 'ko' }. */
+export function readMarks() {
+  try {
+    return JSON.parse(localStorage.getItem(MARKS_KEY)) || {};
+  } catch {
+    return {};
+  }
+}
+export function setMark(id, value) {
+  const m = readMarks();
+  if (value) m[id] = value;
+  else delete m[id];
+  try {
+    localStorage.setItem(MARKS_KEY, JSON.stringify(m));
+  } catch {
+    /* sin almacenamiento */
+  }
+}
+
+/**
+ * Tras actualizar la app: devuelve la versión nueva si hay novedades que esta persona aún no vio (una sola vez).
+ * En la primera instalación no avisa (todo es nuevo); `hasData` = ya tenía proyectos (venía de una versión anterior
+ * a la que guardaba esta marca).
+ */
+export function unseenNews(hasData = false) {
+  let seen = null;
+  try {
+    seen = Number(localStorage.getItem(SEEN_KEY)) || null;
+    localStorage.setItem(SEEN_KEY, String(CURRENT_VERSION));
+  } catch {
+    return null;
+  }
+  return (seen ? seen < CURRENT_VERSION : hasData) ? CURRENT_VERSION : null;
+}

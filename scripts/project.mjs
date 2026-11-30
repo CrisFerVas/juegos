@@ -7,7 +7,9 @@ export const ROOT = fileURLToPath(new URL('..', import.meta.url));
 export const read = (p) => readFileSync(join(ROOT, p), 'utf8');
 
 /** Archivos que el service worker guarda para funcionar sin conexión (además de todos los js/). */
-export const STATIC_SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-64.png', 'icons/icon-192.png', 'css/styles.css'];
+export const STATIC_SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-64.png', 'icons/icon-192.png', 'css/styles.css',
+  // Lector y generador de PDF: hacen falta sin conexión desde el primer día (three.js y web-ifc se guardan al usarlos)
+  'vendor/pdfjs/pdf.min.mjs', 'vendor/pdfjs/pdf.worker.min.mjs', 'vendor/pdf-lib/pdf-lib.min.js'];
 
 /** Todos los .js de la app (rutas relativas con «/»), ordenados. */
 export function appScripts() {

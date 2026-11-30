@@ -1,6 +1,6 @@
 // Ayudantes de las pruebas de extremo a extremo (Playwright + node:test, sin servidor de la API: modo local).
 // - Sirve la app con un servidor estático propio (puerto libre).
-// - Sustituye las librerías de cdnjs (pdf.js, pdf-lib) por las de node_modules: pruebas sin red y deterministas.
+// - Bloquea cdnjs y jsDelivr: las librerías van con la app en vendor/ (nº 110) y la app no debe necesitar ningún CDN.
 // - Cada página registra los errores de JavaScript; `expectNoErrors` hace fallar la prueba si hubo alguno.
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
@@ -41,11 +41,6 @@ export function serveApp(overrides = {}) {
   return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve({ url: `http://127.0.0.1:${server.address().port}/`, close: () => new Promise((r) => server.close(r)) })));
 }
 
-const CDN = {
-  'pdf.min.mjs': 'node_modules/pdfjs-dist/legacy/build/pdf.min.mjs',
-  'pdf.worker.min.mjs': 'node_modules/pdfjs-dist/legacy/build/pdf.worker.min.mjs',
-  'pdf-lib.min.js': 'node_modules/pdf-lib/dist/pdf-lib.min.js',
-};
 
 export async function launch() {
   return chromium.launch(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {});
@@ -60,21 +55,8 @@ export async function newPhone(browser, { serviceWorkers = 'block', desktop = fa
   const device = desktop ? { viewport: { width: 1440, height: 900 } } : devices['Pixel 7'];
   const context = await browser.newContext({ ...device, deviceScaleFactor: 1, serviceWorkers, locale: 'es-ES' });
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-  // pdf.js (jsDelivr) y pdf-lib (cdnjs) se sirven desde node_modules; pdf.js es un módulo ES: necesita CORS
-  await context.route(/cdnjs\.cloudflare\.com|cdn\.jsdelivr\.net/, async (route) => {
-    const path = new URL(route.request().url()).pathname;
-    // Visor 3D: three.js y web-ifc (cualquier archivo del paquete, con su versión exacta)
-    const pkg = path.match(/^\/npm\/(three|web-ifc)@[\d.]+\/(.+)$/);
-    if (pkg) {
-      const file = join(ROOT, 'node_modules', pkg[1], pkg[2]);
-      const body = await readFile(file).catch(() => null);
-      if (!body) return route.fulfill({ status: 404, body: '' });
-      return route.fulfill({ body, contentType: file.endsWith('.wasm') ? 'application/wasm' : 'text/javascript', headers: { 'Access-Control-Allow-Origin': '*' } });
-    }
-    const name = path.split('/').pop();
-    if (!CDN[name]) return route.abort();
-    route.fulfill({ body: await readFile(join(ROOT, CDN[name])), contentType: 'text/javascript', headers: { 'Access-Control-Allow-Origin': '*' } });
-  });
+  // Ningún CDN: pdf.js, pdf-lib, three.js y web-ifc van en vendor/ (si la app pidiera uno, la prueba fallaría)
+  await context.route(/cdnjs\.cloudflare\.com|cdn\.jsdelivr\.net/, (route) => route.abort());
   await context.route(/fonts\.googleapis|accounts\.google\.com|googleapis\.com/, (route) => route.abort());
   await quietBackupPrompt(context);
   // En el teléfono la barra del visor se abre plegada (nº 99): las pruebas la quieren abierta salvo que pongan '0'

@@ -2736,3 +2736,29 @@ html:not([data-theme="light"]) body.home-screen .home-search {
    (antes, al no existir en el inicio, aparecía un instante borroso encima: la «ventana fantasma») */
 html[data-nav="zoom-in"] .sidebar, html[data-nav="zoom-out"] .sidebar { view-transition-name: none; }
 @media (min-width: 901px) { html[data-nav="zoom-in"] .topbar, html[data-nav="zoom-out"] .topbar { view-transition-name: none; } }
+
+/* nº 110: Novedades («Funciona / No funciona»), Enviar comentarios y bienvenida */
+.news-version { margin-top: 14px; }
+.news-version h4 { text-transform: none; letter-spacing: 0; color: var(--text); display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; margin: 0 0 6px; font-size: .95rem; }
+.news-version h4 small { text-transform: none; font-weight: 500; font-size: .78rem; }
+.news-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.news-list li { display: grid; gap: 8px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); }
+.news-text { font-size: .88rem; line-height: 1.4; }
+.news-marks { display: flex; gap: 6px; flex-wrap: wrap; }
+.news-mark { min-height: 36px; padding: 6px 12px; border-radius: 99px; border: 1.5px solid var(--border); background: var(--surface); color: var(--muted); font: 600 .8rem var(--font); cursor: pointer; transition: background .15s, color .15s, border-color .15s; }
+.news-mark.ok.on { background: #16a34a; border-color: #16a34a; color: #fff; }
+.news-mark.ko.on { background: var(--danger); border-color: var(--danger); color: #fff; }
+@media (hover: hover) and (pointer: fine) { .news-mark:not(.on):hover { border-color: var(--accent); color: var(--text); } }
+@media (min-width: 700px) { .news-list li { grid-template-columns: 1fr auto; align-items: center; } }
+#sec-novedades textarea, #sec-comentarios textarea { width: 100%; margin-top: 4px; }
+#sec-novedades .field-label, #sec-comentarios .field-label { display: block; margin-top: 14px; font-size: .85rem; font-weight: 600; }
+.fb-kind { margin: 10px 0 4px; }
+.fb-send { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+#sec-comentarios label.check { margin-top: 10px; align-items: flex-start; }
+.welcome { text-align: center; }
+.welcome-logo { width: 84px; height: 84px; border-radius: 22px; box-shadow: 0 14px 34px -10px rgba(0, 0, 0, .55); }
+.welcome h3 { margin: 14px 0 4px; font-size: 1.35rem; }
+.welcome-points { list-style: none; margin: 18px 0 6px; padding: 0; display: grid; gap: 10px; text-align: left; }
+.welcome-points li { display: flex; gap: 12px; align-items: flex-start; padding: 10px 12px; border-radius: 14px; background: var(--surface-2); font-size: .9rem; line-height: 1.4; }
+.welcome-points li > span:first-child { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: var(--accent-soft); color: var(--accent); }
+.welcome-actions { display: grid; gap: 8px; margin-top: 16px; }

@@ -1,7 +1,8 @@
 // Carga de modelos 3D (separado del visor, nº 109): formatos, archivos comprimidos (.gz/.zip/.ifczip), three.js y el
 // lector de IFC (web-ifc) bajo demanda, y la conversión de cada formato a mallas de three.js. El visor está en model3d.js.
 
-export const IFC_BASE = 'https://cdn.jsdelivr.net/npm/web-ifc@0.0.77/';
+// web-ifc 0.0.77 (script y wasm) va con la app en vendor/web-ifc (nº 94 y 110)
+export const IFC_BASE = new URL('../vendor/web-ifc/', import.meta.url).href;
 export const MODEL_EXT = ['glb', 'gltf', 'fbx', 'obj', 'ifc'];
 export const FORMAT_LABEL = { glb: 'GLB', gltf: 'glTF', fbx: 'FBX', obj: 'OBJ', ifc: 'IFC' };
 /** Formato por la extensión del nombre ('glb', 'ifc'...) o null si no es un modelo 3D. Vale con «.gz» y «.ifczip». */
@@ -67,9 +68,6 @@ export function loadThree() {
 }
 
 let ifcApiP = null;
-// El wasm de web-ifc (1,3 MB) va con la app: no depende de jsDelivr, el SW lo guarda al usarlo y funciona donde no se
-// puede descargar de otra web (p. ej. la vista previa de Claude bloquea el wasm del CDN aunque deja cargar el script).
-export const IFC_WASM_LOCAL = new URL('../vendor/web-ifc/', import.meta.url).href;
 /** Error al descargar las librerías del visor (red, sin conexión o bloqueo del sitio): no es un fallo de la app. */
 export class LibLoadError extends Error {
   constructor(what, cause) {
@@ -94,13 +92,9 @@ function loadIfcApi() {
     }
     let api;
     try {
-      api = await initIfc(WebIFC, IFC_WASM_LOCAL);
-    } catch {
-      try {
-        api = await initIfc(WebIFC, IFC_BASE); // respaldo: el del CDN
-      } catch (e) {
-        throw new LibLoadError('el lector de IFC', e);
-      }
+      api = await initIfc(WebIFC, IFC_BASE);
+    } catch (e) {
+      throw new LibLoadError('el lector de IFC', e);
     }
     api.W = WebIFC; // constantes de tipos IFC
     return api;

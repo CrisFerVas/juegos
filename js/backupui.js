@@ -264,8 +264,9 @@ export async function renderBackupCard(box) {
 
 function renderDrive(box, refresh) {
   if (!driveConfigured()) {
-    box.innerHTML = `<p class="muted small">Copia diaria e incremental en una carpeta de tu Google Drive (te protege aunque pierdas el
-      teléfono). Para activarla falta registrar la app en Google Cloud (ID de cliente de OAuth). Cuando lo tengas, se activa aquí.</p>`;
+    // Sin ID de cliente de Google todavía (nº 40): se anuncia como «próximamente», sin detalles técnicos
+    box.innerHTML = `<p class="muted small"><strong>Próximamente:</strong> copia diaria en tu Google Drive, para no perder nada aunque
+      pierdas el teléfono. Mientras tanto, usa la copia en este dispositivo y guarda el .zip en otro sitio (tu PC, la nube…).</p>`;
     return;
   }
   const st = backupState();
