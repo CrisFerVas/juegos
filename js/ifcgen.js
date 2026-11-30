@@ -5,7 +5,8 @@
 // ---------- Geometría ----------
 // Sólido = prisma: polígono convexo en el plano (u, v) que parte de `o`, extruido `depth` a lo largo de w = u × v.
 export const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-export const X = [1, 0, 0], Y = [0, 1, 0];
+export const X = [1, 0, 0];
+export const Y = [0, 1, 0];
 /** Caja alineada con los ejes, de (x0, y0, z0) a (x1, y1, z1). */
 export const box = (x0, y0, z0, x1, y1, z1) => ({ o: [x0, y0, z0], u: X, v: Y, pts: [[0, 0], [x1 - x0, 0], [x1 - x0, y1 - y0], [0, y1 - y0]], depth: z1 - z0, aabb: [x0, y0, z0, x1, y1, z1] });
 /** Prisma general. */
