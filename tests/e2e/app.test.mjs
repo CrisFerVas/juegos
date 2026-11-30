@@ -475,7 +475,7 @@ test('visor en horizontal: todas las herramientas de la barra y de anotar caben 
   await context.close();
 });
 
-test('avisos: el mismo aviso no se repite mientras se ve, y uno con la misma clave se actualiza en su sitio', async () => {
+test('avisos: solo los importantes; el mismo no se repite mientras se ve y uno con la misma clave se actualiza en su sitio', async () => {
   const { page, context, errors } = await newPhone(browser);
   await openApp(page, server.url, '#/config/acerca');
   await page.waitForSelector('#check-update');
@@ -486,10 +486,10 @@ test('avisos: el mismo aviso no se repite mientras se ve, y uno con la misma cla
   assert.equal(await page.locator('.toast:not(.leaving)').count(), 1);
   await page.evaluate(async () => {
     const { toast } = await import('/js/ui.js');
-    toast('Uno', 'info', { key: 'k' });
-    toast('Dos', 'info', { key: 'k' });
-    toast('Guardado', 'ok');
-    toast('Guardado', 'ok');
+    toast('Uno', 'info', { key: 'k', important: true });
+    toast('Dos', 'info', { key: 'k', important: true });
+    toast('Foto eliminada', 'ok');
+    toast('Foto eliminada', 'ok');
   });
   await page.waitForTimeout(100);
   assert.equal(await page.locator('.toast:not(.leaving)').count(), 3);
@@ -497,6 +497,19 @@ test('avisos: el mismo aviso no se repite mientras se ve, y uno con la misma cla
   assert.equal(await page.locator('.toast:not(.leaving) .toast-msg', { hasText: 'Uno' }).count(), 0);
   // Cuando desaparece, puede volver a salir
   await page.waitForFunction(() => !document.querySelector('.toast'), null, { timeout: 8000 });
+  // Nº 112: las confirmaciones normales ya no salen; borrar, errores, advertencias y avisos con botón sí
+  const shown = await page.evaluate(async () => {
+    const { toastAllowed } = await import('/js/ui.js');
+    return [
+      toastAllowed('Proyecto de ejemplo creado', 'ok'), toastAllowed('Guardado', 'info'),
+      toastAllowed('Tarea #3 en la papelera', 'ok'), toastAllowed('Persona eliminada', 'ok'), toastAllowed('No se pudo leer', 'error'),
+      toastAllowed('Solo quien creó la tarea…', 'warn'), toastAllowed('Mira lo nuevo', 'info', { action: { label: 'Ver novedades' } }),
+    ];
+  });
+  assert.deepEqual(shown, [false, false, true, true, true, true, true]);
+  await page.evaluate(async () => (await import('/js/ui.js')).toast('Proyecto de ejemplo creado', 'ok'));
+  await page.waitForTimeout(150);
+  assert.equal(await page.locator('.toast').count(), 0, 'una confirmación normal no sale');
   await page.click('#check-update');
   await page.waitForSelector('.toast');
   await expectNoErrors(page, errors);

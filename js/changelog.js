@@ -4,6 +4,11 @@
 
 export const CHANGES = [
   {
+    v: 118, date: '2026-11-30', items: [
+      { id: '118-avisos', text: 'Menos avisos: ya no salen las confirmaciones («Guardado», «Proyecto creado»…). Solo los de actualizar la app, borrar algo (con Deshacer), errores y los recordatorios de tareas.' },
+    ],
+  },
+  {
     v: 117, date: '2026-11-30', items: [
       { id: '117-camara', text: 'Cámara renovada: controles de cristal, zoom con pastillas (1× 2× 5×), flash en un solo botón, cuadrícula y miniaturas con vista previa.' },
       { id: '117-video', text: 'La cámara graba vídeo: elige «Vídeo» abajo (o desliza sobre la imagen), toca el botón rojo para grabar y otra vez para parar.' },

@@ -506,6 +506,8 @@ test('lector IFC: usa el wasm de la propia app y, si no se puede descargar, lo e
   await page.waitForFunction(() => document.querySelector('.m3d canvas') && !document.querySelector('.m3d-loading') && document.querySelector('.m3d')._m3d(), null, { timeout: 30000 });
   assert.ok(wasm.some((u) => u.includes('/vendor/web-ifc/web-ifc.wasm')), 'el wasm sale de la propia app');
   assert.ok(!wasm.some((u) => u.includes('jsdelivr')), 'no hace falta el CDN');
+  // Espera a que se lean las propiedades y se suelte el lector (si no, al volver a abrir se usaría el que sigue en memoria)
+  await page.waitForFunction(() => !document.querySelector('.m3d')._m3d()._debug.ifc.api, null, { timeout: 20000 });
   await page.click('[data-act=close]');
   await page.waitForSelector('.m3d', { state: 'detached' });
   // Ahora no se puede descargar ningún wasm (y el lector ya se soltó al terminar de leer las propiedades).

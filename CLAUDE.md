@@ -1008,8 +1008,18 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     PC con teclado). **Confirmar en el teléfono**: formato que graba Chrome Android (MP4/WebM), orientación del vídeo en vertical,
     flash/linterna al grabar y zoom de la cámara al grabar.
 
+112. **Solo avisos importantes** (petición del usuario: «no quiero que salgan esas notificaciones, solo para que diga que hay que
+    actualizar la app, cuando borro algo y para avisar de las tareas»). Filtro central en `toast()` de `ui.js` (`toastAllowed`):
+    se muestran los errores y advertencias (`'error'`, `'warn'`: algo no se hizo), los que tienen botón (`action`: Deshacer, Ver
+    novedades, Abrir lo restaurado, Cancelar del corte por cara, Cerrar y resaltar la zona…), los de actualización
+    (`key: 'update-check'` y el aviso de novedades tras actualizar) y todo lo que hable de borrar (`DELETE_WORDS`: eliminad,
+    papelera, borrad, vacía, quitad) u opción `important: true`. El resto (confirmaciones «Guardado», «Proyecto creado»,
+    «Copiado»…) se descarta y `toast` devuelve un aviso vacío (`silent`). `progressToast` (subidas, copias, reducir vídeos) no
+    cambia. Los recordatorios de tareas son notificaciones del sistema (`reminders.js`), no pasan por aquí. Prueba e2e «avisos»
+    ampliada. **Al añadir un aviso nuevo**: si debe verse siempre, `important: true`.
+
 ## Estado actual (para retomar)
-- Última versión publicada: **v117** (`CACHE` en `sw.js`; cámara renovada con vídeo, nº 111), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v118** (`CACHE` en `sw.js`; solo avisos importantes, nº 112), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
   `GOOGLE_CLIENT_ID` de `js/drivebackup.js`, subir `CACHE`, publicar y explicarle «Conectar Google Drive»).

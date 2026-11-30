@@ -129,10 +129,22 @@ function makeToast(type, msg, { title, action } = {}) {
   return api;
 }
 
+// Avisos que se muestran (nº 112, petición del usuario: «solo para actualizar la app, cuando borro algo y las tareas»):
+// errores y advertencias (algo no se hizo), todo lo que sea borrar o la papelera, las actualizaciones y los avisos con un botón (Deshacer, Ver novedades,
+// Cancelar…). El resto de confirmaciones («Guardado», «Proyecto creado»…) ya no salen. Los avisos de tareas son
+// notificaciones del sistema (reminders.js) y no pasan por aquí.
+const DELETE_WORDS = /eliminad|papelera|borrad|vac[ií]a|quitad/i;
+const UPDATE_KEYS = new Set(['update-check']);
+const silent = { el: null, set() {}, dismiss() {}, close() {}, progress() { return silent; } };
+export const toastAllowed = (msg, type, { title, action, key, important } = {}) =>
+  type === 'error' || type === 'warn' || !!important || !!action || UPDATE_KEYS.has(key) || DELETE_WORDS.test(`${title || ''} ${msg ?? ''}`);
+
 /**
- * Aviso breve. `type`: 'ok' | 'error' | 'info' | 'warn'. Opciones: { title, duration }.
+ * Aviso breve. `type`: 'ok' | 'error' | 'info' | 'warn'. Opciones: { title, duration, action, key, important }.
+ * Solo se muestra si `toastAllowed` (ver arriba); si no, devuelve un aviso vacío.
  */
-export function toast(msg, type = 'ok', { title, duration, action, key } = {}) {
+export function toast(msg, type = 'ok', { title, duration, action, key, important } = {}) {
+  if (!toastAllowed(msg, type, { title, action, key, important })) return silent;
   const ms = duration ?? (action ? 7000 : type === 'error' ? 5200 : 3200);
   // Sin repeticiones (nº 68): mientras se ve un aviso igual (o con la misma `key`), no se apila otro.
   // Si el texto es el mismo, el que está da un pequeño salto; si cambia (misma `key`), se actualiza ahí mismo.
