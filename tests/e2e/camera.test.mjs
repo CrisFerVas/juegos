@@ -232,10 +232,16 @@ for (const desktop of [false, true]) {
     const band = await page.locator('.camera-stamp-band').boundingBox();
     const vp = page.viewportSize();
     assert.ok(band.y + band.height <= vp.height && band.y > 0, JSON.stringify(band));
-    if (!desktop) {
-      const dock = await page.locator('.camera-dock').boundingBox();
-      assert.ok(band.y + band.height <= dock.y + 10, `tapado por los controles: ${JSON.stringify({ band, dock })}`);
-    }
+    // …justo al pie de la imagen (donde saldrá en la foto), no a media imagen, y por encima de los botones de abajo
+    const img = await page.locator('.camera-stamp').boundingBox();
+    assert.ok(Math.abs(band.y + band.height - (img.y + img.height)) < 2, `el sello no está al pie de la imagen: ${JSON.stringify({ band, img })}`);
+    const zooms = await page.locator('.camera-zooms').boundingBox();
+    assert.ok(band.y + band.height <= zooms.y, `tapado por los controles: ${JSON.stringify({ band, zooms })}`);
+    // Al desactivarlo, la imagen vuelve a ocupar toda la pantalla
+    await page.click('[data-cam=stamp]');
+    await page.waitForFunction(() => document.querySelector('.camera-video').style.top === '0px');
+    await page.click('[data-cam=stamp]');
+    await page.waitForSelector('.camera-stamp', { state: 'visible' });
     // Ajustes dentro de la cámara: quitar el GPS se ve al momento en la vista previa
     await page.click('[data-cam=settings]');
     await page.waitForSelector('.camera-settings');

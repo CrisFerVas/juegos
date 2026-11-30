@@ -1256,9 +1256,15 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     (`input.cs-switch`: sello, proyecto, mi nombre, GPS), calidad Original/Optimizada y «Todos los ajustes de Fotos y cámara»
     (cierra la cámara **devolviendo lo hecho**, como «Listo», y abre `#/config/fotos`). Trampa: `input[type=checkbox]` global
     (`width: auto`) pisa a `.cs-switch` por especificidad → usar `input.cs-switch`. Pruebas e2e en `camera.test.mjs` (teléfono y PC).
+    **v140** (captura del usuario: el sello salía a media imagen porque `--stamp-lift` lo subía por encima de los controles): ya
+    no se sube. Con el sello activado y en foto, si los controles van abajo (vertical y PC), `fitGrid` coloca el `<video>` solo en
+    el hueco entre la barra de arriba (`.camera-top`) y el primer control de abajo (la tira de miniaturas o el zoom, reservando
+    66 px para la tira cuando aún no hay fotos), así el pie de la imagen —y el sello— queda siempre visible y en su sitio real.
+    Sin sello, en vídeo o en horizontal (controles a los lados) la imagen ocupa toda la pantalla como antes. Se recalcula al
+    activar el sello, al cambiar de modo y al aparecer la tira. Prueba: el pie del sello = pie de la imagen y por encima del zoom.
 
 ## Estado actual (para retomar)
-- Última versión publicada: **v139** (`CACHE` en `sw.js`; sello en directo y ajustes dentro de la cámara nº 135), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v140** (`CACHE` en `sw.js`; sello al pie de la imagen en la cámara, nº 135), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Antes de publicar**: recordar al usuario cambiar «Compartir proyecto» al modo cooperativo (ver ⚠️ en «Pendiente / ideas»).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en

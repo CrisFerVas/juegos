@@ -3175,7 +3175,7 @@ html[data-nav="zoom-in"] .sidebar, html[data-nav="zoom-out"] .sidebar { view-tra
 .camera-stamp { position: absolute; inset: 0; pointer-events: none; display: none; z-index: 1; }
 .camera.show-stamp .camera-stamp { display: block; }
 .camera[data-mode="video"] .camera-stamp { display: none; } /* los vídeos no se sellan */
-.camera-stamp-band { position: absolute; left: 0; right: 0; bottom: var(--stamp-lift, 0px); display: flex; flex-direction: column;
+.camera-stamp-band { position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column;
   gap: calc(var(--stamp-base, 12px) * .35); padding: calc(var(--stamp-base, 12px) * 1.4) calc(var(--stamp-base, 12px) * .8) calc(var(--stamp-base, 12px) * .6);
   background: linear-gradient(to bottom, rgba(0,0,0,0), rgba(0,0,0,.55) 33%, rgba(0,0,0,.72)); color: rgba(255,255,255,.92);
   font-size: calc(var(--stamp-base, 12px) * .78); font-weight: 500; line-height: 1.1; text-shadow: 0 1px 2px rgba(0,0,0,.6); }

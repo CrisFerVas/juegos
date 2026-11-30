@@ -237,16 +237,26 @@ export async function openCamera({ video: allowVideo = false } = {}) {
     const fitGrid = () => {
       const W = el.clientWidth, H = el.clientHeight, vw = video.videoWidth, vh = video.videoHeight;
       if (!vw || !vh || !W || !H) return;
-      const k = Math.min(W / vw, H / vh), w = vw * k, h = vh * k;
-      const box = { left: `${(W - w) / 2}px`, top: `${(H - h) / 2}px`, width: `${w}px`, height: `${h}px`, right: 'auto', bottom: 'auto' };
+      // Con el sello (nº 135): la imagen ocupa solo el hueco entre la barra de arriba y los controles de abajo, para que el
+      // sello se vea al pie de la imagen, donde saldrá en la foto, sin que lo tapen los botones. En horizontal los controles
+      // van a los lados y la imagen ocupa todo el alto.
+      let top = 0, AH = H;
+      const elR = el.getBoundingClientRect();
+      const dock = el.querySelector('.camera-dock').getBoundingClientRect();
+      if (el.classList.contains('show-stamp') && mode === 'photo' && dock.width >= W * 0.6) {
+        const strip = el.querySelector('.camera-dock > .camera-strip');
+        const first = strip.classList.contains('on') ? strip : el.querySelector('.camera-zooms:not(:empty)') || el.querySelector('.camera-modes') || el.querySelector('.camera-bottom');
+        const bottom = first.getBoundingClientRect().top - elR.top - 10 - (strip.classList.contains('on') ? 0 : 66); // hueco para las miniaturas
+        top = el.querySelector('.camera-top').getBoundingClientRect().bottom - elR.top;
+        AH = Math.max(140, bottom - top);
+      }
+      Object.assign(video.style, { top: `${top}px`, height: `${AH}px`, bottom: 'auto' });
+      const k = Math.min(W / vw, AH / vh), w = vw * k, h = vh * k;
+      const box = { left: `${(W - w) / 2}px`, top: `${top + (AH - h) / 2}px`, width: `${w}px`, height: `${h}px`, right: 'auto', bottom: 'auto' };
       Object.assign(grid.style, box);
       // El sello de la vista previa, en la imagen y con el mismo tamaño relativo que tendrá en la foto (nº 134)
       Object.assign(stampEl.style, box);
       stampEl.style.setProperty('--stamp-base', `${Math.max(9, Math.min(w, h) * 0.032)}px`);
-      // Si los controles de abajo tapan el pie de la imagen, el sello de la vista previa sube para verse entero
-      const dock = el.querySelector('.camera-dock')?.getBoundingClientRect();
-      const lift = dock && dock.width < W * 0.6 ? 0 : Math.max(0, (H + h) / 2 - (dock?.top ?? H) + 8);
-      stampEl.style.setProperty('--stamp-lift', `${lift}px`);
     };
     const stampEl = el.querySelector('.camera-stamp');
     const gridRO = new ResizeObserver(fitGrid);
@@ -310,6 +320,7 @@ export async function openCamera({ video: allowVideo = false } = {}) {
       strip.scrollLeft = strip.scrollWidth;
       shots.forEach((s) => (s.fresh = false));
       const last = el.querySelector('[data-cam=last]');
+      fitGrid(); // al aparecer la tira de miniaturas cambia el hueco de la imagen
       last.hidden = !n;
       last.innerHTML = n ? `<img src="${esc(shots[n - 1].url)}" alt="" /><span>${n}</span>` : '';
     };
@@ -506,6 +517,7 @@ export async function openCamera({ video: allowVideo = false } = {}) {
       stampBtn.setAttribute('aria-pressed', String(on));
       stampBtn.setAttribute('aria-label', on ? 'Sello activado' : 'Sello desactivado');
       clearInterval(stampTimer);
+      fitGrid();
       if (on) {
         warmPosition();
         drawLiveStamp();
@@ -787,6 +799,7 @@ export async function openCamera({ video: allowVideo = false } = {}) {
       shutter.setAttribute('aria-label', m === 'video' ? 'Grabar vídeo' : 'Hacer foto');
       el.classList.add('switching');
       await restart();
+      fitGrid(); // en vídeo no hay sello: la imagen vuelve a ocupar toda la pantalla
       setTimeout(() => el.classList.remove('switching'), 120);
     };
     el.querySelectorAll('.camera-modes [data-mode]').forEach((b) => b.addEventListener('click', () => setMode(b.dataset.mode)));

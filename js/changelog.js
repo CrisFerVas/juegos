@@ -4,6 +4,11 @@
 
 export const CHANGES = [
   {
+    v: 140, date: '2026-11-30', items: [
+      { id: '140-sello-pie', text: 'Cámara: con el sello activado, la imagen se ajusta al hueco entre la barra de arriba y los botones de abajo y el sello se ve al pie de la imagen, justo donde saldrá en la foto.' },
+    ],
+  },
+  {
     v: 139, date: '2026-11-30', items: [
       { id: '139-sello-vivo', text: 'Cámara: con el sello activado se ve en directo sobre la imagen (fecha y hora, proyecto, tu nombre y GPS), tal como saldrá en la foto.' },
       { id: '139-sello-boton', text: 'Cámara: botón del sello (tampón) en la columna de la derecha para activarlo o desactivarlo al momento (en PC, tecla S).' },
