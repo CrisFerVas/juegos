@@ -1195,6 +1195,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 ## Estado actual (para retomar)
 - Última versión publicada: **v134** (`CACHE` en `sw.js`; compartir proyecto con enlace o QR, nº 128), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
+- **Antes de publicar**: recordar al usuario cambiar «Compartir proyecto» al modo cooperativo (ver ⚠️ en «Pendiente / ideas»).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
   `GOOGLE_CLIENT_ID` de `js/drivebackup.js`, subir `CACHE`, publicar y explicarle «Conectar Google Drive»).
 - **Pendiente de confirmar en su teléfono** (en las pruebas solo se pudo simular): flash de la cámara, grabación y
@@ -1235,6 +1236,10 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 - CI de GitHub Actions desde la v47 (la primera ejecución pasó en verde).
 
 ## Pendiente / ideas
+- ⚠️ **RECORDATORIO PEDIDO POR EL USUARIO (30/11/2026): antes de publicar la app, recordarle que hay que cambiar el enlace de
+  «Compartir proyecto» (nº 128, hoy solo envía una copia .zip) al modo cooperativo**: publicar el servidor de equipo y que el
+  enlace/QR sea una invitación real al proyecto (`#/invite/<token>` del nº 30, con rol y caducidad), para trabajar todos sobre el
+  mismo proyecto en vez de en copias. Sacarlo en cuanto hable de publicar (Play Store, dominio propio o servidor).
 - **Play Store (demo), lo que queda** (lista dada al usuario el 30/11/2026; el punto 3, la app, está hecho en el nº 110): elegir un
   **dominio propio** antes de publicar (assetlinks.json en la raíz; cambiar de dirección después pierde los datos de IndexedDB),
   cuenta de Play Console (25 USD; cuentas personales nuevas: prueba cerrada con 12 personas durante 14 días), política de
