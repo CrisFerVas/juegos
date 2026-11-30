@@ -3004,3 +3004,10 @@ html[data-nav="zoom-in"] .sidebar, html[data-nav="zoom-out"] .sidebar { view-tra
   .pv-sep { margin: 2px 6px; }
 }
 @media (prefers-reduced-motion: reduce) { .pv-menu.open .pv-panel { animation: none; } }
+
+/* nº 123 · Tarea creada desde las fotos de un punto: insignia pegada a la esquina superior derecha del icono de la
+   cámara (se escala con él, así queda pegada con cualquier zoom). Varias tareas en la misma foto, en fila. */
+.pins > .pin.pin-on-photo {
+  transform: translate(-50%, -50%) scale(var(--inv, 1)) translate(calc(24px + var(--k, 0) * 22px), -19px);
+  min-width: 26px; height: 26px; font-size: .72rem; padding: 0 5px; z-index: 3;
+}

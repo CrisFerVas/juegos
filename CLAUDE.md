@@ -1131,8 +1131,18 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     cuando `api/health` contesta y no es la app) espera 1,5 s en vez de 4. `serveApp` de `helpers.mjs` tiene `stall(true/false)`
     (peticiones sin responder). Prueba e2e `tests/e2e/offline.test.mjs` (falla sin el arreglo; con él pinta en ~4,7 s).
 
+123. **La tarea creada desde una foto va pegada a su icono** (captura del usuario: con zoom quedaba lejos y parecía de otro
+    punto). Antes «Crear tarea con la foto» la ponía a ~30 px de pantalla calculados con el zoom del momento. Ahora `createTask`
+    guarda `photoPinId` (y `x/y` = el punto de fotos) y `drawPins` (`viewer.js`) la dibuja en el punto de la foto con
+    `.pin-on-photo`: insignia de 26 px en la esquina superior derecha del icono de la cámara (`translate` después de
+    `scale(var(--inv))`, así la separación escala con el icono), varias en fila (`--k`). `photoOf(t)` también reconoce las
+    tareas antiguas creadas así (misma `y` que el punto, `x` un poco a la derecha y con fotos); `taskPos(t)` da la posición para
+    centrar (lista, `?task=`). Mover el punto de fotos (`movePhotoTo`) vincula esas antiguas y las lleva con él; arrastrar la
+    tarea la separa (`photoPinDetached`, se deshace con ↶). Si el punto ya no está, la tarea se dibuja en su `x/y`. Prueba e2e
+    «fotos del plano: la tarea creada desde una foto queda pegada…» (teléfono y PC, con zoom).
+
 ## Estado actual (para retomar)
-- Última versión publicada: **v128** (`CACHE` en `sw.js`; arranque con mala cobertura, nº 122), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v129** (`CACHE` en `sw.js`; tarea pegada a su foto, nº 123), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
   `GOOGLE_CLIENT_ID` de `js/drivebackup.js`, subir `CACHE`, publicar y explicarle «Conectar Google Drive»).

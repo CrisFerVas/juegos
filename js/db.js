@@ -280,6 +280,7 @@ export async function createTask(project, data, author = '') {
     y: data.y ?? null,
     checklist: data.checklist || [],
     photoIds: data.photoIds || [],
+    ...(data.photoPinId ? { photoPinId: data.photoPinId } : {}), // creada desde las fotos de ese punto (se dibuja pegada a él)
     comments: [],
     activity: [{ at: now, by: author, text: 'Tarea creada' }],
     createdById: data.createdById || currentUserId(), // quién la creó: solo esa persona puede modificarla

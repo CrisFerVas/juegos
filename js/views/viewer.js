@@ -128,13 +128,34 @@ export async function renderViewer(view, ctx, sheetId, params) {
   const inside = (p) => p.x >= 0 && p.x <= 1 && p.y >= 0 && p.y <= 1;
 
   // ---------- Pines y lista ----------
+  // Tareas creadas desde las fotos de un punto (nº 123): se dibujan pegadas al icono de la cámara, como una insignia,
+  // para que se vea que la tarea está en esa foto. Las de antes (sin `photoPinId`) se reconocen porque se colocaban
+  // a la misma altura que el punto y un poco a su derecha. Si el punto ya no está, la tarea queda donde se guardó.
+  const photoOf = (t) => {
+    if (t.photoPinDetached) return null;
+    if (t.photoPinId) return photoPins.find((p) => p.id === t.photoPinId) || null;
+    if (!t.photoIds?.length || t.x == null) return null;
+    return photoPins.find((p) => Math.abs(p.points[0][1] - t.y) < 1e-6 && t.x - p.points[0][0] > 0 && t.x - p.points[0][0] < 0.25) || null;
+  };
+  /** Posición de la tarea en el plano (la del punto de fotos si va pegada a él). */
+  const taskPos = (t) => {
+    const ph = photoOf(t);
+    return ph ? { x: ph.points[0][0], y: ph.points[0][1] } : { x: t.x, y: t.y };
+  };
   const drawPins = () => {
     const tasks = sheetTasks().filter((t) => !state.hidden.has(t.status));
+    const onPhoto = new Map(); // punto de fotos → nº de tareas ya pegadas (se ponen en fila)
     pinsEl.innerHTML = tasks
+      .sort((a, b) => a.number - b.number)
       .map((t) => {
         const st = statusOf(t.status);
-        return `<button class="pin ${isOverdue(t) ? 'pin-overdue' : ''} ${t.id === state.placeTaskId ? 'pin-placing' : ''}" data-pin="${t.id}"
-          style="left:${t.x * W}px;top:${t.y * H}px;--c:${st.color}" title="#${t.number} ${esc(t.title)}">${t.number}</button>`;
+        const ph = photoOf(t);
+        const k = ph ? onPhoto.get(ph.id) || 0 : 0;
+        if (ph) onPhoto.set(ph.id, k + 1);
+        const { x, y } = taskPos(t);
+        return `<button class="pin ${isOverdue(t) ? 'pin-overdue' : ''} ${t.id === state.placeTaskId ? 'pin-placing' : ''} ${ph ? 'pin-on-photo' : ''}" data-pin="${t.id}"
+          ${ph ? `data-on-photo="${esc(ph.id)}"` : ''} style="left:${x * W}px;top:${y * H}px;--c:${st.color}${ph ? `;--k:${k}` : ''}"
+          title="#${t.number} ${esc(t.title)}${ph ? ' · en la foto' : ''}">${t.number}</button>`;
       })
       .join('') + (state.photosVisible || state.movePhotoId ? photoPinsHTML(photoPins, W, H) : '')
       + (state.linksVisible || state.moveLinkId ? linkPinsHTML(linkPins, ctx, W, H) : '');
@@ -158,7 +179,8 @@ export async function renderViewer(view, ctx, sheetId, params) {
     listEl.querySelectorAll('[data-item]').forEach((li) =>
       li.addEventListener('click', () => {
         const t = ctx.tasks.find((x) => x.id === li.dataset.item);
-        centerOn(t.x, t.y, Math.max(state.scale, fitScale() * 2.5));
+        const pos = taskPos(t);
+        centerOn(pos.x, pos.y, Math.max(state.scale, fitScale() * 2.5));
         flash(t.id);
         openTaskDrawer(ctx, t.id);
       })
@@ -670,6 +692,7 @@ export async function renderViewer(view, ctx, sheetId, params) {
         gesture.pinEl.style.left = `${Math.min(1, Math.max(0, p.x)) * W}px`;
         gesture.pinEl.style.top = `${Math.min(1, Math.max(0, p.y)) * H}px`;
         gesture.pinEl.classList.add('pin-dragging');
+        gesture.pinEl.classList.remove('pin-on-photo'); // al arrastrarla se separa de la foto
         gesture.dragging = true;
       } else {
         state.tx += e.clientX - gesture.lastX;
@@ -728,9 +751,12 @@ export async function renderViewer(view, ctx, sheetId, params) {
     if (g.dragging) {
       const task = ctx.tasks.find((t) => t.id === g.pinId);
       const p = toPlan(e.clientX, e.clientY);
-      recordHist({ src: 'task', taskId: task.id, before: { x: task.x, y: task.y }, after: { x: Math.min(1, Math.max(0, p.x)), y: Math.min(1, Math.max(0, p.y)) } });
-      task.x = Math.min(1, Math.max(0, p.x));
-      task.y = Math.min(1, Math.max(0, p.y));
+      // Si iba pegada a una foto, al moverla a otro sitio se separa (deshacer la vuelve a pegar)
+      const wasOnPhoto = !!photoOf(task);
+      const before = { x: task.x, y: task.y, photoPinDetached: task.photoPinDetached || false };
+      const after = { x: Math.min(1, Math.max(0, p.x)), y: Math.min(1, Math.max(0, p.y)), photoPinDetached: wasOnPhoto || before.photoPinDetached };
+      recordHist({ src: 'task', taskId: task.id, before, after });
+      Object.assign(task, after);
       await saveTask(task, 'Reubicada en el plano', userName());
       toast(`Tarea #${task.number} reubicada`);
       drawPins();
@@ -1105,7 +1131,15 @@ export async function renderViewer(view, ctx, sheetId, params) {
     setMode('view');
     if (!doc) return drawPins();
     const before = structuredClone(doc);
-    doc.points = [[Math.min(1, Math.max(0, p.x)), Math.min(1, Math.max(0, p.y))]];
+    // Las tareas antiguas pegadas a esta foto (reconocidas por su posición) quedan vinculadas antes de moverla:
+    // así la siguen a su sitio nuevo y se guarda ese sitio como su posición
+    const np = [Math.min(1, Math.max(0, p.x)), Math.min(1, Math.max(0, p.y))];
+    for (const t of sheetTasks().filter((t) => photoOf(t) === doc)) {
+      t.photoPinId = doc.id;
+      [t.x, t.y] = np;
+      await db.put('tasks', t);
+    }
+    doc.points = [np];
     await db.put('markups', doc);
     recordPhoto(doc.id, before, doc);
     toast('Foto movida');
@@ -1172,10 +1206,8 @@ export async function renderViewer(view, ctx, sheetId, params) {
         drawPins();
       },
       onCreateTask: async (pin, copies) => {
-        // La tarea se coloca junto al icono de fotos (no debajo), a ~30 px en pantalla
-        const dx = 30 / state.scale / W;
-        const x = Math.min(1, pin.points[0][0] + dx);
-        const task = await newTaskForm(ctx, { sheetId: sheet.id, x, y: pin.points[0][1], photoIds: copies });
+        // La tarea queda vinculada al punto de fotos y se dibuja pegada a su icono (nº 123)
+        const task = await newTaskForm(ctx, { sheetId: sheet.id, x: pin.points[0][0], y: pin.points[0][1], photoIds: copies, photoPinId: pin.id });
         if (!task) for (const id of copies) await deleteFile(id); // cancelada: no dejar copias sueltas
       },
     });
@@ -1283,7 +1315,8 @@ export async function renderViewer(view, ctx, sheetId, params) {
   const focusId = params.get('task');
   const focus = focusId && ctx.tasks.find((t) => t.id === focusId && t.sheetId === sheet.id && t.x != null);
   if (focus) {
-    centerOn(focus.x, focus.y, fitScale() * 2.5);
+    const pos = taskPos(focus);
+    centerOn(pos.x, pos.y, fitScale() * 2.5);
     flash(focus.id);
     openTaskDrawer(ctx, focus.id);
   }

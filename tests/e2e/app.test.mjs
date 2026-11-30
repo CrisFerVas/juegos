@@ -576,6 +576,62 @@ for (const desktop of [false, true]) test(`fotos del plano: la información y la
   await context.close();
 });
 
+for (const desktop of [false, true]) test(`fotos del plano: la tarea creada desde una foto queda pegada a su icono con cualquier zoom (${desktop ? 'PC' : 'teléfono'})`, async () => {
+  const { page, context, errors } = await newPhone(browser, { desktop });
+  await openApp(page, server.url);
+  const pid = await loadDemo(page);
+  const sid = await page.evaluate(async (p) => {
+    const { db, saveFile } = await import('/js/db.js');
+    const s = (await db.byProject('sheets', p))[0];
+    const c = document.createElement('canvas');
+    c.width = 400; c.height = 300;
+    const blob = await new Promise((r) => c.toBlob(r, 'image/jpeg'));
+    const f = await saveFile(p, blob, 'a.jpg'), g = await saveFile(p, blob, 'b.jpg');
+    await db.put('markups', { id: 'phA', projectId: p, sheetId: s.id, type: 'photo', points: [[0.3, 0.6]], photoIds: [f], author: 'Ana', createdAt: Date.now() });
+    // Una tarea antigua creada desde una foto: misma altura y un poco a la derecha, sin vínculo guardado
+    await db.put('markups', { id: 'phB', projectId: p, sheetId: s.id, type: 'photo', points: [[0.7, 0.3]], photoIds: [g], author: 'Ana', createdAt: Date.now() });
+    const { createTask } = await import('/js/db.js');
+    const project = await db.get('projects', p);
+    await createTask(project, { title: 'Antigua', sheetId: s.id, x: 0.74, y: 0.3, photoIds: [g] }, 'Ana');
+    return s.id;
+  }, pid);
+  await page.goto(`${server.url}#/p/${pid}/plans/${sid}`);
+  await page.waitForSelector('[data-photo-pin="phA"]');
+  await settle(page);
+  // Crear la tarea desde el visor de la foto
+  await page.click('[data-photo-pin="phA"]');
+  await page.waitForSelector('#pv-menu-btn');
+  await page.waitForTimeout(400);
+  await page.click('#pv-menu-btn');
+  await page.click('[data-pv=task]');
+  await page.fill('input[name=title]', 'Fisura junto al conducto');
+  await page.click('.modal [type=submit]');
+  const task = await until(page, () => import('/js/db.js').then((m) => m.db.all('tasks')).then((l) => l.find((t) => t.title === 'Fisura junto al conducto')));
+  assert.equal(task.photoPinId, 'phA');
+  await page.click('.drawer [data-act=close]');
+  await page.waitForSelector('.drawer', { state: 'detached' });
+  await page.waitForSelector(`[data-pin="${task.id}"].pin-on-photo`);
+  const gap = async (taskId, photoId) => {
+    const a = await page.locator(`[data-pin="${taskId}"]`).boundingBox(), b = await page.locator(`[data-photo-pin="${photoId}"]`).boundingBox();
+    const dx = (a.x + a.width / 2) - (b.x + b.width / 2), dy = (a.y + a.height / 2) - (b.y + b.height / 2);
+    return { ratio: Math.hypot(dx, dy) / b.width, right: dx > 0, up: dy < 0 };
+  };
+  const g1 = await gap(task.id, 'phA');
+  assert.ok(g1.ratio > 0.4 && g1.ratio < 1.1 && g1.right && g1.up, `pegada arriba a la derecha (${JSON.stringify(g1)})`);
+  // La tarea antigua también se dibuja pegada a su foto
+  const old = (await page.evaluate(() => import('/js/db.js').then((m) => m.db.all('tasks')))).find((t) => t.title === 'Antigua');
+  assert.ok(await page.locator(`[data-pin="${old.id}"].pin-on-photo`).count());
+  // Con más zoom sigue igual de pegada (la distancia es proporcional al icono)
+  const ph = await page.locator('[data-photo-pin="phA"]').boundingBox();
+  await page.mouse.move(ph.x + ph.width / 2, ph.y + ph.height / 2);
+  for (let i = 0; i < 6; i++) await page.mouse.wheel(0, -200);
+  await page.waitForTimeout(300);
+  const g2 = await gap(task.id, 'phA');
+  assert.ok(Math.abs(g2.ratio - g1.ratio) < 0.15, `misma separación con zoom (${g1.ratio.toFixed(2)} → ${g2.ratio.toFixed(2)})`);
+  await expectNoErrors(page, errors);
+  await context.close();
+});
+
 test('avisos: solo los importantes; el mismo no se repite mientras se ve y uno con la misma clave se actualiza en su sitio', async () => {
   const { page, context, errors } = await newPhone(browser);
   await openApp(page, server.url, '#/config/acerca');

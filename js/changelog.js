@@ -4,6 +4,11 @@
 
 export const CHANGES = [
   {
+    v: 129, date: '2026-11-30', items: [
+      { id: '129-tarea-en-foto', text: 'La tarea creada desde una foto del plano aparece pegada a la esquina del icono de la cámara, con cualquier zoom, para que se vea que está en esa foto. También las que ya habías creado así.' },
+    ],
+  },
+  {
     v: 128, date: '2026-11-30', items: [
       { id: '128-arranque-sin-red', text: 'Con mala cobertura la app ya no se queda en el logo al abrirla: si la red no contesta en 3 segundos, abre con la copia guardada en el teléfono y la actualización se descarga después.' },
     ],
