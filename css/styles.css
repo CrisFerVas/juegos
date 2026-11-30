@@ -2807,3 +2807,7 @@ html:not([data-theme="light"]) body.home-screen .home-search {
   border: 1px solid color-mix(in srgb, var(--grad-a, var(--accent)) 38%, transparent);
 }
 }
+/* nº 108: al abrir un proyecto desde el inicio (o volver) en PC, el menú lateral entra con la pantalla y no como capa aparte
+   (antes, al no existir en el inicio, aparecía un instante borroso encima: la «ventana fantasma») */
+html[data-nav="zoom-in"] .sidebar, html[data-nav="zoom-out"] .sidebar { view-transition-name: none; }
+@media (min-width: 901px) { html[data-nav="zoom-in"] .topbar, html[data-nav="zoom-out"] .topbar { view-transition-name: none; } }

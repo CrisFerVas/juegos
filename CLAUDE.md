@@ -929,8 +929,13 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     (#000) sin viñeta; tarjetas de proyecto, aviso de copia y pantalla vacía con degradado oscuro del tema (`--grad-a` 30 % →
     `--grad-b` 42 % sobre casi negro), borde teñido y brillo de color debajo; botones principal y `.fab` con el degradado del
     tema; importar y buscador teñidos.
+108. **Sin «ventana fantasma» al abrir un proyecto en PC** (vídeo del usuario). En escritorio el menú lateral (`.sidebar`) y la
+    barra superior tienen `view-transition-name` propios; al pasar del inicio (sin menú lateral) a un proyecto, el menú entraba
+    como capa aparte y se veía un instante nítido/borroso encima del inicio antes del zoom. En las transiciones `zoom-in` y
+    `zoom-out` se les quita el nombre (`html[data-nav="zoom-…"] .sidebar` y, en ≥ 901 px, `.topbar`): toda la pantalla
+    hace el zoom junta. Comprobado con capturas a 1/10 de velocidad (CDP `Animation.setPlaybackRate`).
 ## Estado actual (para retomar)
-- Última versión publicada: **v113** (`CACHE` en `sw.js`; inicio oscuro con fondo negro y tarjetas del tema, nº 107), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v114** (`CACHE` en `sw.js`; sin ventana fantasma al abrir un proyecto en PC, nº 108), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
   `GOOGLE_CLIENT_ID` de `js/drivebackup.js`, subir `CACHE`, publicar y explicarle «Conectar Google Drive»).
