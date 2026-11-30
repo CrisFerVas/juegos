@@ -364,6 +364,7 @@ function navDepth(hash) {
   const parts = hash.split('?')[0].replace(/^#\/?/, '').split('/').filter(Boolean);
   if (!parts.length) return 0;
   if (parts[0] === 'p') return parts.length > 3 ? 2 : 1;
+  if (parts[0] === 'config') return parts.length > 1 ? 2 : 1; // cada opción de la configuración entra como una pantalla
   return 1;
 }
 let lastHash = location.hash || '#/';

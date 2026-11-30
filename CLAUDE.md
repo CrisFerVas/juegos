@@ -1141,8 +1141,17 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     tarea la separa (`photoPinDetached`, se deshace con ↶). Si el punto ya no está, la tarea se dibuja en su `x/y`. `importProject` reasigna `photoPinId`. Prueba e2e
     «fotos del plano: la tarea creada desde una foto queda pegada…» (teléfono y PC, con zoom).
 
+124. **Configuración: cada opción abre solo su ventana** (captura del usuario: todas las opciones del menú ⚙ llevaban a la misma
+    página larga). `renderAppSettings(view, section)` (`appsettings.js`): sin sección, en el **teléfono** pinta un índice
+    (`.config-index`: filas `.config-index-item` con icono, título, descripción y ›) y en **PC** abre la primera (Perfil);
+    con sección, título con su icono (`.config-title`), «← Configuración» (teléfono, `.config-back`) o «← Proyectos» (PC) y
+    `.config-layout.config-single`: todas las tarjetas se siguen creando (la lógica no cambió) pero solo la elegida está
+    visible (`hidden` en las demás; su `h3` se oculta porque el título ya está arriba). En PC queda la columna `.config-nav`
+    de la izquierda; en el teléfono se oculta. `navDepth` de `app.js`: `#/config/<sección>` = 2 (entra deslizándose desde
+    el índice). Pruebas e2e «configuración en el teléfono…» y «…en PC».
+
 ## Estado actual (para retomar)
-- Última versión publicada: **v129** (`CACHE` en `sw.js`; tarea pegada a su foto, nº 123), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v130** (`CACHE` en `sw.js`; configuración separada por opciones, nº 124), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
   `GOOGLE_CLIENT_ID` de `js/drivebackup.js`, subir `CACHE`, publicar y explicarle «Conectar Google Drive»).

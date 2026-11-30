@@ -4,6 +4,11 @@
 
 export const CHANGES = [
   {
+    v: 130, date: '2026-11-30', items: [
+      { id: '130-config-separada', text: 'Configuración: cada opción (Perfil, Apariencia, Fotos, Avisos, Copia…) abre solo su propia ventana. En el teléfono, «Configuración» es una lista de opciones; en PC, la lista queda a la izquierda.' },
+    ],
+  },
+  {
     v: 129, date: '2026-11-30', items: [
       { id: '129-tarea-en-foto', text: 'La tarea creada desde una foto del plano aparece pegada a la esquina del icono de la cámara, con cualquier zoom, para que se vea que está en esa foto. También las que ya habías creado así.' },
     ],

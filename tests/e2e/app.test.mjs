@@ -33,9 +33,9 @@ test('arranca, carga el proyecto de ejemplo y recorre todas las pantallas sin er
   await page.waitForSelector('.project-card');
   assert.equal(await page.locator('.project-card').count(), 1);
 
-  for (const sec of ['', 'apariencia', 'copia', 'almacenamiento', 'diagnostico', 'acerca']) {
+  for (const sec of ['', 'apariencia', 'copia', 'almacenamiento', 'acerca', 'diagnostico']) {
     await page.goto(`${server.url}#/config/${sec}`);
-    await page.waitForSelector('#sec-acerca');
+    await page.waitForSelector(sec ? `#sec-${sec}` : '.config-index');
   }
   await page.waitForSelector('#diag-body .kv');
   await expectNoErrors(page, errors);
@@ -628,6 +628,44 @@ for (const desktop of [false, true]) test(`fotos del plano: la tarea creada desd
   await page.waitForTimeout(300);
   const g2 = await gap(task.id, 'phA');
   assert.ok(Math.abs(g2.ratio - g1.ratio) < 0.15, `misma separación con zoom (${g1.ratio.toFixed(2)} → ${g2.ratio.toFixed(2)})`);
+  await expectNoErrors(page, errors);
+  await context.close();
+});
+
+test('configuración en el teléfono: un índice y cada opción abre solo su ventana', async () => {
+  const { page, context, errors } = await newPhone(browser);
+  await openApp(page, server.url, '#/config');
+  await page.waitForSelector('.config-index');
+  assert.equal(await page.locator('.config-card').count(), 0, 'el índice no muestra ninguna ventana');
+  assert.ok((await page.locator('.config-index-item').count()) >= 10);
+  await page.click('.config-index-item[href="#/config/fotos"]');
+  await page.waitForSelector('#sec-fotos:not([hidden])');
+  await settle(page);
+  const visible = await page.locator('.config-card:visible').count();
+  assert.equal(visible, 1, 'solo la ventana de Fotos y cámara');
+  assert.match(await page.locator('.config-title').innerText(), /Fotos y cámara/);
+  assert.ok(!(await page.locator('.config-nav').isVisible()), 'sin la fila de secciones en el teléfono');
+  // Desde el menú ⚙ también se abre solo esa ventana
+  await page.goto(`${server.url}#/config/avisos`);
+  await page.waitForSelector('#sec-avisos:not([hidden])');
+  assert.equal(await page.locator('.config-card:visible').count(), 1);
+  await page.click('.config-back');
+  await page.waitForSelector('.config-index');
+  await expectNoErrors(page, errors);
+  await context.close();
+});
+
+test('configuración en PC: columna de secciones y a la derecha solo la elegida', async () => {
+  const { page, context, errors } = await newPhone(browser, { desktop: true });
+  await openApp(page, server.url, '#/config');
+  await page.waitForSelector('#sec-perfil:not([hidden])');
+  assert.ok(await page.locator('.config-nav').isVisible());
+  assert.equal(await page.locator('.config-card:visible').count(), 1);
+  await page.click('.config-nav a[data-sec="acerca"]');
+  await page.waitForSelector('#sec-acerca:not([hidden])');
+  await settle(page);
+  assert.equal(await page.locator('.config-card:visible').count(), 1);
+  assert.match(await page.locator('.config-nav a.on').innerText(), /Acerca/);
   await expectNoErrors(page, errors);
   await context.close();
 });

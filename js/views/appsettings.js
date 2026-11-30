@@ -50,13 +50,33 @@ export const appVersion = async () => {
 
 export async function renderAppSettings(view, section = '') {
   const server = session.mode === 'server';
+  // Cada opción abre solo su ventana (nº 124). Sin sección: en el teléfono, el índice de opciones; en PC, la primera
+  // (la columna de secciones de la izquierda hace de índice).
+  if (!CONFIG_SECTIONS.some((s) => s.id === section)) section = '';
+  if (!section && matchMedia('(min-width: 901px)').matches) section = CONFIG_SECTIONS[0].id;
+  const current = CONFIG_SECTIONS.find((s) => s.id === section);
+  const intro = `Ajustes de la app para ti. ${server ? 'Se guardan en tu cuenta y se aplican en todos tus dispositivos.' : 'Se guardan en este dispositivo y viajan en la copia de seguridad.'}`;
+  if (!current) {
+    view.innerHTML = `
+      <div class="page-head"><div>
+        <a href="#/" class="muted small back-link">${icon('back', 16)} Proyectos</a>
+        <h1>Configuración</h1>
+        <p class="muted">${intro}</p>
+      </div></div>
+      <nav class="config-index" aria-label="Configuración de la app">
+        ${CONFIG_SECTIONS.map((s) => `${s.danger ? '<hr />' : ''}<a href="#/config/${s.id}" class="config-index-item ${s.danger ? 'danger' : ''}">
+          ${appIcon(s.id, 40)}<span><strong>${s.label}</strong><small>${s.desc}</small></span>${icon('chevronRight', 18)}</a>`).join('')}
+      </nav>`;
+    return;
+  }
   view.innerHTML = `
-    <div class="page-head"><div>
-      <a href="#/" class="muted small back-link">${icon('back', 16)} Proyectos</a>
-      <h1>Configuración</h1>
-      <p class="muted">Ajustes de la app para ti. ${server ? 'Se guardan en tu cuenta y se aplican en todos tus dispositivos.' : 'Se guardan en este dispositivo y viajan en la copia de seguridad.'}</p>
+    <div class="page-head config-head"><div>
+      <a href="#/config" class="muted small back-link config-back">${icon('back', 16)} Configuración</a>
+      <a href="#/" class="muted small back-link config-back-home">${icon('back', 16)} Proyectos</a>
+      <h1 class="config-title">${appIcon(section, 34)}<span>${current.label}</span></h1>
+      <p class="muted config-intro">${intro}</p>
     </div></div>
-    <div class="config-layout">
+    <div class="config-layout config-single" data-section="${section}">
       <nav class="config-nav" aria-label="Secciones">
         ${CONFIG_SECTIONS.map((s) => `<a href="#/config/${s.id}" class="${s.id === section ? 'on' : ''} ${s.danger ? 'danger' : ''}" data-sec="${s.id}">${appIcon(s.id, 26)}<span>${s.label}</span></a>`).join('')}
       </nav>
@@ -153,19 +173,8 @@ export async function renderAppSettings(view, section = '') {
       </div>
     </div>`;
 
-  // Ir a la sección pedida
-  if (section) {
-    const el = view.querySelector(`#sec-${CSS.escape(section)}`);
-    if (el) {
-      const go = () => {
-        el.scrollIntoView({ block: 'start' });
-        window.scrollBy(0, -76);
-      };
-      requestAnimationFrame(go);
-      setTimeout(go, 450); // las tarjetas de arriba (avisos, almacenamiento) terminan de cargar después
-      el.classList.add('flash-focus');
-    }
-  }
+  // Solo se ve la ventana de la opción elegida; las demás quedan ocultas
+  view.querySelectorAll('.config-card').forEach((c) => (c.hidden = c.id !== `sec-${section}`));
 
   // Perfil
   view.querySelector('#user-form')?.addEventListener('submit', (e) => {

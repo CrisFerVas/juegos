@@ -3011,3 +3011,29 @@ html[data-nav="zoom-in"] .sidebar, html[data-nav="zoom-out"] .sidebar { view-tra
   transform: translate(-50%, -50%) scale(var(--inv, 1)) translate(calc(24px + var(--k, 0) * 22px), -19px);
   min-width: 26px; height: 26px; font-size: .72rem; padding: 0 5px; z-index: 3;
 }
+
+/* nº 124 · Configuración: cada opción abre solo su ventana. En el teléfono, #/config es un índice (lista con icono, título y
+   descripción) y cada opción ocupa la pantalla con «← Configuración»; en PC queda la columna de secciones a la izquierda. */
+.config-card[hidden] { display: none !important; }
+.config-single .config-card > h3 { display: none; }
+.config-title { display: flex; align-items: center; gap: 12px; }
+.config-back-home { display: none; }
+.config-index { display: flex; flex-direction: column; gap: 4px; padding: 6px; border-radius: 20px; background: var(--surface); border: 1px solid var(--border); box-shadow: var(--card-shadow, none); }
+.config-index hr { width: calc(100% - 20px); margin: 4px auto; border: 0; border-top: 1px solid var(--border); }
+.config-index-item { display: flex; align-items: center; gap: 14px; min-height: 64px; padding: 8px 10px; border-radius: 14px; color: var(--text); text-decoration: none; transition: background-color .15s; }
+.config-index-item > span:not(.app-ico) { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.config-index-item strong { font-size: 1rem; font-weight: 600; }
+.config-index-item small { color: var(--muted); font-size: .84rem; }
+.config-index-item > svg { flex: none; color: var(--muted); }
+.config-index-item:hover, .config-index-item:focus-visible { background: color-mix(in srgb, var(--text) 7%, transparent); outline: none; }
+.config-index-item:active { background: color-mix(in srgb, var(--text) 11%, transparent); }
+.config-index-item.danger strong { color: var(--danger-text); }
+@media (max-width: 900px) {
+  .config-single { display: block; }
+  .config-single .config-nav { display: none; }
+  .config-head .config-intro { display: none; }
+}
+@media (min-width: 901px) {
+  .config-back { display: none; }
+  .config-back-home { display: inline-flex; }
+}
