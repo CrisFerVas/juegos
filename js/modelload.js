@@ -233,6 +233,8 @@ const IFC_NAMES = {
   IFCCABLESEGMENT: 'Cables', IFCLIGHTFIXTURE: 'Luminarias', IFCLAMP: 'Lámparas', IFCOUTLET: 'Tomas', IFCSWITCHINGDEVICE: 'Mecanismos',
   IFCELECTRICAPPLIANCE: 'Aparatos eléctricos', IFCDISTRIBUTIONBOARD: 'Cuadros eléctricos', IFCFIRESUPPRESSIONTERMINAL: 'Rociadores',
   IFCALARM: 'Alarmas', IFCSENSOR: 'Sensores', IFCTRANSPORTELEMENT: 'Ascensores', IFCREINFORCINGBAR: 'Armaduras', IFCSITE: 'Terreno',
+  IFCELECTRICDISTRIBUTIONBOARD: 'Cuadros eléctricos', IFCELECTRICGENERATOR: 'Grupos electrógenos', IFCCOOLINGTOWER: 'Torres de refrigeración',
+  IFCGEOGRAPHICELEMENT: 'Vegetación y entorno',
 };
 export const ifcTypeLabel = (code) => IFC_NAMES[String(code || '').toUpperCase()] || code || 'Elementos';
 

@@ -97,7 +97,8 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 | `js/model3d.js`, `js/modelload.js`, `js/views/models.js` | Visor 3D (`model3d.js`), carga de formatos/comprimidos/IFC con three.js + web-ifc bajo demanda (`modelload.js`, nº 109) y sección «Modelos 3D» (nº 86) |
 | `js/measure3d.js` | Mediciones 3D al estilo Navisworks (nº 87); la casa de prueba está en `tests/e2e/fixtures/samplehouse.mjs` (nº 91) |
 | `js/changelog.js`, `js/views/feedback.js` | Novedades por versión con «Funciona / No funciona» y Enviar comentarios (nº 110) |
-| `js/samplehouse.js` | Vivienda de ejemplo 3D generada por código (IFC/GLB), modelo de ejemplo de la app y de las pruebas de mediciones |
+| `js/samplehouse.js` | Vivienda 3D generada por código (IFC/GLB) para las pruebas de mediciones (medidas conocidas) |
+| `js/ifcgen.js`, `js/samplebuilding.js` | Generador IFC4 común y edificio de oficinas «Torre Mirador», modelo de ejemplo de la app (nº 139) |
 | `vendor/`, `scripts/vendor.mjs` | Librerías externas copiadas de `node_modules` (`npm run vendor`): pdf.js, pdf-lib, three.js, web-ifc |
 | `android/`, `scripts/android.mjs` | App Android de demostración: WebView con la web dentro (assets), cámara, archivos y descargas (`npm run android`, nº 118) |
 | `js/shareproject.js`, `js/views/receive.js` | Compartir un proyecto (copia .zip + enlace/QR) y «Recibir un proyecto» (`#/recibir`, share target de la app instalada, nº 128) |
@@ -1280,9 +1281,28 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     `.camera-bottom`, a la derecha del disparador (48 px de alto; en horizontal, compacto y debajo del disparador), y
     `[data-cam=flip]` (`.camera-flip`, 44 px) en `.camera-top`, arriba a la derecha (si solo hay una cámara queda invisible pero
     ocupa su sitio, así el chip de resolución sigue centrado). Las pruebas usan `[data-cam=done]` sin `.camera-top`.
+139. **Modelo de ejemplo 3D = edificio de oficinas grande** (petición del usuario: «un proyecto más grande y complejo»). Nuevo
+    `js/ifcgen.js` (generador IFC4 común, sacado de `samplehouse.js`: `box/prism/cyl/carve` y `writeIfc(elementos, meta)`; ahora
+    **comparte** los conjuntos de propiedades iguales y los puntos/direcciones repetidos → archivos mucho más pequeños; la
+    vivienda sigue igual y la usan las pruebas de mediciones). Nuevo `js/samplebuilding.js` → `buildingIfc()`: «Torre Mirador»,
+    huella 36 × 22 m, retícula de pilares 7,20 × 5,50, **sótano** de aparcamiento (muros de contención, rampa en la ampliación
+    este, 18 coches, sala de instalaciones: depósitos de incendios y de agua, grupo de presión, grupo electrógeno, cuadro
+    general), **planta baja** de 4,50 m (vestíbulo, recepción, puerta automática, marquesina), **7 plantas** de 3,60 m (forjados
+    con huecos, 252 pilares, 396 vigas, núcleo de hormigón con 2 ascensores y escalera de dos tramos por planta, muro cortina
+    por planta y fachada, salas de reuniones de vidrio, islas de puestos en las plantas 1-3) y **cubierta técnica** (peto, 2 UMA,
+    2 enfriadoras, torre de refrigeración, 4 bombas, colectores de agua helada). Instalaciones por planta: conductos principales
+    de impulsión y retorno, 5 ramales con cajas VAV y difusores, rejillas, colectores y ramales de rociadores con 336 rociadores,
+    bandejas, cuadro de planta y 364 luminarias; montantes en el patinillo (impulsión, retorno, incendios, agua helada, agua
+    fría). Cotas pensadas sin choques (conductos 5 cm bajo las vigas, rociadores 2 cm) salvo **una interferencia a propósito**
+    en la Planta 3 (desagüe de condensados que atraviesa la viga del eje B) para probar «distancia mínima». ~2.200 elementos,
+    IFC de 2,7 MB que se genera en ~0,2 s; `addSampleModel` lo guarda **comprimido** (gzip, ~480 KB, `pack: 'gz'`) como
+    «Torre Mirador (ejemplo)» con `sample: 'torre'` (el botón «Añadir el modelo de ejemplo» sale si no hay ninguno con ese id: quien
+    tenga la vivienda puede añadir la torre). Abre en ~1,3 s en el contenedor. `IFC_NAMES` (modelload.js) añade cuadros
+    eléctricos, grupos electrógenos, torres de refrigeración y vegetación. Prueba e2e «modelo de ejemplo…» (comprimido, capas de
+    estructura e instalaciones, > 2.000 elementos, nada pedido fuera de la app).
 
 ## Estado actual (para retomar)
-- Última versión publicada: **v143** (`CACHE` en `sw.js`; cámara: Listo abajo y cambiar de cámara arriba, nº 138), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v144** (`CACHE` en `sw.js`; modelo de ejemplo 3D: edificio de oficinas, nº 139), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Antes de publicar**: recordar al usuario cambiar «Compartir proyecto» al modo cooperativo (ver ⚠️ en «Pendiente / ideas»).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en

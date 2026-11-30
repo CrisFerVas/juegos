@@ -4,6 +4,13 @@
 
 export const CHANGES = [
   {
+    v: 144, date: '2026-11-30', items: [
+      { id: '144-torre', text: 'Modelos 3D: el ejemplo es ahora un edificio de oficinas de 7 plantas con sótano (unos 2.200 elementos): estructura, muro cortina, ascensores, escaleras, aparcamiento y todas las instalaciones.' },
+      { id: '144-instalaciones', text: 'El edificio de ejemplo trae climatización (UMA, enfriadoras, torre, conductos, cajas VAV y difusores), agua helada, rociadores, bandejas eléctricas, luminarias, cuadros y grupo electrógeno, con sus propiedades.' },
+      { id: '144-interferencia', text: 'Para probar «distancia mínima»: en la Planta 3 hay un desagüe que atraviesa una viga, y los conductos principales pasan a 5 cm bajo las vigas.' },
+    ],
+  },
+  {
     v: 143, date: '2026-11-30', items: [
       { id: '143-listo-abajo', text: 'Cámara: «Listo» pasa abajo a la derecha, junto al disparador, y el botón de cambiar de cámara (delantera/trasera) arriba a la derecha.' },
     ],

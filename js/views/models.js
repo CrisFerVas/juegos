@@ -49,19 +49,29 @@ export async function uploadModels(ctx) {
   return created;
 }
 
-// ---------- Modelo de ejemplo (nº 110) ----------
-// Vivienda de dos plantas generada en el propio teléfono (js/samplehouse.js): IFC4 con propiedades, cantidades y
-// materiales en español, sin descargar nada. Sustituye a Snowdon Towers (Autodesk), que no se puede llevar en una app
-// pública; quien ya lo descargó lo conserva (es su archivo).
-export const SAMPLE = { name: 'Vivienda de ejemplo', file: 'vivienda-ejemplo.ifc' };
+// ---------- Modelo de ejemplo (nº 110, nº 139) ----------
+// Edificio de oficinas «Torre Mirador» generado en el propio teléfono (js/samplebuilding.js): IFC4 de ~2.200 elementos con
+// estructura, fachada, núcleo e instalaciones completas, con propiedades, cantidades y materiales en español, sin descargar
+// nada. Se guarda comprimido (gzip). Sustituye a la vivienda de dos plantas (v116-v143), que sigue para las pruebas.
+export const SAMPLE = { id: 'torre', name: 'Torre Mirador (ejemplo)', file: 'torre-mirador-ejemplo.ifc' };
+const isCurrentSample = (m) => m.sample === SAMPLE.id;
 
 /** Crea el modelo de ejemplo en el proyecto. Devuelve el documento creado. */
 export async function addSampleModel(projectId) {
-  const { houseIfc } = await import('../samplehouse.js');
-  const blob = new Blob([houseIfc()], { type: 'application/octet-stream' });
+  const { buildingIfc } = await import('../samplebuilding.js');
+  let blob = new Blob([buildingIfc()], { type: 'application/octet-stream' });
+  let pack = null;
+  if (typeof CompressionStream === 'function') {
+    try {
+      blob = await new Response(blob.stream().pipeThrough(new CompressionStream('gzip'))).blob();
+      pack = 'gz';
+    } catch {
+      /* sin compresión: se guarda tal cual */
+    }
+  }
   const doc = {
-    id: uid(), projectId, name: SAMPLE.name, format: 'ifc', fileId: await saveFile(projectId, blob, SAMPLE.file),
-    size: blob.size, views: [], upZ: false, sample: true, author: 'PlanMark', createdAt: Date.now(), updatedAt: Date.now(),
+    id: uid(), projectId, name: SAMPLE.name, format: 'ifc', fileId: await saveFile(projectId, blob, pack ? `${SAMPLE.file}.gz` : SAMPLE.file),
+    size: blob.size, ...(pack ? { pack } : {}), views: [], upZ: false, sample: SAMPLE.id, author: 'PlanMark', createdAt: Date.now(), updatedAt: Date.now(),
   };
   await db.put('models', doc);
   return doc;
@@ -74,7 +84,7 @@ async function createSample(ctx, btn, refresh) {
   btn.disabled = true;
   try {
     await addSampleModel(ctx.project.id);
-    toast('Ábrelo para girarlo, cortarlo, medir y ver las propiedades de cada elemento', 'ok', { title: 'Vivienda de ejemplo lista' });
+    toast('Ábrelo para girarlo, cortarlo, medir y ver las propiedades de cada elemento', 'ok', { title: 'Edificio de ejemplo listo' });
     await refresh();
   } catch (e) {
     btn.disabled = false;
@@ -137,9 +147,9 @@ export async function renderModels(view, ctx) {
         </ul>
         ${editable ? `<div class="row-gap model-empty-actions"><button class="btn btn-primary" id="add-model-empty">${icon('upload', 18)} Subir modelo</button>
           <button class="btn" data-sample>${icon('cube', 18)} Probar con el modelo de ejemplo</button></div>
-        <p class="muted small model-sample-note">Ejemplo: una <strong>vivienda de dos plantas</strong> con muros, ventanas, escalera, climatización y sus propiedades. Se crea al momento, sin descargar nada.</p>` : ''}
+        <p class="muted small model-sample-note">Ejemplo: un <strong>edificio de oficinas de 7 plantas con sótano</strong> (unos 2.200 elementos): estructura, fachada de muro cortina, ascensores, escaleras y todas las instalaciones (climatización, agua helada, rociadores, electricidad e iluminación) con sus propiedades. Se crea al momento, sin descargar nada.</p>` : ''}
       </div>`}
-    ${models.length && editable && !models.some((m) => m.sample) ? `<button type="button" class="btn btn-sm model-sample-btn" data-sample>${icon('cube', 16)} Añadir el modelo de ejemplo (vivienda)</button>` : ''}
+    ${models.length && editable && !models.some(isCurrentSample) ? `<button type="button" class="btn btn-sm model-sample-btn" data-sample>${icon('cube', 16)} Añadir el modelo de ejemplo (edificio de oficinas)</button>` : ''}
     ${editable ? `<button class="fab write mobile-only" id="models-fab" aria-label="Subir modelo 3D">${icon('plus', 28)}</button>` : ''}`;
 
   const refresh = async () => {

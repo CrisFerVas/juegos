@@ -526,7 +526,7 @@ test('lector IFC: usa el wasm de la propia app y, si no se puede descargar, lo e
   await context.close();
 });
 
-test('modelo de ejemplo: la vivienda se crea sin descargar nada y la casa de ejemplo antigua se quita', async () => {
+test('modelo de ejemplo: el edificio de oficinas se crea sin descargar nada, comprimido, con instalaciones; la casa antigua se quita', async () => {
   const { page, context, errors } = await newPhone(browser);
   const external = [];
   page.on('request', (r) => { if (!r.url().startsWith(server.url) && !r.url().startsWith('blob:') && !r.url().startsWith('data:')) external.push(r.url()); });
@@ -541,20 +541,27 @@ test('modelo de ejemplo: la vivienda se crea sin descargar nada y la casa de eje
   await page.goto(`${server.url}#/p/${pid}/models`);
   await page.waitForSelector('.model-empty');
   await until(page, () => import('/js/db.js').then((m) => m.db.get('models', 'casa-vieja')).then((d) => !d)); // la casa antigua se quitó
-  assert.match(await page.locator('.model-empty').innerText(), /vivienda de dos plantas/);
+  assert.match(await page.locator('.model-empty').innerText(), /edificio de oficinas de 7 plantas/);
   assert.doesNotMatch(await page.locator('.model-empty').innerText(), /Snowdon/);
 
   await page.click('.model-empty [data-sample]');
   await page.waitForSelector('.model-card', { timeout: 15000 });
   const [doc] = await page.evaluate(async (p) => (await import('/js/db.js')).db.byProject('models', p), pid);
-  assert.equal(doc.name, 'Vivienda de ejemplo');
+  assert.equal(doc.name, 'Torre Mirador (ejemplo)');
   assert.equal(doc.format, 'ifc');
-  assert.ok(doc.sample);
+  assert.equal(doc.sample, 'torre');
+  assert.equal(doc.pack, 'gz', 'se guarda comprimido');
+  assert.ok(doc.size > 200_000 && doc.size < 1_500_000, `tamaño comprimido: ${doc.size}`);
   assert.equal(await page.locator('[data-sample]').count(), 0, 'ya no se ofrece otra vez');
   await page.click(`[data-open="${doc.id}"]`);
   await page.waitForFunction(() => document.querySelector('.m3d canvas') && !document.querySelector('.m3d-loading') && document.querySelector('.m3d')._m3d(), null, { timeout: 30000 });
   await page.click('[data-pop=layers]');
-  assert.match(await page.locator('.m3d-layers').innerText(), /Muros/);
+  const layers = await page.locator('.m3d-layers').innerText();
+  for (const l of ['Pilares', 'Vigas', 'Muros cortina', 'Conductos', 'Rejillas y difusores', 'Rociadores', 'Tuberías', 'Bandejas de cables', 'Luminarias', 'Enfriadoras', 'Ascensores', 'Vegetación y entorno'])
+    assert.match(layers, new RegExp(l), `capa ${l}`);
+  // Más de 2.000 elementos con geometría
+  const total = (layers.match(/\n\s*(\d+)\s*(\n|$)/g) || []).map((m) => Number(m.trim())).reduce((a, b) => a + b, 0);
+  assert.ok(total > 2000, `elementos: ${total}`);
   assert.deepEqual(external, [], 'nada se pide fuera de la app');
   await expectNoErrors(page, errors);
   await context.close();
