@@ -96,6 +96,10 @@ export function viewerHTML({ ctx, sheet, src, W, H, versions, docSiblings, pageI
             <span class="page-nav-label">Pág. ${pageIdx + 1} / ${docSiblings.length}</span>
             ${pageIdx < docSiblings.length - 1 ? `<a class="page-nav-btn" href="${pageHref(pageIdx + 1)}" aria-label="Página siguiente">${icon('chevronRight')}</a>` : '<span class="page-nav-btn off"></span>'}
           </nav>` : ''}
+          <div class="sheet-title-chip" id="sheet-title-chip">
+            <span class="stc-name" id="stc-name" title="${esc(sheetLabel(sheet))}">${esc(sheetLabel(sheet))}</span>
+            <button type="button" class="stc-edit write" id="stc-rename" title="Renombrar el plano" aria-label="Renombrar el plano">${icon('edit', 16)}</button>
+          </div>
           <button class="version-chip" id="version-chip" ${versions.length ? '' : 'disabled'} title="${versions.length ? 'Comparar con versiones anteriores' : 'Versión actual del plano'}">
             <span>v${sheet.version || 1}${sheet.uploadedAt || sheet.createdAt ? ` · ${vDate.format(sheet.uploadedAt || sheet.createdAt)}` : ''}</span>${versions.length ? icon('chevronUp', 18) : ''}
           </button>

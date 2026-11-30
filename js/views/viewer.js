@@ -13,7 +13,7 @@ import { bindViewerKeys } from '../viewerkeys.js';
 import { maybeTutorial, tutorialSeen } from '../tutorials.js';
 import { createLoupe } from '../loupe.js';
 import { icon } from '../icons.js';
-import { openSheetPicker } from './sheetpicker.js';
+import { openSheetPicker, sheetLabel } from './sheetpicker.js';
 import { viewerHTML, TOOL } from './viewertpl.js';
 import { loadLinkPins, linkPinsHTML, addLinkPin, addAttachPin, openAttachViewer, linkPinMenu, deleteLinkPin, openLinkTarget } from '../linkpins.js';
 
@@ -1213,6 +1213,40 @@ export async function renderViewer(view, ctx, sheetId, params) {
     });
   }
   view.querySelector('#sheet-switch').onclick = (e) => openSheetPicker(ctx, sheet.id, e.currentTarget);
+  // Nombre completo del plano abajo en el centro, con lápiz para renombrarlo (nº 127). En un documento de varias páginas
+  // se renombra el documento (todas sus páginas).
+  const stc = view.querySelector('#sheet-title-chip');
+  stc.addEventListener('pointerdown', (e) => e.stopPropagation());
+  view.querySelector('#stc-rename').onclick = () => {
+    if (!canEdit(ctx.project.id)) return;
+    const isDoc = !!sheet.docId;
+    modal({
+      title: isDoc ? 'Renombrar el documento' : 'Renombrar el plano',
+      body: `<label class="field"><span>${isDoc ? 'Nombre del documento (todas sus páginas)' : 'Nombre del plano'}</span>
+        <input name="name" required value="${esc(isDoc ? sheet.docName : sheet.name)}" autocomplete="off" /></label>`,
+      submitLabel: 'Guardar',
+      onSubmit: async (v) => {
+        const name = v.name.trim();
+        if (!name) return;
+        if (isDoc) {
+          for (const p of ctx.sheets.filter((x) => x.docId === sheet.docId)) {
+            p.docName = name;
+            await db.put('sheets', p);
+          }
+          sheet.docName = name;
+        } else {
+          sheet.name = name;
+          await db.put('sheets', sheet);
+        }
+        const label = sheetLabel(sheet);
+        view.querySelector('#stc-name').textContent = label;
+        view.querySelector('#stc-name').title = label;
+        view.querySelector('.sheet-switch-name').textContent = label;
+        document.title = `${label} · ${ctx.project.name} · PlanMark`;
+      },
+    });
+    setTimeout(() => document.querySelector('.modal input[name=name]')?.select(), 60);
+  };
   view.querySelectorAll('[data-filter]').forEach((b) =>
     b.addEventListener('click', () => {
       const id = b.dataset.filter;

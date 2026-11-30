@@ -709,6 +709,43 @@ for (const desktop of [false, true]) test(`perfil: los mismos datos que un colab
   await context.close();
 });
 
+for (const mode of ['teléfono', 'horizontal', 'PC']) test(`visor: nombre completo del plano abajo en el centro, se renombra y se oculta al ampliar (${mode})`, async () => {
+  const { page, context, errors } = await newPhone(browser, { desktop: mode === 'PC' });
+  await openApp(page, server.url);
+  const pid = await loadDemo(page);
+  const sid = await page.evaluate(async (p) => (await import('/js/db.js')).db.byProject('sheets', p).then((l) => l.sort((a, b) => a.name.localeCompare(b.name))[0].id), pid);
+  if (mode === 'horizontal') await page.setViewportSize({ width: 832, height: 384 });
+  await page.goto(`${server.url}#/p/${pid}/plans/${sid}`);
+  await page.waitForSelector('#sheet-title-chip');
+  await settle(page);
+  const chip = page.locator('#sheet-title-chip');
+  assert.equal(await page.locator('#stc-name').innerText(), 'A-101 Planta baja');
+  // Centrado abajo y dentro de la pantalla
+  const vp = page.viewportSize(), canvas = await page.locator('#canvas').boundingBox(), b = await chip.boundingBox();
+  assert.ok(Math.abs(b.x + b.width / 2 - (canvas.x + canvas.width / 2)) < 3, 'centrado');
+  assert.ok(b.y + b.height <= vp.height && canvas.y + canvas.height - (b.y + b.height) < 90, 'abajo');
+  // No se monta con el chip de versión ni con la barra
+  const v = await page.locator('#version-chip').boundingBox(), r = await page.locator('#rail-toggle').boundingBox();
+  const overlap = (p, q) => p.x < q.x + q.width && q.x < p.x + p.width && p.y < q.y + q.height && q.y < p.y + p.height;
+  assert.ok(!overlap(b, v) && !overlap(b, r), 'no tapa el chip de versión ni la barra');
+  // Renombrar
+  await page.click('#stc-rename');
+  await page.fill('.modal input[name=name]', 'A-101 Planta baja · Ventilación y extracción del vestíbulo');
+  await page.click('.modal [type=submit]');
+  await page.waitForFunction(() => /Ventilación/.test(document.querySelector('#stc-name').textContent));
+  assert.match(await page.locator('.sheet-switch-name').innerText(), /Ventilación/);
+  await until(page, (s) => import('/js/db.js').then((m) => m.db.get('sheets', s)).then((x) => /Ventilación/.test(x.name)), sid);
+  // Al ampliar la vista desaparece; al volver, reaparece
+  await settle(page);
+  await page.click('#focus-toggle');
+  await page.waitForSelector('#sheet-title-chip', { state: 'hidden' });
+  if (mode === 'PC') await page.click('#focus-toggle');
+  else await page.click('#exit-full');
+  await page.waitForSelector('#sheet-title-chip', { state: 'visible' });
+  await expectNoErrors(page, errors);
+  await context.close();
+});
+
 test('avisos: solo los importantes; el mismo no se repite mientras se ve y uno con la misma clave se actualiza en su sitio', async () => {
   const { page, context, errors } = await newPhone(browser);
   await openApp(page, server.url, '#/config/acerca');

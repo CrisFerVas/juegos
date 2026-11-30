@@ -4,6 +4,11 @@
 
 export const CHANGES = [
   {
+    v: 133, date: '2026-11-30', items: [
+      { id: '133-nombre-plano', text: 'Visor de planos: abajo en el centro se ve el nombre completo del plano, con un lápiz para renombrarlo. Desaparece al ver solo el plano (⤢).' },
+    ],
+  },
+  {
     v: 132, date: '2026-11-30', items: [
       { id: '132-avatar', text: 'Perfil: arriba se ve tu círculo con las iniciales (como en una cuenta de Google), que cambia al momento con el color y el nombre que eliges.' },
     ],

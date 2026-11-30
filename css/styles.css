@@ -3054,3 +3054,40 @@ html[data-nav="zoom-in"] .sidebar, html[data-nav="zoom-out"] .sidebar { view-tra
 }
 .profile-form .colors input:checked + span { transform: scale(1.12); }
 .profile-form .colors span { transition: transform .15s; }
+
+/* nº 127 · Nombre completo del plano abajo en el centro, con lápiz para renombrarlo. Se oculta con «ver solo el plano»
+   (teléfono y PC), al anotar, con una anotación seleccionada y al comparar versiones. */
+.sheet-title-chip {
+  position: absolute; z-index: 4; left: 50%; transform: translateX(-50%);
+  bottom: calc(12px + env(safe-area-inset-bottom, 0px)); max-width: min(56%, 620px);
+  display: flex; align-items: center; gap: 2px; min-height: 40px; padding: 4px 4px 4px 14px; border-radius: 12px;
+  background: color-mix(in srgb, var(--bar) 86%, transparent); color: var(--bar-text);
+  -webkit-backdrop-filter: saturate(180%) blur(18px); backdrop-filter: saturate(180%) blur(18px);
+  border: 1px solid rgba(255, 255, 255, .08); box-shadow: 0 3px 12px rgba(0, 0, 0, .35);
+  animation: stc-in .3s var(--ease-out, ease) both;
+}
+@keyframes stc-in { from { opacity: 0; transform: translateX(-50%) translateY(8px); } }
+.stc-name {
+  font: 600 .9rem/1.25 var(--font); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+  word-break: break-word; text-align: center; padding-right: 4px;
+}
+.stc-edit { flex: none; width: 36px; height: 36px; display: grid; place-items: center; border: 0; border-radius: 9px; background: transparent; color: inherit; cursor: pointer; opacity: .85; }
+.stc-edit:hover, .stc-edit:focus-visible { background: rgba(255, 255, 255, .12); opacity: 1; outline: none; }
+.readonly .sheet-title-chip { padding-right: 14px; }
+/* PC: si es un documento, ‹ Pág. › ya ocupa el centro de abajo → el nombre va justo encima */
+.viewer-canvas:has(.page-nav) .sheet-title-chip { bottom: calc(60px + env(safe-area-inset-bottom, 0px)); }
+/* Teléfono en vertical: centrado justo encima de la fila del chip de versión y la barra */
+@media (max-width: 900px) and (orientation: portrait), (max-width: 600px) {
+  .sheet-title-chip, .viewer-canvas:has(.page-nav) .sheet-title-chip { bottom: calc(64px + env(safe-area-inset-bottom, 0px)); max-width: calc(100% - 32px); width: max-content; }
+  .stc-name { -webkit-line-clamp: 3; }
+  /* Con la barra desplegada (columna a la derecha) se estrecha para no quedar debajo */
+  .viewer-canvas:has(#view-rail:not(.collapsed)) .sheet-title-chip { max-width: calc(100% - 2 * 74px); }
+}
+/* Teléfono en horizontal: abajo en el centro, entre el chip de versión y la barra */
+@media (orientation: landscape) and (max-height: 540px) {
+  .sheet-title-chip, .viewer-canvas:has(.page-nav) .sheet-title-chip { bottom: calc(8px + env(safe-area-inset-bottom, 0px)); max-width: calc(100% - 2 * 190px); min-height: 36px; }
+  .stc-name { font-size: .84rem; -webkit-line-clamp: 2; }
+}
+.viewer.viewer-full .sheet-title-chip, .shell.viewer-focus .sheet-title-chip,
+.viewer-canvas.mode-draw .sheet-title-chip, .viewer-canvas:has(#sel-bar:not(.hidden)) .sheet-title-chip,
+.viewer-canvas:has(#compare-bar:not(.hidden)) .sheet-title-chip { display: none; }

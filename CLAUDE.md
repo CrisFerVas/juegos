@@ -1165,8 +1165,17 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     `.profile-preview`: `#profile-avatar` (64 px, iniciales con `initials()`, fondo del color elegido, aro como una cuenta de
     Google), nombre y «cargo · empresa»; se redibuja con cada `input`/`change` del formulario. Prueba e2e del Perfil ampliada.
 
+127. **Nombre completo del plano abajo en el centro del visor, con renombrar** (captura del usuario). `#sheet-title-chip`
+    (`viewertpl.js`): `#stc-name` = `sheetLabel(sheet)` (hasta 3 líneas en el teléfono vertical, 2 en horizontal y PC) y lápiz
+    `#stc-rename` (clase `write`: los seguidores no lo ven) → diálogo «Renombrar el plano» (o «el documento», que cambia
+    `docName` de todas sus páginas); al guardar se actualizan el chip, el título de la barra (`.sheet-switch-name`) y
+    `document.title`. Posición: PC abajo centrado (encima de ‹ Pág. › si es documento); teléfono vertical encima de la fila
+    del chip de versión, casi todo el ancho y más estrecho con la barra desplegada; horizontal abajo centrado entre el chip
+    de versión y la barra. Se oculta con «ver solo el plano» (`.viewer-full` y `.viewer-focus`), al anotar (`mode-draw`), con
+    una anotación seleccionada y al comparar. Prueba e2e «visor: nombre completo del plano…» (teléfono, horizontal y PC).
+
 ## Estado actual (para retomar)
-- Última versión publicada: **v132** (`CACHE` en `sw.js`; vista previa del avatar en el Perfil, nº 126), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v133** (`CACHE` en `sw.js`; nombre del plano en el visor, nº 127), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
   `GOOGLE_CLIENT_ID` de `js/drivebackup.js`, subir `CACHE`, publicar y explicarle «Conectar Google Drive»).
