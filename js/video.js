@@ -19,6 +19,8 @@ function pickMime() {
   const opts = ['video/mp4;codecs=avc1.42E01F,mp4a.40.2', 'video/mp4;codecs=avc1,mp4a', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
   return opts.find((m) => MediaRecorder.isTypeSupported(m)) || null;
 }
+/** Formato con el que graba la cámara de la app (nº 111). */
+export const recordMime = () => pickMime();
 export const canCompressVideo = () => !!pickMime() && !!HTMLCanvasElement.prototype.captureStream;
 
 /** Lee tamaño y duración de un video. */

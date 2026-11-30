@@ -406,24 +406,28 @@ const ICON_CAMERA = '<svg viewBox="0 0 24 24" width="30" height="30" fill="none"
 const ICON_GALLERY = '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-8 9"/></svg>';
 export const ICON_PHOTO_PIN = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/></svg>';
 
+const isImageFile = (f) => f.type.startsWith('image/') || /\.(jpe?g|png|webp|heic|heif)$/i.test(f.name);
+const isVideoFile = (f) => f.type.startsWith('video/') || /\.(mp4|mov|webm|mkv|3gp|m4v)$/i.test(f.name);
+
 /**
  * Menú para elegir el origen de las fotos: cámara del móvil o archivos del dispositivo.
+ * Con `video: true` también se admiten vídeos (modo VÍDEO de la cámara y vídeos de la galería, nº 111).
  * Devuelve la lista de archivos elegidos (vacía si se cancela).
  */
-export function choosePhotos({ title = 'Añadir fotos' } = {}) {
+export function choosePhotos({ title = 'Añadir fotos', video = false } = {}) {
   return new Promise((resolve) => {
     let chosen = false;
-    const onlyImages = (files) => files.filter((f) => f.type.startsWith('image/') || /\.(jpe?g|png|webp|heic|heif)$/i.test(f.name));
+    const keep = (files) => files.filter((f) => isImageFile(f) || (video && isVideoFile(f)));
     const { el, close } = modal({
       title,
       sheet: true,
       body: `
         <div class="photo-source">
           <button type="button" class="source-btn" data-src="camera">
-            ${ICON_CAMERA}<span><strong>Abrir cámara</strong><small>Hacer una foto ahora</small></span>
+            ${ICON_CAMERA}<span><strong>Abrir cámara</strong><small>${video ? 'Hacer fotos o grabar un vídeo ahora' : 'Hacer una foto ahora'}</small></span>
           </button>
           <button type="button" class="source-btn" data-src="gallery">
-            ${ICON_GALLERY}<span><strong>Subir desde el dispositivo</strong><small>Galería o archivos · puedes elegir varias</small></span>
+            ${ICON_GALLERY}<span><strong>Subir desde el dispositivo</strong><small>Galería o archivos · ${video ? 'fotos y vídeos, varios a la vez' : 'puedes elegir varias'}</small></span>
           </button>
         </div>`,
     });
@@ -432,18 +436,18 @@ export function choosePhotos({ title = 'Añadir fotos' } = {}) {
       // El selector debe abrirse dentro del mismo toque (requisito de los navegadores móviles)
       const p = pickFiles(opts);
       close();
-      p.then((files) => resolve(onlyImages(files)));
+      p.then((files) => resolve(keep(files)));
     };
     el.querySelector('[data-src=camera]').onclick = async () => {
       chosen = true;
       close();
       // 1) Cámara integrada (vista previa en directo). 2) Si está bloqueada, alternativas.
       const { openCamera } = await import('./camera.js');
-      const shots = await openCamera();
+      const shots = await openCamera({ video });
       if (shots) return resolve(shots);
-      resolve(await cameraFallback());
+      resolve(await cameraFallback(video));
     };
-    el.querySelector('[data-src=gallery]').onclick = () => pick({ accept: 'image/*', multiple: true });
+    el.querySelector('[data-src=gallery]').onclick = () => pick({ accept: video ? 'image/*,video/*' : 'image/*', multiple: true });
     const obs = new MutationObserver(() => {
       if (!el.isConnected) {
         obs.disconnect();
@@ -455,7 +459,7 @@ export function choosePhotos({ title = 'Añadir fotos' } = {}) {
 }
 
 /** Cuando la cámara integrada no está disponible: cámara del sistema o galería, con una explicación. */
-function cameraFallback() {
+function cameraFallback(video = false) {
   return new Promise((resolve) => {
     let chosen = false;
     const inClaude = /(^|\.)claude\.ai$/.test(location.hostname) || window.top !== window.self;
@@ -470,6 +474,9 @@ function cameraFallback() {
           <button type="button" class="source-btn" data-src="system">
             ${ICON_CAMERA}<span><strong>Usar la cámara del teléfono</strong><small>Abre la app de cámara del sistema</small></span>
           </button>
+          ${video ? `<button type="button" class="source-btn" data-src="system-video">
+            ${ICON_CAMERA}<span><strong>Grabar un vídeo</strong><small>Con la app de cámara del sistema</small></span>
+          </button>` : ''}
           <button type="button" class="source-btn" data-src="gallery">
             ${ICON_GALLERY}<span><strong>Elegir de la galería</strong><small>En el menú del sistema suele aparecer también «Hacer foto»</small></span>
           </button>
@@ -480,10 +487,11 @@ function cameraFallback() {
       chosen = true;
       const p = pickFiles(opts);
       close();
-      p.then((files) => resolve(files.filter((f) => f.type.startsWith('image/') || /\.(jpe?g|png|webp|heic|heif)$/i.test(f.name))));
+      p.then((files) => resolve(files.filter((f) => isImageFile(f) || (video && isVideoFile(f)))));
     };
     el.querySelector('[data-src=system]').onclick = () => pick({ accept: 'image/*', capture: 'environment' });
-    el.querySelector('[data-src=gallery]').onclick = () => pick({ accept: 'image/*', multiple: true });
+    el.querySelector('[data-src=system-video]')?.addEventListener('click', () => pick({ accept: 'video/*', capture: 'environment' }));
+    el.querySelector('[data-src=gallery]').onclick = () => pick({ accept: video ? 'image/*,video/*' : 'image/*', multiple: true });
     const obs = new MutationObserver(() => {
       if (!el.isConnected) {
         obs.disconnect();

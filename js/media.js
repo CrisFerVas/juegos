@@ -1,6 +1,8 @@
 // Procesado de planos (PDF / imagen), miniaturas y compresión de fotos.
 
 import { saveFile } from './db.js';
+import { isVideo, canCompressVideo, needsCompression, compressVideo } from './video.js';
+import { progressToast, fmtSize } from './ui.js';
 
 // pdf.js 4.x (versión «legacy», compatible con navegadores algo más antiguos). Desde la 4.2 corrige la vulnerabilidad
 // CVE-2024-4367; se mantiene además `isEvalSupported: false` en cada getDocument. Es un módulo ES: se carga con import().
@@ -257,8 +259,29 @@ export function setPhotoQuality(q) {
   }
 }
 
+/** Guarda un vídeo, reducido a 720p / 30 fps si pesa o mide más (con aviso de progreso; si falla, el original). */
+async function saveVideo(projectId, f) {
+  const name = f.name || `video-${Date.now()}.mp4`;
+  let out = f;
+  try {
+    if (canCompressVideo() && (await needsCompression(f)).needed) {
+      const pt = progressToast('Reduciendo el vídeo', 'Se guarda en 720p para que ocupe menos. Tarda lo que dura el vídeo.');
+      try {
+        out = await compressVideo(f, { onProgress: (p) => pt.update(`${Math.round(p * 100)} %`, p) });
+        pt.done(`Listo: ${fmtSize(f.size)} → ${fmtSize(out.size)}`, 'Vídeo reducido');
+      } catch {
+        out = f;
+        pt.fail('No se pudo reducir: se guarda el original');
+      }
+    }
+  } catch {
+    out = f; // no se pudo leer el tamaño: se guarda tal cual
+  }
+  return saveFile(projectId, out, out === f ? name : name.replace(/\.[^.]+$/, '') + (out.type.includes('webm') ? '.webm' : '.mp4'));
+}
+
 /**
- * Prepara y guarda fotos de obra. En calidad original se guarda el archivo tal cual (sin reducir ni
+ * Prepara y guarda fotos de obra (y vídeos, nº 111). En calidad original se guarda el archivo tal cual (sin reducir ni
  * recomprimir, con sus datos EXIF); los formatos que no todos los navegadores muestran se pasan a JPEG
  * a resolución completa. En calidad optimizada se reducen a 2560 px. Devuelve los identificadores guardados.
  */
@@ -268,6 +291,12 @@ export async function savePhotos(projectId, files, onProgress = () => {}) {
   for (const [i, f] of files.entries()) {
     onProgress(i + 1, files.length);
     const name = f.name || `foto-${Date.now()}.jpg`;
+    if (isVideo(f)) {
+      // Vídeos de obra (nº 111): los grabados con la cámara de la app ya van a 720p; los de la galería se reducen si hace falta
+      const id = await saveVideo(projectId, f).catch(() => null);
+      if (id) ids.push(id);
+      continue;
+    }
     try {
       if (original && /^image\/(jpeg|png|webp)$/.test(f.type)) {
         await loadImage(f); // comprueba que el navegador puede mostrarla

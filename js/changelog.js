@@ -4,6 +4,14 @@
 
 export const CHANGES = [
   {
+    v: 117, date: '2026-11-30', items: [
+      { id: '117-camara', text: 'Cámara renovada: controles de cristal, zoom con pastillas (1× 2× 5×), flash en un solo botón, cuadrícula y miniaturas con vista previa.' },
+      { id: '117-video', text: 'La cámara graba vídeo: elige «Vídeo» abajo (o desliza sobre la imagen), toca el botón rojo para grabar y otra vez para parar.' },
+      { id: '117-video-plano', text: 'Los puntos de fotos del plano, las tareas y los partes admiten vídeos (de la cámara o de la galería) y se ven con su reproductor.' },
+      { id: '117-camara-horizontal', text: 'Cámara con el teléfono en horizontal: los controles pasan a la derecha.' },
+    ],
+  },
+  {
     v: 116, date: '2026-11-30', items: [
       { id: '116-novedades', text: 'Esta pantalla: novedades de cada versión, con «Funciona / No funciona» para cada cambio.' },
       { id: '116-comentarios', text: '⚙ › Enviar comentarios: cuenta un fallo o una idea y envíalo por WhatsApp, correo u otra app, con el informe técnico.' },

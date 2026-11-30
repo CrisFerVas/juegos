@@ -82,11 +82,11 @@ export const TUTORIALS = [
     ],
   },
   {
-    id: 'fotos', icon: 'camera', title: 'Fotos en el plano', summary: 'Hacer fotos y colocarlas donde se hicieron',
+    id: 'fotos', icon: 'camera', title: 'Fotos y vídeos en el plano', summary: 'Hacer fotos o grabar vídeos y colocarlos donde se hicieron',
     steps: [
-      { title: 'Colocar fotos', text: 'Con el modo <b>📷</b> activo, toca el punto del plano y elige la <b>cámara</b> o la galería. Puedes hacer varias fotos seguidas.' },
-      { title: 'La cámara', text: 'Tiene <b>zoom</b> (pellizco o 1× 2× 5×), <b>flash</b> y elección de cámara arriba. Las fotos se guardan en su calidad original.' },
-      { title: 'Ver y anotar', text: 'Toca el icono de cámara del plano para ver las fotos a pantalla completa, <b>anotarlas</b> o crear una tarea a partir de ellas. Mantén pulsado para moverlas o eliminarlas.' },
+      { title: 'Colocar fotos y vídeos', text: 'Con el modo <b>📷</b> activo, toca el punto del plano y elige la <b>cámara</b> o la galería. Puedes hacer varias fotos y vídeos seguidos.' },
+      { title: 'La cámara', text: 'Abajo eliges <b>Foto</b> o <b>Vídeo</b> (también deslizando sobre la imagen). Tiene <b>zoom</b> (pellizco o 1× 2× 5×), <b>flash</b>, <b>cuadrícula</b> y micrófono a la derecha, y la cámara y resolución arriba. Las fotos se guardan en su calidad original y los vídeos en 720p.' },
+      { title: 'Ver y anotar', text: 'Toca el icono de cámara del plano para ver fotos y vídeos a pantalla completa, <b>anotar</b> las fotos o crear una tarea a partir de ellos. Mantén pulsado para moverlos o eliminarlos.' },
     ],
   },
   {

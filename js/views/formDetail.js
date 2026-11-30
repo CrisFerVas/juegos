@@ -4,7 +4,7 @@ import { canEdit, isAdmin } from '../sync.js';
 import { savePhotos } from '../media.js';
 import { CHECK_RESULTS, checkSummary, missingRequired, printForm, KIND_LABEL } from '../forms.js';
 import { captureSignature } from '../signature.js';
-import { mountAnnotatedPhoto, openPhotoAnnotator, deletePhotoMarkups } from '../photoannotate.js';
+import { mountAnnotatedPhoto, openPhotoAnnotator, deletePhotoMarkups, mediaList, mediaThumb } from '../photoannotate.js';
 import { openTaskDrawer } from './taskDetail.js';
 
 export async function renderFormDetail(view, ctx, formId) {
@@ -16,7 +16,7 @@ export async function renderFormDetail(view, ctx, formId) {
     return;
   }
   const editable = canEdit(pid) && form.status !== 'closed';
-  const photoUrls = await Promise.all(form.photoIds.map(fileUrl));
+  const media = await mediaList(form.photoIds);
   const signUrl = form.signature?.fileId ? await fileUrl(form.signature.fileId) : '';
   const s = checkSummary(form);
   const taskNum = (id) => ctx.tasks.find((t) => t.id === id)?.number;
@@ -97,10 +97,10 @@ export async function renderFormDetail(view, ctx, formId) {
             ${sec.fields.map(fieldHTML).join('')}
           </section>`).join('')}
         <section class="card form-section">
-          <h3>Fotos <span class="muted small">${form.photoIds.length || ''}</span></h3>
+          <h3>Fotos y vídeos <span class="muted small">${form.photoIds.length || ''}</span></h3>
           <div class="photos">
-            ${photoUrls.map((u, i) => `<div class="photo"><img src="${u}" alt="Foto ${i + 1}" data-fphoto="${i}" />${editable ? `<button type="button" class="photo-del" data-fdel="${esc(form.photoIds[i])}" aria-label="Eliminar foto">✕</button>` : ''}</div>`).join('')}
-            ${editable ? '<button type="button" class="photo-add" id="f-photo">＋<small>Añadir foto</small></button>' : ''}
+            ${media.map((m, i) => `<div class="photo${m.video ? ' is-video' : ''}">${mediaThumb(m, `data-fphoto="${i}"`, `${m.video ? 'Vídeo' : 'Foto'} ${i + 1}`)}${editable ? `<button type="button" class="photo-del" data-fdel="${esc(form.photoIds[i])}" aria-label="Eliminar">✕</button>` : ''}</div>`).join('')}
+            ${editable ? '<button type="button" class="photo-add" id="f-photo">＋<small>Foto o vídeo</small></button>' : ''}
           </div>
         </section>
       </fieldset>
@@ -215,23 +215,24 @@ export async function renderFormDetail(view, ctx, formId) {
 
   // ---------- Fotos ----------
   view.querySelector('#f-photo')?.addEventListener('click', async () => {
-    const files = await choosePhotos({ title: `Fotos del parte nº ${form.number}` });
+    const files = await choosePhotos({ title: `Fotos y vídeos del parte nº ${form.number}`, video: true });
     if (!files.length) return;
     const ids = await savePhotos(pid, files);
-    if (!ids.length) return toast('No se pudo leer ninguna foto', 'error');
+    if (!ids.length) return toast('No se pudo leer ningún archivo', 'error');
     form.photoIds.push(...ids);
     await save(true);
-    toast(`${ids.length} foto(s) añadida(s)`);
+    toast(ids.length > 1 ? `${ids.length} fotos o vídeos añadidos` : 'Foto o vídeo añadido');
   });
   view.querySelectorAll('[data-fphoto]').forEach((img) =>
     (img.onclick = () => {
       const fileId = form.photoIds[Number(img.dataset.fphoto)];
+      const isVid = img.tagName === 'VIDEO';
       const show = () => {
         const { el, close } = modal({
-          title: `Foto ${Number(img.dataset.fphoto) + 1} · Parte nº ${form.number}`,
+          title: `${isVid ? 'Vídeo' : 'Foto'} ${Number(img.dataset.fphoto) + 1} · Parte nº ${form.number}`,
           full: true,
           body: `<div class="pv"><div class="pv-stage"><div class="pv-photo" id="fp-photo"></div></div>
-            ${editable ? '<div class="pv-info"><div class="pv-actions"><button type="button" class="btn btn-primary" id="fp-annotate">✎ Anotar foto</button></div></div>' : ''}</div>`,
+            ${editable && !isVid ? '<div class="pv-info"><div class="pv-actions"><button type="button" class="btn btn-primary" id="fp-annotate">✎ Anotar foto</button></div></div>' : ''}</div>`,
         });
         mountAnnotatedPhoto(el.querySelector('#fp-photo'), ctx, fileId, { zoomable: true });
         el.querySelector('#fp-annotate')?.addEventListener('click', async () => {
@@ -245,7 +246,7 @@ export async function renderFormDetail(view, ctx, formId) {
   );
   view.querySelectorAll('[data-fdel]').forEach((b) =>
     (b.onclick = async () => {
-      if (!(await confirmDialog('¿Eliminar esta foto del parte?'))) return;
+      if (!(await confirmDialog('¿Eliminar esta foto o vídeo del parte?'))) return;
       form.photoIds = form.photoIds.filter((x) => x !== b.dataset.fdel);
       await deleteFile(b.dataset.fdel);
       await deletePhotoMarkups(pid, b.dataset.fdel);

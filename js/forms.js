@@ -1,6 +1,6 @@
 // Partes e inspecciones: plantillas incluidas, creación de partes, resumen e impresión.
 
-import { db, uid, fileUrl, todayISO } from './db.js';
+import { db, uid, fileUrl, todayISO, fileIsVideo } from './db.js';
 import { esc, fmtDate, fmtDateTime, userName } from './ui.js';
 
 export const FIELD_TYPES = [
@@ -150,7 +150,8 @@ export const KIND_LABEL = { daily: 'Parte diario', quality: 'Calidad', safety: '
 export async function printForm(form, project, members = []) {
   const w = window.open('', '_blank');
   if (!w) return false;
-  const photos = await Promise.all(form.photoIds.map(fileUrl));
+  const photoIds = (await Promise.all(form.photoIds.map(async (id) => ((await fileIsVideo(id)) ? null : id)))).filter(Boolean); // los vídeos no se imprimen
+  const photos = await Promise.all(photoIds.map(fileUrl));
   const signature = form.signature?.fileId ? await fileUrl(form.signature.fileId) : '';
   const valueHTML = (fd) => {
     const v = form.values[fd.id];

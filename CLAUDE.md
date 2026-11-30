@@ -68,7 +68,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 | `js/compare.js` | Comparar versiones: superposición rojo/azul/gris y cortina, nítida con zoom |
 | `js/photopins.js` | Fotos colocadas en el plano (markups `type:'photo'`) y visor de fotos |
 | `js/photoannotate.js` | Anotar fotos (markups con `sheetId = 'photo:<fileId>'`) |
-| `js/camera.js` | Cámara integrada (getUserMedia) con alternativa si está bloqueada |
+| `js/camera.js` | Cámara integrada (getUserMedia): modos Foto/Vídeo, zoom, flash, cuadrícula (nº 111); alternativa si está bloqueada |
 | `js/forms.js`, `views/forms.js`, `views/formDetail.js`, `views/templateEditor.js` | Partes e inspecciones |
 | `js/signature.js` | Firma con el dedo |
 | `js/exportplan.js` | Descarga de planos en PDF con anotaciones/mediciones/tareas en vectorial (pdf-lib 1.17.1, cdnjs) |
@@ -984,8 +984,32 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     fuera de la app. `vendor.mjs` pasa a `\uXXXX` los caracteres de control y U+FFFD sueltos dentro de cadenas de pdf.js y
     pdf-lib (son equivalentes; la vista previa de Claude rechaza archivos de texto con esos bytes).
 
+111. **Cámara renovada y vídeos de obra** (petición del usuario: «interfaz de cámara con más estilo actual» y poder añadir vídeos).
+    `camera.js` rehecho: `openCamera({ video })` con controles de cristal (`--cam-glass`, `backdrop-filter`), arriba ✕ · chip de
+    resolución (Mpx en foto, «720p · 30 fps» en vídeo; abre el menú de cámaras de antes) / contador rojo «● 00:12» al grabar ·
+    «✓ Listo n»; columna derecha `.camera-side` con flash (un botón que cambia off → al disparar → linterna; en vídeo off/linterna),
+    cuadrícula (`obraplan.cameraGrid`, ajustada al área real de la imagen con `fitGrid`) y micrófono (`obraplan.cameraMic`); abajo
+    `.camera-dock` con tira de miniaturas, pastillas de zoom (0,5× si la cámara baja de 1, 1×, 2×, 5×; la activa muestra el valor
+    exacto; zoom digital solo en fotos porque no se grabaría), selector **Foto / Vídeo** (también deslizando en horizontal sobre la
+    imagen) y fila última captura · disparador · cambiar cámara. **Vídeo**: al pasar a vídeo se reabre la cámara a 1280×720 30 fps
+    con audio (si no hay permiso de micrófono, sin sonido), `MediaRecorder` con `recordMime()` de `video.js` (MP4 si se puede, si no
+    WebM) a 2,5 Mbps, portada = fotograma al empezar, duración en la miniatura, tope 10 min, `wakeLock`; disparador rojo que pasa a
+    cuadrado al grabar; mientras graba se ocultan modos/miniaturas y se bloquean cambiar cámara, micrófono y Listo. ✕ al grabar
+    solo para la grabación; Atrás y Listo la paran y la conservan. Vista previa con `<video controls>` para los vídeos. En horizontal
+    (≤ 540 px de alto) el dock pasa a una columna a la derecha y la columna de ajustes a la izquierda. PC: Espacio/Intro dispara o
+    graba, Esc cierra, F flash, G cuadrícula. **Vídeos en fotos de obra**: `choosePhotos({ video: true })` (galería `image/*,video/*`,
+    modo vídeo de la cámara, «Grabar un vídeo» con la cámara del sistema si la integrada falla) en puntos del plano, tareas y
+    partes; `savePhotos` guarda los vídeos (`saveVideo`: los reduce a 720p con `compressVideo` solo si hace falta, con
+    `progressToast`). `fileIsVideo(id)`/`isVideoMeta` en `db.js`; `mountAnnotatedPhoto` muestra un reproductor si es vídeo (sin
+    anotar ni zoom); `mediaList(ids)` + `mediaThumb(m, attrs, alt)` en `photoannotate.js` = miniaturas (`<video #t=0.1>` con ▶
+    `.media-play`) en tareas y partes; los visores ocultan «Anotar foto» con vídeos; informes impresos de tareas y partes
+    omiten los vídeos. Los datos siguen en `photoIds` (sin cambio de formato). Pruebas `tests/e2e/camera.test.mjs` (fotos +
+    cuadrícula + flash; vídeo grabado con la cámara simulada → punto del plano con 1 foto y 1 vídeo, reproductor sin «Anotar»;
+    PC con teclado). **Confirmar en el teléfono**: formato que graba Chrome Android (MP4/WebM), orientación del vídeo en vertical,
+    flash/linterna al grabar y zoom de la cámara al grabar.
+
 ## Estado actual (para retomar)
-- Última versión publicada: **v116** (`CACHE` en `sw.js`; preparación del demo para Play Store, nº 110), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v117** (`CACHE` en `sw.js`; cámara renovada con vídeo, nº 111), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
   `GOOGLE_CLIENT_ID` de `js/drivebackup.js`, subir `CACHE`, publicar y explicarle «Conectar Google Drive»).

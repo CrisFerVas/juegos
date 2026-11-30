@@ -2,8 +2,9 @@
 // Cada punto de fotos es un documento del almacén "markups" con type 'photo':
 // { points: [[x, y]], photoIds: [...], caption, author, createdAt }  (coordenadas normalizadas 0-1)
 
-import { db, uid, fileUrl, fileBlob, saveFile, deleteFile } from './db.js';
+import { db, uid, fileUrl, fileBlob, saveFile, deleteFile, fileIsVideo } from './db.js';
 import { esc, modal, toast, confirmDialog, choosePhotos, userName, fmtDateTime, ICON_PHOTO_PIN } from './ui.js';
+import { isVideo } from './video.js';
 import { savePhotos } from './media.js';
 import { mountAnnotatedPhoto, openPhotoAnnotator, deletePhotoMarkups, copyPhotoMarkups } from './photoannotate.js';
 import { trashPin, trashPart } from './trashitems.js';
@@ -18,23 +19,25 @@ export function photoPinsHTML(pins, W, H) {
     .map((p) => {
       const n = p.photoIds.length;
       return `<button class="photo-pin" data-photo-pin="${esc(p.id)}" style="left:${p.points[0][0] * W}px;top:${p.points[0][1] * H}px"
-        title="${esc(p.caption || `${n} foto(s)`)}" aria-label="Ver ${n} foto(s)">${ICON_PHOTO_PIN}</button>`;
+        title="${esc(p.caption || `${n} foto(s) o vídeo(s)`)}" aria-label="Ver ${n} foto(s) o vídeo(s)">${ICON_PHOTO_PIN}</button>`;
     })
     .join('');
 }
 
 /** Pide las fotos (cámara o galería), una descripción opcional, y guarda el punto. */
 export async function addPhotoPin(ctx, sheet, point) {
-  const files = await choosePhotos({ title: 'Foto en este punto del plano' });
+  const files = await choosePhotos({ title: 'Fotos y vídeos en este punto', video: true });
   if (!files.length) return null;
-  const previews = files.slice(0, 8).map((f) => URL.createObjectURL(f));
+  const previews = files.slice(0, 8).map((f) => ({ url: URL.createObjectURL(f), video: isVideo(f) }));
+  const nv = files.filter(isVideo).length, np = files.length - nv;
+  const what = [np ? `${np} foto${np > 1 ? 's' : ''}` : '', nv ? `${nv} vídeo${nv > 1 ? 's' : ''}` : ''].filter(Boolean).join(' y ');
   return new Promise((resolve) => {
     let saved = null;
     const { el } = modal({
-      title: files.length > 1 ? `${files.length} fotos` : 'Nueva foto',
+      title: files.length > 1 ? what.charAt(0).toUpperCase() + what.slice(1) : nv ? 'Nuevo vídeo' : 'Nueva foto',
       sheet: true,
       body: `
-        <div class="photo-previews">${previews.map((u) => `<img src="${u}" alt="" />`).join('')}${files.length > 8 ? `<span class="muted small">+${files.length - 8}</span>` : ''}</div>
+        <div class="photo-previews">${previews.map((m) => (m.video ? `<span class="pp-video"><video src="${m.url}#t=0.1" muted playsinline preload="metadata"></video><span class="media-play" aria-hidden="true"></span></span>` : `<img src="${m.url}" alt="" />`)).join('')}${files.length > 8 ? `<span class="muted small">+${files.length - 8}</span>` : ''}</div>
         <label class="field"><span>Descripción (opcional)</span>
           <textarea id="photo-caption" name="caption" rows="2" placeholder="Ej. Fisura en el encuentro del conducto con el forjado"></textarea></label>
         <p class="muted small" id="photo-status"></p>`,
@@ -42,12 +45,12 @@ export async function addPhotoPin(ctx, sheet, point) {
       onSubmit: async (v, form) => {
         form.querySelector('[type=submit]').disabled = true;
         const status = form.querySelector('#photo-status');
-        const ids = await savePhotos(ctx.project.id, files, (i, n) => (status.textContent = `Procesando foto ${i} de ${n}...`));
+        const ids = await savePhotos(ctx.project.id, files, (i, n) => (status.textContent = `Guardando ${i} de ${n}...`));
         if (!ids.length) {
-          toast('No se pudo leer ninguna foto (formato no compatible)', 'error');
+          toast('No se pudo leer ningún archivo (formato no compatible)', 'error');
           return;
         }
-        if (ids.length < files.length) toast(`${files.length - ids.length} foto(s) no se pudieron leer`, 'error');
+        if (ids.length < files.length) toast(`${files.length - ids.length} archivo(s) no se pudieron leer`, 'error');
         saved = {
           id: uid(),
           projectId: ctx.project.id,
@@ -60,13 +63,13 @@ export async function addPhotoPin(ctx, sheet, point) {
           createdAt: Date.now(),
         };
         await db.put('markups', saved);
-        toast(ids.length > 1 ? `${ids.length} fotos añadidas al plano` : 'Foto añadida al plano');
+        toast(ids.length > 1 ? `${what} añadidos al plano` : nv ? 'Vídeo añadido al plano' : 'Foto añadida al plano');
       },
     });
     const obs = new MutationObserver(() => {
       if (!el.isConnected) {
         obs.disconnect();
-        previews.forEach((u) => URL.revokeObjectURL(u));
+        previews.forEach((m) => URL.revokeObjectURL(m.url));
         resolve(saved);
       }
     });
@@ -130,9 +133,11 @@ export async function openPhotoViewer(ctx, pin, { canEdit, onChange, onCreateTas
   const root = el.querySelector('.pv');
   const titleEl = el.querySelector('.modal-head h2');
 
-  const draw = () => {
+  const draw = async () => {
     const n = pin.photoIds.length;
-    titleEl.textContent = n > 1 ? `Foto ${index + 1} de ${n}` : 'Foto';
+    const isVid = await fileIsVideo(pin.photoIds[index]);
+    const kind = isVid ? 'Vídeo' : 'Foto';
+    titleEl.textContent = n > 1 ? `${kind} ${index + 1} de ${n}` : kind;
     root.innerHTML = `
       <div class="pv-stage">
         <div class="pv-photo" id="pv-photo"></div>
@@ -148,10 +153,10 @@ export async function openPhotoViewer(ctx, pin, { canEdit, onChange, onCreateTas
           : pin.caption ? `<p>${esc(pin.caption)}</p>` : ''}
         <div class="pv-actions">
           ${canEdit ? `
-            <button type="button" class="btn btn-primary" data-pv="annotate">✎ Anotar foto</button>
-            <button type="button" class="btn" data-pv="add">＋ Añadir fotos</button>
-            <button type="button" class="btn" data-pv="task">Crear tarea con las fotos</button>
-            <button type="button" class="btn" data-pv="delete-one">Eliminar esta foto</button>
+            ${isVid ? '' : '<button type="button" class="btn btn-primary" data-pv="annotate">✎ Anotar foto</button>'}
+            <button type="button" class="btn" data-pv="add">＋ Añadir fotos o vídeos</button>
+            <button type="button" class="btn" data-pv="task">Crear tarea con ${n > 1 ? 'todo' : isVid ? 'el vídeo' : 'la foto'}</button>
+            <button type="button" class="btn" data-pv="delete-one">Eliminar ${isVid ? 'este vídeo' : 'esta foto'}</button>
             <button type="button" class="btn btn-danger" data-pv="delete-all">Eliminar punto</button>` : ''}
         </div>
       </div>`;
@@ -172,17 +177,17 @@ export async function openPhotoViewer(ctx, pin, { canEdit, onChange, onCreateTas
       onChange?.();
     });
     root.querySelector('[data-pv=add]')?.addEventListener('click', async () => {
-      const files = await choosePhotos({ title: 'Añadir fotos a este punto' });
+      const files = await choosePhotos({ title: 'Añadir fotos o vídeos a este punto', video: true });
       if (!files.length) return;
       const ids = await savePhotos(ctx.project.id, files);
-      if (!ids.length) return toast('No se pudo leer ninguna foto', 'error');
+      if (!ids.length) return toast('No se pudo leer ningún archivo', 'error');
       const before = snap();
       pin.photoIds.push(...ids);
       urls.push(...(await Promise.all(ids.map(fileUrl))));
       await db.put('markups', pin);
       record?.(before, snap());
       index = pin.photoIds.length - 1;
-      toast(`${ids.length} foto(s) añadida(s)`);
+      toast(ids.length > 1 ? `${ids.length} archivos añadidos` : 'Añadido');
       onChange?.();
       draw();
     });
@@ -192,7 +197,7 @@ export async function openPhotoViewer(ctx, pin, { canEdit, onChange, onCreateTas
       for (const id of pin.photoIds) {
         const blob = await fileBlob(id);
         if (!blob) continue;
-        const copy = await saveFile(ctx.project.id, blob, 'foto.jpg');
+        const copy = await saveFile(ctx.project.id, blob, (await db.get('files', id))?.name || 'foto.jpg');
         await copyPhotoMarkups(ctx.project.id, id, copy); // las anotaciones viajan con la foto
         copies.push(copy);
       }
@@ -200,7 +205,7 @@ export async function openPhotoViewer(ctx, pin, { canEdit, onChange, onCreateTas
       onCreateTask?.(pin, copies);
     });
     root.querySelector('[data-pv=delete-one]')?.addEventListener('click', async () => {
-      if (!(await confirmDialog('¿Eliminar esta foto?'))) return;
+      if (!(await confirmDialog(`¿Eliminar ${(await fileIsVideo(pin.photoIds[index])) ? 'este vídeo' : 'esta foto'}?`))) return;
       const before = snap();
       const [id] = pin.photoIds.splice(index, 1);
       urls.splice(index, 1);
@@ -215,8 +220,8 @@ export async function openPhotoViewer(ctx, pin, { canEdit, onChange, onCreateTas
       await trashPart({ ...before, id: pin.id, projectId: pin.projectId, sheetId: pin.sheetId, type: 'photo' }, [id]);
       if (record) {
         record(before, pin.photoIds.length ? snap() : null);
-        toast('Foto en la papelera · puedes deshacerlo con ↶');
-      } else toast('Foto en la papelera');
+        toast('En la papelera · puedes deshacerlo con ↶');
+      } else toast('En la papelera');
       onChange?.();
     });
     root.querySelector('[data-pv=delete-all]')?.addEventListener('click', async () => {

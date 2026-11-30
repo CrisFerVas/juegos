@@ -1,4 +1,4 @@
-import { db, STATUSES, statusOf, isOverdue, saveTask, deleteFile, fileUrl } from '../db.js';
+import { db, STATUSES, statusOf, isOverdue, saveTask, deleteFile, fileUrl, fileIsVideo } from '../db.js';
 import { esc, avatar, fmtDate, download, toast, confirmDialog, userName } from '../ui.js';
 import { openTaskDrawer, newTaskForm, canChangeTaskStatus } from './taskDetail.js';
 import { canEdit, isTaskOwner } from '../sync.js';
@@ -297,7 +297,10 @@ async function printReport(ctx, list) {
   const w = window.open('', '_blank');
   if (!w) return toast('Permite las ventanas emergentes para generar el informe', 'error');
   const photos = {};
-  for (const t of list) photos[t.id] = await Promise.all(t.photoIds.slice(0, 4).map(fileUrl));
+  for (const t of list) {
+    const onlyPhotos = (await Promise.all(t.photoIds.map(async (id) => ((await fileIsVideo(id)) ? null : id)))).filter(Boolean); // los vídeos no se imprimen
+    photos[t.id] = await Promise.all(onlyPhotos.slice(0, 4).map(fileUrl));
+  }
   const now = new Date().toLocaleString('es');
   w.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Informe de tareas · ${esc(ctx.project.name)}</title>
   <style>

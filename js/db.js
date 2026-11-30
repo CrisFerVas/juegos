@@ -155,6 +155,13 @@ export async function saveFile(projectId, blob, name = '') {
   return file.id;
 }
 
+/** ¿Es un vídeo? (por el tipo del archivo o su extensión) */
+export const isVideoMeta = (f) => /^video\//.test(f?.type || f?.blob?.type || '') || /\.(mp4|mov|webm|mkv|3gp|m4v)$/i.test(f?.name || '');
+/** ¿El archivo guardado es un vídeo? (las fotos de obra pueden incluir vídeos, nº 111) */
+export async function fileIsVideo(id) {
+  return isVideoMeta(await db.get('files', id).catch(() => null));
+}
+
 export async function fileUrl(id) {
   if (!id) return '';
   if (urlCache.has(id)) return urlCache.get(id);

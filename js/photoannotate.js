@@ -1,7 +1,7 @@
 // Anotaciones sobre fotos: las mismas herramientas que en los planos, sin las de medición.
 // Las anotaciones de una foto son documentos "markups" con sheetId = 'photo:<id del archivo>'.
 
-import { db, fileUrl, uid } from './db.js';
+import { db, fileUrl, uid, fileIsVideo } from './db.js';
 import { toast, trackOverlay } from './ui.js';
 import { createMarkupLayer, MARKUP_TOOLS, MARKUP_COLORS, MARKUP_WIDTHS } from './markup.js';
 import { createLoupe } from './loupe.js';
@@ -24,6 +24,17 @@ export async function mountAnnotatedPhoto(container, ctx, fileId, { zoomable = f
   if (!url) {
     container.innerHTML = '<p class="pv-missing">Foto no disponible sin conexión</p>';
     return null;
+  }
+  // Vídeo (nº 111): reproductor del sistema (pantalla completa, velocidad…); no se anota ni se amplía aquí
+  if (await fileIsVideo(fileId)) {
+    container.innerHTML = '';
+    container.classList.add('photo-frame', 'video-frame');
+    const v = document.createElement('video');
+    Object.assign(v, { src: url, controls: true, playsInline: true, preload: 'metadata' });
+    v.className = 'photo-stage-video';
+    container.appendChild(v);
+    const noop = () => {};
+    return { video: true, layer: null, toPhoto: () => ({ x: 0, y: 0 }), zoomAt: noop, panBy: noop, resetZoom: noop, zoom: 1, scale: 1, width: 0, height: 0, onZoom: noop, destroy: () => v.pause() };
   }
   const img = new Image();
   img.src = url;
@@ -114,6 +125,18 @@ export async function mountAnnotatedPhoto(container, ctx, fileId, { zoomable = f
   };
   if (zoomable) attachZoomGestures(container, api, { onSwipe });
   return api;
+}
+
+/**
+ * Lista de fotos y vídeos para miniaturas: [{ id, url, video }].
+ */
+export async function mediaList(ids) {
+  return Promise.all(ids.map(async (id) => ({ id, url: await fileUrl(id), video: await fileIsVideo(id) })));
+}
+/** Miniatura de una foto o de un vídeo (primer fotograma con ▶). `attrs` = atributos extra (p. ej. data-photo="2"). */
+export function mediaThumb(m, attrs = '', alt = '') {
+  if (!m.video) return `<img src="${m.url}" alt="${alt}" ${attrs} />`;
+  return `<video class="media-thumb-video" src="${m.url ? `${m.url}#t=0.1` : ''}" muted playsinline preload="metadata" aria-label="${alt || 'Vídeo'}" ${attrs}></video><span class="media-play" aria-hidden="true"></span>`;
 }
 
 /** Rueda del ratón: Ctrl + rueda (o pellizco del touchpad) amplía; sin Ctrl, desplaza la foto ampliada. */

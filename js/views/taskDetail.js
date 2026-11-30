@@ -1,7 +1,7 @@
 import { db, STATUSES, statusOf, createTask, saveTask, saveFile, fileUrl, deleteFile, isOverdue, uid } from '../db.js';
 import { esc, modal, toast, confirmDialog, fmtDateTime, fmtDate, choosePhotos, userName, trackOverlay, MEMBER_COLORS, avatar } from '../ui.js';
 import { savePhotos } from '../media.js';
-import { mountAnnotatedPhoto, openPhotoAnnotator, deletePhotoMarkups } from '../photoannotate.js';
+import { mountAnnotatedPhoto, openPhotoAnnotator, deletePhotoMarkups, mediaList, mediaThumb } from '../photoannotate.js';
 import { canEdit, isTaskOwner, isAdmin, currentUserEmail } from '../sync.js';
 import { trashTask, restoreTask } from '../trashitems.js';
 
@@ -212,7 +212,7 @@ async function renderView(ctx, task) {
   const canStatus = !owner && canChangeTaskStatus(ctx, task);
   const canComment = canEdit(ctx.project.id);
   const doneCount = task.checklist.filter((c) => c.done).length;
-  const photoUrls = await Promise.all(task.photoIds.map(fileUrl));
+  const media = await mediaList(task.photoIds);
   const sheetThumb = sheet ? await fileUrl(sheet.thumbId || sheet.fileId) : '';
   const creator = task.createdBy || task.activity?.[0]?.by || '';
   const row = (label, value) => (value ? `<div class="tv-row"><dt>${label}</dt><dd>${value}</dd></div>` : '');
@@ -265,8 +265,8 @@ async function renderView(ctx, task) {
 
       ${task.photoIds.length ? `
       <section class="drawer-section">
-        <h4>Fotos <span class="muted small">${task.photoIds.length}</span></h4>
-        <div class="photos">${photoUrls.map((u, i) => `<div class="photo"><img src="${u}" alt="Foto ${i + 1}" data-photo="${i}" /></div>`).join('')}</div>
+        <h4>Fotos y vídeos <span class="muted small">${task.photoIds.length}</span></h4>
+        <div class="photos">${media.map((m, i) => `<div class="photo${m.video ? ' is-video' : ''}">${mediaThumb(m, `data-photo="${i}"`, `${m.video ? 'Vídeo' : 'Foto'} ${i + 1}`)}</div>`).join('')}</div>
       </section>` : ''}
 
       <section class="drawer-section">
@@ -321,12 +321,13 @@ function bindPhotoViewer(ctx, task, editable) {
   drawer.querySelectorAll('[data-photo]').forEach((img) =>
     img.addEventListener('click', () => {
       const fileId = task.photoIds[Number(img.dataset.photo)];
+      const isVid = img.tagName === 'VIDEO';
       const show = () => {
         const { el, close } = modal({
-          title: `Foto ${Number(img.dataset.photo) + 1} · Tarea #${task.number}`,
+          title: `${isVid ? 'Vídeo' : 'Foto'} ${Number(img.dataset.photo) + 1} · Tarea #${task.number}`,
           full: true,
           body: `<div class="pv"><div class="pv-stage"><div class="pv-photo" id="tp-photo"></div></div>
-            ${editable ? '<div class="pv-info"><div class="pv-actions"><button type="button" class="btn btn-primary" id="tp-annotate">✎ Anotar foto</button></div></div>' : ''}</div>`,
+            ${editable && !isVid ? '<div class="pv-info"><div class="pv-actions"><button type="button" class="btn btn-primary" id="tp-annotate">✎ Anotar foto</button></div></div>' : ''}</div>`,
         });
         mountAnnotatedPhoto(el.querySelector('#tp-photo'), ctx, fileId, { zoomable: true });
         el.querySelector('#tp-annotate')?.addEventListener('click', async () => {
@@ -345,7 +346,7 @@ async function renderEdit(ctx, task) {
   const st = statusOf(task.status);
   const sheet = ctx.sheet(task.sheetId);
   const doneCount = task.checklist.filter((c) => c.done).length;
-  const photoUrls = await Promise.all(task.photoIds.map(fileUrl));
+  const media = await mediaList(task.photoIds);
   const sheetThumb = sheet ? await fileUrl(sheet.thumbId || sheet.fileId) : '';
   const me = userName();
 
@@ -417,14 +418,14 @@ async function renderEdit(ctx, task) {
       </section>
 
       <section class="drawer-section">
-        <h4>Fotos <span class="muted small">${task.photoIds.length || ''}</span></h4>
+        <h4>Fotos y vídeos <span class="muted small">${task.photoIds.length || ''}</span></h4>
         <div class="photos">
-          ${photoUrls.map((u, i) => `
-            <div class="photo">
-              <img src="${u}" alt="Foto ${i + 1}" data-photo="${i}" />
-              <button class="photo-del write" data-delphoto="${task.photoIds[i]}" aria-label="Eliminar foto">✕</button>
+          ${media.map((m, i) => `
+            <div class="photo${m.video ? ' is-video' : ''}">
+              ${mediaThumb(m, `data-photo="${i}"`, `${m.video ? 'Vídeo' : 'Foto'} ${i + 1}`)}
+              <button class="photo-del write" data-delphoto="${task.photoIds[i]}" aria-label="Eliminar">✕</button>
             </div>`).join('')}
-          <button class="photo-add write" data-act="photo">＋<small>Añadir foto</small></button>
+          <button class="photo-add write" data-act="photo">＋<small>Foto o vídeo</small></button>
         </div>
       </section>
 
@@ -530,22 +531,22 @@ async function renderEdit(ctx, task) {
   );
 
   drawer.querySelector('[data-act=photo]').addEventListener('click', async () => {
-    const files = await choosePhotos({ title: `Fotos de la tarea #${task.number}` });
+    const files = await choosePhotos({ title: `Fotos y vídeos de la tarea #${task.number}`, video: true });
     if (!files.length) return;
     const ids = await savePhotos(ctx.project.id, files);
-    if (ids.length < files.length) toast(`${files.length - ids.length} foto(s) no se pudieron leer`, 'error');
+    if (ids.length < files.length) toast(`${files.length - ids.length} archivo(s) no se pudieron leer`, 'error');
     if (!ids.length) return;
     task.photoIds.push(...ids);
-    await save(`${ids.length} foto(s) añadida(s)`);
+    await save(ids.length > 1 ? `${ids.length} fotos o vídeos añadidos` : 'Foto o vídeo añadido');
   });
   bindPhotoViewer(ctx, task, true);
   drawer.querySelectorAll('[data-delphoto]').forEach((b) =>
     b.addEventListener('click', async () => {
-      if (!(await confirmDialog('¿Eliminar esta foto?'))) return;
+      if (!(await confirmDialog('¿Eliminar esta foto o vídeo?'))) return;
       await deleteFile(b.dataset.delphoto);
       await deletePhotoMarkups(ctx.project.id, b.dataset.delphoto);
       task.photoIds = task.photoIds.filter((id) => id !== b.dataset.delphoto);
-      await save('Foto eliminada');
+      await save('Foto o vídeo eliminado');
     })
   );
 
