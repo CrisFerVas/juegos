@@ -1064,11 +1064,12 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     antes (marca «✓ Copia descargada»), casilla «Entiendo que se borrará para siempre» que habilita «Eliminar definitivamente».
     Ajustes del proyecto usa la misma ventana y ofrece también la copia .zip (el .json sigue). El botón ⤓ de «Proyectos» (y el
     enlace de la pantalla vacía) acepta **.zip** (`restoreFromZip`) además de .json. El ⋮ (`.project-more` en `.project-foot`)
-    hace `preventDefault` para no abrir el proyecto. Prueba e2e `tests/e2e/projectmenu.test.mjs` (teléfono y PC: copia solo
+    hace `preventDefault` para no abrir el proyecto. v122: el ⋮ era difícil de tocar → círculo visible de 48 px con icono de 24 px y
+    zona táctil de 64 px (`::before` con `inset: -8px`). Prueba e2e `tests/e2e/projectmenu.test.mjs` (teléfono y PC: copia solo
     de ese proyecto, borrar, volver a cargarlo completo).
 
 ## Estado actual (para retomar)
-- Última versión publicada: **v121** (`CACHE` en `sw.js`; menú ⋮ de proyectos con copia y eliminar, nº 116), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v122** (`CACHE` en `sw.js`; ⋮ de proyectos más grande, nº 116), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
   `GOOGLE_CLIENT_ID` de `js/drivebackup.js`, subir `CACHE`, publicar y explicarle «Conectar Google Drive»).

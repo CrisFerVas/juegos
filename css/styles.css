@@ -2881,7 +2881,11 @@ html[data-nav="zoom-in"] .sidebar, html[data-nav="zoom-out"] .sidebar { view-tra
 
 /* nº 116: ⋮ en cada tarjeta de proyecto (ajustes, copia del proyecto, eliminar) y ventana de eliminar para siempre */
 .project-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 2px; }
-.project-more { flex: none; width: 40px; height: 40px; margin: -8px -10px -8px 0; border-radius: 50%; color: var(--muted); }
+.project-more { position: relative; flex: none; width: 48px; height: 48px; margin: -12px -14px -12px 0; border-radius: 50%; color: var(--text);
+  background: color-mix(in srgb, var(--text) 8%, transparent); }
+.project-more svg { width: 24px; height: 24px; }
+/* Zona táctil aún mayor que el círculo (64 px) para acertar sin precisión (nº 116, petición del usuario) */
+.project-more::before { content: ''; position: absolute; inset: -8px; border-radius: 50%; }
 .project-more:active { transform: scale(.9); }
 @media (hover: hover) and (pointer: fine) { .project-more:hover { color: var(--text); background: color-mix(in srgb, var(--text) 9%, transparent); } }
 .pdel { display: grid; gap: 12px; }

@@ -4,6 +4,11 @@
 
 export const CHANGES = [
   {
+    v: 122, date: '2026-11-30', items: [
+      { id: '122-menu-grande', text: 'El botón ⋮ de cada proyecto es más grande y fácil de tocar.' },
+    ],
+  },
+  {
     v: 121, date: '2026-11-30', items: [
       { id: '121-menu-proyecto', text: 'Inicio: cada proyecto tiene su menú ⋮ con Ajustes, Descargar copia de seguridad (.zip) y Eliminar.' },
       { id: '121-eliminar-proyecto', text: 'Eliminar un proyecto avisa de que no va a la papelera (se borra para siempre), dice cuánto espacio libera y ofrece descargar su copia antes.' },
