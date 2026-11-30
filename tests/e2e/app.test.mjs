@@ -670,6 +670,39 @@ test('configuración en PC: columna de secciones y a la derecha solo la elegida'
   await context.close();
 });
 
+for (const desktop of [false, true]) test(`perfil: los mismos datos que un colaborador y aparece en el Equipo de cada proyecto (${desktop ? 'PC' : 'teléfono'})`, async () => {
+  const { page, context, errors } = await newPhone(browser, { desktop });
+  await openApp(page, server.url);
+  const pid = await loadDemo(page);
+  await page.goto(`${server.url}#/config/perfil`);
+  await page.waitForSelector('#user-form');
+  await settle(page);
+  for (const n of ['name', 'role', 'company', 'email', 'phone']) assert.ok(await page.locator(`#user-form [name=${n}]`).isVisible(), n);
+  await page.fill('#user-form [name=name]', 'Fernando Prueba');
+  await page.fill('#user-form [name=role]', 'Supervisor HVAC');
+  await page.fill('#user-form [name=company]', 'Clima SAC');
+  await page.fill('#user-form [name=email]', 'fernando@ejemplo.com');
+  await page.fill('#user-form [name=phone]', '+51 987 654 321');
+  await page.click('#user-form .btn-primary');
+  const mine = () => page.evaluate((p) => import('/js/db.js').then((m) => m.db.byProject('members', p)).then((l) => l.filter((x) => x.selfOf)), pid);
+  await until(page, (p) => import('/js/db.js').then((m) => m.db.byProject('members', p)).then((l) => l.some((x) => x.selfOf)), pid);
+  let me = await mine();
+  assert.equal(me.length, 1);
+  assert.deepEqual([me[0].name, me[0].role, me[0].company, me[0].email, me[0].phone], ['Fernando Prueba', 'Supervisor HVAC', 'Clima SAC', 'fernando@ejemplo.com', '+51 987 654 321']);
+  // Cambiar el teléfono actualiza la misma ficha (no crea otra)
+  await page.fill('#user-form [name=phone]', '+51 900 000 000');
+  await page.click('#user-form .btn-primary');
+  await until(page, (p) => import('/js/db.js').then((m) => m.db.byProject('members', p)).then((l) => l.some((x) => x.selfOf && x.phone === '+51 900 000 000')), pid);
+  me = await mine();
+  assert.equal(me.length, 1);
+  // Se ve en Equipo y se guarda en las preferencias (viajan en la copia)
+  await page.goto(`${server.url}#/p/${pid}/team`);
+  await page.waitForSelector('text=Fernando Prueba');
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('obraplan.profile')).company), 'Clima SAC');
+  await expectNoErrors(page, errors);
+  await context.close();
+});
+
 test('avisos: solo los importantes; el mismo no se repite mientras se ve y uno con la misma clave se actualiza en su sitio', async () => {
   const { page, context, errors } = await newPhone(browser);
   await openApp(page, server.url, '#/config/acerca');

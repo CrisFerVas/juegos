@@ -3037,3 +3037,7 @@ html[data-nav="zoom-in"] .sidebar, html[data-nav="zoom-out"] .sidebar { view-tra
   .config-back { display: none; }
   .config-back-home { display: inline-flex; }
 }
+
+/* nº 125 · Perfil con los datos de colaborador */
+.profile-form .check { margin-top: 6px; }
+.profile-form .row-gap { margin-top: 14px; }

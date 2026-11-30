@@ -22,6 +22,7 @@ const SYNCED = {
   tutorialsAuto: 'obraplan.tutorialsAuto',
   railCollapsed: 'obraplan.railCollapsed',
   userName: 'obraplan.user',
+  userProfile: 'obraplan.profile',
 };
 /** Propias de este dispositivo (no se sincronizan, pero se borran al restablecer). */
 const DEVICE_ONLY = ['obraplan.themeVars', 'obraplan.cameraId', 'obraplan.cameraCaps', 'obraplan.driveBackup', 'obraplan.prefsAt'];

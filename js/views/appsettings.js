@@ -1,7 +1,8 @@
 // Configuración de la app (no de un proyecto): perfil, apariencia, fotos y cámara, avisos, copia de seguridad,
 // almacenamiento, sincronización, versión y restablecer. Ruta: #/config o #/config/<sección>.
 import { db } from '../db.js';
-import { esc, toast, confirmDialog, userName, setUserName } from '../ui.js';
+import { syncSelfMember } from '../profile.js';
+import { esc, toast, confirmDialog, userName, setUserName, userProfile, setUserProfile, MEMBER_COLORS } from '../ui.js';
 import { icon } from '../icons.js';
 import { appIcon } from '../appicons.js';
 import { session, syncNow } from '../sync.js';
@@ -50,6 +51,7 @@ export const appVersion = async () => {
 
 export async function renderAppSettings(view, section = '') {
   const server = session.mode === 'server';
+  const profile = userProfile();
   // Cada opción abre solo su ventana (nº 124). Sin sección: en el teléfono, el índice de opciones; en PC, la primera
   // (la columna de secciones de la izquierda hace de índice).
   if (!CONFIG_SECTIONS.some((s) => s.id === section)) section = '';
@@ -83,11 +85,25 @@ export async function renderAppSettings(view, section = '') {
       <div class="config-sections">
         <section class="card config-card" id="sec-perfil">
           <h3>${appIcon('perfil', 30)} Perfil</h3>
-          ${server ? `
-            <p><strong>${esc(session.user.name)}</strong><br /><span class="muted small">${esc(session.user.email)}</span></p>
-            <a class="btn btn-sm" href="#/account">Mi cuenta (nombre, contraseña, dispositivos)</a>` : `
-            <p class="muted small">Tu nombre aparece en comentarios, fotos y en el historial de cambios.</p>
-            <form id="user-form" class="inline-form"><input name="user" value="${esc(userName())}" aria-label="Tu nombre" /><button class="btn btn-primary btn-sm">Guardar</button></form>`}
+          <p class="muted small">Tus datos de contacto, los mismos que se piden a cada colaborador. Tu nombre aparece en comentarios,
+            fotos, anotaciones y en el historial; con el email y el teléfono el resto del equipo puede ubicarte.</p>
+          <form id="user-form" class="profile-form">
+            <label class="field"><span>Nombre *</span><input name="name" required value="${esc(server ? session.user.name : userName() === 'Yo' ? '' : userName())}" ${server ? 'readonly' : ''} autocomplete="name" /></label>
+            <div class="row2">
+              <label class="field"><span>Cargo</span><input name="role" value="${esc(profile.role)}" placeholder="Ej. Encargado, Supervisor HVAC" autocomplete="organization-title" /></label>
+              <label class="field"><span>Empresa</span><input name="company" value="${esc(profile.company)}" autocomplete="organization" /></label>
+            </div>
+            <div class="row2">
+              <label class="field"><span>Email</span><input type="email" name="email" value="${esc(server ? session.user.email : profile.email)}" ${server ? 'readonly' : ''} autocomplete="email" inputmode="email" /></label>
+              <label class="field"><span>Teléfono</span><input type="tel" name="phone" value="${esc(profile.phone)}" autocomplete="tel" inputmode="tel" placeholder="Ej. +51 987 654 321" /></label>
+            </div>
+            <div class="field"><span>Color</span>
+              <div class="colors">${MEMBER_COLORS.map((c) => `<label><input type="radio" name="color" value="${c}" ${c === (profile.color || MEMBER_COLORS[0]) ? 'checked' : ''} /><span style="background:${c}"></span></label>`).join('')}</div>
+            </div>
+            <label class="check"><input type="checkbox" name="inTeams" ${profile.inTeams ? 'checked' : ''} /> Aparecer con estos datos en el Equipo de todos mis proyectos</label>
+            ${server ? '<p class="muted small">El nombre y el email son los de tu cuenta: se cambian en <a href="#/account">Mi cuenta</a>.</p>' : ''}
+            <div class="row-gap"><button class="btn btn-primary">Guardar</button></div>
+          </form>
         </section>
 
         <section class="card config-card" id="sec-apariencia">
@@ -176,13 +192,21 @@ export async function renderAppSettings(view, section = '') {
   // Solo se ve la ventana de la opción elegida; las demás quedan ocultas
   view.querySelectorAll('.config-card').forEach((c) => (c.hidden = c.id !== `sec-${section}`));
 
-  // Perfil
-  view.querySelector('#user-form')?.addEventListener('submit', (e) => {
+  // Perfil (nº 125)
+  view.querySelector('#user-form')?.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const v = e.target.user.value.trim();
-    if (!v) return;
-    setUserName(v);
-    toast('Nombre guardado');
+    const f = e.target;
+    const name = f.name.value.trim();
+    if (!name) return;
+    const before = { name: userName(), ...userProfile() };
+    const next = {
+      role: f.role.value.trim(), company: f.company.value.trim(), email: server ? before.email : f.email.value.trim(),
+      phone: f.phone.value.trim(), color: f.color.value || MEMBER_COLORS[0], inTeams: f.inTeams.checked,
+    };
+    if (!server) setUserName(name);
+    setUserProfile(next);
+    const n = next.inTeams ? await syncSelfMember(before, { name, ...next, email: server ? session.user.email : next.email }) : 0;
+    toast(n ? `Perfil guardado · actualizado en el Equipo de ${n} proyecto${n > 1 ? 's' : ''}` : 'Perfil guardado', 'ok', { important: true, key: 'profile' });
   });
 
   // Apariencia, avisos, copia
@@ -335,3 +359,4 @@ export function appMenuHTML() {
         ${appIcon(s.id, 40)}<span><strong>${s.label}</strong><small>${s.desc}</small></span></a>`).join('')}
     </div>`;
 }
+

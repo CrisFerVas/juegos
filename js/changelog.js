@@ -4,6 +4,12 @@
 
 export const CHANGES = [
   {
+    v: 131, date: '2026-11-30', items: [
+      { id: '131-perfil', text: 'Configuración › Perfil pide los mismos datos que un colaborador: nombre, cargo, empresa, email, teléfono y color.' },
+      { id: '131-perfil-equipo', text: 'Al guardar el Perfil apareces con esos datos en el Equipo de todos tus proyectos (y en los que crees después), para que todos puedan ubicarte.' },
+    ],
+  },
+  {
     v: 130, date: '2026-11-30', items: [
       { id: '130-config-separada', text: 'Configuración: cada opción (Perfil, Apariencia, Fotos, Avisos, Copia…) abre solo su propia ventana. En el teléfono, «Configuración» es una lista de opciones; en PC, la lista queda a la izquierda.' },
     ],

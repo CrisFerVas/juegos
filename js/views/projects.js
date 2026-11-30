@@ -4,6 +4,7 @@ import { esc, modal, toast, progressToast, pickFiles, fmtDateTime, MEMBER_COLORS
 import { demoFloorPlan } from '../media.js';
 import { session, roleOf, ROLE_LABELS } from '../sync.js';
 import { lastBackupAt } from './diagnostics.js';
+import { addSelfToNewProjects } from '../profile.js';
 
 const BACKUP_WARN_DAYS = 7;
 const NAG_KEY = 'obraplan.backupNagUntil';
@@ -269,6 +270,7 @@ function projectForm() {
     submitLabel: 'Crear proyecto',
     onSubmit: async (v) => {
       const p = await createProject(v);
+      await addSelfToNewProjects().catch(() => {}); // entra en el Equipo con los datos de su Perfil
       location.hash = `#/p/${p.id}/plans`;
     },
   });

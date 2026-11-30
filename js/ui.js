@@ -413,6 +413,23 @@ export function setUserName(v) {
     /* almacenamiento no disponible */
   }
 }
+/** Datos de contacto de quien usa la app (nº 125), los mismos que la ficha de un colaborador del Equipo. */
+export function userProfile() {
+  let p = {};
+  try {
+    p = JSON.parse(localStorage.getItem('obraplan.profile')) || {};
+  } catch {
+    /* sin datos */
+  }
+  return { role: '', company: '', email: '', phone: '', color: '', inTeams: true, ...p };
+}
+export function setUserProfile(p) {
+  try {
+    localStorage.setItem('obraplan.profile', JSON.stringify(p));
+  } catch {
+    /* almacenamiento no disponible */
+  }
+}
 
 const ICON_CAMERA = '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.8"/></svg>';
 const ICON_GALLERY = '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-8 9"/></svg>';

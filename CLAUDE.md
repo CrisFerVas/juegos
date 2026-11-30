@@ -1150,8 +1150,18 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     de la izquierda; en el teléfono se oculta. `navDepth` de `app.js`: `#/config/<sección>` = 2 (entra deslizándose desde
     el índice). Pruebas e2e «configuración en el teléfono…» y «…en PC».
 
+125. **Perfil con los datos de un colaborador** (captura del usuario: el Perfil solo pedía el nombre). ⚙ › Perfil (`#sec-perfil`
+    en `appsettings.js`): nombre*, cargo, empresa, email, teléfono y color (como la ficha de Equipo de `team.js`); el nombre sigue
+    en `obraplan.user` y el resto en `obraplan.profile` (`userProfile/setUserProfile` en `ui.js`; en `SYNCED` de `prefs.js`, así
+    viaja en las copias y en la cuenta). Casilla «Aparecer con estos datos en el Equipo de todos mis proyectos» (`inTeams`, por
+    defecto sí): al guardar, `syncSelfMember(antes, yo)` (`js/profile.js`) crea o actualiza la ficha de esa persona en el Equipo de
+    cada proyecto donde puede editar, buscándola por `selfOf` (= `currentUserId()`: 'local' o el id de la cuenta, para que en
+    modo equipo cada uno solo marque la suya), por email o por el nombre anterior; al crear un proyecto, `addSelfToNewProjects`.
+    En modo equipo el nombre y el email son los de la cuenta (solo lectura, se cambian en Mi cuenta). Prueba e2e «perfil: los
+    mismos datos que un colaborador…» (teléfono y PC).
+
 ## Estado actual (para retomar)
-- Última versión publicada: **v130** (`CACHE` en `sw.js`; configuración separada por opciones, nº 124), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v131** (`CACHE` en `sw.js`; perfil con datos de colaborador, nº 125), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
   `GOOGLE_CLIENT_ID` de `js/drivebackup.js`, subir `CACHE`, publicar y explicarle «Conectar Google Drive»).
