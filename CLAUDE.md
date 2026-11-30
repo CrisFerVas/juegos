@@ -1031,6 +1031,20 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     se vuelve a la vista normal; al cerrar el visor se sale. Pruebas e2e en `model3d.test.mjs` (horizontal 832×384, tamaño del
     teléfono del usuario, y PC con Esc).
 
+114. **Proyecto de prueba completo** (petición del usuario, 30/11/2026; sin cambios en la app). `scripts/proyecto-prueba/`:
+    `pdfs.mjs` dibuja con pdf-lib 11 planos A1 vectoriales con texto buscable (UMA-01, VEX-02, TABLERO TG-1, TERMA T-01…; uno con
+    la página girada 90°, uno de 2 hojas, A-103 en revisión A y B) y una ficha técnica; `build.mjs` crea dentro de la app (con
+    `createProject/createTask/fileToSheets/createForm`…) 3 proyectos: **Torre Empresarial Miraflores (PRUEBA)** con 20 personas,
+    120 tareas (todos los estados, vencidas, sin asignar, sin plano, con lista, comentarios, etiquetas, fotos y 2 vídeos; fechas
+    repartidas en 12 semanas para las gráficas), 10 planos en 5 carpetas + subcarpeta (documento de 2 hojas, versiones, escala
+    1:100 calibrada), anotaciones y mediciones de todos los tipos (también recorte, línea múltiple, zona y anotaciones sobre una
+    foto), puntos de fotos (uno con vídeo), enlaces entre planos y a un modelo 3D, adjuntos (PDF, foto, IFC), 11 partes (diarios,
+    calidad con no conformidad → tarea, seguridad, plantilla propia «Recepción de equipos HVAC», firmados y cerrados), 2 modelos
+    3D y papelera (plano, tareas, fotos, modelo); además «Residencial Los Álamos» (100 % cerrado) y «Hospital Regional Sur» (sin
+    planos). Descarga la copia con `buildBackupZip` y `sinprefs.py` quita las preferencias (si no, al restaurarla cambiaría el tema
+    y la configuración de quien la carga). Salida en `scripts/proyecto-prueba/out/` (no se sube; 9 MB). Verificado restaurándola en
+    un teléfono vacío desde ⚙ › Copia de seguridad › Restaurar: 3 proyectos, 132 tareas, 97 archivos, sin errores.
+
 ## Estado actual (para retomar)
 - Última versión publicada: **v119** (`CACHE` en `sw.js`; visor 3D en horizontal y «solo el modelo», nº 113), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
