@@ -4,6 +4,7 @@
 //  - pdf-lib: pdf-lib.min.js
 //  - three.js: build/three.module.min.js + los complementos que usa la app y todo lo que ellos importan
 //  - web-ifc: web-ifc-api.js + web-ifc.wasm
+//  - qrcode-generator: qrcode.mjs (QR de «Compartir proyecto»)
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync, rmSync, existsSync } from 'node:fs';
 import { dirname, join, posix } from 'node:path';
 import { ROOT } from './project.mjs';
@@ -25,6 +26,8 @@ copy('pdf-lib/LICENSE.md', 'pdf-lib/LICENSE.md');
 copy('web-ifc/web-ifc-api.js', 'web-ifc/web-ifc-api.js');
 copy('web-ifc/web-ifc.wasm', 'web-ifc/web-ifc.wasm');
 copy('web-ifc/LICENSE.md', 'web-ifc/LICENSE.md');
+// QR para compartir proyectos (nº 128); la licencia (MIT, Kazuhiko Arase) va en la cabecera del archivo
+copy('qrcode-generator/dist/qrcode.mjs', 'qrcode/qrcode.mjs');
 copy('three/build/three.module.min.js', 'three/build/three.module.min.js');
 copy('three/LICENSE', 'three/LICENSE');
 

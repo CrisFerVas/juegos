@@ -33,6 +33,12 @@ export function renderTeam(view, ctx) {
         </article>`;
       }).join('')}
     </div>`}
+    ${session.mode !== 'server' ? `
+    <section class="card invite-card">
+      <div><h3>Invitar a alguien</h3>
+        <p class="muted small">Envía una copia del proyecto con un enlace o un código QR: la otra persona la abre en su PlanMark.</p></div>
+      <button type="button" class="btn btn-primary" id="share-project">Compartir proyecto</button>
+    </section>` : ''}
     ${session.mode === 'server' ? `
     <section class="card access-card" id="access">
       <h3>Acceso a la aplicación</h3>
@@ -41,6 +47,7 @@ export function renderTeam(view, ctx) {
 
   if (session.mode === 'server') renderAccess(view.querySelector('#access'), ctx);
   view.querySelector('#add').addEventListener('click', () => memberForm(ctx));
+  view.querySelector('#share-project')?.addEventListener('click', () => import('../shareproject.js').then((m) => m.shareProjectDialog(ctx.project)));
   view.querySelectorAll('[data-edit]').forEach((b) => b.addEventListener('click', () => memberForm(ctx, ctx.member(b.dataset.edit))));
 }
 

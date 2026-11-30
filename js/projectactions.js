@@ -95,6 +95,7 @@ export async function deleteProjectDialog(project, { onDeleted } = {}) {
 /** Menú ⋮ de la tarjeta de un proyecto. */
 export function projectMenu(project, { onDeleted } = {}) {
   const items = [
+    { id: 'share', icon: 'team', label: 'Compartir proyecto (enlace o QR)' },
     { id: 'settings', icon: 'settings', label: 'Ajustes del proyecto' },
     { id: 'backup', icon: 'download', label: 'Descargar copia de seguridad (.zip)' },
     ...(isAdmin(project.id) ? [{ id: 'delete', icon: 'trash', label: 'Eliminar proyecto', danger: true }] : []),
@@ -108,7 +109,8 @@ export function projectMenu(project, { onDeleted } = {}) {
     b.addEventListener('click', () => {
       close();
       const act = b.dataset.pm;
-      if (act === 'settings') location.hash = `#/p/${project.id}/settings`;
+      if (act === 'share') setTimeout(() => import('./shareproject.js').then((m) => m.shareProjectDialog(project)), 200);
+      else if (act === 'settings') location.hash = `#/p/${project.id}/settings`;
       else if (act === 'backup') downloadProjectBackup(project);
       else if (act === 'delete') setTimeout(() => deleteProjectDialog(project, { onDeleted }), 200);
     })

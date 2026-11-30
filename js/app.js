@@ -16,6 +16,7 @@ import { renderSettings } from './views/settings.js';
 import { renderTrash } from './views/trash.js';
 import { renderModels, isOldSampleHouse, purgeModel } from './views/models.js';
 import { renderAppSettings, appMenuHTML } from './views/appsettings.js';
+import { renderReceive } from './views/receive.js';
 import { startPrefsSync } from './prefs.js';
 import { renderForms } from './views/forms.js';
 import { renderFormDetail } from './views/formDetail.js';
@@ -208,8 +209,9 @@ async function route() {
   if (parts[0] !== 'p' || !parts[1]) {
     const account = parts[0] === 'account';
     const config = parts[0] === 'config';
-    document.title = account ? 'PlanMark · Mi cuenta' : config ? 'PlanMark · Configuración' : 'PlanMark · Proyectos';
-    current = account || config ? null : { projects: true };
+    const receive = parts[0] === 'recibir'; // enlace o QR de «Compartir proyecto» (nº 128)
+    document.title = account ? 'PlanMark · Mi cuenta' : config ? 'PlanMark · Configuración' : receive ? 'PlanMark · Recibir un proyecto' : 'PlanMark · Proyectos';
+    current = account || config || receive ? null : { projects: true };
     document.body.classList.remove('readonly');
     app.innerHTML = `
       <header class="topbar">
@@ -222,6 +224,7 @@ async function route() {
       <main class="page" id="view"></main>`;
     bindChrome();
     if (account) await renderAccount(document.getElementById('view'));
+    else if (receive) await renderReceive(document.getElementById('view'), new URLSearchParams(query));
     else if (config) {
       await renderAppSettings(document.getElementById('view'), parts[1] || '');
       if (parts[1] === 'copia') maybeTutorial('copias');

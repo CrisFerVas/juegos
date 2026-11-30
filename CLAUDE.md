@@ -97,6 +97,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 | `js/samplehouse.js` | Vivienda de ejemplo 3D generada por código (IFC/GLB), modelo de ejemplo de la app y de las pruebas de mediciones |
 | `vendor/`, `scripts/vendor.mjs` | Librerías externas copiadas de `node_modules` (`npm run vendor`): pdf.js, pdf-lib, three.js, web-ifc |
 | `android/`, `scripts/android.mjs` | App Android de demostración: WebView con la web dentro (assets), cámara, archivos y descargas (`npm run android`, nº 118) |
+| `js/shareproject.js`, `js/views/receive.js` | Compartir un proyecto (copia .zip + enlace/QR) y «Recibir un proyecto» (`#/recibir`, share target de la app instalada, nº 128) |
 | `js/theme.js` | Temas (nº 51): modo claro/oscuro/sistema + 4 temas con paleta clara y oscura y degradado (`THEMES`), hoja `<style id="theme-vars">` |
 
 ## Funcionalidades hechas (en orden)
@@ -1174,8 +1175,25 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     de versión y la barra. Se oculta con «ver solo el plano» (`.viewer-full` y `.viewer-focus`), al anotar (`mode-draw`), con
     una anotación seleccionada y al comparar. Prueba e2e «visor: nombre completo del plano…» (teléfono, horizontal y PC).
 
+128. **Compartir un proyecto con enlace o QR, sin servidor** (petición del usuario: «invitar a alguien con un link o QR»;
+    se le explicó que la colaboración en vivo necesita publicar el servidor y eligió «solo compartir una copia»).
+    `js/shareproject.js` → `shareProjectDialog(project)` (⋮ del proyecto «Compartir proyecto (enlace o QR)» y Equipo ›
+    «Invitar a alguien», solo en modo local): 1) **copia** `.zip` del proyecto (`buildBackupZip({ projectId })`) enviada con
+    `navigator.share({ files })` si `canShare` lo permite (WhatsApp, correo…); si no, se descarga con instrucciones; 2) **enlace
+    + QR** (`receiveUrl` = esta misma instalación `#/recibir?p=<proyecto>&de=<nombre>`; QR con `qrcode-generator` 2.0.4,
+    devDependency copiada a `vendor/qrcode/qrcode.mjs` por `npm run vendor`, licencia MIT en la cabecera), «Copiar enlace» y
+    «Enviar enlace». `js/views/receive.js` → `renderReceive` (ruta `#/recibir` en `app.js`): «X te ha compartido el proyecto
+    «P»», elegir el .zip → `zipProjects(file)` (`devicebackup.js`, lee `datos.json` sin restaurar) muestra proyectos, planos y
+    tareas y «ya lo tienes»; «Abrir el proyecto» → `restoreFromZip` (ahora devuelve `projectIds`) y abre sus Planos; si ya
+    existía, confirma antes de reemplazar. **App instalada**: `share_target` en `manifest.webmanifest` (POST multipart a
+    `./recibir-archivo`, archivos .zip); `sw.js` → `receiveShared` guarda el archivo en la caché `obraplan-inbox` («compartido»)
+    y redirige a `#/recibir?inbox=1`, que lo carga solo (la caché se borra al abrirlo). Chrome aplica el `share_target` cuando
+    actualiza la app instalada (puede tardar ~1 día o reinstalar). Es una **copia**: los cambios de cada uno no se juntan.
+    Pruebas e2e `tests/e2e/share.test.mjs` (teléfono con menú de compartir simulado y recepción en otro teléfono vacío, PC con
+    descarga, y recepción por el share target con el service worker).
+
 ## Estado actual (para retomar)
-- Última versión publicada: **v133** (`CACHE` en `sw.js`; nombre del plano en el visor, nº 127), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v134** (`CACHE` en `sw.js`; compartir proyecto con enlace o QR, nº 128), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
   `GOOGLE_CLIENT_ID` de `js/drivebackup.js`, subir `CACHE`, publicar y explicarle «Conectar Google Drive»).

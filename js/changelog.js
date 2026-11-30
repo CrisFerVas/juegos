@@ -4,6 +4,13 @@
 
 export const CHANGES = [
   {
+    v: 134, date: '2026-11-30', items: [
+      { id: '134-compartir', text: 'Compartir un proyecto (⋮ del proyecto o Equipo › Invitar a alguien): envía una copia por WhatsApp o correo, con un enlace y un código QR para abrirla.' },
+      { id: '134-recibir', text: 'Quien recibe el enlace o escanea el QR llega a «Recibir un proyecto», elige el archivo y el proyecto se carga con planos, tareas y fotos.' },
+      { id: '134-recibir-app', text: 'Con PlanMark instalada, también se puede tocar el archivo en WhatsApp › Compartir › PlanMark.' },
+    ],
+  },
+  {
     v: 133, date: '2026-11-30', items: [
       { id: '133-nombre-plano', text: 'Visor de planos: abajo en el centro se ve el nombre completo del plano, con un lápiz para renombrarlo. Desaparece al ver solo el plano (⤢).' },
     ],

@@ -195,7 +195,22 @@ export async function restoreFromZip(file, onProgress = () => {}) {
     for (const row of snap.stores[s] || []) await db.put(s, row);
   }
   if (snap.prefs) await importPrefs(snap.prefs).catch(logError('Restaurar preferencias (zip)'));
-  return { projects: (snap.stores.projects || []).length, files: restoredFiles, date: snap.exportedAt };
+  return { projects: (snap.stores.projects || []).length, projectIds: (snap.stores.projects || []).map((p) => p.id), files: restoredFiles, date: snap.exportedAt };
+}
+
+/** Qué proyectos trae una copia .zip, sin restaurar nada (para «Recibir un proyecto», nº 128). */
+export async function zipProjects(file) {
+  const entries = await readZip(file);
+  const dataBlob = entries.get('datos.json');
+  if (!dataBlob) throw new Error('El archivo no es una copia de PlanMark válida');
+  const snap = JSON.parse(await dataBlob.text());
+  if (snap?.format !== 'obraplan-drive') throw new Error('El archivo no es una copia de PlanMark válida');
+  const st = snap.stores || {};
+  return (st.projects || []).map((p) => ({
+    id: p.id, name: p.name, code: p.code || '',
+    sheets: (st.sheets || []).filter((s) => s.projectId === p.id && !s.trashedAt).length,
+    tasks: (st.tasks || []).filter((t) => t.projectId === p.id && !t.trashedAt).length,
+  }));
 }
 
 const stamp = () => new Date().toISOString().slice(0, 10);

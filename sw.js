@@ -1,7 +1,7 @@
 // Service worker: permite usar la app sin conexión (los datos ya viven en IndexedDB)
 // y muestra los avisos de tareas pendientes (sincronización periódica en segundo plano).
 importScripts('js/reminders-core.js');
-const CACHE = 'obraplan-v133';
+const CACHE = 'obraplan-v134';
 const SHELL = [
   './',
   'index.html',
@@ -47,6 +47,7 @@ const SHELL = [
   'js/reminders-core.js',
   'js/reminders.js',
   'js/samplehouse.js',
+  'js/shareproject.js',
   'js/signature.js',
   'js/sync.js',
   'js/theme.js',
@@ -67,6 +68,7 @@ const SHELL = [
   'js/views/models.js',
   'js/views/plans.js',
   'js/views/projects.js',
+  'js/views/receive.js',
   'js/views/settings.js',
   'js/views/sheetpicker.js',
   'js/views/taskDetail.js',
@@ -91,6 +93,11 @@ self.addEventListener('activate', (e) => {
 // Red primero (para recibir actualizaciones) y caché como respaldo sin conexión.
 self.addEventListener('fetch', (e) => {
   const { request } = e;
+  // Archivo compartido a la app instalada (WhatsApp › Compartir › PlanMark, nº 128): se guarda y se abre «Recibir un proyecto»
+  if (request.method === 'POST' && new URL(request.url).pathname.endsWith('/recibir-archivo')) {
+    e.respondWith(receiveShared(request));
+    return;
+  }
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
   // La API (datos y archivos de cada usuario) nunca se guarda en caché.
@@ -148,6 +155,20 @@ function networkFirst(e, request) {
       fallBack();
     }, NET_TIMEOUT);
   });
+}
+
+async function receiveShared(request) {
+  try {
+    const form = await request.formData();
+    const file = form.getAll('file').find((f) => f && typeof f !== 'string');
+    if (file) {
+      const cache = await caches.open('obraplan-inbox');
+      await cache.put('compartido', new Response(file, { headers: { 'Content-Type': file.type || 'application/zip', 'X-File-Name': encodeURIComponent(file.name || 'proyecto.zip') } }));
+    }
+  } catch {
+    /* sin archivo: se abre igualmente la pantalla para elegirlo */
+  }
+  return Response.redirect(new URL('./#/recibir?inbox=1', self.registration.scope).href, 303);
 }
 
 async function themedManifest(request) {
