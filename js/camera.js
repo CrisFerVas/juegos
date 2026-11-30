@@ -185,7 +185,7 @@ export async function openCamera({ video: allowVideo = false } = {}) {
           <button type="button" class="camera-chip" data-cam="res" aria-live="polite" aria-haspopup="true" title="Elegir cámara y resolución"></button>
           <span class="camera-rec" role="timer" aria-live="off"><i></i><b>00:00</b></span>
         </div>
-        <button type="button" class="camera-done" data-cam="done" disabled>Listo</button>
+        <button type="button" class="camera-btn camera-flip" data-cam="flip" aria-label="Cambiar de cámara" ${cams.length > 1 ? '' : 'hidden'}>${ICON.flip}</button>
       </div>
       <div class="camera-side" role="toolbar" aria-label="Ajustes de la cámara">
         <button type="button" class="camera-tool" data-cam="flash"></button>
@@ -204,7 +204,7 @@ export async function openCamera({ video: allowVideo = false } = {}) {
         <div class="camera-bottom">
           <button type="button" class="camera-last" data-cam="last" aria-label="Ver lo que has hecho" hidden></button>
           <button type="button" class="camera-shutter" data-cam="shot" aria-label="Hacer foto"><span></span></button>
-          <button type="button" class="camera-btn camera-flip" data-cam="flip" aria-label="Cambiar de cámara" ${cams.length > 1 ? '' : 'hidden'}>${ICON.flip}</button>
+          <button type="button" class="camera-done" data-cam="done" disabled>Listo</button>
         </div>
       </div>`;
     document.body.appendChild(el);

@@ -1276,9 +1276,13 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     `.camera-dock > .camera-strip` (nº 54/111): queda solo `.camera-last` junto al disparador (última captura + contador), que abre
     la vista previa `.camera-preview` en la **última**; dentro de la vista previa sigue su propia tira para pasar, borrar y ver la
     duración de los vídeos. Las pruebas cuentan las capturas con el número de `.camera-last` (`countIs` en `camera.test.mjs`).
+138. **Cámara: «Listo» y «cambiar de cámara» intercambiados** (captura del usuario). `[data-cam=done]` (`.camera-done`) va ahora en
+    `.camera-bottom`, a la derecha del disparador (48 px de alto; en horizontal, compacto y debajo del disparador), y
+    `[data-cam=flip]` (`.camera-flip`, 44 px) en `.camera-top`, arriba a la derecha (si solo hay una cámara queda invisible pero
+    ocupa su sitio, así el chip de resolución sigue centrado). Las pruebas usan `[data-cam=done]` sin `.camera-top`.
 
 ## Estado actual (para retomar)
-- Última versión publicada: **v142** (`CACHE` en `sw.js`; cámara sin tira de miniaturas, nº 137), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v143** (`CACHE` en `sw.js`; cámara: Listo abajo y cambiar de cámara arriba, nº 138), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Antes de publicar**: recordar al usuario cambiar «Compartir proyecto» al modo cooperativo (ver ⚠️ en «Pendiente / ideas»).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en

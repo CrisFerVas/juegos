@@ -4,6 +4,11 @@
 
 export const CHANGES = [
   {
+    v: 143, date: '2026-11-30', items: [
+      { id: '143-listo-abajo', text: 'Cámara: «Listo» pasa abajo a la derecha, junto al disparador, y el botón de cambiar de cámara (delantera/trasera) arriba a la derecha.' },
+    ],
+  },
+  {
     v: 142, date: '2026-11-30', items: [
       { id: '142-sin-tira', text: 'Cámara: ya no aparece la fila de miniaturas encima del zoom; queda solo la última foto junto al disparador (tócala para ver y borrar las que hiciste).' },
     ],

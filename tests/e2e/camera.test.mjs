@@ -41,7 +41,7 @@ test('cámara: varias fotos con miniaturas, vista previa, borrar una y terminar'
     await page.waitForFunction(countIs(i + 1), null, { timeout: 8000 });
   }
   assert.match(await page.locator('.camera-last span').innerText(), /^3$/);
-  assert.match(await page.locator('.camera-top [data-cam=done]').innerText(), /Listo\s*3/);
+  assert.match(await page.locator('[data-cam=done]').innerText(), /Listo\s*3/);
   // Sin tira de miniaturas encima del zoom: solo la última captura junto al disparador
   assert.equal(await page.locator('.camera-dock .camera-strip, .camera-dock .camera-thumb').count(), 0);
 
@@ -66,7 +66,7 @@ test('cámara: varias fotos con miniaturas, vista previa, borrar una y terminar'
   await page.click('[data-cam=flash]');
   await page.waitForSelector('.camera-note.on');
 
-  await page.click('.camera-top [data-cam=done]');
+  await page.click('[data-cam=done]');
   assert.equal(await page.evaluate(() => window.__cam.then((f) => f.length)), 2);
   assert.deepEqual(errors, []);
   await context.close();
@@ -168,7 +168,7 @@ for (const desktop of [false, true]) {
       assert.equal(Math.round(v.height), page.viewportSize().height);
       await page.click('.camera-shutter');
       await page.waitForFunction(countIs(1), null, { timeout: 8000 });
-      await page.click('.camera-top [data-cam=done]');
+      await page.click('[data-cam=done]');
       return page.evaluate(async () => {
         const [shot] = await window.__cam;
         const bmp = await createImageBitmap(shot);
