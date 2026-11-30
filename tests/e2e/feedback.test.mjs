@@ -111,3 +111,25 @@ test('tras actualizar sale el aviso de novedades una sola vez', async () => {
   await expectNoErrors(page, errors);
   await context.close();
 });
+
+test('librerías dentro de la app: descargar planos en PDF (pdf-lib) y leerlo (pdf.js) sin pedir nada fuera', async () => {
+  const { page, context, errors } = await newPhone(browser);
+  const external = [];
+  page.on('request', (r) => { if (!r.url().startsWith(server.url) && !/^(blob|data):/.test(r.url())) external.push(r.url()); });
+  await openApp(page, server.url);
+  const pid = await loadDemo(page);
+  const r = await page.evaluate(async (p) => {
+    const { db } = await import('/js/db.js');
+    const sheets = await db.byProject('sheets', p);
+    const ctx = { project: await db.get('projects', p), sheets, tasks: await db.byProject('tasks', p), markups: await db.byProject('markups', p), members: await db.byProject('members', p) };
+    const blob = await (await import('/js/exportplan.js')).buildSheetsPdf(ctx, sheets);
+    const pdfjs = await (await import('/js/media.js')).loadPdfJs();
+    const doc = await pdfjs.getDocument({ data: new Uint8Array(await blob.arrayBuffer()), isEvalSupported: false }).promise;
+    return { sheets: sheets.length, pages: doc.numPages, worker: pdfjs.GlobalWorkerOptions.workerSrc };
+  }, pid);
+  assert.equal(r.pages, r.sheets, 'una página por plano');
+  assert.match(r.worker, /\/vendor\/pdfjs\/pdf\.worker\.min\.mjs$/);
+  assert.deepEqual(external, []);
+  await expectNoErrors(page, errors);
+  await context.close();
+});

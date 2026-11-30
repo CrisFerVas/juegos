@@ -980,7 +980,9 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     (f) **Modo local sin restos del servidor**: revisados Equipo, Ajustes, Partes y Tareas (limpios); Google Drive sin ID se
     anuncia como «Próximamente» (sin hablar de OAuth) y los textos de Configuración ya no prometen Drive. Pruebas e2e
     `tests/e2e/feedback.test.mjs` (bienvenida, novedades con `navigator.share` simulado, comentarios en PC, aviso tras
-    actualizar) y la del modelo de ejemplo comprueba que no se pide nada fuera de la app.
+    actualizar, descarga en PDF con pdf-lib y lectura con pdf.js sin red) y la del modelo de ejemplo comprueba que no se pide nada
+    fuera de la app. `vendor.mjs` pasa a `\uXXXX` los caracteres de control y U+FFFD sueltos dentro de cadenas de pdf.js y
+    pdf-lib (son equivalentes; la vista previa de Claude rechaza archivos de texto con esos bytes).
 
 ## Estado actual (para retomar)
 - Última versión publicada: **v116** (`CACHE` en `sw.js`; preparación del demo para Play Store, nº 110), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa

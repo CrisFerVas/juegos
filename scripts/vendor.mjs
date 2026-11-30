@@ -45,12 +45,12 @@ const walk = (rel) => {
 };
 ADDONS.forEach(walk);
 
-// Caracteres de control sueltos (dentro de cadenas de pdf.js y pdf-lib) → secuencia \uXXXX equivalente: algunos alojamientos
+// Caracteres de control y U+FFFD sueltos (dentro de cadenas de pdf.js y pdf-lib) → secuencia \uXXXX equivalente: algunos alojamientos
 // (p. ej. la vista previa de Claude) rechazan archivos de texto con esos bytes. Solo fuera de una barra invertida.
 for (const f of ['pdfjs/pdf.min.mjs', 'pdfjs/pdf.worker.min.mjs', 'pdf-lib/pdf-lib.min.js', 'web-ifc/web-ifc-api.js', 'three/build/three.module.min.js']) {
   const file = join(OUT, f);
   const src = readFileSync(file, 'utf8');
-  const out = src.replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, (c, i) => {
+  const out = src.replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\ufffd]/g, (c, i) => {
     if (src[i - 1] === '\\') throw new Error(`${f}: carácter de control tras una barra invertida en ${i}`);
     return `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`;
   });
