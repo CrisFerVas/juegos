@@ -4,6 +4,11 @@
 
 export const CHANGES = [
   {
+    v: 123, date: '2026-11-30', items: [
+      { id: '123-espacio-fab', text: 'Las listas se deslizan un poco más al final: el botón + ya no tapa el ⋮ del último proyecto (ni lo último de Planos, Tareas…).' },
+    ],
+  },
+  {
     v: 122, date: '2026-11-30', items: [
       { id: '122-menu-grande', text: 'El botón ⋮ de cada proyecto es más grande y fácil de tocar.' },
     ],

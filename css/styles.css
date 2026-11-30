@@ -2898,3 +2898,9 @@ html[data-nav="zoom-in"] .sidebar, html[data-nav="zoom-out"] .sidebar { view-tra
 .pdel-confirm { display: flex; align-items: center; gap: 8px; font-size: .9rem; }
 .pdel-confirm input { width: auto; margin: 0; }
 .pdel-actions { justify-content: flex-end; }
+
+/* nº 117: espacio al final de las pantallas con el botón flotante «+» para que la última tarjeta (y su ⋮) suba por encima
+   de él (captura del usuario: el + tapaba los ⋮ del último proyecto) */
+@media (max-width: 900px) {
+  #view:has(.fab) { padding-bottom: calc(108px + env(safe-area-inset-bottom, 0px)); }
+}

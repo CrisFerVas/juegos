@@ -78,3 +78,27 @@ for (const desktop of [false, true]) {
     await context.close();
   });
 }
+
+test('el botón + no tapa el ⋮ del último proyecto: la lista se desliza por encima (nº 117)', async () => {
+  const { page, context, errors } = await newPhone(browser);
+  await openApp(page, server.url);
+  await loadDemo(page);
+  await page.evaluate(async () => {
+    const { createProject } = await import('/js/db.js');
+    for (const n of ['B', 'C', 'D']) await createProject({ name: `Proyecto ${n}` });
+    localStorage.setItem('obraplan.backupNagUntil', String(Date.now() + 9e9)); // sin el aviso de copia debajo
+  });
+  await page.goto(`${server.url}#/`);
+  await page.reload();
+  await page.waitForSelector('.project-card');
+  await settle(page);
+  await page.evaluate(() => window.scrollTo(0, 1e6));
+  await page.waitForTimeout(300);
+  const { menuBottom, fabTop } = await page.evaluate(() => ({
+    menuBottom: [...document.querySelectorAll('[data-pmenu]')].at(-1).getBoundingClientRect().bottom,
+    fabTop: document.querySelector('.fab').getBoundingClientRect().top,
+  }));
+  assert.ok(menuBottom < fabTop, `el último ⋮ (${menuBottom}) queda por encima del + (${fabTop})`);
+  await expectNoErrors(page, errors);
+  await context.close();
+});

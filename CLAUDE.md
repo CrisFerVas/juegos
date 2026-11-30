@@ -1068,8 +1068,12 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     zona táctil de 64 px (`::before` con `inset: -8px`). Prueba e2e `tests/e2e/projectmenu.test.mjs` (teléfono y PC: copia solo
     de ese proyecto, borrar, volver a cargarlo completo).
 
+117. **El botón flotante + ya no tapa lo último de la lista** (captura del usuario: tapaba el ⋮ del último proyecto). En el móvil
+    (≤ 900 px), `#view:has(.fab)` lleva `padding-bottom: 108px + safe-area` (el + ocupa 22 + 58 px desde abajo): en el inicio,
+    Planos, Modelos… la última tarjeta siempre puede subir por encima. Prueba e2e en `projectmenu.test.mjs`.
+
 ## Estado actual (para retomar)
-- Última versión publicada: **v122** (`CACHE` en `sw.js`; ⋮ de proyectos más grande, nº 116), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v123** (`CACHE` en `sw.js`; espacio bajo el botón +, nº 117), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
   `GOOGLE_CLIENT_ID` de `js/drivebackup.js`, subir `CACHE`, publicar y explicarle «Conectar Google Drive»).
