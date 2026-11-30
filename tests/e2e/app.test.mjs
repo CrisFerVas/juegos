@@ -475,6 +475,51 @@ test('visor en horizontal: todas las herramientas de la barra y de anotar caben 
   await context.close();
 });
 
+test('visor en horizontal (teléfono): la barra se despliega hacia arriba pegada a la derecha y «ver solo el plano» ocupa la pantalla', async () => {
+  const { page, context, errors } = await newPhone(browser);
+  await page.addInitScript(() => localStorage.setItem('obraplan.railPhoneOpen', '0'));
+  await openApp(page, server.url);
+  const pid = await loadDemo(page);
+  const sid = await page.evaluate(async (p) => (await import('/js/db.js')).db.byProject('sheets', p).then((l) => l[0].id), pid);
+  await page.setViewportSize({ width: 832, height: 384 }); // el teléfono del usuario en horizontal
+  await page.goto(`${server.url}#/p/${pid}/plans/${sid}`);
+  await page.waitForSelector('#view-rail.collapsed');
+  await settle(page);
+  const vp = page.viewportSize();
+  const btn = await page.locator('#rail-toggle').boundingBox();
+  assert.ok(vp.width - (btn.x + btn.width) < 30 && vp.height - (btn.y + btn.height) < 30, 'plegada: botón en la esquina inferior derecha');
+  await page.click('#rail-toggle');
+  const btn2 = await page.locator('#rail-toggle').boundingBox();
+  assert.ok(Math.abs(btn2.y - btn.y) < 2 && Math.abs(btn2.x - btn.x) < 2, 'el botón no se mueve');
+  // Las herramientas quedan en columna ENCIMA del botón, alineadas con él (no en fila hacia la izquierda)
+  for (const id of ['#add-mode', '#markup-mode']) {
+    const b = await page.locator(id).boundingBox();
+    assert.ok(b.y + b.height <= btn.y + 1, `${id} encima del botón`);
+    assert.ok(Math.abs(b.x - btn.x) < 4, `${id} en la misma columna`);
+    assert.ok(b.y >= 0, `${id} dentro de la pantalla`);
+  }
+  // Desplegable de enlaces: se ve entero, a la izquierda de la barra
+  await page.click('#view-rail [title="Enlaces y adjuntos"]');
+  await page.waitForTimeout(350);
+  const fly = await page.locator('#view-rail .rail-group.open .flyout').boundingBox();
+  assert.ok(fly && fly.x >= 0 && fly.y >= 0 && fly.x + fly.width <= btn.x, 'desplegable a la izquierda y dentro de la pantalla');
+  await page.keyboard.press('Escape');
+  // Ver solo el plano: sin la barra de arriba, con botón para salir
+  const imgBefore = await page.locator('#stage img').boundingBox();
+  await page.click('#focus-toggle');
+  await page.waitForSelector('.viewer.viewer-full');
+  assert.ok(!(await page.locator('.viewer-toolbar').isVisible()));
+  assert.ok(await page.locator('#exit-full').isVisible());
+  await page.waitForTimeout(400);
+  const imgAfter = await page.locator('#stage img').boundingBox();
+  assert.ok(imgAfter.height > imgBefore.height, 'el plano se amplía al espacio libre');
+  await page.click('#exit-full');
+  assert.ok(await page.locator('.viewer-toolbar').isVisible());
+  assert.ok(!(await page.locator('#exit-full').isVisible()));
+  await expectNoErrors(page, errors);
+  await context.close();
+});
+
 test('avisos: solo los importantes; el mismo no se repite mientras se ve y uno con la misma clave se actualiza en su sitio', async () => {
   const { page, context, errors } = await newPhone(browser);
   await openApp(page, server.url, '#/config/acerca');

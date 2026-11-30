@@ -913,7 +913,41 @@ export async function renderViewer(view, ctx, sheetId, params) {
     }
   };
   const isDesk = () => matchMedia('(min-width: 901px)').matches;
-  focusBtn.onclick = () => setFocus(!shell?.classList.contains('viewer-focus'));
+  // Teléfono y tableta (nº 120): «Ver solo el plano» = sin la barra de arriba y a pantalla completa (sin las barras de
+  // Android); se sale con el botón de la esquina, Atrás o si el sistema sale de la pantalla completa.
+  const viewerEl = view.querySelector('.viewer');
+  let ownFullscreen = false;
+  const setFull = (on) => {
+    viewerEl.classList.toggle('viewer-full', on);
+    focusBtn.setAttribute('aria-pressed', String(on));
+    if (on && document.documentElement.requestFullscreen && !document.fullscreenElement) {
+      document.documentElement.requestFullscreen({ navigationUI: 'hide' }).then(() => (ownFullscreen = true)).catch(() => {});
+    } else if (!on && ownFullscreen && document.fullscreenElement) {
+      ownFullscreen = false;
+      document.exitFullscreen?.().catch(() => {});
+    }
+    setTimeout(fit, 260);
+  };
+  const onFullscreen = () => {
+    if (!view.isConnected) {
+      document.removeEventListener('fullscreenchange', onFullscreen);
+      return;
+    }
+    if (!document.fullscreenElement && ownFullscreen) {
+      ownFullscreen = false;
+      if (viewerEl.classList.contains('viewer-full')) setFull(false);
+    }
+  };
+  document.addEventListener('fullscreenchange', onFullscreen);
+  const leaveFull = () => {
+    if (view.isConnected) return;
+    window.removeEventListener('hashchange', leaveFull);
+    if (ownFullscreen && document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+  };
+  window.addEventListener('hashchange', leaveFull);
+  view.querySelector('#exit-full').onclick = () => setFull(false);
+  view.querySelector('#exit-full').addEventListener('pointerdown', (e) => e.stopPropagation());
+  focusBtn.onclick = () => (isDesk() ? setFocus(!shell?.classList.contains('viewer-focus')) : setFull(!viewerEl.classList.contains('viewer-full')));
   try {
     if (isDesk() && localStorage.getItem(FOCUS_KEY) === '1') setFocus(true, { remember: false, animate: false });
   } catch {

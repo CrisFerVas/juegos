@@ -1102,8 +1102,17 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     va en una línea. Con una anotación seleccionada se oculta `#view-rail` (tapaba copiar/eliminar en horizontal). Prueba e2e
     «anotar: al seleccionar se ve quién la hizo…» (teléfono y PC).
 
+120. **Visor de planos en horizontal y «ver solo el plano» en el teléfono** (captura del usuario). Bloque final de `styles.css`
+    (nº 120): en `@media (orientation: landscape) and (max-height: 540px)` `#view-rail` vuelve a ser **columna** pegada a la
+    derecha que crece **hacia arriba** desde el botón de la esquina (`rail-up`; la barra de anotar `.markup-rail` sigue en fila,
+    nº 67); el desplegable de enlaces se abre a su izquierda alineado abajo (`.rail-tools` sin `overflow`: recortaría el
+    `.flyout`). **Solo el plano** en ≤ 900 px: el botón `#focus-toggle` (antes solo en escritorio) pone `.viewer.viewer-full`
+    (oculta `.viewer-toolbar`) y pide pantalla completa (`requestFullscreen({ navigationUI: 'hide' })`); se sale con
+    `#exit-full` (botón redondo arriba a la derecha), al salir el sistema de la pantalla completa (`fullscreenchange`, p. ej.
+    Atrás) o al cambiar de pantalla. En escritorio sigue el nº 56. Prueba e2e «visor en horizontal (teléfono)…» (832×384).
+
 ## Estado actual (para retomar)
-- Última versión publicada: **v125** (`CACHE` en `sw.js`; autoría de las anotaciones, nº 119), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v126** (`CACHE` en `sw.js`; barra en horizontal y pantalla completa del visor, nº 120), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
   `GOOGLE_CLIENT_ID` de `js/drivebackup.js`, subir `CACHE`, publicar y explicarle «Conectar Google Drive»).

@@ -4,6 +4,12 @@
 
 export const CHANGES = [
   {
+    v: 126, date: '2026-11-30', items: [
+      { id: '126-barra-horizontal', text: 'Planos con el teléfono en horizontal: la barra de herramientas se despliega hacia arriba, pegada a la derecha, desde el botón de la esquina.' },
+      { id: '126-solo-plano', text: 'Botón ⤢ arriba en el visor de planos (también en el teléfono): ver solo el plano a pantalla completa; se sale con el botón de la esquina o Atrás.' },
+    ],
+  },
+  {
     v: 125, date: '2026-11-30', items: [
       { id: '125-autoria', text: 'Planos: al mantener pulsada una anotación se ve quién la hizo y cuándo y, si alguien la cambió (moverla, tamaño, color o recorte), quién y cuándo.' },
       { id: '125-barra-sel', text: 'Con una anotación seleccionada la barra de herramientas del plano se aparta y ya no tapa copiar ni eliminar.' },

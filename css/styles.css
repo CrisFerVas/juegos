@@ -2916,3 +2916,36 @@ html[data-nav="zoom-in"] .sidebar, html[data-nav="zoom-out"] .sidebar { view-tra
 }
 /* Con una anotación seleccionada la barra del visor se aparta: no tapa copiar, eliminar ni los colores */
 .viewer-canvas:has(#sel-bar:not(.hidden)) #view-rail { display: none; }
+
+/* nº 120 · Teléfono en horizontal (captura del usuario): la barra del visor de planos vuelve a ser una columna pegada a la
+   derecha que se despliega HACIA ARRIBA desde el botón de la esquina (antes era una fila que crecía hacia la izquierda).
+   Los desplegables (enlaces) se abren a su izquierda, alineados abajo. */
+@media (orientation: landscape) and (max-height: 540px) {
+  #view-rail {
+    flex-direction: column; max-width: none; max-height: calc(100% - 16px);
+    bottom: calc(8px + env(safe-area-inset-bottom, 0px)); right: calc(8px + env(safe-area-inset-right, 0px));
+  }
+  #view-rail .rail-tools { flex-direction: column; }
+  #view-rail .rail-sep { width: 26px; height: 1px; margin: 3px 0; }
+  #view-rail .rail-toggle svg { transform: none; }
+  #view-rail.collapsed .rail-toggle svg { transform: none; }
+  #view-rail:not(.collapsed) .rail-tools { animation-name: rail-up; transform-origin: bottom center; }
+  #view-rail .rail-group { position: relative; }
+  #view-rail .flyout { top: auto; bottom: 0; right: calc(100% + 8px); transform-origin: bottom right; }
+}
+
+/* nº 120 · «Ver solo el plano» también en teléfono y tableta: sin la barra de arriba y a pantalla completa */
+.viewer-exit-full { display: none; }
+@media (max-width: 900px) {
+  .focus-btn { display: grid; }
+  .viewer.viewer-full .viewer-toolbar { display: none; }
+  .viewer.viewer-full .viewer-exit-full {
+    display: grid; place-items: center; position: absolute; z-index: 6;
+    top: calc(10px + env(safe-area-inset-top, 0px)); right: calc(10px + env(safe-area-inset-right, 0px));
+    width: 44px; height: 44px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .12);
+    background: color-mix(in srgb, var(--bar) 82%, transparent); color: var(--bar-text);
+    -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: 0 6px 20px rgba(0, 0, 0, .35); cursor: pointer;
+  }
+  .viewer.viewer-full .viewer-exit-full svg { width: 22px; height: 22px; }
+  .viewer.viewer-full .find-bar { top: 10px; }
+}

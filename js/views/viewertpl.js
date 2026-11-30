@@ -56,6 +56,7 @@ export function viewerHTML({ ctx, sheet, src, W, H, versions, docSiblings, pageI
       </div>
       <div class="viewer-main">
         <div class="viewer-canvas" id="canvas">
+          <button type="button" class="viewer-exit-full" id="exit-full" title="Salir de la pantalla completa" aria-label="Salir de la pantalla completa">${icon('unfocus')}</button>
           <div class="stage" id="stage" style="width:${W}px;height:${H}px">
             <img src="${src}" alt="${esc(sheet.name)}" draggable="false" />
             <div class="pins" id="pins"></div>
