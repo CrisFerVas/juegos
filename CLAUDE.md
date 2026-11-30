@@ -1111,8 +1111,18 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     `#exit-full` (botón redondo arriba a la derecha), al salir el sistema de la pantalla completa (`fullscreenchange`, p. ej.
     Atrás) o al cambiar de pantalla. En escritorio sigue el nº 56. Prueba e2e «visor en horizontal (teléfono)…» (832×384).
 
+121. **Menú desplegable en el visor de fotos del plano** (captura del usuario: el bloque de abajo tapaba media foto).
+    `openPhotoViewer` (`photopins.js`): la foto ocupa toda la ventana; `.pv-info` se sustituye por `.pv-menu` (absoluto dentro de
+    `.pv`): botón redondo de cristal `#pv-menu-btn` abajo a la derecha (⋮; abierto, fondo `--accent` y ˅) que despliega **hacia
+    arriba** `#pv-panel` (cristal `--pane-*`, animación `pv-pop`): autor y fecha (`.pv-meta`), descripción (`#pv-caption`) y
+    acciones en filas con icono (`.pv-item[data-pv=…]`, «Eliminar punto» en rojo tras un separador). Empieza plegado al abrir el
+    visor y sigue abierto al pasar de foto (`menuOpen`); tocar la foto lo pliega. El zoom de la foto pasa a la izquierda
+    (`.pv .photo-zoom`). En horizontal el panel es de dos columnas (información | acciones). Las flechas ← → no actúan mientras se
+    escribe la descripción. Tareas y partes siguen con su `.pv-info` (solo «Anotar foto»). Prueba e2e «fotos del plano: … menú
+    desplegable» (teléfono y PC).
+
 ## Estado actual (para retomar)
-- Última versión publicada: **v126** (`CACHE` en `sw.js`; barra en horizontal y pantalla completa del visor, nº 120), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v127** (`CACHE` en `sw.js`; menú desplegable del visor de fotos, nº 121), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
   `GOOGLE_CLIENT_ID` de `js/drivebackup.js`, subir `CACHE`, publicar y explicarle «Conectar Google Drive»).

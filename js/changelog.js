@@ -4,6 +4,11 @@
 
 export const CHANGES = [
   {
+    v: 127, date: '2026-11-30', items: [
+      { id: '127-menu-fotos', text: 'Fotos del plano: la foto ocupa toda la ventana; autor, fecha, descripción y las acciones (anotar, añadir, crear tarea, eliminar) están en un menú que se abre con el botón de abajo a la derecha.' },
+    ],
+  },
+  {
     v: 126, date: '2026-11-30', items: [
       { id: '126-barra-horizontal', text: 'Planos con el teléfono en horizontal: la barra de herramientas se despliega hacia arriba, pegada a la derecha, desde el botón de la esquina.' },
       { id: '126-solo-plano', text: 'Botón ⤢ arriba en el visor de planos (también en el teléfono): ver solo el plano a pantalla completa; se sale con el botón de la esquina o Atrás.' },

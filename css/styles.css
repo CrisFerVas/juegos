@@ -2949,3 +2949,58 @@ html[data-nav="zoom-in"] .sidebar, html[data-nav="zoom-out"] .sidebar { view-tra
   .viewer.viewer-full .viewer-exit-full svg { width: 22px; height: 22px; }
   .viewer.viewer-full .find-bar { top: 10px; }
 }
+
+/* nº 121 · Visor de fotos del plano: la foto ocupa toda la ventana y la información y las acciones van en un menú
+   desplegable (como la barra de anotar): botón redondo abajo a la derecha que abre HACIA ARRIBA un panel de cristal.
+   El zoom de la foto pasa a la izquierda para no chocar con el botón. */
+.pv { position: relative; }
+.pv .photo-zoom { right: auto; left: 10px; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); }
+.pv .pv-dots { bottom: calc(26px + env(safe-area-inset-bottom, 0px)); }
+.pv-menu { position: absolute; right: calc(12px + env(safe-area-inset-right, 0px)); bottom: calc(10px + env(safe-area-inset-bottom, 0px)); z-index: 5; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; pointer-events: none; }
+.pv-menu > * { pointer-events: auto; }
+.pv-menu-btn {
+  width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; cursor: pointer;
+  border: 1px solid rgba(255, 255, 255, .14); color: #fff;
+  background: color-mix(in srgb, #0b1220 62%, transparent); -webkit-backdrop-filter: blur(16px) saturate(170%); backdrop-filter: blur(16px) saturate(170%);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .4), inset 0 1px 0 rgba(255, 255, 255, .12); transition: transform .18s var(--ease-spring, ease), background .2s;
+}
+.pv-menu-btn svg { width: 24px; height: 24px; }
+.pv-menu-btn:active { transform: scale(.92); }
+.pv-menu.open .pv-menu-btn { background: var(--accent); color: var(--on-accent, #fff); border-color: transparent; }
+.pv-panel {
+  display: none; flex-direction: column; gap: 10px; width: min(340px, calc(100vw - 24px)); max-height: calc(100vh - 190px); overflow-y: auto;
+  padding: 12px; border-radius: 20px; color: var(--text);
+  background: var(--pane-bg-strong, color-mix(in srgb, var(--surface) 80%, transparent));
+  -webkit-backdrop-filter: var(--pane-filter, blur(18px)); backdrop-filter: var(--pane-filter, blur(18px));
+  border: 1px solid var(--pane-edge, var(--border)); box-shadow: var(--pane-shine, none), 0 18px 48px rgba(0, 0, 0, .4);
+  transform-origin: bottom right; overscroll-behavior: contain;
+}
+.pv-menu.open .pv-panel { display: flex; animation: pv-pop .26s var(--ease-spring, ease) both; }
+@keyframes pv-pop { from { opacity: 0; transform: translateY(14px) scale(.9); filter: blur(4px); } }
+.pv-meta { display: flex; align-items: center; gap: 10px; padding: 2px 4px; }
+.pv-meta-ico { width: 34px; height: 34px; flex: none; border-radius: 10px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); }
+.pv-meta b { display: block; font-size: .9rem; font-weight: 600; line-height: 1.25; }
+.pv-meta small { display: block; color: var(--muted); font-size: .78rem; }
+.pv-panel .pv-caption { width: 100%; resize: vertical; min-height: 58px; font-size: .9rem; border-radius: 12px; }
+.pv-caption-ro { margin: 0; padding: 0 4px; font-size: .9rem; white-space: pre-wrap; }
+.pv-items { display: flex; flex-direction: column; gap: 2px; }
+.pv-item {
+  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 46px; padding: 8px 10px; border: 0; border-radius: 12px;
+  background: transparent; color: var(--text); font: 500 .95rem var(--font); text-align: left; cursor: pointer;
+}
+.pv-item svg { width: 20px; height: 20px; flex: none; color: var(--muted); }
+.pv-item:hover, .pv-item:focus-visible { background: color-mix(in srgb, var(--text) 8%, transparent); outline: none; }
+.pv-item:active { background: color-mix(in srgb, var(--text) 12%, transparent); }
+.pv-item.danger, .pv-item.danger svg { color: var(--danger, #e5484d); }
+.pv-sep { height: 1px; margin: 4px 6px; background: var(--border); }
+@media (orientation: landscape) and (max-height: 540px) {
+  .pv-menu-btn { width: 46px; height: 46px; }
+  /* Dos columnas: información y descripción a la izquierda, acciones a la derecha (cabe sin desplazarse) */
+  .pv-menu.open .pv-panel { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); grid-template-rows: auto 1fr; column-gap: 12px; row-gap: 8px; align-items: start; }
+  .pv-panel { width: min(560px, calc(100vw - 90px)); max-height: calc(100vh - 130px); padding: 10px; }
+  .pv-panel .pv-items { grid-column: 2; grid-row: 1 / span 2; }
+  .pv-panel .pv-caption { min-height: 76px; }
+  .pv-item { min-height: 40px; padding: 6px 10px; }
+  .pv-sep { margin: 2px 6px; }
+}
+@media (prefers-reduced-motion: reduce) { .pv-menu.open .pv-panel { animation: none; } }

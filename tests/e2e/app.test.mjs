@@ -520,6 +520,62 @@ test('visor en horizontal (teléfono): la barra se despliega hacia arriba pegada
   await context.close();
 });
 
+for (const desktop of [false, true]) test(`fotos del plano: la información y las acciones van en un menú desplegable (${desktop ? 'PC' : 'teléfono'})`, async () => {
+  const { page, context, errors } = await newPhone(browser, { desktop });
+  await openApp(page, server.url);
+  const pid = await loadDemo(page);
+  const sid = await page.evaluate(async (p) => {
+    const { db, saveFile } = await import('/js/db.js');
+    const s = (await db.byProject('sheets', p))[0];
+    const c = document.createElement('canvas');
+    c.width = 800; c.height = 600;
+    c.getContext('2d').fillStyle = '#3b82f6';
+    c.getContext('2d').fillRect(0, 0, 800, 600);
+    const blob = await new Promise((r) => c.toBlob(r, 'image/jpeg'));
+    const f1 = await saveFile(p, blob, 'a.jpg'), f2 = await saveFile(p, blob, 'b.jpg');
+    await db.put('markups', { id: 'ph1', projectId: p, sheetId: s.id, type: 'photo', points: [[0.5, 0.5]], photoIds: [f1, f2], author: 'Ana Torres', createdAt: Date.now() });
+    return s.id;
+  }, pid);
+  await page.goto(`${server.url}#/p/${pid}/plans/${sid}`);
+  await page.waitForSelector('[data-photo-pin="ph1"]');
+  await settle(page);
+  await page.click('[data-photo-pin="ph1"]');
+  await page.waitForSelector('.pv-photo img, .pv-photo canvas');
+  await page.waitForTimeout(500); // termina la animación de entrada de la ventana
+  // Plegado: solo el botón; la foto ocupa la ventana
+  assert.ok(await page.locator('#pv-menu-btn').isVisible());
+  assert.ok(!(await page.locator('#pv-panel').isVisible()));
+  assert.ok(!(await page.locator('[data-pv=delete-all]').isVisible()));
+  const vp = page.viewportSize();
+  const btn = await page.locator('#pv-menu-btn').boundingBox();
+  assert.ok(btn.x + btn.width <= vp.width && btn.y + btn.height <= vp.height, 'botón dentro de la pantalla');
+  // No choca con el zoom de la foto
+  const zoom = await page.locator('.pv .photo-zoom').boundingBox();
+  assert.ok(zoom.x + zoom.width < btn.x, 'el zoom queda a la izquierda del botón');
+  // Desplegado hacia arriba con autor, fecha, descripción y acciones
+  await page.click('#pv-menu-btn');
+  await page.waitForSelector('#pv-panel', { state: 'visible' });
+  await page.waitForTimeout(400); // termina la animación de apertura
+  const panel = await page.locator('#pv-panel').boundingBox();
+  assert.ok(panel.y + panel.height <= btn.y + 1 && panel.y >= 0, `el panel se abre encima del botón y cabe ${JSON.stringify([panel, btn])}`);
+  assert.ok(panel.x + panel.width <= vp.width);
+  assert.match(await page.locator('.pv-meta').innerText(), /Ana Torres/);
+  for (const a of ['annotate', 'add', 'task', 'delete-one', 'delete-all']) assert.ok(await page.locator(`[data-pv=${a}]`).isVisible(), a);
+  // Sigue abierto al pasar de foto; tocar la foto lo pliega
+  await page.keyboard.press('ArrowRight');
+  await page.waitForFunction(() => /Foto 2 de 2/.test(document.querySelector('.modal-head h2').textContent));
+  await page.waitForSelector('#pv-panel', { state: 'visible' });
+  await page.mouse.click(vp.width / 2, vp.height / 3);
+  await page.waitForSelector('#pv-panel', { state: 'hidden' });
+  // La descripción se guarda desde el menú
+  await page.click('#pv-menu-btn');
+  await page.fill('#pv-caption', 'Muro norte');
+  await page.locator('#pv-caption').blur();
+  await until(page, () => import('/js/db.js').then((m) => m.db.get('markups', 'ph1')).then((d) => d.caption === 'Muro norte'));
+  await expectNoErrors(page, errors);
+  await context.close();
+});
+
 test('avisos: solo los importantes; el mismo no se repite mientras se ve y uno con la misma clave se actualiza en su sitio', async () => {
   const { page, context, errors } = await newPhone(browser);
   await openApp(page, server.url, '#/config/acerca');

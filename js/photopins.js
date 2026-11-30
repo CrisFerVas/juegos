@@ -5,6 +5,7 @@
 import { db, uid, fileUrl, fileBlob, saveFile, deleteFile, fileIsVideo } from './db.js';
 import { esc, modal, toast, confirmDialog, choosePhotos, userName, fmtDateTime, ICON_PHOTO_PIN } from './ui.js';
 import { isVideo } from './video.js';
+import { icon } from './icons.js';
 import { savePhotos } from './media.js';
 import { mountAnnotatedPhoto, openPhotoAnnotator, deletePhotoMarkups, copyPhotoMarkups } from './photoannotate.js';
 import { trashPin, trashPart } from './trashitems.js';
@@ -128,6 +129,7 @@ export async function openPhotoViewer(ctx, pin, { canEdit, onChange, onCreateTas
   const snap = () => structuredClone(pin);
   let index = 0;
   let current = null; // foto montada (con anotaciones)
+  let menuOpen = false; // menú desplegable de opciones (nº 121): empieza plegado; se mantiene al pasar de foto
   const urls = await Promise.all(pin.photoIds.map(fileUrl));
   const { el, close } = modal({ title: pin.caption || 'Fotos', full: true, body: '<div class="pv"></div>' });
   const root = el.querySelector('.pv');
@@ -146,25 +148,49 @@ export async function openPhotoViewer(ctx, pin, { canEdit, onChange, onCreateTas
           <button type="button" class="pv-nav next" aria-label="Foto siguiente" ${index === n - 1 ? 'disabled' : ''}>›</button>
           <div class="pv-dots">${pin.photoIds.map((_, i) => `<span class="${i === index ? 'on' : ''}"></span>`).join('')}</div>` : ''}
       </div>
-      <div class="pv-info">
-        <p class="muted small">${esc(pin.author || '')}${pin.author ? ' · ' : ''}${esc(fmtDateTime(pin.createdAt))}</p>
-        ${canEdit
-          ? `<textarea class="pv-caption" id="pv-caption" rows="2" placeholder="Añade una descripción...">${esc(pin.caption || '')}</textarea>`
-          : pin.caption ? `<p>${esc(pin.caption)}</p>` : ''}
-        <div class="pv-actions">
+      <div class="pv-menu${menuOpen ? ' open' : ''}">
+        <div class="pv-panel" id="pv-panel" role="menu" aria-label="Opciones de ${kind.toLowerCase()}">
+          <div class="pv-meta">
+            <span class="pv-meta-ico" aria-hidden="true">${icon('camera', 18)}</span>
+            <span><b>${esc(pin.author || 'Sin nombre')}</b><small>${esc(fmtDateTime(pin.createdAt))}${n > 1 ? ` · ${n} archivos` : ''}</small></span>
+          </div>
+          ${canEdit
+            ? `<textarea class="pv-caption" id="pv-caption" rows="2" placeholder="Añade una descripción...">${esc(pin.caption || '')}</textarea>`
+            : pin.caption ? `<p class="pv-caption-ro">${esc(pin.caption)}</p>` : ''}
           ${canEdit ? `
-            ${isVid ? '' : '<button type="button" class="btn btn-primary" data-pv="annotate">✎ Anotar foto</button>'}
-            <button type="button" class="btn" data-pv="add">＋ Añadir fotos o vídeos</button>
-            <button type="button" class="btn" data-pv="task">Crear tarea con ${n > 1 ? 'todo' : isVid ? 'el vídeo' : 'la foto'}</button>
-            <button type="button" class="btn" data-pv="delete-one">Eliminar ${isVid ? 'este vídeo' : 'esta foto'}</button>
-            <button type="button" class="btn btn-danger" data-pv="delete-all">Eliminar punto</button>` : ''}
+          <div class="pv-items">
+            ${isVid ? '' : `<button type="button" class="pv-item" role="menuitem" data-pv="annotate">${icon('pencil')}<span>Anotar foto</span></button>`}
+            <button type="button" class="pv-item" role="menuitem" data-pv="add">${icon('plus')}<span>Añadir fotos o vídeos</span></button>
+            <button type="button" class="pv-item" role="menuitem" data-pv="task">${icon('tasks')}<span>Crear tarea con ${n > 1 ? 'todo' : isVid ? 'el vídeo' : 'la foto'}</span></button>
+            <button type="button" class="pv-item" role="menuitem" data-pv="delete-one">${icon('trash')}<span>Eliminar ${isVid ? 'este vídeo' : 'esta foto'}</span></button>
+            <span class="pv-sep" aria-hidden="true"></span>
+            <button type="button" class="pv-item danger" role="menuitem" data-pv="delete-all">${icon('trash')}<span>Eliminar punto${n > 1 ? ` (${n})` : ''}</span></button>
+          </div>` : ''}
         </div>
+        <button type="button" class="pv-menu-btn" id="pv-menu-btn" aria-expanded="${menuOpen}" aria-controls="pv-panel"
+          title="${menuOpen ? 'Cerrar opciones' : 'Opciones e información'}" aria-label="Opciones e información">${icon(menuOpen ? 'chevronDown' : 'more')}</button>
       </div>`;
     // Foto con sus anotaciones
     mountAnnotatedPhoto(root.querySelector('#pv-photo'), ctx, pin.photoIds[index], { zoomable: true, onSwipe: (d) => go(d) }).then((v) => {
       if (current) current.destroy();
       current = v;
     });
+    const menu = root.querySelector('.pv-menu');
+    const menuBtn = root.querySelector('#pv-menu-btn');
+    const setMenu = (on) => {
+      menuOpen = on;
+      menu.classList.toggle('open', on);
+      menuBtn.setAttribute('aria-expanded', String(on));
+      menuBtn.title = on ? 'Cerrar opciones' : 'Opciones e información';
+      menuBtn.innerHTML = icon(on ? 'chevronDown' : 'more');
+    };
+    menuBtn.addEventListener('click', () => setMenu(!menuOpen));
+    // Tocar la foto pliega el menú (sin impedir el zoom ni el deslizamiento)
+    root.querySelector('.pv-stage').addEventListener('pointerdown', (e) => {
+      if (menuOpen && !e.target.closest('.pv-menu')) setMenu(false);
+    });
+    menu.addEventListener('pointerdown', (e) => e.stopPropagation());
+    menu.addEventListener('wheel', (e) => e.stopPropagation());
     root.querySelector('[data-pv=annotate]')?.addEventListener('click', async () => {
       await openPhotoAnnotator(ctx, pin.photoIds[index]);
       draw();
@@ -241,6 +267,7 @@ export async function openPhotoViewer(ctx, pin, { canEdit, onChange, onCreateTas
 
   const onKey = (e) => {
     if (!el.isConnected) return document.removeEventListener('keydown', onKey);
+    if (e.target.closest?.('input, textarea')) return;
     if (e.key === 'ArrowLeft') go(-1);
     if (e.key === 'ArrowRight') go(1);
   };
