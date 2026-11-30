@@ -291,13 +291,13 @@ export function modal({ title, body, submitLabel = 'Guardar', onSubmit, wide = f
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (!onSubmit || busy || performance.now() - lastSubmit < 500) return;
-    lastSubmit = performance.now();
     const req = [...form.querySelectorAll('[required]')].find((i) => !i.value.trim());
     if (req) {
       req.focus();
       req.classList.add('invalid');
-      return;
+      return; // sin contar como envío: al completar el campo se puede enviar enseguida
     }
+    lastSubmit = performance.now();
     const values = Object.fromEntries(new FormData(form).entries());
     busy = true;
     let res;

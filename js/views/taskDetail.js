@@ -1,9 +1,10 @@
-import { db, STATUSES, statusOf, createTask, saveTask, saveFile, fileUrl, deleteFile, isOverdue, uid } from '../db.js';
+import { db, STATUSES, statusOf, createTask, saveTask, saveFile, fileUrl, deleteFile, isOverdue, uid, applyStatus, rejectTask } from '../db.js';
 import { esc, modal, toast, confirmDialog, fmtDateTime, fmtDate, choosePhotos, userName, trackOverlay, MEMBER_COLORS, avatar } from '../ui.js';
 import { savePhotos } from '../media.js';
 import { mountAnnotatedPhoto, openPhotoAnnotator, deletePhotoMarkups, mediaList, mediaThumb } from '../photoannotate.js';
 import { canEdit, isTaskOwner, isAdmin, currentUserEmail } from '../sync.js';
 import { trashTask, restoreTask } from '../trashitems.js';
+import { icon } from '../icons.js';
 
 let drawer = null;
 
@@ -196,7 +197,61 @@ export const isMyTask = (ctx, task) => {
  * ¿Puede cambiar el ESTADO de la tarea? (nº 82) Quien la creó, el administrador del proyecto o su responsable. El resto de
  * campos solo los cambia quien la creó.
  */
-export const canChangeTaskStatus = (ctx, task) => canEdit(ctx.project.id) && (isTaskOwner(task) || isAdmin(ctx.project.id) || isMyTask(ctx, task));
+export const canChangeTaskStatus = (ctx, task) =>
+  canEdit(ctx.project.id) && (canVerifyTask(ctx, task) || (isMyTask(ctx, task) && task.status !== 'verified'));
+/** ¿Puede verificar o rechazar la tarea? (nº 131) Quien la creó o el administrador; el responsable solo la marca completada. */
+export const canVerifyTask = (ctx, task) => canEdit(ctx.project.id) && (isTaskOwner(task) || isAdmin(ctx.project.id));
+/** Estados que esta persona puede poner a la tarea (el responsable no puede ponerla «Verificada»). */
+export const statusesFor = (ctx, task) => STATUSES.filter((s) => s.id !== 'verified' || canVerifyTask(ctx, task));
+
+/** Bloque de verificación de la ficha (nº 131): pendiente de verificar, verificada o rechazada antes. */
+function verifyHTML(ctx, task) {
+  const who = (by, at) => `${by ? `<strong>${esc(by)}</strong>` : ''}${at ? ` · ${esc(fmtDateTime(at))}` : ''}`;
+  const rej = task.rejections || [];
+  if (task.status === 'done') {
+    const can = canVerifyTask(ctx, task);
+    return `<section class="tv-verify tv-verify-pending" aria-live="polite">
+      <div class="tv-verify-head">${icon('clock', 20)}<div><strong>Pendiente de verificar</strong>
+        <span class="small">Completada${task.completedBy ? ' por' : ''} ${who(task.completedBy, task.completedAt)}</span></div></div>
+      ${can ? `<div class="tv-verify-btns">
+        <button type="button" class="btn btn-verify" data-verify="ok">${icon('check', 18)} Verificar</button>
+        <button type="button" class="btn btn-reject" data-verify="reject">${icon('close', 18)} Rechazar</button>
+      </div>` : '<p class="small muted">La verificará quien creó la tarea o el administrador del proyecto.</p>'}
+    </section>`;
+  }
+  if (task.status === 'verified') {
+    return `<section class="tv-verify tv-verify-ok">
+      <div class="tv-verify-head">${icon('check', 20)}<div><strong>Verificada</strong>
+        <span class="small">${task.verifiedBy || task.verifiedAt ? `Por ${who(task.verifiedBy, task.verifiedAt)}` : ''}${task.completedBy ? ` · completada por ${esc(task.completedBy)}` : ''}</span></div></div>
+    </section>`;
+  }
+  if (rej.length) {
+    const last = rej[rej.length - 1];
+    return `<section class="tv-verify tv-verify-rejected">
+      <div class="tv-verify-head">${icon('close', 20)}<div><strong>Rechazada${rej.length > 1 ? ` ${rej.length} veces` : ''}</strong>
+        <span class="small">${who(last.by, last.at)}</span></div></div>
+      <p class="tv-verify-reason">${esc(last.reason)}</p>
+    </section>`;
+  }
+  return '';
+}
+
+/** Rechazar: pide el motivo (obligatorio) y la tarea vuelve a abrirse con su prioridad. */
+function rejectDialog(ctx, task, after) {
+  modal({
+    title: `Rechazar la tarea #${task.number}`,
+    submitLabel: 'Rechazar y reabrir',
+    body: `<p class="muted small">La tarea vuelve a quedar abierta para ${esc(ctx.member(task.assigneeId)?.name || 'su responsable')}. Explica qué falta o qué hay que corregir.</p>
+      <label class="field"><span>Motivo del rechazo</span><textarea name="reason" rows="3" required placeholder="Ej.: falta sellar la junta del ducto en el eje C"></textarea></label>`,
+    onSubmit: async ({ reason }) => {
+      const me = userName();
+      await saveTask(task, rejectTask(task, reason.trim(), me), me);
+      notify(ctx, task);
+      toast(`Tarea #${task.number} rechazada: vuelve a estar abierta`, 'warn', { important: true });
+      await after();
+    },
+  });
+}
 
 async function renderDrawer(ctx, task) {
   if (drawer.dataset.mode === 'edit' && canModifyTask(ctx, task)) return renderEdit(ctx, task);
@@ -229,8 +284,9 @@ async function renderView(ctx, task) {
     <div class="drawer-body task-view">
       <h2 class="tv-title">${esc(task.title)}</h2>
       ${!owner && canEdit(ctx.project.id) ? `<p class="tv-lock">🔒 Solo ${esc(creator || 'quien la creó')} puede modificar esta tarea. ${canStatus ? `Como ${isMyTask(ctx, task) ? 'responsable' : 'administrador'} puedes cambiar su estado y comentarla.` : 'Puedes comentarla.'}</p>` : ''}
+      ${verifyHTML(ctx, task)}
       ${canStatus ? `<div class="status-buttons tv-status" role="group" aria-label="Estado de la tarea">
-        ${STATUSES.map((s) => `<button class="status-btn ${s.id === task.status ? 'active' : ''}" data-status="${s.id}" style="--c:${s.color}">${s.short}</button>`).join('')}
+        ${statusesFor(ctx, task).map((s) => `<button class="status-btn ${s.id === task.status ? 'active' : ''}" data-status="${s.id}" style="--c:${s.color}">${s.short}</button>`).join('')}
       </div>` : ''}
       <dl class="tv-grid">
         <div class="tv-row"><dt>Responsable</dt><dd class="tv-person">${avatar(member)} <span>${member ? `${esc(member.name)}${member.company ? `<small>${esc(member.company)}</small>` : ''}` : 'Sin asignar'}</span></dd></div>
@@ -295,16 +351,18 @@ async function renderView(ctx, task) {
   drawer.querySelectorAll('.tv-status [data-status]').forEach((b) =>
     b.addEventListener('click', async () => {
       if (b.dataset.status === task.status) return;
-      const prev = statusOf(task.status);
-      const next = statusOf(b.dataset.status);
-      task.status = next.id;
-      if (prev.open && !next.open) task.completedAt = Date.now();
-      if (next.open) task.completedAt = null;
-      await saveTask(task, `Estado: ${prev.short} → ${next.short}`, me);
+      await saveTask(task, applyStatus(task, b.dataset.status, me), me);
       notify(ctx, task);
       await renderDrawer(ctx, task);
     })
   );
+  // Verificar o rechazar una tarea completada (nº 131)
+  drawer.querySelector('[data-verify=ok]')?.addEventListener('click', async () => {
+    await saveTask(task, applyStatus(task, 'verified', me), me);
+    notify(ctx, task);
+    await renderDrawer(ctx, task);
+  });
+  drawer.querySelector('[data-verify=reject]')?.addEventListener('click', () => rejectDialog(ctx, task, () => renderDrawer(ctx, task)));
   drawer.querySelector('[data-form=comment]')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const text = e.target.text.value.trim();
@@ -468,12 +526,7 @@ async function renderEdit(ctx, task) {
   drawer.querySelectorAll('[data-status]').forEach((b) =>
     b.addEventListener('click', async () => {
       if (b.dataset.status === task.status) return;
-      const prev = statusOf(task.status);
-      const next = statusOf(b.dataset.status);
-      task.status = next.id;
-      if (prev.open && !next.open) task.completedAt = Date.now();
-      if (next.open) task.completedAt = null;
-      await save(`Estado: ${prev.short} → ${next.short}`);
+      await save(applyStatus(task, b.dataset.status, userName()));
     })
   );
 

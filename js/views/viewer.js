@@ -9,6 +9,8 @@ import { trashPart, trashPin, untrashPhotos } from '../trashitems.js';
 import { createMarkupLayer, MARKUP_COLORS } from '../markup.js';
 import { openExportDialog } from '../exportplan.js';
 import { createFindBar } from '../findtext.js';
+import { autoLinksFor } from '../autolinks.js';
+import { logError } from '../errors.js';
 import { bindViewerKeys } from '../viewerkeys.js';
 import { maybeTutorial, tutorialSeen } from '../tutorials.js';
 import { createLoupe } from '../loupe.js';
@@ -569,6 +571,7 @@ export async function renderViewer(view, ctx, sheetId, params) {
   // ---------- Interacción ----------
   const pointers = new Map();
   let gesture = null;
+  let autoLinkAt = () => null; // citas a otros planos (nº 132), se define más abajo
   let longPress = null;
   let pressStart = null;
 
@@ -822,6 +825,12 @@ export async function renderViewer(view, ctx, sheetId, params) {
       if (doc) openLinkTarget(ctx, doc);
       return;
     }
+    const cited = state.mode === 'view' && !g.pinId && !g.photoId && !g.linkId && !g.attachId ? autoLinkAt(p) : null;
+    if (cited) {
+      // Cita de otro plano escrita en este (nº 132): se abre ese plano
+      location.hash = `#/p/${ctx.project.id}/plans/${cited.id}`;
+      return;
+    }
     if (state.mode === 'view' && g.attachId) {
       const doc = linkPins.find((x) => x.id === g.attachId);
       if (doc) showAttachments(doc);
@@ -856,6 +865,12 @@ export async function renderViewer(view, ctx, sheetId, params) {
       openTaskDrawer(ctx, g.pinId);
     }
   };
+  // PC: el cursor cambia a «mano» al pasar por una cita a otro plano (nº 132)
+  canvas.addEventListener('pointermove', (e) => {
+    if (e.pointerType !== 'mouse' || pointers.size) return;
+    const over = state.mode === 'view' && !e.target.closest('[data-pin], [data-photo-pin], [data-link-pin], [data-attach-pin]') && autoLinkAt(toPlan(e.clientX, e.clientY));
+    canvas.classList.toggle('over-auto-link', !!over);
+  });
   canvas.addEventListener('pointerup', endPointer);
   canvas.addEventListener('pointercancel', endPointer);
 
@@ -1019,6 +1034,50 @@ export async function renderViewer(view, ctx, sheetId, params) {
     e.currentTarget.classList.toggle('active', state.linksVisible);
     drawPins();
   };
+  // Citas a otros planos (nº 132): códigos como «A-501» escritos en el plano que abren ese plano. Se recuerda por dispositivo.
+  const autoBox = view.querySelector('#auto-links');
+  const autoChip = view.querySelector('#filter-autolinks');
+  const AUTO_KEY = 'obraplan.autoLinks';
+  let autoOn = true;
+  try {
+    autoOn = localStorage.getItem(AUTO_KEY) !== '0';
+  } catch {
+    /* sin almacenamiento */
+  }
+  autoBox.classList.toggle('hidden', !autoOn);
+  autoChip.classList.toggle('active', autoOn);
+  autoChip.onclick = () => {
+    autoOn = !autoOn;
+    try {
+      localStorage.setItem(AUTO_KEY, autoOn ? '1' : '0');
+    } catch {
+      /* sin almacenamiento */
+    }
+    autoChip.classList.toggle('active', autoOn);
+    autoBox.classList.toggle('hidden', !autoOn);
+  };
+  let autoList = [];
+  // ¿Hay una cita bajo el punto tocado? (la capa de pines va encima, así que se comprueba aquí con un margen para el dedo)
+  autoLinkAt = (p) => {
+    if (!autoOn || !autoList.length) return null;
+    const mx = 10 / (W * state.scale);
+    const my = 10 / (H * state.scale);
+    const hit = autoList.find((l) => p.x >= l.b[0] - mx && p.x <= l.b[2] + mx && p.y >= l.b[1] - my && p.y <= l.b[3] + my);
+    return hit && ctx.sheet(hit.target.id) ? hit.target : null;
+  };
+  autoLinksFor(sheet, ctx.sheets)
+    .then((list) => {
+      autoList = list;
+      if (!list.length || !autoBox.isConnected) return;
+      autoBox.innerHTML = list.map((l) => {
+        const [a, b, c, d] = l.b;
+        const label = `Abrir ${sheetLabel(l.target)}`;
+        return `<span class="auto-link" data-auto-link="${l.target.id}" title="${esc(label)}" aria-label="${esc(label)}" style="left:${a * 100}%;top:${b * 100}%;width:${(c - a) * 100}%;height:${(d - b) * 100}%"></span>`;
+      }).join('');
+      autoChip.textContent = `Citas a otros planos (${list.length})`;
+      autoChip.classList.remove('hidden');
+    })
+    .catch(logError('Citas a otros planos'));
   view.querySelector('#filter-photos').onclick = (e) => {
     state.photosVisible = !state.photosVisible;
     e.currentTarget.classList.toggle('active', state.photosVisible);

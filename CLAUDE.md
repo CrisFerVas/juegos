@@ -25,7 +25,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   - *Local*: sin servidor (GitHub Pages, vista previa). Datos solo en IndexedDB del navegador.
   - *Equipo*: si responde `api/health`, pide login; sincroniza con el servidor.
 - **Servidor** (`server/`): Node ≥ 22.5, sin dependencias, SQLite integrado (`node:sqlite`).
-  `npm start` (PORT, HOST, DATA_DIR=./data), `npm run test:server` (20 tests de la API: `api.test.js`, `account.test.js`),
+  `npm start` (PORT, HOST, DATA_DIR=./data), `npm run test:server` (21 tests de la API: `api.test.js`, `account.test.js`),
   `npm run admin -- reset-password <email>` / `users` (`server/admin.js`). `Dockerfile` incluido (no probado).
 - **Datos** (`js/db.js`, IndexedDB versión 6). Almacenes sincronizados:
   `projects, members, sheets, tasks, files, markups, forms, templates, folders, models`. Internos: `outbox`, `meta`.
@@ -90,6 +90,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 | `js/progresschart.js` | Gráfico «Avance de la obra» del Panel (curva, pendientes, ritmo, categorías; tabla) |
 | `js/fx.js` | Efectos de escritorio: inclinación 3D de tarjetas con reflejo que sigue al ratón |
 | `js/plantext.js` | Índice del texto de los PDF (posición de cada palabra) y búsqueda en los planos (nº 70) |
+| `js/autolinks.js` | Citas a otros planos dentro del dibujo («VER A-501») → zonas que abren ese plano (nº 132) |
 | `js/tutorials.js` | Tutoriales en pasos de cada función: catálogo, `maybeTutorial` (la primera vez), `openTutorial` (nº 84) |
 | `js/model3d.js`, `js/modelload.js`, `js/views/models.js` | Visor 3D (`model3d.js`), carga de formatos/comprimidos/IFC con three.js + web-ifc bajo demanda (`modelload.js`, nº 109) y sección «Modelos 3D» (nº 86) |
 | `js/measure3d.js` | Mediciones 3D al estilo Navisworks (nº 87); la casa de prueba está en `tests/e2e/fixtures/samplehouse.mjs` (nº 91) |
@@ -1204,8 +1205,30 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     `meta theme-color` de `index.html` = `#0B1530` (barra de Acero oscuro) antes de que la app aplique el tema.
     Prueba e2e «temas: al instalar la app…».
 
+131. **Verificación en dos pasos de las tareas** (lista de mejoras dada al usuario, 30/11/2026: «punch list» como Fieldwire).
+    `applyStatus(task, estado, quien)` en `db.js` (todos los cambios de estado pasan por aquí: ficha, edición, cambio en bloque y
+    tablero): «Completada» guarda `completedBy` (queda **pendiente de verificar**), «Verificada» guarda `verifiedBy/verifiedAt`,
+    reabrir los borra; `reopenStatus` recuerda la prioridad. `rejectTask(task, motivo, quien)`: vuelve a `reopenStatus`, añade
+    `rejections[]` y el comentario «✗ Rechazada: …». Permisos (`taskDetail.js`): `canVerifyTask` = quien la creó o el administrador;
+    el responsable solo ve los estados sin «Verificada» (`statusesFor`) y no puede cambiar una tarea ya verificada. Ficha:
+    bloque `.tv-verify` (pendiente con **Verificar / Rechazar** —el motivo es obligatorio—, verificada, o rechazada con el último
+    motivo). Lista: insignia «Rechazada» en las abiertas que se rechazaron. Menú lateral: acceso **«Por verificar»**
+    (`status=done`). Servidor: en una tarea ajena el responsable no puede poner `verified`; se aceptan `completedBy`,
+    `verifiedBy/At`, `reopenStatus` y (solo el admin) `rejections`. **Arreglo de paso** en `modal()` (`ui.js`): un primer
+    «Guardar» con un campo obligatorio vacío contaba como envío y el siguiente en < 500 ms se ignoraba. Pruebas: servidor (21) y
+    e2e «tareas: verificación en dos pasos…» (teléfono y PC).
+132. **Citas a otros planos dentro del dibujo** («VER A-501», «DETALLE 3/E-02»). `js/autolinks.js`: `sheetCode(sheet)` lee el código
+    del principio del nombre del plano (1-4 letras, separador opcional, número, «.N» y letra opcionales; normalizado sin ceros a
+    la izquierda: «E-01» = «E1»); `sheetCodes` descarta los códigos repetidos; `autoLinksFor(sheet, sheets)` busca en el texto del
+    PDF (`sheetTextIndex`, nº 70) los códigos **en mayúsculas** de otros planos (no el suyo) y estima la caja por la posición de los
+    caracteres (texto girado: todo el trozo). Visor: capa `#auto-links` (recuadros azules, sin eventos), chip «Citas a otros
+    planos (N)» en 👁 (`obraplan.autoLinks`, por dispositivo); el toque se comprueba en `endPointer` con `autoLinkAt(p)` (la capa
+    `.pins` va encima y se quedaba con los toques) con margen de 10 px de pantalla; en PC el cursor pasa a mano
+    (`.over-auto-link`). Ocultas al anotar y al comparar. Solo PDF (sin OCR). Prueba e2e «visor: los códigos de otros planos…»
+    (teléfono y PC).
+
 ## Estado actual (para retomar)
-- Última versión publicada: **v136** (`CACHE` en `sw.js`; tutoriales apagados por defecto nº 129, tema Azul Acero por defecto nº 130), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v137** (`CACHE` en `sw.js`; verificación en dos pasos nº 131, citas a otros planos nº 132), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Antes de publicar**: recordar al usuario cambiar «Compartir proyecto» al modo cooperativo (ver ⚠️ en «Pendiente / ideas»).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en

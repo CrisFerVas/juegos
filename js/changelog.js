@@ -4,6 +4,13 @@
 
 export const CHANGES = [
   {
+    v: 137, date: '2026-11-30', items: [
+      { id: '137-verificar', text: 'Tareas con verificación en dos pasos: quien la hace la marca «Completada» y queda «Pendiente de verificar»; quien la creó o el administrador la verifica o la rechaza con un motivo (vuelve a abrirse).' },
+      { id: '137-por-verificar', text: 'Menú del proyecto › Tareas › «Por verificar»: las tareas completadas que falta revisar, con su número.' },
+      { id: '137-citas', text: 'Planos PDF: los códigos de otros planos escritos en el dibujo (p. ej. «VER A-501») se marcan en azul y al tocarlos se abre ese plano. Se ocultan en 👁 › Citas a otros planos.' },
+    ],
+  },
+  {
     v: 136, date: '2026-11-30', items: [
       { id: '136-tema', text: 'Al instalar la app, el tema es Azul Acero y sigue el modo claro u oscuro del teléfono («Como el sistema»). Se puede cambiar en ⚙ › Apariencia y temas.' },
     ],

@@ -300,6 +300,39 @@ export async function saveTask(task, activityText, author = '') {
   return task;
 }
 
+/**
+ * Cambia el estado de una tarea con la verificación en dos pasos (nº 131): «Completada» = la persona que la hizo dice que está
+ * terminada (queda pendiente de verificar); «Verificada» = quien la creó o el administrador lo comprueba. Guarda quién y cuándo
+ * y recuerda la prioridad que tenía, para volver a ella si se rechaza. Devuelve el texto del historial.
+ */
+export function applyStatus(task, nextId, by = '') {
+  const prev = statusOf(task.status);
+  const next = statusOf(nextId);
+  const now = Date.now();
+  if (prev.open) task.reopenStatus = prev.id;
+  task.status = next.id;
+  if (prev.open && !next.open) task.completedAt = now;
+  if (next.open) Object.assign(task, { completedAt: null, completedBy: null, verifiedBy: null, verifiedAt: null });
+  if (next.id === 'done') Object.assign(task, { completedBy: by, verifiedBy: null, verifiedAt: null });
+  if (next.id === 'verified') {
+    if (prev.open) task.completedBy = by;
+    Object.assign(task, { verifiedBy: by, verifiedAt: now });
+  }
+  return `Estado: ${prev.short} → ${next.short}`;
+}
+
+/** Rechazar una tarea completada (nº 131): vuelve a abrirse con su prioridad y el motivo queda como comentario. */
+export function rejectTask(task, reason, by = '') {
+  const prev = statusOf(task.status);
+  const back = statusOf(task.reopenStatus && statusOf(task.reopenStatus).open ? task.reopenStatus : 'p1');
+  const now = Date.now();
+  task.status = back.id;
+  Object.assign(task, { completedAt: null, completedBy: null, verifiedBy: null, verifiedAt: null });
+  task.rejections = [...(task.rejections || []), { by, at: now, reason }];
+  task.comments.push({ id: uid(), by, at: now, text: `✗ Rechazada: ${reason}` });
+  return `Estado: ${prev.short} → ${back.short} (rechazada)`;
+}
+
 export function isOverdue(task) {
   if (!task.dueDate || !statusOf(task.status).open) return false;
   return task.dueDate < todayISO();

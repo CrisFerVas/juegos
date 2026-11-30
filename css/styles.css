@@ -3119,3 +3119,30 @@ html[data-nav="zoom-in"] .sidebar, html[data-nav="zoom-out"] .sidebar { view-tra
 .receive-list li > svg { color: var(--accent); flex: none; }
 .receive-list small { display: block; color: var(--muted); font-size: .8rem; }
 .receive-error { margin: 0; color: var(--danger-text); font-size: .9rem; }
+
+/* ---------- nº 131: verificación en dos pasos de las tareas ---------- */
+.tv-verify { --vc: #d97706; margin: 4px 0 14px; padding: 12px 14px; border-radius: 16px;
+  background: color-mix(in srgb, var(--vc) 12%, var(--surface)); border: 1px solid color-mix(in srgb, var(--vc) 38%, transparent); }
+.tv-verify-ok { --vc: #16a34a; }
+.tv-verify-rejected { --vc: #dc2626; }
+.tv-verify-head { display: flex; gap: 10px; align-items: flex-start; }
+.tv-verify-head > svg { flex: none; color: var(--vc); margin-top: 1px; }
+.tv-verify-head > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.tv-verify-head strong { color: var(--text); }
+.tv-verify-head .small { color: var(--muted); }
+.tv-verify-reason { margin: 8px 0 0 30px; color: var(--text); white-space: pre-wrap; }
+.tv-verify > .small.muted { margin: 8px 0 0 30px; }
+.tv-verify-btns { display: flex; gap: 8px; margin-top: 12px; }
+.tv-verify-btns .btn { flex: 1 1 0; justify-content: center; min-height: 44px; font-weight: 600; }
+.btn-verify { background: #16a34a; border-color: #16a34a; color: #fff; }
+.btn-verify:hover { background: #15803d; }
+.btn-reject { color: #dc2626; border-color: color-mix(in srgb, #dc2626 45%, transparent); background: var(--surface); }
+.btn-reject:hover { background: color-mix(in srgb, #dc2626 10%, var(--surface)); }
+.pill-xs { font-size: .68rem; padding: 1px 7px; }
+
+/* ---------- nº 132: citas a otros planos dentro del dibujo («VER A-501») ---------- */
+.auto-links { position: absolute; inset: 0; pointer-events: none; z-index: 3; }
+.auto-link { position: absolute; border-radius: 2px;
+  background: rgba(14, 165, 233, .16); box-shadow: inset 0 -1.5px 0 rgba(14, 165, 233, .9), 0 0 0 1px rgba(14, 165, 233, .35); }
+.mode-draw .auto-links, .comparing .auto-links { display: none; }
+.viewer-canvas.over-auto-link { cursor: pointer; }

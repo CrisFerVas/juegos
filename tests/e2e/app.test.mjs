@@ -1341,3 +1341,120 @@ test('sin parpadeo: al terminar la transición la pantalla no repite su animaci�
   await expectNoErrors(page, errors);
   await context.close();
 });
+
+for (const desktop of [false, true]) {
+  test(`tareas: verificación en dos pasos, completar → rechazar con motivo → completar → verificar (nº 131, ${desktop ? 'PC' : 'teléfono'})`, async () => {
+    const { page, context, errors } = await newPhone(browser, desktop ? { desktop: true } : {});
+    await openApp(page, server.url);
+    const pid = await loadDemo(page);
+    await page.evaluate(() => localStorage.setItem('obraplan.user', 'Fernando'));
+    const taskId = await page.evaluate(async (p) => {
+      const { db } = await import('/js/db.js');
+      return (await db.byProject('tasks', p)).find((t) => t.status === 'p2').id;
+    }, pid);
+    const get = () => page.evaluate(async (i) => (await import('/js/db.js')).db.get('tasks', i), taskId);
+    await page.goto(`${server.url}#/p/${pid}/tasks?task=${taskId}`);
+    await page.reload();
+    // Completar (desde Editar: quien la creó)
+    await page.waitForSelector('.drawer [data-act=edit]');
+    await page.click('.drawer [data-act=edit]');
+    await page.click('.drawer .status-picker [data-status=done]');
+    await until(page, (i) => import('/js/db.js').then((m) => m.db.get('tasks', i)).then((t) => t.status === 'done'), taskId);
+    let t = await get();
+    assert.equal(t.completedBy, 'Fernando');
+    assert.equal(t.reopenStatus, 'p2');
+    await page.click('.drawer [data-act=done]');
+    // Ficha: «Pendiente de verificar» con Verificar / Rechazar
+    await page.waitForSelector('.tv-verify-pending');
+    assert.match(await page.locator('.tv-verify-pending').innerText(), /Pendiente de verificar[\s\S]*Fernando/);
+    // Rechazar: el motivo es obligatorio
+    await page.click('[data-verify=reject]');
+    await page.waitForSelector('.modal textarea[name=reason]');
+    await page.click('.modal [type=submit]');
+    assert.equal(await page.locator('.modal textarea.invalid').count(), 1);
+    await page.fill('.modal textarea[name=reason]', 'Falta sellar la junta del ducto');
+    await page.click('.modal [type=submit]');
+    await page.waitForSelector('.tv-verify-rejected');
+    t = await get();
+    assert.equal(t.status, 'p2', 'vuelve a su prioridad');
+    assert.equal(t.rejections.length, 1);
+    assert.ok(t.comments.some((c) => c.text === '✗ Rechazada: Falta sellar la junta del ducto'));
+    assert.match(await page.locator('.tv-verify-rejected').innerText(), /Falta sellar la junta del ducto/);
+    // Se completa otra vez y se verifica
+    await page.click('.drawer [data-act=edit]');
+    await page.click('.drawer .status-picker [data-status=done]');
+    await page.click('.drawer [data-act=done]');
+    await page.waitForSelector('[data-verify=ok]');
+    await page.click('[data-verify=ok]');
+    await page.waitForSelector('.tv-verify-ok');
+    t = await get();
+    assert.equal(t.status, 'verified');
+    assert.equal(t.verifiedBy, 'Fernando');
+    assert.match(await page.locator('.tv-verify-ok').innerText(), /Verificada[\s\S]*Fernando/);
+    // Menú lateral: acceso «Por verificar» (tareas completadas sin verificar)
+    const demoDone = await page.evaluate(async (p) => (await (await import('/js/db.js')).db.byProject('tasks', p)).filter((x) => x.status === 'done').length, pid);
+    await page.goto(`${server.url}#/p/${pid}/tasks?status=done`);
+    await page.reload();
+    await page.waitForSelector('.table, .board, .empty');
+    const link = page.locator(`.sidebar a[href$="tasks?status=done"]`);
+    assert.match(await link.innerText(), new RegExp(`Por verificar\\s*${demoDone}`));
+    await expectNoErrors(page, errors);
+    await context.close();
+  });
+}
+
+for (const desktop of [false, true]) {
+  test(`visor: los códigos de otros planos escritos en el plano («VER A-501») abren ese plano (nº 132, ${desktop ? 'PC' : 'teléfono'})`, async () => {
+    const { PDFDocument, StandardFonts } = await import('pdf-lib');
+    const pdf = await PDFDocument.create();
+    const font = await pdf.embedFont(StandardFonts.Helvetica);
+    const p1 = pdf.addPage([842, 595]);
+    p1.drawText('A-101 PLANTA GENERAL', { x: 600, y: 40, size: 14, font }); // su propio código (cajetín): no se enlaza
+    p1.drawText('VER DETALLE 3/A-501', { x: 300, y: 300, size: 24, font });
+    p1.drawText('Planta 2 y tabla B 3', { x: 60, y: 500, size: 12, font }); // palabras normales: nada
+    const p2 = pdf.addPage([842, 595]);
+    p2.drawText('A-501 DETALLES', { x: 600, y: 40, size: 14, font });
+    const b64 = Buffer.from(await pdf.save()).toString('base64');
+
+    const { page, context, errors } = await newPhone(browser, desktop ? { desktop: true } : {});
+    await openApp(page, server.url);
+    const pid = await loadDemo(page);
+    await page.evaluate(async ({ p, b64 }) => {
+      const { db, saveFile } = await import('/js/db.js');
+      const { fileToSheets } = await import('/js/media.js');
+      const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+      const file = new File([bytes], 'arquitectura.pdf', { type: 'application/pdf' });
+      const { pdf, sheets } = await fileToSheets(file, () => {});
+      const pdfFileId = await saveFile(p, pdf, file.name);
+      const names = ['A-101 Planta general', 'A-501 Detalles'];
+      for (const s of sheets) {
+        await db.put('sheets', { id: `arq-${s.pdfPage}`, projectId: p, name: names[s.pdfPage - 1], folder: 'Arquitectura', version: 1,
+          fileId: await saveFile(p, s.blob, s.name), thumbId: await saveFile(p, s.thumb, s.name), width: s.width, height: s.height,
+          pdfFileId, pdfPage: s.pdfPage, createdAt: Date.now() });
+      }
+    }, { p: pid, b64 });
+    await page.goto(`${server.url}#/p/${pid}/plans/arq-1`);
+    await page.reload();
+    await page.waitForSelector('.auto-link', { timeout: 15000 });
+    assert.equal(await page.locator('.auto-link').count(), 1);
+    const st = await page.locator('.auto-link').evaluate((el) => [parseFloat(el.style.left), parseFloat(el.style.top), parseFloat(el.style.width)]);
+    // «A-501» es el final de «VER DETALLE 3/A-501»: la caja empieza bastante a la derecha del inicio del texto (x = 300)
+    assert.ok(st[0] > (300 / 842) * 100 + 15 && st[0] < 75, JSON.stringify(st));
+    assert.ok(Math.abs(st[1] - ((595 - 300 - 24) / 595) * 100) < 6, JSON.stringify(st));
+    // 👁: la capa aparece con su número
+    await settle(page);
+    await page.click('#filters-toggle');
+    assert.equal(await page.locator('#filter-autolinks').innerText(), 'Citas a otros planos (1)');
+    await page.click('#filter-autolinks');
+    assert.equal(await page.locator('#auto-links').isHidden(), true);
+    await page.click('#filter-autolinks');
+    await page.click('#filters-toggle');
+    // Tocar la cita abre el plano A-501
+    await page.waitForTimeout(300);
+    const box = await page.locator('.auto-link').boundingBox();
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await page.waitForFunction(() => /plans\/arq-2/.test(location.hash), null, { timeout: 10000 });
+    await expectNoErrors(page, errors);
+    await context.close();
+  });
+}

@@ -48,6 +48,7 @@ function taskShortcuts(ctx) {
     me && { id: 'mine', label: 'Mis tareas', icon: 'star', n: open.filter((t) => t.assigneeId === me.id).length, q: `assignee=${me.id}` },
     { id: 'open', label: 'Tareas abiertas', icon: 'open', n: open.length, q: 'status=open' },
     { id: 'overdue', label: 'Vencidas', icon: 'alert', n: open.filter(isOverdue).length, q: 'overdue=1' },
+    { id: 'verify', label: 'Por verificar', icon: 'clock', n: ctx.tasks.filter((t) => t.status === 'done').length, q: 'status=done' },
     { id: 'all', label: 'Todas las tareas', icon: 'grid', n: ctx.tasks.length, q: 'status=all' },
   ].filter(Boolean);
 }

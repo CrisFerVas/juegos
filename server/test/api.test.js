@@ -200,6 +200,29 @@ test('el responsable y el administrador pueden cambiar el estado de una tarea aj
   assert.equal(tb.title, 'Editada por Ben');
 });
 
+test('verificación en dos pasos: el responsable completa, no verifica; el administrador verifica o rechaza (nº 131)', async () => {
+  // t-asig: tarea de Ana (administradora) asignada a Ben, ya «Completada» por Ben en la prueba anterior
+  const b = await sync(ben.token, [put('tasks', 't-asig', pid, { number: 60, title: 'Asignada a Ben', status: 'verified', assigneeId: 'm-ben',
+    verifiedBy: 'Ben', comments: [], activity: [{ at: 9, text: 'Estado: Completada → Verificada', by: 'Ben' }] })]);
+  const t = b.body.changes.find((c) => c.id === 't-asig').data;
+  assert.equal(t.status, 'done', 'el responsable no puede verificarla');
+  assert.notEqual(t.verifiedBy, 'Ben');
+  // Ben (responsable) la completa con su nombre; luego Ana la rechaza con un motivo
+  await sync(ben.token, [put('tasks', 't-asig', pid, { number: 60, title: 'Asignada a Ben', status: 'p2', assigneeId: 'm-ben', comments: [], activity: [{ at: 10, text: 'Estado: Completada → Media', by: 'Ben' }] })]);
+  const c = await sync(ben.token, [put('tasks', 't-asig', pid, { number: 60, title: 'Asignada a Ben', status: 'done', completedAt: 200, completedBy: 'Ben', reopenStatus: 'p2', assigneeId: 'm-ben',
+    comments: [], activity: [{ at: 11, text: 'Estado: Media → Completada', by: 'Ben' }] })]);
+  assert.equal(c.body.changes.find((x) => x.id === 't-asig').data.completedBy, 'Ben');
+  // La tarea t-ben es de Ben: Ana (administradora) la rechaza (vuelve a abrirse con motivo)
+  const r = await sync(ana.token, [put('tasks', 't-ben', pid, { number: 7, title: 'Editada por Ben', status: 'p1', completedAt: null,
+    rejections: [{ by: 'Ana', at: 300, reason: 'Falta sellar la junta' }],
+    comments: [{ id: 'rj', by: 'Ana', at: 300, text: '✗ Rechazada: Falta sellar la junta' }],
+    activity: [{ at: 300, text: 'Estado: Verificada → Alta (rechazada)', by: 'Ana' }] })]);
+  const tr = r.body.changes.find((x) => x.id === 't-ben').data;
+  assert.equal(tr.status, 'p1');
+  assert.equal(tr.rejections[0].reason, 'Falta sellar la junta');
+  assert.ok(tr.comments.some((x) => /Rechazada/.test(x.text)));
+});
+
 test('borrar documentos y proyecto', async () => {
   const r = await sync(ben.token, [{ store: 'tasks', id: 't2', projectId: pid, op: 'del' }]);
   assert.equal(r.body.changes.find((c) => c.id === 't2').deleted, true);

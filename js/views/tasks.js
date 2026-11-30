@@ -1,6 +1,6 @@
-import { db, STATUSES, statusOf, isOverdue, saveTask, deleteFile, fileUrl, fileIsVideo } from '../db.js';
+import { db, STATUSES, statusOf, isOverdue, saveTask, deleteFile, fileUrl, fileIsVideo, applyStatus } from '../db.js';
 import { esc, avatar, fmtDate, download, toast, confirmDialog, userName } from '../ui.js';
-import { openTaskDrawer, newTaskForm, canChangeTaskStatus } from './taskDetail.js';
+import { openTaskDrawer, newTaskForm, canChangeTaskStatus, canVerifyTask } from './taskDetail.js';
 import { canEdit, isTaskOwner } from '../sync.js';
 import { trashTask, restoreTask } from '../trashitems.js';
 
@@ -157,16 +157,12 @@ export function renderTasks(view, ctx, params) {
   };
   view.querySelector('#bulk-status')?.addEventListener('change', (e) => {
     const next = statusOf(e.target.value);
-    bulk((t) => {
-      if (statusOf(t.status).open && !next.open) t.completedAt = Date.now();
-      if (next.open) t.completedAt = null;
-      t._prev = statusOf(t.status).short;
-      t.status = next.id;
-    }, (t) => {
-      const txt = `Estado: ${t._prev} → ${next.short}`;
-      delete t._prev;
+    const me = userName();
+    bulk((t) => void (t._txt = applyStatus(t, next.id, me)), (t) => {
+      const txt = t._txt;
+      delete t._txt;
       return txt;
-    }, mineStatus);
+    }, () => mineStatus().filter((t) => next.id !== 'verified' || canVerifyTask(ctx, t)));
   });
   view.querySelector('#bulk-assignee')?.addEventListener('change', (e) => {
     const v = e.target.value === '_none' ? '' : e.target.value;
@@ -206,11 +202,8 @@ export function renderTasks(view, ctx, params) {
       const next = statusOf(col.dataset.status);
       if (!t || t.status === next.id) return;
       if (!canChangeTaskStatus(ctx, t)) return toast('Solo quien creó la tarea, su responsable o el administrador pueden cambiar su estado', 'warn');
-      const prev = statusOf(t.status);
-      t.status = next.id;
-      if (prev.open && !next.open) t.completedAt = Date.now();
-      if (next.open) t.completedAt = null;
-      await saveTask(t, `Estado: ${prev.short} → ${next.short}`, userName());
+      if (next.id === 'verified' && !canVerifyTask(ctx, t)) return toast('Solo quien creó la tarea o el administrador pueden verificarla', 'warn');
+      await saveTask(t, applyStatus(t, next.id, userName()), userName());
       ctx.rerender();
     });
   });
@@ -236,7 +229,7 @@ function listHTML(ctx, list) {
               <td class="muted">${t.number}</td>
               <td>
                 <div class="task-title-cell">${esc(t.title)}</div>
-                <div class="task-sub">${t.location ? `<span class="muted small">📍 ${esc(t.location)}</span>` : ''} ${checks} ${t.photoIds.length ? `<span class="muted small">📷 ${t.photoIds.length}</span>` : ''} ${t.comments.length ? `<span class="muted small">💬 ${t.comments.length}</span>` : ''}</div>
+                <div class="task-sub">${t.location ? `<span class="muted small">📍 ${esc(t.location)}</span>` : ''} ${checks} ${t.photoIds.length ? `<span class="muted small">📷 ${t.photoIds.length}</span>` : ''} ${t.comments.length ? `<span class="muted small">💬 ${t.comments.length}</span>` : ''}${t.rejections?.length && st.open ? ' <span class="pill pill-danger pill-xs">Rechazada</span>' : ''}</div>
               </td>
               <td><span class="status-pill" style="--c:${st.color}">${st.short}</span></td>
               <td class="hide-sm">${esc(t.category)}</td>

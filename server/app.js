@@ -348,11 +348,21 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30 }) {
           if (ch.store === 'tasks' && taskOwnedByOther(current, user.id)) {
             // Tarea de otra persona: solo se aceptan sus comentarios (el resto se queda como estaba). El administrador
             // del proyecto y el responsable de la tarea pueden además cambiar su estado (nº 82).
-            const canStatus = role === 'admin' || isAssignee(q, current, user);
+            // Verificar una tarea (nº 131) es solo de quien la creó o del administrador: el responsable no puede ponerla «Verificada».
+            const isAdminRole = role === 'admin';
+            const canStatus = isAdminRole || isAssignee(q, current, user);
             const allowed = (a) => /^Comentario/.test(a.text || '') || (canStatus && /^Estado:/.test(a.text || ''));
-            const statusChange = canStatus && data.status && data.status !== current.status;
+            const statusChange = canStatus && data.status && data.status !== current.status && (isAdminRole || data.status !== 'verified');
             data = mergeTask(current, { comments: data.comments, activity: (data.activity || []).filter(allowed) });
-            if (statusChange) Object.assign(data, { status: ch.data.status, completedAt: ch.data.completedAt ?? null, updatedAt: ch.data.updatedAt || now });
+            if (statusChange) {
+              const v = ch.data;
+              Object.assign(data, {
+                status: v.status, completedAt: v.completedAt ?? null, updatedAt: v.updatedAt || now,
+                completedBy: v.completedBy ?? null, verifiedBy: v.verifiedBy ?? null, verifiedAt: v.verifiedAt ?? null,
+                reopenStatus: v.reopenStatus ?? current.reopenStatus ?? null,
+                rejections: isAdminRole && Array.isArray(v.rejections) ? v.rejections.slice(-50) : current.rejections || [],
+              });
+            }
             rev = existing.rev;
             echo.add(key);
           } else if (ch.store === 'tasks') {
