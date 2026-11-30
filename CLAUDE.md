@@ -1272,9 +1272,13 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     cámara: casilla «Imprimir la fecha y la hora…» y un ejemplo pequeño. Galería y vídeos no se marcan. Prueba e2e
     «fecha y hora en las fotos…» en `camera.test.mjs` (teléfono y PC: texto blanco en la esquina inferior izquierda y no a la
     derecha, sin capas nuevas en la cámara, quitarla con el botón/S, casilla en Configuración).
+137. **Sin tira de miniaturas en la cámara** (captura del usuario: la miniatura que salía encima del zoom «está de más»). Se quitó
+    `.camera-dock > .camera-strip` (nº 54/111): queda solo `.camera-last` junto al disparador (última captura + contador), que abre
+    la vista previa `.camera-preview` en la **última**; dentro de la vista previa sigue su propia tira para pasar, borrar y ver la
+    duración de los vídeos. Las pruebas cuentan las capturas con el número de `.camera-last` (`countIs` en `camera.test.mjs`).
 
 ## Estado actual (para retomar)
-- Última versión publicada: **v141** (`CACHE` en `sw.js`; fecha y hora automática en las fotos, sin vista previa ni menú, nº 136), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v142** (`CACHE` en `sw.js`; cámara sin tira de miniaturas, nº 137), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Antes de publicar**: recordar al usuario cambiar «Compartir proyecto» al modo cooperativo (ver ⚠️ en «Pendiente / ideas»).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en

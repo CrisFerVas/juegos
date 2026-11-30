@@ -2735,7 +2735,6 @@ html[data-nav="zoom-in"] .sidebar, html[data-nav="zoom-out"] .sidebar { view-tra
 .camera-note.on { opacity: 1; transform: translate(-50%, 0); }
 .camera-dock { position: absolute; z-index: 3; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; align-items: center; gap: 12px;
   padding: 40px 0 calc(22px + env(safe-area-inset-bottom, 0px)); background: linear-gradient(transparent, rgba(0, 0, 0, .7) 42%); }
-.camera-dock > .camera-strip { align-self: stretch; }
 .camera-strip { display: none; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 2px 16px; touch-action: pan-x; }
 .camera-strip::-webkit-scrollbar { display: none; }
 .camera-strip.on { display: flex; }
@@ -2772,7 +2771,7 @@ html[data-nav="zoom-in"] .sidebar, html[data-nav="zoom-out"] .sidebar { view-tra
 .camera-shutter.busy span { transform: scale(.72); opacity: .6; }
 .camera[data-mode="video"] .camera-shutter span { background: var(--cam-red); }
 .camera.recording .camera-shutter span { width: 30px; height: 30px; border-radius: 8px; }
-.camera.recording .camera-modes, .camera.recording .camera-dock > .camera-strip, .camera.recording .camera-last { visibility: hidden; }
+.camera.recording .camera-modes, .camera.recording .camera-last { visibility: hidden; }
 .camera.recording .camera-flip, .camera.recording [data-cam=mic], .camera.recording .camera-done { opacity: .35; pointer-events: none; }
 .camera-menu { position: absolute; z-index: 5; top: calc(64px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); width: min(340px, calc(100% - 32px));
   max-height: 60vh; overflow-y: auto; background: rgba(28, 28, 30, .78); border-radius: 18px; padding: 8px; box-shadow: 0 18px 40px rgba(0, 0, 0, .55); animation: cam-menu-in .2s var(--ease-out, ease-out); }
@@ -2818,7 +2817,6 @@ html[data-nav="zoom-in"] .sidebar, html[data-nav="zoom-out"] .sidebar { view-tra
   .camera-modes { flex-direction: column; }
   .camera-modes button { padding: 6px 8px; letter-spacing: .06em; }
   .camera-zooms { flex-direction: column; }
-  .camera-dock > .camera-strip { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .camera-thumb.fresh, .camera-last img, .camera-flip.spin svg, .camera-menu { animation: none; }

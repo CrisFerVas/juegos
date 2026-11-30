@@ -196,7 +196,6 @@ export async function openCamera({ video: allowVideo = false } = {}) {
       <div class="camera-menu hidden" role="menu" aria-label="Cámaras y resolución"></div>
       <div class="camera-note" role="status"></div>
       <div class="camera-dock">
-        <div class="camera-strip" aria-label="Fotos y vídeos hechos"></div>
         <div class="camera-zooms" role="group" aria-label="Zoom"></div>
         ${canRecord ? `<div class="camera-modes" role="tablist" aria-label="Modo">
           <button type="button" role="tab" data-mode="photo" aria-selected="true">Foto</button>
@@ -286,13 +285,7 @@ export async function openCamera({ video: allowVideo = false } = {}) {
       const done = el.querySelector('[data-cam=done]');
       done.disabled = !n;
       done.innerHTML = n ? `${ICON.check}<span>Listo</span><b>${n}</b>` : '<span>Listo</span>';
-      // Tira de miniaturas (la última a la derecha) y última captura junto al disparador
-      const strip = el.querySelector('.camera-dock > .camera-strip');
-      strip.innerHTML = shots
-        .map((s, i) => `<button type="button" class="camera-thumb${s.video ? ' is-video' : ''}${i === n - 1 && s.fresh ? ' fresh' : ''}" data-shot="${i}" aria-label="${s.video ? 'Vídeo' : 'Foto'} ${i + 1}"><img src="${esc(s.url)}" alt="" />${s.video ? `<small>${clock(s.duration || 0)}</small>` : ''}</button>`)
-        .join('');
-      strip.classList.toggle('on', n > 0);
-      strip.scrollLeft = strip.scrollWidth;
+      // Solo la última captura junto al disparador (sin tira de miniaturas encima, nº 137); al tocarla se ven todas
       shots.forEach((s) => (s.fresh = false));
       const last = el.querySelector('[data-cam=last]');
       last.hidden = !n;
@@ -361,10 +354,6 @@ export async function openCamera({ video: allowVideo = false } = {}) {
       el.append(pv);
       trackOverlay(pv, close); // Atrás del móvil: vuelve a la cámara
     };
-    el.querySelector('.camera-dock > .camera-strip').addEventListener('click', (e) => {
-      const b = e.target.closest('[data-shot]');
-      if (b) openPreview(Number(b.dataset.shot));
-    });
     el.querySelector('[data-cam=last]').addEventListener('click', () => openPreview(shots.length - 1));
 
     // ---------- Zoom: pastillas 0,5× / 1× / 2× / 5× (las que permita la cámara) y pellizco ----------

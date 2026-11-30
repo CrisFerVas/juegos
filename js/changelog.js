@@ -4,6 +4,11 @@
 
 export const CHANGES = [
   {
+    v: 142, date: '2026-11-30', items: [
+      { id: '142-sin-tira', text: 'Cámara: ya no aparece la fila de miniaturas encima del zoom; queda solo la última foto junto al disparador (tócala para ver y borrar las que hiciste).' },
+    ],
+  },
+  {
     v: 141, date: '2026-11-30', items: [
       { id: '141-fecha-auto', text: 'Fotos de la cámara: la fecha y la hora se imprimen solas abajo a la izquierda, sin vista previa ni cambios en la imagen de la cámara.' },
       { id: '141-sin-menu', text: 'Cámara: se quitó el menú de ajustes; queda el botón del sello para quitar o poner la fecha y la hora (también en ⚙ › Fotos y cámara).' },

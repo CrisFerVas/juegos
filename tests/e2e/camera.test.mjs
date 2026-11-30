@@ -24,7 +24,8 @@ const phoneWithCamera = async (opts) => {
   await r.context.grantPermissions(['camera', 'microphone'], { origin: server.url.replace(/\/$/, '') });
   return r;
 };
-const thumbs = '.camera-dock > .camera-strip .camera-thumb';
+// Número de capturas: el contador de la miniatura junto al disparador (ya no hay tira de miniaturas encima, nº 137)
+const countIs = (n) => `Number(document.querySelector('.camera-last:not([hidden]) span')?.textContent || 0) === ${n}`;
 
 test('cámara: varias fotos con miniaturas, vista previa, borrar una y terminar', async () => {
   const { page, context, errors } = await phoneWithCamera();
@@ -37,14 +38,18 @@ test('cámara: varias fotos con miniaturas, vista previa, borrar una y terminar'
   assert.equal(await page.locator('.camera-modes').count(), 0, 'sin vídeo si no se pide');
   for (let i = 0; i < 3; i++) {
     await page.click('.camera-shutter');
-    await page.waitForFunction((n) => document.querySelectorAll('.camera-dock > .camera-strip .camera-thumb').length === n, i + 1, { timeout: 8000 });
+    await page.waitForFunction(countIs(i + 1), null, { timeout: 8000 });
   }
   assert.match(await page.locator('.camera-last span').innerText(), /^3$/);
   assert.match(await page.locator('.camera-top [data-cam=done]').innerText(), /Listo\s*3/);
+  // Sin tira de miniaturas encima del zoom: solo la última captura junto al disparador
+  assert.equal(await page.locator('.camera-dock .camera-strip, .camera-dock .camera-thumb').count(), 0);
 
-  // Vista previa desde la miniatura: pasar, borrar y volver a la cámara
-  await page.click(`${thumbs} >> nth=0`);
+  // Vista previa desde la última captura: abre en la última; pasar, borrar y volver a la cámara
+  await page.click('.camera-last');
   await page.waitForSelector('.camera-preview');
+  assert.equal(await page.locator('.camera-preview-top span').innerText(), '3 / 3');
+  await page.click('.camera-preview .camera-thumb >> nth=0');
   assert.equal(await page.locator('.camera-preview-top span').innerText(), '1 / 3');
   await page.click('[data-pv=next]');
   assert.equal(await page.locator('.camera-preview-top span').innerText(), '2 / 3');
@@ -53,7 +58,7 @@ test('cámara: varias fotos con miniaturas, vista previa, borrar una y terminar'
   await page.goBack(); // Atrás del móvil: vuelve a la cámara, no la cierra
   await page.waitForSelector('.camera-preview', { state: 'detached' });
   assert.ok(await page.locator('.camera').isVisible());
-  assert.equal(await page.locator(thumbs).count(), 2);
+  assert.match(await page.locator('.camera-last span').innerText(), /^2$/);
 
   // Cuadrícula (se recuerda) y flash (sin flash en la cámara simulada: avisa)
   await page.click('[data-cam=grid]');
@@ -85,7 +90,7 @@ test('cámara: modo vídeo graba con portada y duración, y se guarda en un punt
   await page.waitForTimeout(800);
   // Una foto y luego un vídeo de ~2 s
   await page.click('.camera-shutter');
-  await page.waitForFunction(() => document.querySelectorAll('.camera-dock > .camera-strip .camera-thumb').length === 1, null, { timeout: 8000 });
+  await page.waitForFunction(countIs(1), null, { timeout: 8000 });
   await page.click('.camera-modes [data-mode=video]');
   await page.waitForFunction(() => document.querySelector('.camera').dataset.mode === 'video' && !document.querySelector('.camera.switching'));
   await page.waitForTimeout(600);
@@ -96,12 +101,12 @@ test('cámara: modo vídeo graba con portada y duración, y se guarda en un punt
   await page.waitForTimeout(2200);
   assert.match(await page.locator('.camera-rec b').innerText(), /^00:0[2-3]$/);
   await page.click('.camera-shutter');
-  await page.waitForFunction(() => document.querySelectorAll('.camera-dock > .camera-strip .camera-thumb').length === 2, null, { timeout: 8000 });
+  await page.waitForFunction(countIs(2), null, { timeout: 8000 });
   assert.equal(await page.locator('.camera.recording').count(), 0);
-  assert.match(await page.locator(`${thumbs}.is-video small`).innerText(), /00:0[2-3]/);
-  // Vista previa del vídeo con reproductor
-  await page.click(`${thumbs}.is-video`);
+  // Vista previa del vídeo con reproductor (la última captura) y su duración en las miniaturas de la vista previa
+  await page.click('.camera-last');
   await page.waitForSelector('.camera-preview video[controls]');
+  assert.match(await page.locator('.camera-preview .camera-thumb.is-video small').innerText(), /00:0[2-3]/);
   await page.click('[data-pv=done]');
   // Diálogo del punto: «1 foto y 1 vídeo»
   await page.waitForSelector('.modal .photo-previews');
@@ -140,7 +145,7 @@ test('cámara en PC: Espacio dispara, Esc cierra', async () => {
   await page.waitForSelector('.camera-shutter');
   await page.waitForTimeout(1000);
   await page.keyboard.press('Space');
-  await page.waitForFunction(() => document.querySelectorAll('.camera-dock > .camera-strip .camera-thumb').length === 1, null, { timeout: 8000 });
+  await page.waitForFunction(countIs(1), null, { timeout: 8000 });
   await page.keyboard.press('Escape');
   await page.waitForSelector('.camera', { state: 'detached' });
   assert.equal(await page.evaluate(() => window.__cam.then((f) => f.length)), 0, 'Esc = cancelar');
@@ -162,7 +167,7 @@ for (const desktop of [false, true]) {
       const v = await page.locator('.camera-video').boundingBox();
       assert.equal(Math.round(v.height), page.viewportSize().height);
       await page.click('.camera-shutter');
-      await page.waitForSelector('.camera-dock > .camera-strip .camera-thumb');
+      await page.waitForFunction(countIs(1), null, { timeout: 8000 });
       await page.click('.camera-top [data-cam=done]');
       return page.evaluate(async () => {
         const [shot] = await window.__cam;
