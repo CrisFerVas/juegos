@@ -559,3 +559,69 @@ test('modelo de ejemplo: la vivienda se crea sin descargar nada y la casa de eje
   await expectNoErrors(page, errors);
   await context.close();
 });
+
+test('visor 3D en horizontal (teléfono): panel estrecho a la derecha, barra en columna pegada a él y «solo el modelo»', async () => {
+  const { page, context, errors } = await newPhone(browser);
+  await context.addInitScript(() => localStorage.setItem('obraplan.railPhoneOpen', '0'));
+  await openApp(page, server.url);
+  const pid = await loadDemo(page);
+  await page.evaluate(async (p) => (await import('/js/views/models.js')).addSampleModel(p), pid);
+  await page.setViewportSize({ width: 832, height: 384 });
+  await page.goto(`${server.url}#/p/${pid}/models`);
+  await page.click('.model-card [data-open]');
+  await waitViewer(page);
+  const box = (sel) => page.locator(sel).first().boundingBox();
+  // Panel de detalles estrecho y pegado a la derecha
+  const panel = await box('.m3d-info');
+  assert.ok(panel.width <= 240, `panel estrecho (${panel.width}px)`);
+  assert.ok(Math.abs(panel.x + panel.width - 832) < 2, 'pegado al borde derecho');
+  // Barra plegada: el botón del panel sigue a mano, junto al panel
+  assert.ok(await page.locator('.m3d-rail [data-act=panel]').isVisible());
+  assert.equal(await page.locator('.m3d-rail [data-act=fit]').isVisible(), false);
+  let rail = await box('.m3d-rail');
+  assert.ok(panel.x - (rail.x + rail.width) < 16 && rail.x + rail.width <= panel.x + 1, 'la barra está pegada al panel');
+  // Desplegada crece hacia arriba (en columna) y sigue dentro de la pantalla
+  await page.click('[data-act=rail-toggle]');
+  await page.waitForTimeout(400);
+  const fit = await box('.m3d-rail [data-act=fit]'), toggle = await box('[data-act=rail-toggle]');
+  assert.ok(fit.y < toggle.y && Math.abs(fit.x - toggle.x) < 2, 'columna que crece hacia arriba');
+  rail = await box('.m3d-rail');
+  assert.ok(rail.y >= 0 && rail.y + rail.height <= 384);
+  // Los menús se abren hacia arriba junto a la barra
+  await page.click('[data-pop=views]');
+  const pop = await box('.m3d-pop');
+  assert.ok(pop.x + pop.width <= rail.x + 1 && Math.abs(pop.y + pop.height - (rail.y + rail.height)) < 12, 'menú abajo, al lado de la barra');
+  await page.click('[data-pop=views]');
+  // Ocultar y mostrar el panel con su botón
+  await page.click('.m3d-rail [data-act=panel]');
+  await page.waitForSelector('.m3d-info', { state: 'hidden' });
+  await page.click('.m3d-rail [data-act=panel]');
+  await page.waitForSelector('.m3d-info', { state: 'visible' });
+  // Solo el modelo: sin barra de título; el botón de la esquina la devuelve
+  await page.click('[data-act=immersive]');
+  await page.waitForSelector('.m3d-bar', { state: 'hidden' });
+  assert.ok(await page.locator('[data-act=immersive-off]').isVisible());
+  await page.click('[data-act=immersive-off]');
+  await page.waitForSelector('.m3d-bar', { state: 'visible' });
+  await expectNoErrors(page, errors);
+  await context.close();
+});
+
+test('visor 3D en PC: «solo el modelo» y Esc para salir', async () => {
+  const { page, context, errors } = await newPhone(browser, { desktop: true });
+  await openApp(page, server.url);
+  const pid = await loadDemo(page);
+  await page.evaluate(async (p) => (await import('/js/views/models.js')).addSampleModel(p), pid);
+  await page.goto(`${server.url}#/p/${pid}/models`);
+  await page.click('.model-card [data-open]');
+  await waitViewer(page);
+  await page.click('[data-act=immersive]');
+  await page.waitForSelector('.m3d-bar', { state: 'hidden' });
+  const rail = await page.locator('.m3d-rail').boundingBox();
+  assert.ok(rail.y < 30, 'la barra sube al quitar el título');
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('.m3d-bar', { state: 'visible' });
+  assert.ok(await page.locator('.m3d').isVisible(), 'Esc primero sale de «solo el modelo», no cierra');
+  await expectNoErrors(page, errors);
+  await context.close();
+});

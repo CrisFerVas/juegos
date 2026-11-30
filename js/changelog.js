@@ -4,6 +4,13 @@
 
 export const CHANGES = [
   {
+    v: 119, date: '2026-11-30', items: [
+      { id: '119-3d-horizontal', text: 'Visor 3D con el teléfono en horizontal: panel de detalles más estrecho a la derecha y barra de herramientas en columna pegada a él, que se despliega hacia arriba (los menús se abren a su lado).' },
+      { id: '119-3d-panel-btn', text: 'Visor 3D en horizontal: el botón para ocultar o mostrar el panel de detalles queda siempre visible, aunque la barra esté plegada.' },
+      { id: '119-3d-solo-modelo', text: 'Visor 3D: botón ⤢ arriba para ver solo el modelo a pantalla completa (sin la barra de título ni las del teléfono); se sale con el botón de la esquina, Esc o Atrás.' },
+    ],
+  },
+  {
     v: 118, date: '2026-11-30', items: [
       { id: '118-avisos', text: 'Menos avisos: ya no salen las confirmaciones («Guardado», «Proyecto creado»…). Solo los de actualizar la app, borrar algo (con Deshacer), errores y los recordatorios de tareas.' },
     ],

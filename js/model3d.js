@@ -78,8 +78,10 @@ export function openModelViewer({ model = null, blob = null, name = '', canEdit 
     <header class="m3d-bar">
       <button type="button" class="icon-btn" data-act="close" aria-label="Cerrar el modelo">${icon('back')}</button>
       <div class="m3d-title"><strong>${esc(title)}</strong><small>${esc(FORMAT_LABEL[format] || '')}${model?.size ? ` · ${fmtSize(model.size)}` : ''}${model?.pack ? ' comprimido' : ''}</small></div>
+      <button type="button" class="icon-btn" data-act="immersive" title="Ver solo el modelo (pantalla completa)" aria-label="Ver solo el modelo a pantalla completa">${icon('focus')}</button>
       <button type="button" class="icon-btn" data-act="help" aria-label="Cómo moverse por el modelo">${icon('info')}</button>
     </header>
+    <button type="button" class="m3d-exit-immersive" data-act="immersive-off" title="Salir de la pantalla completa" aria-label="Salir de la pantalla completa">${icon('unfocus')}</button>
     <div class="m3d-stage">
       <div class="m3d-loading"><span class="m3d-spin"></span><span class="m3d-msg">Preparando el visor 3D...</span></div>
     </div>
@@ -140,6 +142,8 @@ export function openModelViewer({ model = null, blob = null, name = '', canEdit 
     if (closed) return;
     closed = true;
     document.removeEventListener('keydown', onKey);
+    setImmersive(false);
+    document.removeEventListener('fullscreenchange', onFullscreen);
     try {
       cleanup();
     } catch (e) {
@@ -166,6 +170,7 @@ export function openModelViewer({ model = null, blob = null, name = '', canEdit 
       if (api?.cancelFacePick()) return;
       if (api?.selected()) return api.select(null);
       if (api?.pivot()) return api.clearPivot(); // primero se quita el punto de giro; un segundo Esc cierra
+      if (immersive) return setImmersive(false);
       close();
     } else if (api && (e.key === 'f' || e.key === 'F')) {
       api.fit();
@@ -174,6 +179,32 @@ export function openModelViewer({ model = null, blob = null, name = '', canEdit 
     }
   }
   document.addEventListener('keydown', onKey);
+
+  // Solo el modelo (nº 113): sin la barra de título y, si el navegador lo permite, a pantalla completa (sin las barras del
+  // teléfono). Quedan el 3D, sus herramientas y el panel de detalles. Se sale con el botón de la esquina, Esc o Atrás.
+  let immersive = false;
+  let ownFullscreen = false;
+  function setImmersive(on) {
+    if (on === immersive) return;
+    immersive = on;
+    wrap.classList.toggle('immersive', on);
+    if (on && document.documentElement.requestFullscreen && !document.fullscreenElement) {
+      document.documentElement.requestFullscreen({ navigationUI: 'hide' }).then(() => (ownFullscreen = true)).catch(() => {});
+    } else if (!on && ownFullscreen && document.fullscreenElement) {
+      ownFullscreen = false;
+      document.exitFullscreen?.().catch(() => {});
+    }
+  }
+  function onFullscreen() {
+    // Si el sistema sale de la pantalla completa (gesto Atrás, Esc), se vuelve a la vista normal
+    if (!document.fullscreenElement && ownFullscreen) {
+      ownFullscreen = false;
+      setImmersive(false);
+    }
+  }
+  document.addEventListener('fullscreenchange', onFullscreen);
+  wrap.querySelector('[data-act=immersive]').addEventListener('click', () => setImmersive(true));
+  wrap.querySelector('[data-act=immersive-off]').addEventListener('click', () => setImmersive(false));
 
   const closePop = () => {
     pop.classList.add('hidden');

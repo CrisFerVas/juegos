@@ -1018,8 +1018,21 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     cambia. Los recordatorios de tareas son notificaciones del sistema (`reminders.js`), no pasan por aquí. Prueba e2e «avisos»
     ampliada. **Al añadir un aviso nuevo**: si debe verse siempre, `important: true`.
 
+113. **Visor 3D en el teléfono en horizontal y «solo el modelo»** (captura del usuario en horizontal, marcada en rojo). Bloque
+    final de `styles.css` (nº 113), `@media (orientation: landscape) and (max-height: 540px)`: panel de detalles **estrecho**
+    (`--dock-w: clamp(196px, 27vw, 236px)`, antes `min(300px, 42vw)`) pegado a la derecha, con propiedades apiladas (nombre
+    arriba, valor debajo) y botones de dos en dos; la barra `.m3d-rail` del teléfono pasa a **columna** pegada al borde izquierdo
+    del panel (`right: dock-r + 6px`, abajo), crece **hacia arriba** (`rail-up`, botones de 40 px, la columna se desliza si no
+    cabe) y, **plegada, deja visible el botón del panel** (`[data-act=panel]`) encima del de desplegar; los menús (`.m3d-pop`) se
+    abren abajo a la izquierda de la barra y el de medir no la tapa. **Solo el modelo** (PC y teléfono): botón `data-act=immersive`
+    (icono `focus`) en la barra de título → `.m3d.immersive` oculta la barra de título y pide pantalla completa
+    (`requestFullscreen({ navigationUI: 'hide' })`, sin las barras de Android); botón redondo `.m3d-exit-immersive` arriba a la
+    izquierda para salir; Esc sale antes de cerrar el visor; si el sistema sale de la pantalla completa (`fullscreenchange`)
+    se vuelve a la vista normal; al cerrar el visor se sale. Pruebas e2e en `model3d.test.mjs` (horizontal 832×384, tamaño del
+    teléfono del usuario, y PC con Esc).
+
 ## Estado actual (para retomar)
-- Última versión publicada: **v118** (`CACHE` en `sw.js`; solo avisos importantes, nº 112), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v119** (`CACHE` en `sw.js`; visor 3D en horizontal y «solo el modelo», nº 113), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
   `GOOGLE_CLIENT_ID` de `js/drivebackup.js`, subir `CACHE`, publicar y explicarle «Conectar Google Drive»).

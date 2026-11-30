@@ -2830,3 +2830,49 @@ html[data-nav="zoom-in"] .sidebar, html[data-nav="zoom-out"] .sidebar { view-tra
 .photo-previews .pp-video video { width: 100%; height: 100%; object-fit: cover; display: block; }
 .video-frame { display: grid; place-items: center; background: #000; }
 .photo-stage-video { max-width: 100%; max-height: 100%; width: 100%; height: 100%; object-fit: contain; background: #000; }
+
+/* nº 113: visor 3D · «solo el modelo» (sin barra de título y a pantalla completa) y teléfono en horizontal con el panel de
+   detalles estrecho a la derecha, la barra en columna pegada a él (crece hacia arriba) y el botón del panel siempre a mano */
+.m3d-exit-immersive { display: none; }
+.m3d.immersive .m3d-bar { display: none; }
+.m3d.immersive .m3d-exit-immersive {
+  display: grid; place-items: center; position: absolute; z-index: 5; width: 42px; height: 42px; padding: 0; border-radius: 50%;
+  top: calc(10px + env(safe-area-inset-top, 0px)); left: calc(10px + env(safe-area-inset-left, 0px)); cursor: pointer; color: var(--text);
+  background: var(--pane-bg, var(--surface)); -webkit-backdrop-filter: var(--pane-filter); backdrop-filter: var(--pane-filter);
+  border: 1px solid var(--pane-edge, var(--border)); box-shadow: var(--pane-shine), 0 10px 26px -10px rgba(0, 0, 0, .5); animation: fade .25s ease both;
+}
+.m3d.immersive .m3d-exit-immersive:active { transform: scale(.92); }
+.m3d.immersive:not(.phone) .m3d-rail, .m3d.immersive:not(.phone) .m3d-pop { top: calc(12px + env(safe-area-inset-top, 0px)); }
+@media (hover: hover) and (pointer: fine) { .m3d-exit-immersive:hover { background: var(--surface); } }
+@media (orientation: landscape) and (max-height: 540px) {
+  .m3d.docked { --dock-w: clamp(196px, 27vw, 236px) !important; }
+  .m3d.docked .m3d-info { padding: 6px 8px calc(8px + env(safe-area-inset-bottom, 0px)) 10px; gap: 2px; padding-right: calc(8px + env(safe-area-inset-right, 0px)); }
+  .m3d.docked .m3d-dock-head strong { font-size: .64rem; }
+  .m3d.docked .m3d-dock-head .icon-btn { width: 28px; height: 28px; }
+  .m3d.docked .m3d-info-head strong { font-size: .86rem; }
+  .m3d.docked .m3d-info-head small { font-size: .72rem; }
+  .m3d.docked .m3d-info-empty { margin: 10px 2px; font-size: .8rem; }
+  .m3d.docked .m3d-props h4 { margin: 6px 0 2px; font-size: .64rem; }
+  .m3d.docked .m3d-props dl { grid-template-columns: 1fr; gap: 0; font-size: .76rem; }
+  .m3d.docked .m3d-props dt { font-size: .66rem; margin-top: 4px; }
+  .m3d.docked .m3d-props dd { margin: 0; overflow-wrap: anywhere; }
+  .m3d.docked .m3d-info-actions { gap: 4px; flex: none; }
+  .m3d.docked .m3d-info-actions .btn { flex: 1 1 calc(50% - 4px); min-height: 30px; padding: 4px 6px; font-size: .76rem; justify-content: center; }
+  .m3d.docked .m3d-info-actions .lbl-long { display: none; }
+  .m3d.docked .m3d-info-actions .lbl-short { display: inline; }
+  .m3d.phone .m3d-rail { flex-direction: column; top: auto; right: calc(8px + var(--dock-r, 0px) + env(safe-area-inset-right, 0px)); bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+    padding: 4px; max-height: calc(100% - 16px); }
+  .m3d.phone.docked .m3d-rail { right: calc(6px + var(--dock-r, 0px)); }
+  .m3d.phone .m3d-rail-tools { flex-direction: column; min-height: 0; overflow-y: auto; scrollbar-width: none; }
+  .m3d.phone .m3d-rail-tools::-webkit-scrollbar { display: none; }
+  .m3d.phone .m3d-tool { width: 40px; height: 40px; flex: none; }
+  .m3d.phone .m3d-rail:not(.collapsed) .m3d-rail-tools { animation-name: rail-up; transform-origin: bottom center; }
+  .m3d.phone .m3d-rail-toggle svg { transform: none; }
+  /* Plegada: queda el botón del panel de detalles encima del de desplegar */
+  .m3d.phone .m3d-rail.collapsed .m3d-rail-tools { display: flex; animation: none; }
+  .m3d.phone .m3d-rail.collapsed .m3d-rail-tools > :not([data-act=panel]) { display: none; }
+  .m3d.phone .m3d-pop { top: auto; bottom: calc(8px + env(safe-area-inset-bottom, 0px)); right: calc(62px + var(--dock-r, 0px) + env(safe-area-inset-right, 0px));
+    width: min(300px, calc(100vw - var(--dock-r, 0px) - 84px)); max-height: calc(100% - 16px); transform-origin: bottom right; }
+  .m3d.phone .m3d-measure { right: calc(62px + var(--dock-r, 0px)); }
+  .m3d-hint { max-width: calc(100vw - var(--dock-r, 0px) - 90px); }
+}
