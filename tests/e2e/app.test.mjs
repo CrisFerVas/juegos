@@ -1458,3 +1458,64 @@ for (const desktop of [false, true]) {
     await context.close();
   });
 }
+
+for (const desktop of [false, true]) {
+  test(`subir planos: el código y el título se leen del cajetín y se revisan antes de aplicarlos (nº 133, ${desktop ? 'PC' : 'teléfono'})`, async () => {
+    const { PDFDocument, StandardFonts } = await import('pdf-lib');
+    const pdf = await PDFDocument.create();
+    const font = await pdf.embedFont(StandardFonts.Helvetica);
+    const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
+    // Cajetín abajo a la derecha (A1 apaisado a escala: 842 × 595)
+    const sheet = (code, title1, title2) => {
+      const p = pdf.addPage([842, 595]);
+      p.drawText('PLANTA DE DUCTOS - ZONA NORTE', { x: 80, y: 520, size: 12, font }); // texto del dibujo
+      p.drawText('UMA-01', { x: 300, y: 300, size: 10, font });
+      p.drawText('PROYECTO:', { x: 600, y: 140, size: 6, font });
+      p.drawText('TORRE EMPRESARIAL MIRAFLORES', { x: 600, y: 130, size: 8, font: bold });
+      if (title1) {
+        p.drawText('TITULO:', { x: 600, y: 110, size: 6, font });
+        p.drawText(title1, { x: 600, y: 98, size: 10, font: bold });
+        if (title2) p.drawText(title2, { x: 600, y: 86, size: 10, font: bold });
+      }
+      p.drawText('ESCALA: 1/100', { x: 600, y: 60, size: 6, font });
+      p.drawText('FORMATO: A1', { x: 680, y: 60, size: 6, font });
+      p.drawText('LÁMINA:', { x: 760, y: 60, size: 6, font });
+      if (code) p.drawText(code, { x: 760, y: 40, size: 16, font: bold });
+    };
+    sheet('IM-01', 'INSTALACIONES MECÁNICAS', 'SÓTANO 1');
+    sheet('IM-02', 'PLANTA TÍPICA');
+    sheet(null, null); // sin cajetín legible: se deja como está
+    const bytes = Buffer.from(await pdf.save());
+
+    const { page, context, errors } = await newPhone(browser, desktop ? { desktop: true } : {});
+    await openApp(page, server.url);
+    const pid = await loadDemo(page);
+    await page.goto(`${server.url}#/p/${pid}/plans`);
+    await page.waitForSelector('#q');
+    await settle(page);
+    const chooser = page.waitForEvent('filechooser');
+    if (desktop) await page.click('#upload');
+    else {
+      await page.click('#plans-fab');
+      await page.click('.fab-menu button:has-text("Subir planos")');
+    }
+    await (await chooser).setFiles({ name: 'climatizacion.pdf', mimeType: 'application/pdf', buffer: bytes });
+    await page.waitForSelector('.modal .pdf-choice input[value=split]');
+    assert.equal(await page.isChecked('.modal input[name=titleblock]'), true, 'activado por defecto');
+    await page.check('.modal .pdf-choice input[value=split]');
+    await page.click('.modal [type=submit]');
+    // Ventana de revisión con las propuestas (la página sin cajetín no aparece)
+    await page.waitForSelector('.modal .tb-row', { timeout: 30000 });
+    const names = await page.locator('.modal .tb-row input[type=text]').evaluateAll((l) => l.map((i) => i.value));
+    assert.deepEqual(names, ['IM-01 INSTALACIONES MECÁNICAS SÓTANO 1', 'IM-02 PLANTA TÍPICA']);
+    // Corregir uno y aplicar
+    await page.fill('.modal input[name=name-1]', 'IM-02 PLANTA TÍPICA (PISOS 2-10)');
+    await page.click('.modal [type=submit]');
+    await until(page, (p) => import('/js/db.js').then((m) => m.db.byProject('sheets', p)).then((l) => l.some((s) => s.name === 'IM-02 PLANTA TÍPICA (PISOS 2-10)')), pid);
+    const all = await page.evaluate(async (p) => (await (await import('/js/db.js')).db.byProject('sheets', p)).map((s) => s.name), pid);
+    assert.ok(all.includes('IM-01 INSTALACIONES MECÁNICAS SÓTANO 1'));
+    assert.ok(all.includes('climatizacion – pág. 3'), 'sin cajetín: conserva su nombre');
+    await expectNoErrors(page, errors);
+    await context.close();
+  });
+}

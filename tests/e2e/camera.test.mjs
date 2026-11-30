@@ -147,3 +147,60 @@ test('cámara en PC: Espacio dispara, Esc cierra', async () => {
   assert.deepEqual(errors, []);
   await context.close();
 });
+
+test('sello en las fotos: fecha, proyecto, autor y GPS impresos en la foto de la cámara (nº 134)', async () => {
+  const { page, context, errors } = await phoneWithCamera();
+  await context.grantPermissions(['camera', 'microphone', 'geolocation'], { origin: server.url.replace(/\/$/, '') });
+  await context.setGeolocation({ latitude: -12.12195, longitude: -77.03031, accuracy: 8 });
+  await openApp(page, server.url);
+  const pid = await loadDemo(page);
+  await page.evaluate(() => localStorage.setItem('obraplan.user', 'Fernando'));
+  // Configuración › Fotos y cámara: activarlo; la vista previa muestra lo que se imprimirá
+  await page.goto(`${server.url}#/config/fotos`);
+  await page.waitForSelector('#stamp-on');
+  await settle(page);
+  assert.equal(await page.isChecked('#stamp-on'), false, 'apagado por defecto');
+  assert.ok(await page.locator('#stamp-sub.off').count());
+  await page.check('#stamp-on');
+  assert.match(await page.locator('#stamp-preview').innerText(), /\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}:\d{2}[\s\S]*Nombre del proyecto · Fernando[\s\S]*12\.12195° S, 77\.03031° O \(±8 m\)/);
+  // Foto con la cámara dentro de un proyecto: la parte de abajo queda oscura (franja del sello) y la de arriba no
+  await page.goto(`${server.url}#/p/${pid}/plans`);
+  await page.waitForSelector('#q');
+  await page.evaluate(() => { window.__cam = import('/js/camera.js').then((m) => m.openCamera()); });
+  await page.waitForSelector('.camera-shutter');
+  await page.waitForTimeout(1200);
+  await page.click('.camera-shutter');
+  await page.waitForSelector('.camera-dock > .camera-strip .camera-thumb');
+  await page.click('.camera-top [data-cam=done]');
+  const lum = await page.evaluate(async () => {
+    const [shot] = await window.__cam;
+    const bmp = await createImageBitmap(shot);
+    const c = new OffscreenCanvas(bmp.width, bmp.height);
+    const g = c.getContext('2d');
+    g.drawImage(bmp, 0, 0);
+    const avg = (y0, y1) => {
+      const d = g.getImageData(0, Math.round(bmp.height * y0), bmp.width, Math.round(bmp.height * (y1 - y0))).data;
+      let s = 0;
+      for (let i = 0; i < d.length; i += 4 * 37) s += 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2];
+      return s / (d.length / (4 * 37));
+    };
+    return { top: avg(0.05, 0.25), bottom: avg(0.93, 0.99) };
+  });
+  assert.ok(lum.bottom < lum.top * 0.75, JSON.stringify(lum));
+  // Directamente: las líneas del sello y la franja en una imagen blanca
+  const r = await page.evaluate(async () => {
+    const { stampPhoto, stampLines } = await import('/js/photostamp.js');
+    const c = document.createElement('canvas'); c.width = 1200; c.height = 900;
+    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 1200, 900);
+    const out = await stampPhoto(await new Promise((res) => c.toBlob(res, 'image/jpeg')), { at: new Date(2026, 10, 30, 14, 5, 9), project: 'Torre Miraflores', author: 'Fernando' });
+    const bmp = await createImageBitmap(out);
+    const k = new OffscreenCanvas(1200, 900).getContext('2d'); k.drawImage(bmp, 0, 0);
+    const px = (x, y) => [...k.getImageData(x, y, 1, 1).data].slice(0, 3);
+    return { lines: stampLines({ at: new Date(2026, 10, 30, 14, 5, 9), project: 'Torre Miraflores', author: 'Fernando' }), corner: px(1190, 895), top: px(600, 50), w: bmp.width };
+  });
+  assert.deepEqual(r.lines, ['30/11/2026 14:05:09', 'Torre Miraflores · Fernando']);
+  assert.equal(r.w, 1200, 'mantiene la resolución');
+  assert.ok(r.corner.every((v) => v < 120) && r.top.every((v) => v > 240), JSON.stringify(r));
+  await expectNoErrors(page, errors);
+  await context.close();
+});

@@ -1,7 +1,8 @@
 import { db, saveFile, deleteFile, fileUrl, uid, statusOf } from '../db.js';
 import { esc, modal, toast, progressToast, confirmDialog, pickFiles, userName, trackOverlay, throwToTrash } from '../ui.js';
 import { icon } from '../icons.js';
-import { hasText, searchSheets, fold, forgetPdfText, warmTextIndex } from '../plantext.js';
+import { hasText, searchSheets, fold, forgetPdfText, warmTextIndex, sheetTextIndex } from '../plantext.js';
+import { titleBlockNames } from '../titleblock.js';
 import { logError } from '../errors.js';
 import { maybeTutorial } from '../tutorials.js';
 import { canEdit } from '../sync.js';
@@ -429,6 +430,8 @@ async function uploadInBackground(ctx, files, v, folder) {
   let count = 0;
   let docs = 0;
   let failed = 0;
+  const fromPdf = []; // planos de PDF subidos: para leer su cajetín al terminar (nº 133)
+  let reviewNames = null;
   if (folder) await createFolder(ctx, folder);
   for (const [fi, file] of files.entries()) {
     const head = n > 1 ? `${fi + 1}/${n} · ` : '';
@@ -441,7 +444,7 @@ async function uploadInBackground(ctx, files, v, folder) {
       const doc = list.length > 1 && v[`mode-${fi}`] === 'doc' ? { docId: uid(), docName: file.name.replace(/\.[^.]+$/, '') } : null;
       if (doc) docs++;
       for (const p of list) {
-        await db.put('sheets', {
+        const saved = await db.put('sheets', {
           id: uid(),
           projectId: ctx.project.id,
           name: p.name,
@@ -459,11 +462,26 @@ async function uploadInBackground(ctx, files, v, folder) {
           uploadedBy: userName(),
           createdAt: Date.now(),
         });
+        if (pdfFileId) fromPdf.push(saved);
         count++;
       }
     } catch (err) {
       failed++;
       toast(err.message || `No se pudo leer ${file.name}`, 'error', { title: file.name });
+    }
+  }
+  if (v.titleblock && fromPdf.length) {
+    try {
+      localStorage.setItem(TB_KEY, '1');
+    } catch {
+      /* sin almacenamiento */
+    }
+    reviewNames = await titleBlockProposals(fromPdf, (msg) => pt.update(msg, 0.99)).catch((err) => (logError('Nombres del cajetín')(err), null));
+  } else if (fromPdf.length) {
+    try {
+      localStorage.setItem(TB_KEY, '0');
+    } catch {
+      /* sin almacenamiento */
     }
   }
   if (count) pt.done(docs ? `${count} página(s) · ${docs} documento(s) de varias páginas` : `${count} plano(s) añadido(s)${folder ? ` en «${folder.split('/').pop()}»` : ''}`, 'Planos subidos');
@@ -475,6 +493,66 @@ async function uploadInBackground(ctx, files, v, folder) {
     window.dispatchEvent(new HashChangeEvent('hashchange'));
     setTimeout(() => window.scrollTo(0, y), 300);
   }
+  // Después de refrescar la lista (al cambiar de pantalla se cierran las ventanas abiertas)
+  if (reviewNames?.length) setTimeout(() => offerTitleBlockNames(ctx, reviewNames), 700);
+}
+
+// ---------- Nombre de cada plano leído del cajetín (nº 133) ----------
+const TB_KEY = 'obraplan.readTitleBlock';
+const tbDefault = () => {
+  try {
+    return localStorage.getItem(TB_KEY) !== '0';
+  } catch {
+    return true;
+  }
+};
+
+/** Lee el cajetín de los planos recién subidos: [{ sheet, name }] con los nombres propuestos distintos del actual. */
+async function titleBlockProposals(sheets, progress) {
+  progress('Leyendo el cajetín de los planos...');
+  const indexes = [];
+  for (const s of sheets) indexes.push(await sheetTextIndex(s).catch(() => []));
+  const names = titleBlockNames(indexes);
+  return sheets.map((s, i) => ({ sheet: s, name: names[i]?.name })).filter((r) => r.name && r.name !== r.sheet.name);
+}
+
+/** Abre la revisión de nombres; si hay otra ventana abierta, un aviso con botón para no taparla. */
+function offerTitleBlockNames(ctx, rows) {
+  const open = () => titleBlockDialog(ctx, rows);
+  if (document.querySelector('#modal-root > *:not(.closing)')) toast(`Se leyeron ${rows.length} nombre(s) del cajetín`, 'info', { title: 'Planos subidos', action: { label: 'Revisar', run: open }, duration: 15000 });
+  else open();
+}
+
+function titleBlockDialog(ctx, rows) {
+  modal({
+    title: 'Nombres leídos del cajetín',
+    wide: true,
+    submitLabel: 'Aplicar nombres',
+    body: `
+      <p class="muted small">Revisa el código y el título que se leyeron de cada plano. Corrige lo que haga falta o desmarca los que quieras dejar como están.</p>
+      <ul class="tb-list">${rows.map((r, i) => `
+        <li class="tb-row">
+          <input type="checkbox" name="use-${i}" checked aria-label="Usar este nombre" />
+          <div class="tb-fields">
+            <span class="muted small tb-old">${esc(r.sheet.name)}</span>
+            <input type="text" name="name-${i}" value="${esc(r.name)}" aria-label="Nombre nuevo de ${esc(r.sheet.name)}" />
+          </div>
+        </li>`).join('')}</ul>`,
+    onSubmit: async (v) => {
+      let n = 0;
+      for (const [i, r] of rows.entries()) {
+        const name = (v[`name-${i}`] || '').trim();
+        if (!v[`use-${i}`] || !name) continue;
+        const sheet = (await db.get('sheets', r.sheet.id)) || r.sheet;
+        sheet.name = name;
+        await db.put('sheets', sheet);
+        n++;
+      }
+      if (!n) return;
+      const [path] = location.hash.split('?');
+      if (path.startsWith(`#/p/${ctx.project.id}/plans`)) window.dispatchEvent(new HashChangeEvent('hashchange'));
+    },
+  });
 }
 
 function uploadDialog(ctx, files, current = '') {
@@ -483,6 +561,8 @@ function uploadDialog(ctx, files, current = '') {
     body: `
       <ul class="upload-files">${files.map((f, i) => `<li data-file="${i}"><strong>${esc(f.name)}</strong> <span class="muted small" data-pages></span><div data-choice></div></li>`).join('')}</ul>
       ${folderPickerHTML(ctx, current)}
+      ${files.some(isPdf) ? `<label class="check-label tb-check"><input type="checkbox" name="titleblock" ${tbDefault() ? 'checked' : ''} />
+        <span>Leer el código y el nombre de cada plano del cajetín <small class="muted">(podrás revisarlos antes de aplicarlos)</small></span></label>` : ''}
       <p class="muted small">Se conserva el PDF original para verlo con toda su calidad al hacer zoom. Puedes seguir usando la app mientras se suben.</p>`,
     submitLabel: 'Subir',
     onSubmit: async (v, form) => {

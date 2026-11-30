@@ -14,6 +14,7 @@ const SYNCED = {
   themeConfig: 'obraplan.themeConfig',
   themeMode: 'obraplan.theme',
   photoQuality: 'obraplan.photoQuality',
+  photoStamp: 'obraplan.photoStamp',
   flashMode: 'obraplan.flashMode',
   markupTool: 'obraplan.markup',
   markupsVisible: 'obraplan.markupsVisible',

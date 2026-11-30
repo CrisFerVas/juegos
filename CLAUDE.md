@@ -91,6 +91,8 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 | `js/fx.js` | Efectos de escritorio: inclinación 3D de tarjetas con reflejo que sigue al ratón |
 | `js/plantext.js` | Índice del texto de los PDF (posición de cada palabra) y búsqueda en los planos (nº 70) |
 | `js/autolinks.js` | Citas a otros planos dentro del dibujo («VER A-501») → zonas que abren ese plano (nº 132) |
+| `js/titleblock.js` | Código y título de cada plano leídos del cajetín al subir PDF (nº 133) |
+| `js/photostamp.js` | Sello en las fotos de la cámara: fecha, proyecto, autor y GPS (nº 134) |
 | `js/tutorials.js` | Tutoriales en pasos de cada función: catálogo, `maybeTutorial` (la primera vez), `openTutorial` (nº 84) |
 | `js/model3d.js`, `js/modelload.js`, `js/views/models.js` | Visor 3D (`model3d.js`), carga de formatos/comprimidos/IFC con three.js + web-ifc bajo demanda (`modelload.js`, nº 109) y sección «Modelos 3D» (nº 86) |
 | `js/measure3d.js` | Mediciones 3D al estilo Navisworks (nº 87); la casa de prueba está en `tests/e2e/fixtures/samplehouse.mjs` (nº 91) |
@@ -1226,9 +1228,28 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     `.pins` va encima y se quedaba con los toques) con margen de 10 px de pantalla; en PC el cursor pasa a mano
     (`.over-auto-link`). Ocultas al anotar y al comparar. Solo PDF (sin OCR). Prueba e2e «visor: los códigos de otros planos…»
     (teléfono y PC).
+133. **Nombre de cada plano leído del cajetín** (al subir PDF). `js/titleblock.js` → `titleBlockNames(pages)` (índices de texto
+    de `sheetTextIndex`): zona del cajetín = abajo a la derecha (x > .55 e y > .55), franja derecha (x > .8) o inferior (y > .88);
+    **código** = el que sigue a una etiqueta «LÁMINA / PLANO N° / HOJA / CÓDIGO» (a la derecha o debajo, `valueAfter`) o, si no, el
+    código de letra más grande del cajetín (se descartan formatos A0-A4 y «R-1/REV»); **título** = el que sigue a «TÍTULO /
+    CONTENIDO / DESCRIPCIÓN / PLANO» o el texto sin cifras de letra más grande, más la línea siguiente si tiene el mismo tamaño
+    (`withNextLine`); se ignoran etiquetas y los textos que se repiten en ≥ 60 % de las hojas (proyecto, empresa).
+    `plans.js`: casilla «Leer el código y el nombre de cada plano del cajetín» en Subir planos (recordada en
+    `obraplan.readTitleBlock`, por defecto sí) → `titleBlockProposals` al terminar la subida y, **después** de refrescar la lista
+    (el cambio de pantalla cerraba la ventana), `titleBlockDialog`: lista con casilla + nombre editable (tachado el actual) y
+    «Aplicar nombres»; si hay otra ventana abierta, aviso con «Revisar». Solo PDF con texto. Prueba e2e «subir planos: el código
+    y el título se leen del cajetín…» (teléfono y PC; PDF de 3 hojas, una sin cajetín).
+134. **Sello en las fotos de la cámara** (fecha y hora, proyecto, autor, GPS). `js/photostamp.js`: ajustes `obraplan.photoStamp`
+    (`{ on: false, gps, project, author }`, en `SYNCED` de `prefs.js`), `setStampProject` (lo llama `app.js` al cargar un
+    proyecto), `warmPosition` (la cámara pide la ubicación al abrirse; `position()` espera ≤ 1,5 s y vale 5 min),
+    `stampLines` y `stampPhoto` (franja con degradado oscuro abajo y texto blanco proporcional, JPEG 0,92 a la misma
+    resolución: **se pierde el EXIF** de esa foto) y `maybeStamp`, que `camera.js` aplica a cada foto tras el zoom digital. Solo
+    fotos de la cámara de la app (la galería no: su fecha no sería la de la foto) y no vídeos. ⚙ › Fotos y cámara: casilla, qué
+    incluir (activar GPS pide el permiso al momento) y vista previa. Prueba e2e en `camera.test.mjs` (GPS simulado, franja
+    oscura abajo, líneas exactas, misma resolución).
 
 ## Estado actual (para retomar)
-- Última versión publicada: **v137** (`CACHE` en `sw.js`; verificación en dos pasos nº 131, citas a otros planos nº 132), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v138** (`CACHE` en `sw.js`; nombres del cajetín nº 133, sello en las fotos nº 134), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Antes de publicar**: recordar al usuario cambiar «Compartir proyecto» al modo cooperativo (ver ⚠️ en «Pendiente / ideas»).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en

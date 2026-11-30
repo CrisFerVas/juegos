@@ -4,6 +4,12 @@
 
 export const CHANGES = [
   {
+    v: 138, date: '2026-11-30', items: [
+      { id: '138-cajetin', text: 'Subir planos: la app lee el código y el título de cada hoja en el cajetín (p. ej. «IM-01 INSTALACIONES MECÁNICAS») y te los propone para revisarlos antes de aplicarlos.' },
+      { id: '138-sello', text: 'Fotos con sello: en ⚙ › Fotos y cámara puedes imprimir en las fotos de la cámara la fecha y hora, el proyecto, tu nombre y la ubicación GPS.' },
+    ],
+  },
+  {
     v: 137, date: '2026-11-30', items: [
       { id: '137-verificar', text: 'Tareas con verificación en dos pasos: quien la hace la marca «Completada» y queda «Pendiente de verificar»; quien la creó o el administrador la verifica o la rechaza con un motivo (vuelve a abrirse).' },
       { id: '137-por-verificar', text: 'Menú del proyecto › Tareas › «Por verificar»: las tareas completadas que falta revisar, con su número.' },

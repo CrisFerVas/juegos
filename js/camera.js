@@ -5,6 +5,7 @@
 
 import { esc, trackOverlay } from './ui.js';
 import { recordMime } from './video.js';
+import { maybeStamp, warmPosition } from './photostamp.js';
 
 export const cameraSupported = () => !!(navigator.mediaDevices?.getUserMedia && window.isSecureContext);
 
@@ -83,6 +84,7 @@ async function probeCamera(deviceId) {
  */
 export async function openCamera({ video: allowVideo = false } = {}) {
   if (!cameraSupported()) return null;
+  warmPosition(); // si el sello lleva GPS, la ubicación se pide ya para tenerla al hacer la foto
   const canRecord = allowVideo && typeof MediaRecorder !== 'undefined' && !!recordMime();
   let mode = 'photo';
   let facing = 'environment';
@@ -557,6 +559,7 @@ export async function openCamera({ video: allowVideo = false } = {}) {
       try {
         blob = await takeBlob();
         if (blob) blob = await cropDigital(blob);
+        if (blob) blob = await maybeStamp(blob); // sello con fecha, proyecto y GPS (nº 134)
       } finally {
         busy = false;
         shutter.classList.remove('busy');

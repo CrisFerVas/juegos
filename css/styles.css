@@ -3146,3 +3146,27 @@ html[data-nav="zoom-in"] .sidebar, html[data-nav="zoom-out"] .sidebar { view-tra
   background: rgba(14, 165, 233, .16); box-shadow: inset 0 -1.5px 0 rgba(14, 165, 233, .9), 0 0 0 1px rgba(14, 165, 233, .35); }
 .mode-draw .auto-links, .comparing .auto-links { display: none; }
 .viewer-canvas.over-auto-link { cursor: pointer; }
+
+/* ---------- nº 133: nombres leídos del cajetín ---------- */
+.tb-check { display: flex; gap: 10px; align-items: flex-start; margin: 12px 0 4px; }
+.tb-check input { margin-top: 3px; flex: none; }
+.tb-check small { display: block; }
+.tb-list { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; max-height: min(58vh, 520px); overflow: auto; }
+.tb-row { display: flex; gap: 12px; align-items: center; padding: 10px 12px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface-2); }
+.tb-row > input[type=checkbox] { width: 22px; height: 22px; flex: none; accent-color: var(--accent); }
+.tb-fields { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1; }
+.tb-old { text-decoration: line-through; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tb-fields input[type=text] { width: 100%; font-weight: 600; }
+.tb-row:has(> input:not(:checked)) .tb-fields { opacity: .5; }
+
+/* ---------- nº 134: sello en las fotos ---------- */
+.stamp-opt { display: flex; gap: 10px; align-items: flex-start; }
+.stamp-opt input { margin-top: 3px; flex: none; }
+.stamp-opt small { display: block; }
+.stamp-sub { display: flex; flex-direction: column; gap: 6px; margin: 8px 0 4px 28px; transition: opacity .2s; }
+.stamp-sub.off { opacity: .45; pointer-events: none; }
+.stamp-preview { margin-top: 6px; height: 120px; border-radius: 14px; overflow: hidden; position: relative;
+  background: linear-gradient(135deg, #7b8a6d, #b9a98a 45%, #8aa0b4); }
+.stamp-preview-band { position: absolute; inset: auto 0 0 0; padding: 26px 12px 9px; display: flex; flex-direction: column; gap: 2px;
+  background: linear-gradient(to bottom, rgba(0,0,0,0), rgba(0,0,0,.55) 33%, rgba(0,0,0,.72)); color: #fff; font-size: .72rem; text-shadow: 0 1px 2px rgba(0,0,0,.6); }
+.stamp-preview-band .first { font-weight: 700; font-size: .86rem; }

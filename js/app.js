@@ -2,6 +2,7 @@ import { db } from './db.js';
 import { esc, toast, initials, trackOverlay, modal, logError } from './ui.js';
 import { icon } from './icons.js';
 import { applyTheme } from './theme.js';
+import { setStampProject } from './photostamp.js';
 import { statusOf, isOverdue } from './db.js';
 import { session, initSession, onSync, logout, canEdit, roleOf, ROLE_LABELS, syncNow, acceptInvite, api } from './sync.js';
 import { renderAuth } from './views/auth.js';
@@ -240,6 +241,7 @@ async function route() {
   const [, projectId, section = 'plans', ...rest] = parts;
   const ctx = await loadContext(projectId);
   if (token !== renderToken) return;
+  setStampProject(ctx?.project?.name); // el sello de las fotos lleva el nombre del proyecto (nº 134)
   if (!ctx) {
     navigate('#/');
     return;
