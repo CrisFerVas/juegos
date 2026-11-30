@@ -1,8 +1,8 @@
 // Utilidades de interfaz: escape, modales, avisos, formato de fechas.
 export { logError } from './errors.js';
 
-export const $ = (sel, root = document) => root.querySelector(sel);
-export const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+/** Tamaño legible de un archivo: «850 KB», «12,5 MB». */
+export const fmtSize = (n) => (n >= 1048576 ? `${(n / 1048576).toLocaleString('es', { maximumFractionDigits: 1 })} MB` : `${Math.max(1, Math.round((n || 0) / 1024))} KB`);
 
 export function esc(v) {
   return String(v ?? '')

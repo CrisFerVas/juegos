@@ -1,7 +1,7 @@
 // Efectos visuales (ratón en escritorio; toque en Android): las tarjetas se inclinan en 3D siguiendo el puntero y llevan un reflejo
 // de luz que se mueve con él. Solo con ratón (hover + puntero fino) y sin «reducir movimiento». Un único oyente
 // delegado en el documento: sirve para tarjetas que se pintan después (cada pantalla nueva).
-export const TILT_SELECTOR = '.project-card, .sheet-card, .kpi, .home-stat';
+export const TILT_SELECTOR = '.project-card, .sheet-card, .kpi';
 const MAX_DEG = 6; // inclinación máxima
 
 export function startDesktopFx() {

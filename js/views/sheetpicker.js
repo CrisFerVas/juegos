@@ -6,7 +6,7 @@ import { esc, trackOverlay } from '../ui.js';
 import { icon } from '../icons.js';
 import { normPath, prettyPath } from '../folders.js';
 
-export const sheetLabel = (s) => (s.docId ? `${s.docName} · pág. ${s.docPage}` : s.name);
+export const sheetLabel = (s) => (s ? (s.docId ? `${s.docName} · pág. ${s.docPage}` : s.name) : '');
 
 /**
  * Selector de planos (nº 66): ventana desplegable de cristal bajo el título, compacta, agrupada por carpeta,

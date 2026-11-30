@@ -8,7 +8,8 @@
 // El inicio de sesión es con Google Identity Services (necesita el ID de cliente de OAuth de Google Cloud).
 
 import { db, STORES } from './db.js';
-import { exportPrefs, importPrefs } from './prefs.js';
+import { importPrefs } from './prefs.js';
+import { snapshot } from './devicebackup.js';
 import { logError } from './errors.js';
 
 /** ID de cliente de OAuth (Google Cloud › Credenciales). Público: no es un secreto. */
@@ -149,16 +150,7 @@ async function uploadNew(name, parent, blob, type = 'application/octet-stream') 
 }
 
 // ---------- Datos locales ----------
-/** Todo menos el contenido de los archivos (eso va aparte, uno a uno). */
-async function snapshot() {
-  const stores = {};
-  for (const s of STORES) {
-    const rows = await db.all(s);
-    stores[s] = s === 'files' ? rows.map(({ blob, ...meta }) => ({ ...meta, size: meta.size ?? blob?.size ?? 0, hasBlob: !!blob })) : rows;
-  }
-  // También la configuración del usuario (tema, fotos, avisos...): al restaurar en otro teléfono se aplica
-  return { format: 'obraplan-drive', version: 1, exportedAt: new Date().toISOString(), stores, prefs: await exportPrefs().catch(() => null) };
-}
+// Todo menos el contenido de los archivos (eso va aparte, uno a uno), con las preferencias: `snapshot` de devicebackup.js
 
 /**
  * Lo que se subiría ahora (estimación sin conexión): tamaño de datos.json + archivos que aún no están en Drive.

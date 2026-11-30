@@ -6,13 +6,15 @@
 // Los videos se reducen a 720p / 30 fps antes de guardarlos (video.js).
 
 import { db, uid, fileUrl, saveFile, deleteFile } from './db.js';
-import { esc, modal, toast, confirmDialog, pickFiles, userName, fmtDateTime } from './ui.js';
+import { esc, modal, toast, confirmDialog, pickFiles, userName, fmtDateTime, fmtSize } from './ui.js';
 import { icon } from './icons.js';
 import { normPath, prettyPath } from './folders.js';
 import { mountAnnotatedPhoto } from './photoannotate.js';
+import { sheetLabel } from './views/sheetpicker.js';
 import { trashPin, trashPart, restorePin } from './trashitems.js';
 import { openModel } from './views/models.js';
-import { openModelViewer, modelFormat } from './model3d.js';
+import { openModelViewer } from './model3d.js';
+import { modelFormat } from './modelload.js';
 import { isVideo, needsCompression, compressVideo, canCompressVideo, MAX_SHORT, FPS } from './video.js';
 
 export const ICON_LINK = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>';
@@ -24,7 +26,6 @@ export async function loadLinkPins(projectId, sheetId) {
   return (await db.byProject('markups', projectId)).filter((m) => (m.type === 'link' || m.type === 'attach') && m.sheetId === sheetId && !m.trashedAt);
 }
 
-const sheetLabel = (s) => (s ? (s.docId ? `${s.docName} · pág. ${s.docPage}` : s.name) : '');
 
 /** HTML de los enlaces y adjuntos (en la capa de pines, tamaño constante en pantalla). */
 export function linkPinsHTML(pins, ctx, W, H) {
@@ -189,7 +190,7 @@ async function saveAttachments(ctx, files) {
           note.hidden = false;
           try {
             out = await compressVideo(file, { signal: ctrl.signal, onProgress: (p) => (bar.style.width = `${Math.round(p * 100)}%`) });
-            toast(`Video reducido: ${mb(file.size)} → ${mb(out.size)}`);
+            toast(`Video reducido: ${fmtSize(file.size)} → ${fmtSize(out.size)}`);
           } catch (err) {
             if (err.name === 'AbortError') throw err;
             toast(`No se pudo reducir «${file.name}»: se guarda el original`, 'error');
@@ -210,7 +211,6 @@ async function saveAttachments(ctx, files) {
   close();
   return ids;
 }
-const mb = (n) => (n < 1048576 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1048576).toLocaleString('es', { maximumFractionDigits: 1 })} MB`);
 
 /** Elige archivos, los prepara y guarda el punto de adjuntos. Devuelve el documento o null. */
 export async function addAttachPin(ctx, sheet, point) {
@@ -255,7 +255,7 @@ export async function openAttachViewer(ctx, pin, { canEdit, onChange }) {
             ${media}
             <div class="att-meta">
               <span class="att-icon">${type.startsWith('video/') ? ICON_VIDEO : ICON_FILE}</span>
-              <span class="att-name"><strong>${esc(name)}</strong><small class="muted">${size ? mb(size) : ''}</small></span>
+              <span class="att-name"><strong>${esc(name)}</strong><small class="muted">${size ? fmtSize(size) : ''}</small></span>
               ${url && modelFormat(name) ? `<button type="button" class="btn btn-sm btn-primary" data-model3d="${id}">${icon('cube', 16)} Ver en 3D</button>` : ''}
               ${url && !modelFormat(name) ? `<a class="btn btn-sm" href="${url}" target="_blank" rel="noopener">Abrir</a>` : ''}${url ? `<a class="btn btn-sm" href="${url}" download="${esc(name)}">${icon('download', 16)}</a>` : ''}
               ${canEdit ? `<button type="button" class="icon-btn icon-btn-sm" data-del="${id}" aria-label="Quitar ${esc(name)}">✕</button>` : ''}

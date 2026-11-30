@@ -42,6 +42,10 @@ test('health y estáticos', async () => {
   // No se exponen archivos del servidor ni datos
   const secret = await call('GET', '/server/app.js');
   assert.doesNotMatch(secret.body.toString(), /createApp/);
+  // El lector de IFC (wasm) va con la app (nº 94) y el servidor lo entrega
+  const wasm = await call('GET', '/vendor/web-ifc/web-ifc.wasm');
+  assert.equal(wasm.status, 200);
+  assert.equal(wasm.body.subarray(0, 4).toString('latin1'), '\0asm', 'es el wasm, no index.html');
 });
 
 test('registro, login y validaciones', async () => {

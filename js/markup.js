@@ -40,8 +40,6 @@ const round = (v) => Math.round(v * 1e5) / 1e5;
 const nf2 = new Intl.NumberFormat('es', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 export const formatLength = (m) => (m == null ? 'sin escala' : `${nf2.format(m)} m`);
 export const formatArea = (m2) => (m2 == null ? 'sin escala' : `${nf2.format(m2)} m²`);
-export const MEASURE_TYPES = ['measure', 'path', 'area'];
-
 /** Contorno de nube de revisión alrededor de un rectángulo (arcos hacia fuera, sentido horario). */
 function cloudPath(x0, y0, x1, y1, sw) {
   const w = x1 - x0, h = y1 - y0;

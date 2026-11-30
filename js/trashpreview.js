@@ -1,12 +1,12 @@
 // Vista previa de lo que está en la papelera (nº 106): ver un plano, una tarea, fotos, adjuntos, un enlace o un modelo 3D
 // antes de restaurarlo o eliminarlo definitivamente. Vale para el dedo y para el ratón (zoom con pellizco o Ctrl + rueda).
 import { db, fileUrl, statusOf } from './db.js';
-import { esc, modal, fmtDateTime } from './ui.js';
+import { esc, modal, fmtDateTime, fmtSize } from './ui.js';
 import { icon } from './icons.js';
 import { mountAnnotatedPhoto } from './photoannotate.js';
-import { openModelViewer, modelFormat } from './model3d.js';
+import { openModelViewer } from './model3d.js';
+import { modelFormat } from './modelload.js';
 
-const mb = (n) => (n < 1048576 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1048576).toLocaleString('es', { maximumFractionDigits: 1 })} MB`);
 
 /**
  * Abre la vista previa de un elemento de la papelera.
@@ -105,7 +105,7 @@ export async function openTrashPreview(ctx, item, { onRestore, onPurge } = {}) {
           <article class="att-item">
             ${media}
             <div class="att-meta">
-              <span class="att-name"><strong>${esc(name)}</strong><small class="muted">${size ? mb(size) : ''}</small></span>
+              <span class="att-name"><strong>${esc(name)}</strong><small class="muted">${size ? fmtSize(size) : ''}</small></span>
               ${url && modelFormat(name) ? `<button type="button" class="btn btn-sm" data-model3d="${id}">${icon('cube', 16)} Ver en 3D</button>` : ''}
               ${url && !modelFormat(name) && !type.startsWith('image/') && !type.startsWith('video/') ? `<a class="btn btn-sm" href="${url}" target="_blank" rel="noopener">Abrir</a>` : ''}
             </div>
@@ -130,7 +130,7 @@ export async function openTrashPreview(ctx, item, { onRestore, onPurge } = {}) {
     const thumb = m.thumbId ? await fileUrl(m.thumbId) : null;
     body.innerHTML = `
       ${thumb ? `<img class="tp-link-thumb" src="${thumb}" alt="" />` : `<div class="tp-model-ico">${icon('cube', 48)}</div>`}
-      <p class="muted small">${esc((m.format || '').toUpperCase())}${m.size ? ` · ${mb(m.size)}` : ''}${m.pack ? ' comprimido' : ''}</p>
+      <p class="muted small">${esc((m.format || '').toUpperCase())}${m.size ? ` · ${fmtSize(m.size)}` : ''}${m.pack ? ' comprimido' : ''}</p>
       <button type="button" class="btn btn-primary" data-open3d>${icon('cube', 16)} Ver el modelo en 3D</button>`;
     body.querySelector('[data-open3d]').addEventListener('click', () => {
       close(); // el visor 3D va por debajo de los diálogos

@@ -89,7 +89,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 | `js/fx.js` | Efectos de escritorio: inclinación 3D de tarjetas con reflejo que sigue al ratón |
 | `js/plantext.js` | Índice del texto de los PDF (posición de cada palabra) y búsqueda en los planos (nº 70) |
 | `js/tutorials.js` | Tutoriales en pasos de cada función: catálogo, `maybeTutorial` (la primera vez), `openTutorial` (nº 84) |
-| `js/model3d.js`, `js/views/models.js` | Visor 3D (three.js + web-ifc bajo demanda; FBX, IFC, GLB, OBJ) y sección «Modelos 3D» (nº 86) |
+| `js/model3d.js`, `js/modelload.js`, `js/views/models.js` | Visor 3D (`model3d.js`), carga de formatos/comprimidos/IFC con three.js + web-ifc bajo demanda (`modelload.js`, nº 109) y sección «Modelos 3D» (nº 86) |
 | `js/measure3d.js` | Mediciones 3D al estilo Navisworks (nº 87); la casa de prueba está en `tests/e2e/fixtures/samplehouse.mjs` (nº 91) |
 | `js/theme.js` | Temas (nº 51): modo claro/oscuro/sistema + 4 temas con paleta clara y oscura y degradado (`THEMES`), hoja `<style id="theme-vars">` |
 
@@ -934,8 +934,24 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     como capa aparte y se veía un instante nítido/borroso encima del inicio antes del zoom. En las transiciones `zoom-in` y
     `zoom-out` se les quita el nombre (`html[data-nav="zoom-…"] .sidebar` y, en ≥ 901 px, `.topbar`): toda la pantalla
     hace el zoom junta. Comprobado con capturas a 1/10 de velocidad (CDP `Animation.setPlaybackRate`).
+109. **Auditoría general (v115)** (pedido del usuario: simplificar sin perder calidad). **CSS** (`styles.css` 201 → 194 KB): fuera
+    22 clases de funciones que ya no existen (resumen y «Requiere atención» del inicio antiguo, `home-stat`, `breadcrumb`,
+    `folder-grid`, `lightbox-img`, `photo-btn`, `app-menu-ico`, `toast-progress`…; también en `TILT_SELECTOR` de `fx.js`),
+    3 declaraciones siempre pisadas por una regla posterior idéntica, y los estilos antiguos del inicio (degradado, textos
+    blancos, botones invertidos, viñeta del nº 46/49/64) que los bloques nº 105/107 sustituyen en todos los modos; con ellos,
+    las variables `--home-a/-b/-vignette/-card-shadow` de `theme.js`. Depurador propio (script en el scratchpad, edita el texto
+    por posiciones; respeta `!important` y respaldos `dvh`/`color-mix`). **Verificación**: 60 capturas deterministas (12 pantallas
+    × móvil oscuro/claro, horizontal, PC claro/oscuro, reloj fijo, sin animaciones) antes/después: 0 diferencias. **JS**: fuera
+    exportaciones sin uso (`$`, `$$`, `hasAppIcon`, `getTemplate`, `MEASURE_TYPES`, `isTrashed`); `fmtSize` en `ui.js` sustituye
+    4 copias de `mb()`; `drivebackup.js` usa el `snapshot` de `devicebackup.js` (era una copia idéntica); `sheetLabel` solo en
+    `views/sheetpicker.js`. **`js/modelload.js`** (nuevo, ~450 líneas sacadas de `model3d.js`, que queda en ~1.680): formatos,
+    comprimidos, carga de three.js/web-ifc, lectura de IFC y de los demás formatos; `views/models.js`, `linkpins.js` y
+    `trashpreview.js` importan de ahí los ayudantes de formato. **Servidor**: entrega `vendor/` (el wasm de IFC, nº 94; antes caía
+    al CDN) y el `Dockerfile` lo copia; prueba nueva en `api.test.js` (falla sin el arreglo). **Repo**: quitados 3 archivos
+    `.whl` de Python (7,3 MB) que se subieron por error; `*.whl` en `.gitignore`. Revisado sin cambios: sin `console.log`,
+    `debugger` ni TODO; la caché de direcciones de archivos (`fileUrl`) se libera al borrar.
 ## Estado actual (para retomar)
-- Última versión publicada: **v114** (`CACHE` en `sw.js`; sin ventana fantasma al abrir un proyecto en PC, nº 108), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v115** (`CACHE` en `sw.js`; auditoría general, nº 109), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
   `GOOGLE_CLIENT_ID` de `js/drivebackup.js`, subir `CACHE`, publicar y explicarle «Conectar Google Drive»).

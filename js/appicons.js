@@ -63,8 +63,6 @@ const COLORS = {
   restablecer: ['#ff958c', '#ee4d45'],
 };
 
-export const hasAppIcon = (id) => id in GLYPHS;
-
 export function appIcon(id, size = 40) {
   const [c1, c2] = COLORS[id] || COLORS.acerca;
   return `<span class="app-ico" style="--ico-size:${size}px;--c1:${c1};--c2:${c2}" aria-hidden="true">

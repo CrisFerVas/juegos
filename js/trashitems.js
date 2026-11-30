@@ -6,7 +6,6 @@ import { db, uid, deleteFile } from './db.js';
 import { userName } from './ui.js';
 import { deletePhotoMarkups } from './photoannotate.js';
 
-export const isTrashed = (x) => !!x?.trashedAt;
 const stamp = () => ({ trashedAt: Date.now(), trashedBy: userName() });
 const unstamp = (doc) => {
   const { trashedAt, trashedBy, ...rest } = doc;

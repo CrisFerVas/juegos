@@ -2,13 +2,13 @@
 // papelera y abrir en el visor 3D (`model3d.js`). Documentos del almacén `models`:
 //   { id, projectId, name, format, fileId, size, thumbId, views: [{ id, name, pos, target, clip }], upZ, createdAt, author }
 import { db, uid, saveFile, fileUrl, fileBlob, deleteFile } from '../db.js';
-import { esc, toast, progressToast, modal, confirmDialog, pickFiles, userName, fmtDateTime, download, logError } from '../ui.js';
+import { esc, toast, progressToast, modal, confirmDialog, pickFiles, userName, fmtDateTime, download, logError, fmtSize } from '../ui.js';
 import { icon } from '../icons.js';
 import { canEdit } from '../sync.js';
-import { openModelViewer, modelFormat, packOf, zipModel, FORMAT_LABEL, MODEL_EXT } from '../model3d.js';
+import { openModelViewer } from '../model3d.js';
+import { modelFormat, packOf, zipModel, FORMAT_LABEL, MODEL_EXT } from '../modelload.js';
 import { maybeTutorial } from '../tutorials.js';
 
-const mb = (n) => (n >= 1048576 ? `${(n / 1048576).toFixed(1).replace('.', ',')} MB` : `${Math.max(1, Math.round((n || 0) / 1024))} KB`);
 const MAX_SIZE = 400 * 1048576;
 
 /** Abre un modelo del proyecto en el visor 3D. */
@@ -34,7 +34,7 @@ export async function uploadModels(ctx) {
       continue;
     }
     if (f.size > MAX_SIZE) {
-      toast(`«${f.name}» pesa ${mb(f.size)}: el máximo es ${mb(MAX_SIZE)}. Exporta solo una parte del modelo.`, 'error');
+      toast(`«${f.name}» pesa ${fmtSize(f.size)}: el máximo es ${fmtSize(MAX_SIZE)}. Exporta solo una parte del modelo.`, 'error');
       continue;
     }
     const fileId = await saveFile(ctx.project.id, f, f.name);
@@ -176,7 +176,7 @@ export async function renderModels(view, ctx) {
                 <span class="model-format">${esc(FORMAT_LABEL[m.format] || m.format)}</span></div>
               <div class="model-meta">
                 <strong title="${esc(m.name)}">${esc(m.name)}</strong>
-                <small class="muted">${mb(m.size)}${m.pack ? " comprimido" : ""} · ${esc(fmtDateTime(m.createdAt))}${m.views?.length ? ` · ${m.views.length} vista${m.views.length === 1 ? '' : 's'}` : ''}</small>
+                <small class="muted">${fmtSize(m.size)}${m.pack ? " comprimido" : ""} · ${esc(fmtDateTime(m.createdAt))}${m.views?.length ? ` · ${m.views.length} vista${m.views.length === 1 ? '' : 's'}` : ''}</small>
               </div>
             </button>
             <button type="button" class="icon-btn model-more" data-more="${esc(m.id)}" aria-label="Opciones de ${esc(m.name)}">${icon('more')}</button>
@@ -224,7 +224,7 @@ function modelMenu(ctx, m, editable, refresh) {
   const items = [
     { icon: 'cube', label: 'Abrir en 3D', run: () => openModel(ctx, m, refresh) },
     editable && { icon: 'edit', label: 'Cambiar el nombre', run: () => renameModel(m, refresh) },
-    { icon: 'download', label: `Descargar (${FORMAT_LABEL[m.format]}, ${mb(m.size)})`, run: async () => {
+    { icon: 'download', label: `Descargar (${FORMAT_LABEL[m.format]}, ${fmtSize(m.size)})`, run: async () => {
       const blob = await fileBlob(m.fileId);
       if (!blob) return toast('El archivo no está disponible en este dispositivo', 'error');
       const ext = m.pack === 'gz' ? `${m.format}.gz` : m.pack === 'zip' ? 'zip' : m.format;

@@ -89,10 +89,6 @@ export async function listTemplates(projectId) {
   return [...BUILTIN_TEMPLATES, ...custom];
 }
 
-export async function getTemplate(projectId, id) {
-  return BUILTIN_TEMPLATES.find((t) => t.id === id) || (await db.get('templates', id));
-}
-
 /** Crea un parte a partir de una plantilla (guarda una copia de la plantilla). */
 export async function createForm(project, template) {
   const existing = await db.byProject('forms', project.id);
