@@ -1257,11 +1257,20 @@ for (const desktop of [false, true]) {
   });
 }
 
-test('tutoriales: salen la primera vez (se pueden omitir) y están en Configuración › Tutoriales', async () => {
+test('tutoriales: por defecto no salen solos; activados en Configuración salen la primera vez y se pueden omitir', async () => {
   const { page, context, errors } = await newPhone(browser);
-  await page.goto(`${server.url}icons/icon-64.png`);
-  await page.evaluate(() => localStorage.setItem('obraplan.tutorialsAuto', '1')); // en navegadores automatizados están apagados
+  // Por defecto (v135) no sale ningún tutorial y la casilla de Configuración › Tutoriales está desmarcada
   await openApp(page, server.url);
+  await page.waitForTimeout(1500);
+  assert.equal(await page.locator('.tut-card').count(), 0);
+  await page.goto(`${server.url}#/config/tutoriales`);
+  await page.waitForSelector('#tut-auto');
+  assert.equal(await page.isChecked('#tut-auto'), false);
+  await settle(page);
+  await page.check('#tut-auto');
+  assert.equal(await page.evaluate(() => localStorage.getItem('obraplan.tutorialsAuto')), '1');
+  await page.goto(`${server.url}#/`);
+  await page.reload();
   // Inicio: «Primeros pasos» sale solo, con pasos que se recorren
   await page.waitForSelector('.tut-card', { timeout: 5000 });
   assert.match(await page.locator('.tut-kicker').innerText(), /Primeros pasos · 1\/\d/);
@@ -1290,7 +1299,7 @@ test('tutoriales: salen la primera vez (se pueden omitir) y están en Configurac
   await page.waitForSelector('.tut-card');
   for (let k = 0; k < 10 && (await page.locator('.tut-wrap').count()); k++) { await page.click('[data-tut=next]', { timeout: 1500 }).catch(() => {}); await page.waitForTimeout(250); }
   await page.waitForFunction(() => !document.querySelector('.tut-wrap'));
-  // Volver a mostrarlos todos
+  // Mostrarlos otra vez al usar cada función
   await page.click('#tut-reset');
   await page.waitForFunction(() => !/Visto/.test(document.querySelector('#tut-list').innerText));
   await expectNoErrors(page, errors);

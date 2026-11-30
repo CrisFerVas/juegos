@@ -1,10 +1,10 @@
-// Tutoriales de la app (nº 84). Cada función tiene un tutorial corto, en pasos, que sale solo la primera vez que se usa
-// (se puede omitir) y que siempre está en Configuración › Tutoriales. Un paso puede señalar un elemento de la pantalla
+// Tutoriales de la app (nº 84). Cada función tiene un tutorial corto, en pasos, en Configuración › Tutoriales. Desde la v135
+// no salen solos salvo que el usuario lo active allí (entonces salen la primera vez que usa cada función). Un paso puede señalar un elemento de la pantalla
 // (`target`): se ilumina con un foco y el resto se oscurece.
 //
 // Estado (por dispositivo y sincronizado con la cuenta, ver prefs.js):
 //   localStorage obraplan.tutorialsSeen = ["visor", ...]   tutoriales ya vistos u omitidos
-//   localStorage obraplan.tutorialsAuto = '0'              no mostrarlos solos (por defecto, sí)
+//   localStorage obraplan.tutorialsAuto = '1'              mostrarlos solos (por defecto, no)
 
 import { esc, trackOverlay } from './ui.js';
 import { icon } from './icons.js';
@@ -206,9 +206,8 @@ export const tutorialSeen = (id) => readSeen().has(id);
 export const autoTutorials = () => {
   try {
     const v = localStorage.getItem(AUTO_KEY);
-    // Navegador automatizado (pruebas): no salen solos salvo que se activen a propósito
-    if (v == null) return !navigator.webdriver;
-    return v !== '0';
+    // Por defecto no salen solos (v135): solo si el usuario lo activa en Configuración › Tutoriales
+    return v === '1';
   } catch {
     return false;
   }

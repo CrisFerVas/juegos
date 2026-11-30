@@ -685,7 +685,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 84. **Tutoriales** (`js/tutorials.js`): 16 guías en pasos (`TUTORIALS`: `id`, `icon`, `title` corto, `summary` de una línea,
     `steps: [{ title, text, target? }]`): primeros pasos, organizar planos, moverte por el plano, tareas en el plano,
     dibujar y resaltar, líneas/zonas/copias, medir, fotos, enlaces y adjuntos, buscar texto, gestionar tareas, Panel,
-    partes, papelera, copias de seguridad y atajos de teclado (solo PC). **Salen solos la primera vez** que se usa cada
+    partes, papelera, copias de seguridad y atajos de teclado (solo PC). **Desde la v135 solo si se activa en Configuración (nº 129)**; activados, salen la primera vez que se usa cada
     función (`maybeTutorial(id)`: `route()` de `app.js` para inicio/Planos/Tareas/Panel/Partes/Papelera/Configuración ›
     Copia; el visor al abrirse —y en PC, la vez siguiente, «teclado»—, `setMode` (tarea, anotar, fotos), herramientas de
     línea múltiple/zona y de medir, seleccionar una anotación, 🔗 y la búsqueda de texto). Nunca se apilan ni tapan otra
@@ -1192,8 +1192,14 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     Pruebas e2e `tests/e2e/share.test.mjs` (teléfono con menú de compartir simulado y recepción en otro teléfono vacío, PC con
     descarga, y recepción por el share target con el service worker).
 
+129. **Tutoriales apagados por defecto** (petición del usuario antes de pasarle la app a un amigo). `autoTutorials()` en
+    `tutorials.js` solo es verdadero con `obraplan.tutorialsAuto = '1'` (antes, sin la clave, salían solos salvo con
+    `navigator.webdriver`). Siguen en ⚙ › Tutoriales (lista para abrir cualquiera, casilla «Mostrar cada tutorial la primera
+    vez que uso una función» y «Mostrarlos otra vez al usar cada función», que borra los vistos y la activa). Prueba e2e
+    «tutoriales» ampliada (por defecto no sale ninguno y la casilla está desmarcada; activarla desde la casilla).
+
 ## Estado actual (para retomar)
-- Última versión publicada: **v134** (`CACHE` en `sw.js`; compartir proyecto con enlace o QR, nº 128), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v135** (`CACHE` en `sw.js`; tutoriales apagados por defecto, nº 129), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Antes de publicar**: recordar al usuario cambiar «Compartir proyecto» al modo cooperativo (ver ⚠️ en «Pendiente / ideas»).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en

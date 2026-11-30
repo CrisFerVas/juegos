@@ -146,11 +146,11 @@ export async function renderAppSettings(view, section = '') {
 
         <section class="card config-card" id="sec-tutoriales">
           <h3>${appIcon('tutoriales', 30)} Tutoriales</h3>
-          <p class="muted small">Guías cortas de cada función. Salen solas la primera vez que usas cada una (puedes omitirlas) y aquí
-            puedes volver a verlas cuando quieras.</p>
+          <p class="muted small">Guías cortas de cada función. Toca una para verla cuando quieras. Si lo prefieres, puedes
+            hacer que cada una salga sola la primera vez que usas su función.</p>
           <div class="tut-list" id="tut-list"></div>
           <label class="check"><input type="checkbox" id="tut-auto" ${autoTutorials() ? 'checked' : ''} /> Mostrar cada tutorial la primera vez que uso una función</label>
-          <button type="button" class="btn btn-sm" id="tut-reset" style="margin-top:10px">Volver a mostrarlos todos</button>
+          <button type="button" class="btn btn-sm" id="tut-reset" style="margin-top:10px">Mostrarlos otra vez al usar cada función</button>
         </section>
 
         <section class="card config-card" id="sec-novedades">

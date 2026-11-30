@@ -4,6 +4,11 @@
 
 export const CHANGES = [
   {
+    v: 135, date: '2026-11-30', items: [
+      { id: '135-tutoriales', text: 'Los tutoriales ya no salen solos: están en ⚙ › Tutoriales para verlos cuando quieras (allí puedes activar que salgan la primera vez que usas cada función).' },
+    ],
+  },
+  {
     v: 134, date: '2026-11-30', items: [
       { id: '134-compartir', text: 'Compartir un proyecto (⋮ del proyecto o Equipo › Invitar a alguien): envía una copia por WhatsApp o correo, con un enlace y un código QR para abrirla.' },
       { id: '134-recibir', text: 'Quien recibe el enlace o escanea el QR llega a «Recibir un proyecto», elige el archivo y el proyecto se carga con planos, tareas y fotos.' },
