@@ -38,13 +38,15 @@ async function writable(dir, ask) {
 }
 
 // ---------- Contenido ----------
-export async function snapshot() {
+export async function snapshot({ projectId = null } = {}) {
   const stores = {};
+  // Con `projectId`: solo ese proyecto (copia de un proyecto, nº 116), sin las preferencias de la app
+  const mine = (s, r) => !projectId || (s === 'projects' ? r.id === projectId : r.projectId === projectId);
   for (const s of STORES) {
-    const rows = await db.all(s);
+    const rows = (await db.all(s)).filter((r) => mine(s, r));
     stores[s] = s === 'files' ? rows.map(({ blob, ...meta }) => ({ ...meta, size: meta.size ?? blob?.size ?? 0, hasBlob: !!blob })) : rows;
   }
-  return { format: 'obraplan-drive', version: 1, exportedAt: new Date().toISOString(), stores, prefs: await exportPrefs().catch(() => null) };
+  return { format: 'obraplan-drive', version: 1, exportedAt: new Date().toISOString(), stores, prefs: projectId ? null : await exportPrefs().catch(() => null), ...(projectId ? { projectId } : {}) };
 }
 
 /** Tamaño aproximado del archivo de copia. */
@@ -85,10 +87,10 @@ function dosTime(d) {
 }
 
 /** Monta el .zip. `onProgress(texto, fracción)`. */
-export async function buildBackupZip(onProgress = () => {}) {
+export async function buildBackupZip(onProgress = () => {}, { projectId = null } = {}) {
   onProgress('Preparando los datos...', 0);
-  const files = (await db.all('files')).filter((f) => f.blob);
-  const data = new Blob([JSON.stringify(await snapshot())], { type: 'application/json' });
+  const files = (await db.all('files')).filter((f) => f.blob && (!projectId || f.projectId === projectId));
+  const data = new Blob([JSON.stringify(await snapshot({ projectId }))], { type: 'application/json' });
   const entries = [{ name: 'datos.json', blob: data }, ...files.map((f) => ({ name: `archivos/${f.id}`, blob: f.blob }))];
   const total = entries.reduce((a, e) => a + e.blob.size, 0) || 1;
   if (total > 3.9 * 1024 ** 3) throw new Error('La copia supera 4 GB: usa Google Drive o el servidor');

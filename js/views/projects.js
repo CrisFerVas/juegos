@@ -1,6 +1,6 @@
 import { db, createProject, createTask, saveFile, importProject, uid, statusOf, isOverdue, fileUrl } from '../db.js';
 import { icon } from '../icons.js';
-import { esc, modal, toast, pickFiles, fmtDateTime, MEMBER_COLORS, userName } from '../ui.js';
+import { esc, modal, toast, progressToast, pickFiles, fmtDateTime, MEMBER_COLORS, userName } from '../ui.js';
 import { demoFloorPlan } from '../media.js';
 import { session, roleOf, ROLE_LABELS } from '../sync.js';
 import { lastBackupAt } from './diagnostics.js';
@@ -139,13 +139,13 @@ export async function renderProjects(view) {
           <button class="btn" id="demo">Cargar proyecto de ejemplo</button>
           <button class="btn btn-primary" id="new2">+ Nuevo proyecto</button>
         </div>
-        <p class="small"><button class="link" id="import">Importar una copia (.json)</button></p>
+        <p class="small"><button class="link" id="import">Importar una copia (.zip o .json)</button></p>
       </div>` : `
       <div class="home-sec-head home-projects-head" id="projects">
         <h2>Proyectos</h2>
         <div class="home-tools">
           ${projects.length > 3 ? `<label class="home-search">${icon('search', 16)}<input type="search" id="project-search" placeholder="Buscar" aria-label="Buscar proyectos" /></label>` : ''}
-          <button class="icon-btn home-tool" id="import" title="Importar un proyecto (.json)" aria-label="Importar un proyecto">${icon('download', 18)}</button>
+          <button class="icon-btn home-tool" id="import" title="Importar un proyecto o una copia (.zip o .json)" aria-label="Importar un proyecto o una copia">${icon('download', 18)}</button>
           <button class="btn btn-primary btn-sm hide-sm" id="new">+ Nuevo proyecto</button>
         </div>
       </div>
@@ -171,7 +171,10 @@ export async function renderProjects(view) {
                 <span><strong>${s.plans}</strong> ${s.plans === 1 ? 'plano' : 'planos'}</span>
                 <span class="project-pct"><strong>${pct} %</strong> tareas cerradas</span>
               </div>
-              <p class="muted small project-updated">Actualizado ${esc(ago(p.updatedAt))}${session.mode === 'server' ? ` · <span class="pill">${esc(ROLE_LABELS[roleOf(p.id)].split(' ')[0])}</span>` : ''}</p>
+              <div class="project-foot">
+                <p class="muted small project-updated">Actualizado ${esc(ago(p.updatedAt))}${session.mode === 'server' ? ` · <span class="pill">${esc(ROLE_LABELS[roleOf(p.id)].split(' ')[0])}</span>` : ''}</p>
+                <button type="button" class="icon-btn project-more" data-pmenu="${esc(p.id)}" title="Opciones del proyecto" aria-label="Opciones de ${esc(p.name)}">${icon('more')}</button>
+              </div>
             </div>
           </a>`;
         }).join('')}
@@ -217,9 +220,32 @@ export async function renderProjects(view) {
     location.hash = `#/p/${p.id}/plans`;
   });
   if (!projects.length && shouldWelcome()) welcome(view, openNew);
+  // ⋮ de cada proyecto (nº 116): ajustes, copia del proyecto y eliminar (sin abrir el proyecto)
+  view.querySelectorAll('[data-pmenu]').forEach((b) =>
+    b.addEventListener('click', async (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const p = projects.find((x) => x.id === b.dataset.pmenu);
+      const { projectMenu } = await import('../projectactions.js');
+      projectMenu(p, { onDeleted: () => renderProjects(view) });
+    })
+  );
   view.querySelector('#import')?.addEventListener('click', async () => {
-    const [file] = await pickFiles({ accept: '.json,application/json' });
+    const [file] = await pickFiles({ accept: '.json,application/json,.zip,application/zip' });
     if (!file) return;
+    // Copia .zip (de un proyecto o de toda la app): se restaura igual que en ⚙ › Copia de seguridad
+    if (/\.zip$/i.test(file.name) || file.type === 'application/zip') {
+      const pt = progressToast('Restaurando la copia', file.name);
+      try {
+        const { restoreFromZip } = await import('../devicebackup.js');
+        const r = await restoreFromZip(file, (m, f) => pt.update(m, f));
+        pt.done(`${r.projects} proyecto${r.projects === 1 ? '' : 's'} y ${r.files} archivos`, 'Copia restaurada');
+        renderProjects(view);
+      } catch (err) {
+        pt.fail(err.message || 'No se pudo leer la copia');
+      }
+      return;
+    }
     try {
       const p = await importProject(JSON.parse(await file.text()));
       toast('Proyecto importado');

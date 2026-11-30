@@ -1,5 +1,5 @@
-import { db, exportProject, deleteProject } from '../db.js';
-import { esc, toast, confirmDialog, download } from '../ui.js';
+import { db, exportProject } from '../db.js';
+import { esc, toast, download } from '../ui.js';
 import { MODES, THEMES, getThemeConfig, saveThemeConfig, effectiveScheme } from '../theme.js';
 import { session, isAdmin } from '../sync.js';
 import {
@@ -49,9 +49,11 @@ export function renderSettings(view, ctx) {
       </section>
 
       <section class="card">
-        <h3>Exportar este proyecto</h3>
-        <p class="muted small">Un archivo con todo el proyecto (incluye planos y fotos) para guardarlo o compartirlo; se importa desde la pantalla de proyectos.</p>
-        <button class="btn" id="export">⇩ Exportar proyecto (.json)</button>
+        <h3>Copia de seguridad de este proyecto</h3>
+        <p class="muted small">Un archivo .zip con todo el proyecto (planos, tareas, fotos, vídeos, partes y modelos). Se carga con el botón ⤓ de
+          «Proyectos» o en ⚙ › Copia de seguridad, y el proyecto vuelve completo.</p>
+        <button class="btn btn-primary" id="backup-zip">⇩ Descargar copia (.zip)</button>
+        <button class="btn" id="export">⇩ Exportar (.json)</button>
         <hr />
         ${admin ? `
         <h3 class="text-danger">Zona peligrosa</h3>
@@ -90,11 +92,15 @@ export function renderSettings(view, ctx) {
       e.target.textContent = '⇩ Exportar proyecto (.json)';
     }
   });
+  view.querySelector('#backup-zip').addEventListener('click', async (e) => {
+    e.currentTarget.disabled = true;
+    const { downloadProjectBackup } = await import('../projectactions.js');
+    await downloadProjectBackup(p);
+    e.target.disabled = false;
+  });
   view.querySelector('#delete')?.addEventListener('click', async () => {
-    if (!(await confirmDialog(`¿Eliminar "${p.name}" con todos sus planos, tareas y fotos? No se puede deshacer.`))) return;
-    await deleteProject(p.id);
-    toast('Proyecto eliminado');
-    location.hash = '#/';
+    const { deleteProjectDialog } = await import('../projectactions.js');
+    deleteProjectDialog(p, { onDeleted: () => (location.hash = '#/') });
   });
 }
 

@@ -1055,8 +1055,20 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     misma pantalla (`ctx.rerender` tras guardar) ya no repite la entrada. Lo que queda es el fundido propio de la transición.
     Prueba e2e «sin parpadeo» (`app.test.mjs`; falla sin el arreglo: 5 animaciones reiniciadas).
 
+116. **Menú ⋮ de cada proyecto en el inicio** (captura del usuario). `js/projectactions.js`: `projectMenu(project)` (hoja de
+    acciones: Ajustes del proyecto → `#/p/:id/settings`, **Descargar copia de seguridad (.zip)**, **Eliminar proyecto** solo si
+    `isAdmin`), `downloadProjectBackup(project)` (`buildBackupZip(onProgress, { projectId })` + `snapshot({ projectId })` de
+    `devicebackup.js`: solo las filas y archivos de ese proyecto, `prefs: null`; descarga `PlanMark-<código>-AAAA-MM-DD.zip`) y
+    `deleteProjectDialog(project)`: aviso rojo «No va a la papelera: se borra para siempre», qué se elimina (planos, tareas,
+    fotos y vídeos sin contar las imágenes de los planos, partes, modelos) y cuánto espacio libera, botón para descargar la copia
+    antes (marca «✓ Copia descargada»), casilla «Entiendo que se borrará para siempre» que habilita «Eliminar definitivamente».
+    Ajustes del proyecto usa la misma ventana y ofrece también la copia .zip (el .json sigue). El botón ⤓ de «Proyectos» (y el
+    enlace de la pantalla vacía) acepta **.zip** (`restoreFromZip`) además de .json. El ⋮ (`.project-more` en `.project-foot`)
+    hace `preventDefault` para no abrir el proyecto. Prueba e2e `tests/e2e/projectmenu.test.mjs` (teléfono y PC: copia solo
+    de ese proyecto, borrar, volver a cargarlo completo).
+
 ## Estado actual (para retomar)
-- Última versión publicada: **v120** (`CACHE` en `sw.js`; sin parpadeo al navegar, nº 115), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v121** (`CACHE` en `sw.js`; menú ⋮ de proyectos con copia y eliminar, nº 116), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
   `GOOGLE_CLIENT_ID` de `js/drivebackup.js`, subir `CACHE`, publicar y explicarle «Conectar Google Drive»).

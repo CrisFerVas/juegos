@@ -4,6 +4,13 @@
 
 export const CHANGES = [
   {
+    v: 121, date: '2026-11-30', items: [
+      { id: '121-menu-proyecto', text: 'Inicio: cada proyecto tiene su menú ⋮ con Ajustes, Descargar copia de seguridad (.zip) y Eliminar.' },
+      { id: '121-eliminar-proyecto', text: 'Eliminar un proyecto avisa de que no va a la papelera (se borra para siempre), dice cuánto espacio libera y ofrece descargar su copia antes.' },
+      { id: '121-importar-zip', text: 'El botón ⤓ de «Proyectos» carga también copias .zip (de un proyecto o de toda la app).' },
+    ],
+  },
+  {
     v: 120, date: '2026-11-30', items: [
       { id: '120-parpadeo', text: 'Sin parpadeo al cambiar de pantalla (abrir un plano, volver atrás, abrir tareas…) ni al guardar algo.' },
     ],
