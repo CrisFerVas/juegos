@@ -1121,8 +1121,18 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     escribe la descripción. Tareas y partes siguen con su `.pv-info` (solo «Anotar foto»). Prueba e2e «fotos del plano: … menú
     desplegable» (teléfono y PC).
 
+122. **La app ya no se queda en el logo con mala cobertura** (informe del usuario: «se queda en el logo cuando abro la app»;
+    después arrancó sola; no se reprodujo con datos grandes ni al actualizar de v123 a v127). Causa probable: red conectada
+    pero que no avanza (su captura marcaba 0 kB/s) → el service worker, red primero sin límite, esperaba al servidor en cada
+    archivo. `sw.js` → `networkFirst(e, request)`: si la red no contesta en `NET_TIMEOUT` (3 s) y hay copia, responde con la
+    copia; tras un tiempo agotado, durante `SLOW_FOR` (30 s) sirve la copia al momento (el arranque pide archivos en cadena) hasta
+    que una respuesta llega rápido; la descarga sigue en segundo plano (`e.waitUntil`) y guarda la versión nueva. Sin copia, se
+    espera a la red. `sync.js` → `detectServer`: si el dispositivo ya sabe que no hay servidor (`obraplan.noServer`, se pone
+    cuando `api/health` contesta y no es la app) espera 1,5 s en vez de 4. `serveApp` de `helpers.mjs` tiene `stall(true/false)`
+    (peticiones sin responder). Prueba e2e `tests/e2e/offline.test.mjs` (falla sin el arreglo; con él pinta en ~4,7 s).
+
 ## Estado actual (para retomar)
-- Última versión publicada: **v127** (`CACHE` en `sw.js`; menú desplegable del visor de fotos, nº 121), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v128** (`CACHE` en `sw.js`; arranque con mala cobertura, nº 122), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
   `GOOGLE_CLIENT_ID` de `js/drivebackup.js`, subir `CACHE`, publicar y explicarle «Conectar Google Drive»).

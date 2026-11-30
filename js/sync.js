@@ -67,14 +67,29 @@ export async function api(path, { method = 'GET', body, raw, headers = {} } = {}
   return res.headers.get('content-type')?.includes('json') ? res.json() : res.blob();
 }
 
+// Si en este dispositivo ya se comprobó que no hay servidor (p. ej. GitHub Pages), se espera menos: con mala
+// cobertura la petición se quedaba colgada y retrasaba el arranque 4 s (nº 122).
+const NO_SERVER_KEY = 'obraplan.noServer';
 async function detectServer() {
+  let knownLocal = false;
+  try {
+    knownLocal = localStorage.getItem(NO_SERVER_KEY) === '1';
+  } catch {
+    /* sin almacenamiento */
+  }
   try {
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 4000);
+    const timer = setTimeout(() => ctrl.abort(), knownLocal ? 1500 : 4000);
     const res = await fetch('api/health', { cache: 'no-store', signal: ctrl.signal });
+    const found = res.ok && (await res.json().catch(() => null))?.app === 'obraplan';
     clearTimeout(timer);
-    if (!res.ok) return false;
-    return (await res.json()).app === 'obraplan';
+    try {
+      if (found) localStorage.removeItem(NO_SERVER_KEY);
+      else localStorage.setItem(NO_SERVER_KEY, '1'); // el servidor contestó y no es el de la app
+    } catch {
+      /* sin almacenamiento */
+    }
+    return found;
   } catch {
     return false;
   }

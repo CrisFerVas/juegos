@@ -16,9 +16,15 @@ const MIME = {
   '.png': 'image/png', '.jpg': 'image/jpeg', '.pdf': 'application/pdf', '.wasm': 'application/wasm',
 };
 
-/** Servidor estático de la carpeta del proyecto. `overrides`: { '/ruta': cuerpo } para simular archivos rotos. */
+/**
+ * Servidor estático de la carpeta del proyecto. `overrides`: { '/ruta': cuerpo } para simular archivos rotos.
+ * `stall(true)` deja las peticiones sin responder (red conectada pero que no avanza, como con mala cobertura).
+ */
 export function serveApp(overrides = {}) {
+  let stalled = false;
+  const held = [];
   const server = createServer(async (req, res) => {
+    if (stalled) return void held.push(res);
     const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
     if (overrides[path] != null) {
       res.writeHead(200, { 'Content-Type': MIME[extname(path)] || 'text/plain', 'Cache-Control': 'no-store' });
@@ -38,7 +44,18 @@ export function serveApp(overrides = {}) {
       res.end();
     }
   });
-  return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve({ url: `http://127.0.0.1:${server.address().port}/`, close: () => new Promise((r) => server.close(r)) })));
+  return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve({
+    url: `http://127.0.0.1:${server.address().port}/`,
+    stall: (on) => {
+      stalled = on;
+      if (!on) held.splice(0).forEach((r) => r.destroy());
+    },
+    close: () => {
+      held.splice(0).forEach((r) => r.destroy());
+      server.closeAllConnections?.();
+      return new Promise((r) => server.close(r));
+    },
+  })));
 }
 
 

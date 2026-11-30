@@ -4,6 +4,11 @@
 
 export const CHANGES = [
   {
+    v: 128, date: '2026-11-30', items: [
+      { id: '128-arranque-sin-red', text: 'Con mala cobertura la app ya no se queda en el logo al abrirla: si la red no contesta en 3 segundos, abre con la copia guardada en el teléfono y la actualización se descarga después.' },
+    ],
+  },
+  {
     v: 127, date: '2026-11-30', items: [
       { id: '127-menu-fotos', text: 'Fotos del plano: la foto ocupa toda la ventana; autor, fecha, descripción y las acciones (anotar, añadir, crear tarea, eliminar) están en un menú que se abre con el botón de abajo a la derecha.' },
     ],

@@ -1,7 +1,7 @@
 // Service worker: permite usar la app sin conexión (los datos ya viven en IndexedDB)
 // y muestra los avisos de tareas pendientes (sincronización periódica en segundo plano).
 importScripts('js/reminders-core.js');
-const CACHE = 'obraplan-v127';
+const CACHE = 'obraplan-v128';
 const SHELL = [
   './',
   'index.html',
@@ -106,18 +106,48 @@ self.addEventListener('fetch', (e) => {
     e.respondWith(themedManifest(request));
     return;
   }
-  e.respondWith(
-    fetch(request, sameOrigin ? { cache: 'no-cache' } : undefined)
-      .then((res) => {
-        if (res.ok) {
-          const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put(request, copy));
-        }
-        return res;
-      })
-      .catch(() => caches.match(request).then((r) => r || (request.mode === 'navigate' ? caches.match('index.html') : Response.error())))
-  );
+  e.respondWith(networkFirst(e, request));
 });
+
+// Con mala cobertura (red conectada pero sin avanzar) la app se quedaba en el logo esperando al servidor (nº 122):
+// si la red no contesta en NET_TIMEOUT y hay copia guardada, se abre con la copia. Tras un tiempo agotado, durante
+// SLOW_FOR se sirve la copia al momento (el arranque pide muchos archivos en cadena: esperar 3 s en cada uno serían
+// 15 s); en cuanto el servidor vuelve a contestar se pregunta primero otra vez. La descarga sigue en segundo plano y
+// deja la versión nueva guardada para la próxima vez. Sin copia, se espera a la red como antes.
+const NET_TIMEOUT = 3000;
+const SLOW_FOR = 30000;
+let slowUntil = 0;
+function networkFirst(e, request) {
+  const started = Date.now();
+  const net = fetch(request, { cache: 'no-cache' }).then((res) => {
+    if (Date.now() - started < NET_TIMEOUT) slowUntil = 0; // la red vuelve a ir bien
+    if (res.ok) {
+      const copy = res.clone();
+      caches.open(CACHE).then((c) => c.put(request, copy));
+    }
+    return res;
+  });
+  e.waitUntil(net.then(() => {}, () => {}));
+  const cached = () => caches.match(request).then((r) => r || (request.mode === 'navigate' ? caches.match('index.html') : undefined));
+  return new Promise((resolve) => {
+    let done = false;
+    const finish = (r) => {
+      if (done) return;
+      done = true;
+      resolve(r);
+    };
+    net.then(finish, () => cached().then((r) => finish(r || Response.error())));
+    const fallBack = () => {
+      if (!done) cached().then((r) => r && finish(r));
+    };
+    if (Date.now() < slowUntil) fallBack();
+    setTimeout(() => {
+      if (done) return;
+      slowUntil = Date.now() + SLOW_FOR;
+      fallBack();
+    }, NET_TIMEOUT);
+  });
+}
 
 async function themedManifest(request) {
   let res;
