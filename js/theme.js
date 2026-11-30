@@ -37,7 +37,9 @@ export const THEMES = [
     dark: { bg: '#050D0A', surface: '#172821', bar: '#0B1A15', text: '#E4F1EC', muted: '#8AA59B', accent: '#10B981', grad: ['#16A374', '#065F46'] },
   },
 ];
-const DEFAULT = { mode: 'system', preset: 'sistema' };
+// Al instalar la app: «Como el sistema» con Azul Acero (v136). Los temas antiguos que ya no existen pasan a «Sistema».
+const DEFAULT = { mode: 'system', preset: 'acero' };
+const LEGACY_PRESET = 'sistema';
 
 const read = (k, d) => {
   try {
@@ -67,7 +69,7 @@ export function getThemeConfig() {
   }
   mode = MODES.some((m) => m.id === cfg.mode) ? cfg.mode : MODES.some((m) => m.id === mode) ? mode : DEFAULT.mode;
   // Los temas anteriores (Grafito, Bosque, Personalizado...) pasan a «Sistema»
-  const preset = THEMES.some((t) => t.id === cfg.preset) ? cfg.preset : DEFAULT.preset;
+  const preset = THEMES.some((t) => t.id === cfg.preset) ? cfg.preset : cfg.preset ? LEGACY_PRESET : DEFAULT.preset;
   return { mode, preset };
 }
 

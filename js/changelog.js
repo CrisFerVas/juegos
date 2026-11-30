@@ -4,6 +4,11 @@
 
 export const CHANGES = [
   {
+    v: 136, date: '2026-11-30', items: [
+      { id: '136-tema', text: 'Al instalar la app, el tema es Azul Acero y sigue el modo claro u oscuro del teléfono («Como el sistema»). Se puede cambiar en ⚙ › Apariencia y temas.' },
+    ],
+  },
+  {
     v: 135, date: '2026-11-30', items: [
       { id: '135-tutoriales', text: 'Los tutoriales ya no salen solos: están en ⚙ › Tutoriales para verlos cuando quieras (allí puedes activar que salgan la primera vez que usas cada función).' },
     ],

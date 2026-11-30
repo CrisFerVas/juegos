@@ -203,6 +203,21 @@ test('pantalla de inicio: solo los proyectos (sin resumen) y buscador de proyect
   await context.close();
 });
 
+test('temas: al instalar la app, «Como el sistema» con Azul Acero (v136)', async () => {
+  const { page, context, errors } = await newPhone(browser);
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await openApp(page, server.url, '#/config/apariencia');
+  await page.waitForSelector('.theme-swatch');
+  const css = (v) => page.evaluate((name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim(), v);
+  assert.equal(await page.locator('.theme-swatch.on .theme-name').innerText(), 'Azul Acero');
+  assert.equal(await page.locator('[data-mode="system"]').evaluate((b) => b.classList.contains('on') || b.getAttribute('aria-pressed') === 'true' || b.classList.contains('active')), true);
+  assert.equal((await css('--bg')).toUpperCase(), '#060A15');
+  await page.emulateMedia({ colorScheme: 'light' });
+  assert.equal((await css('--bg')).toUpperCase(), '#EEF3FB');
+  await expectNoErrors(page, errors);
+  await context.close();
+});
+
 test('temas: 4 temas en claro/oscuro, «Como el sistema» sigue al teléfono y los temas antiguos pasan a Sistema', async () => {
   const { page, context, errors } = await newPhone(browser);
   // Configuración de una versión anterior (tema Grafito, que ya no existe)

@@ -1198,8 +1198,14 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     vez que uso una función» y «Mostrarlos otra vez al usar cada función», que borra los vistos y la activa). Prueba e2e
     «tutoriales» ampliada (por defecto no sale ninguno y la casilla está desmarcada; activarla desde la casilla).
 
+130. **Tema por defecto al instalar: «Como el sistema» con Azul Acero** (petición del usuario). `DEFAULT` de `theme.js` =
+    `{ mode: 'system', preset: 'acero' }`; un tema guardado que ya no existe (Grafito, Personalizado…) sigue pasando a
+    `sistema` (`LEGACY_PRESET`). Quien nunca eligió tema (sin `obraplan.themeConfig`) también pasa a Azul Acero.
+    `meta theme-color` de `index.html` = `#0B1530` (barra de Acero oscuro) antes de que la app aplique el tema.
+    Prueba e2e «temas: al instalar la app…».
+
 ## Estado actual (para retomar)
-- Última versión publicada: **v135** (`CACHE` en `sw.js`; tutoriales apagados por defecto, nº 129), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v136** (`CACHE` en `sw.js`; tutoriales apagados por defecto nº 129, tema Azul Acero por defecto nº 130), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Antes de publicar**: recordar al usuario cambiar «Compartir proyecto» al modo cooperativo (ver ⚠️ en «Pendiente / ideas»).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
