@@ -4,3 +4,10 @@ node_modules/
 data/
 *.whl
 scripts/proyecto-prueba/out/
+android/app/src/main/assets/
+android/app/build/
+android/build/
+android/.gradle/
+android/*.apk
+android/app/demo.keystore
+android/local.properties

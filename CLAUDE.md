@@ -96,6 +96,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 | `js/changelog.js`, `js/views/feedback.js` | Novedades por versión con «Funciona / No funciona» y Enviar comentarios (nº 110) |
 | `js/samplehouse.js` | Vivienda de ejemplo 3D generada por código (IFC/GLB), modelo de ejemplo de la app y de las pruebas de mediciones |
 | `vendor/`, `scripts/vendor.mjs` | Librerías externas copiadas de `node_modules` (`npm run vendor`): pdf.js, pdf-lib, three.js, web-ifc |
+| `android/`, `scripts/android.mjs` | App Android de demostración: WebView con la web dentro (assets), cámara, archivos y descargas (`npm run android`, nº 118) |
 | `js/theme.js` | Temas (nº 51): modo claro/oscuro/sistema + 4 temas con paleta clara y oscura y degradado (`THEMES`), hoja `<style id="theme-vars">` |
 
 ## Funcionalidades hechas (en orden)
@@ -1071,6 +1072,27 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 117. **El botón flotante + ya no tapa lo último de la lista** (captura del usuario: tapaba el ⋮ del último proyecto). En el móvil
     (≤ 900 px), `#view:has(.fab)` lleva `padding-bottom: 108px + safe-area` (el + ocupa 22 + 58 px desde abajo): en el inicio,
     Planos, Modelos… la última tarjeta siempre puede subir por encima. Prueba e2e en `projectmenu.test.mjs`.
+
+118. **App Android de demostración (APK)** (petición del usuario: ver cuánto pesa y cómo se mueve como app nativa; sin cambios en la
+    web). Proyecto `android/` (Gradle 8.14 + AGP 8.13.2, Java, sin Kotlin; `app.planmark.demo`, minSdk 24, targetSdk 35,
+    `androidx.webkit` 1.12.1). `MainActivity.java`: WebView que sirve la web **empaquetada** (`assets/www`) desde
+    `https://appassets.androidplatform.net/index.html` con `WebViewAssetLoader` (origen seguro: IndexedDB, módulos, service
+    worker —también interceptado con `ServiceWorkerController`—, cámara); `/api/*` → 404 (arranca en modo local); permisos de
+    cámara/micrófono en tiempo de ejecución (`onPermissionRequest`); selector de archivos (`onShowFileChooser`, `*/*` si no hay un
+    tipo concreto); vídeo a pantalla completa (`onShowCustomView`); Atrás = `history.back()` de la web; enlaces externos al sistema;
+    **descargas**: un script inyectado (`DOWNLOAD_SHIM`, en `onPageFinished`) intercepta los `<a download>` con `blob:`/`data:` y
+    los pasa al puente `PlanMarkAndroid.saveBase64` → carpeta Descargas (MediaStore en Android 10+). Iconos del lanzador
+    generados de `icons/` (adaptable con `icon-maskable-512.png` sobre #011E4C). Firma de demostración (`app/demo.keystore`,
+    se crea sola; no vale para Play Store). **`npm run android`** (`scripts/android.mjs`): copia index/manifest/sw/css/js/icons/
+    vendor a `android/app/src/main/assets/www`, genera el keystore y compila `assembleRelease` (minify) → `android/PlanMark-demo-vNN.apk`
+    (v123: **3,9 MB**, 24 MB descomprimido; casi todo es web-ifc). Necesita JDK 17+, Gradle 8.13+ y el SDK en `ANDROID_HOME`
+    (en el contenedor: `/opt/android-sdk`, instalado con `sdkmanager "platforms;android-35" "build-tools;35.0.0"`; licencia
+    aceptada por el usuario; `dl.google.com` añadido a la red del entorno). **Trampas del contenedor**: Gradle no hereda el proxy
+    (el script le pasa `-Dhttps.proxyHost/Port` desde `HTTPS_PROXY`) y Maven Central devuelve 404 al azar a través del proxy →
+    espejo local con reintentos (`MAVEN_MIRROR=http://127.0.0.1:8765/`, script en el scratchpad que reintenta con curl; lo lee
+    `settings.gradle`). Sin `/dev/kvm` no hay emulador: **no se probó en un Android real**. Limitaciones del WebView: sin
+    notificaciones del sistema (los avisos de tareas no saltan), sin `window.open`/imprimir informes, sin `navigator.share`. Los
+    datos de la app son **independientes** de los de Chrome/GitHub Pages (pasar con una copia .zip).
 
 ## Estado actual (para retomar)
 - Última versión publicada: **v123** (`CACHE` en `sw.js`; espacio bajo el botón +, nº 117), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa

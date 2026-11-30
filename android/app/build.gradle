@@ -1,0 +1,44 @@
+// App Android de demostración (nº 118): la web de PlanMark empaquetada dentro (assets/www) y mostrada en un WebView.
+// Los assets los copia `node scripts/android.mjs` antes de compilar (no se suben al repo).
+plugins { id 'com.android.application' }
+
+def pkg = new groovy.json.JsonSlurper().parse(file('../../package.json'))
+def webVersion = pkg.version.split('\\.')[1] as int
+
+android {
+    namespace 'app.planmark.demo'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'app.planmark.demo'
+        minSdk 24
+        targetSdk 35
+        versionCode webVersion
+        versionName "0.${webVersion} demo"
+    }
+    signingConfigs {
+        demo {
+            // Firma de demostración (se genera la primera vez; no sirve para publicar en Play Store)
+            storeFile file('demo.keystore')
+            storePassword 'planmark-demo'
+            keyAlias 'demo'
+            keyPassword 'planmark-demo'
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            signingConfig signingConfigs.demo
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    androidResources { noCompress += ['wasm', 'zip', 'gz'] }
+}
+
+dependencies {
+    implementation 'androidx.webkit:webkit:1.12.1'
+}

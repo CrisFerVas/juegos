@@ -1,0 +1,18 @@
+// MAVEN_MIRROR (opcional): espejo de Maven Central, p. ej. en redes con un proxy poco fiable
+pluginManagement {
+    repositories {
+        google()
+        def mirror = System.getenv('MAVEN_MIRROR')
+        if (mirror) maven { url mirror; allowInsecureProtocol = true } else mavenCentral()
+    }
+}
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories {
+        google()
+        def mirror = System.getenv('MAVEN_MIRROR')
+        if (mirror) maven { url mirror; allowInsecureProtocol = true } else mavenCentral()
+    }
+}
+rootProject.name = 'PlanMark'
+include ':app'
