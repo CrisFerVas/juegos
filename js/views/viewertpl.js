@@ -115,7 +115,7 @@ export function viewerHTML({ ctx, sheet, src, W, H, versions, docSiblings, pageI
             <button class="icon-btn" id="compare-close" title="Cerrar comparación" aria-label="Cerrar comparación">✕</button>
           </div>` : ''}
           <div class="markup-bar hidden" id="sel-bar" role="toolbar" aria-label="Anotación seleccionada">
-            <div class="markup-group"><span class="sel-label">Seleccionada</span></div>
+            <div class="markup-group sel-head"><span class="sel-label">Seleccionada</span><div class="sel-info" id="sel-info" aria-live="polite"></div></div>
             <div class="markup-group">
               ${MARKUP_COLORS.map((c) => `<button class="markup-color" data-sel-color="${c.c}" style="--mc:${c.c}" title="${c.n}" aria-label="Cambiar a ${c.n}"></button>`).join('')}
             </div>

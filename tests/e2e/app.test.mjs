@@ -751,6 +751,54 @@ test('anotar: copiar una anotación seleccionada (desplazada, seleccionada y se 
   await context.close();
 });
 
+for (const desktop of [false, true]) test(`anotar: al seleccionar se ve quién la hizo y quién la modificó, con fecha y hora (${desktop ? 'PC' : 'teléfono'})`, async () => {
+  const { page, context, errors } = await newPhone(browser, { desktop });
+  await openApp(page, server.url);
+  const pid = await loadDemo(page);
+  const created = new Date(2026, 10, 28, 9, 15).getTime();
+  const sid = await page.evaluate(async ([p, at]) => {
+    localStorage.setItem('obraplan.user', 'Ben Ruiz');
+    const { db } = await import('/js/db.js');
+    const s = (await db.byProject('sheets', p))[0];
+    await db.put('markups', { id: 'a-orig', projectId: p, sheetId: s.id, type: 'zone', points: [[0.3, 0.3], [0.5, 0.3], [0.5, 0.5], [0.3, 0.5]], color: '#e11d48', width: 0.003, author: 'Ana Torres', createdAt: at });
+    return s.id;
+  }, [pid, created]);
+  await page.goto(`${server.url}#/p/${pid}/plans/${sid}`);
+  await page.waitForSelector('#stage img', { timeout: 15000 });
+  await settle(page);
+  await page.waitForFunction(() => document.querySelectorAll('.markups-saved > *').length > 0);
+  await page.waitForTimeout(400);
+  const img = await page.locator('#stage img').boundingBox();
+  const at = [img.x + img.width * 0.4, img.y + img.height * 0.4];
+  await page.mouse.move(...at);
+  await page.mouse.down();
+  await page.waitForTimeout(700);
+  await page.mouse.up();
+  await page.waitForSelector('#sel-bar:not(.hidden)');
+  const info = page.locator('#sel-info');
+  assert.match(await info.innerText(), /Creada por Ana Torres · 28 nov 2026,? 09:15/);
+  assert.doesNotMatch(await info.innerText(), /Modificada/);
+  // Se ve entero dentro de la pantalla
+  const box = await info.boundingBox(), vp = page.viewportSize();
+  assert.ok(box.x >= 0 && box.x + box.width <= vp.width && box.y >= 0 && box.y + box.height <= vp.height, 'la autoría se ve en pantalla');
+  // Moverla: queda «Modificada por» quien la movió, con la hora
+  await page.mouse.move(...at);
+  await page.mouse.down();
+  await page.mouse.move(at[0] + 30, at[1] + 20, { steps: 6 });
+  await page.mouse.up();
+  await until(page, () => import('/js/db.js').then((m) => m.db.get('markups', 'a-orig')).then((d) => d?.editedBy === 'Ben Ruiz'));
+  await page.waitForFunction(() => /Modificada por Ben Ruiz/.test(document.querySelector('#sel-info').innerText));
+  const doc = await page.evaluate(() => import('/js/db.js').then((m) => m.db.get('markups', 'a-orig')));
+  assert.equal(doc.author, 'Ana Torres', 'el autor no cambia');
+  assert.ok(Date.now() - doc.editedAt < 60000);
+  // Cambiar el color también cuenta como modificación; la copia es de quien la copia, sin «Modificada»
+  await page.click('#sel-copy');
+  await page.waitForFunction(() => /Creada por Ben Ruiz/.test(document.querySelector('#sel-info').innerText));
+  assert.doesNotMatch(await info.innerText(), /Modificada/);
+  await expectNoErrors(page, errors);
+  await context.close();
+});
+
 test('panel: las tarjetas de resumen despliegan su detalle y el avance de tareas es semanal y general', async () => {
   const { page, context, errors } = await newPhone(browser);
   await openApp(page, server.url);

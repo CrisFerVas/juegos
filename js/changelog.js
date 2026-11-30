@@ -4,6 +4,12 @@
 
 export const CHANGES = [
   {
+    v: 125, date: '2026-11-30', items: [
+      { id: '125-autoria', text: 'Planos: al mantener pulsada una anotación se ve quién la hizo y cuándo y, si alguien la cambió (moverla, tamaño, color o recorte), quién y cuándo.' },
+      { id: '125-barra-sel', text: 'Con una anotación seleccionada la barra de herramientas del plano se aparta y ya no tapa copiar ni eliminar.' },
+    ],
+  },
+  {
     v: 123, date: '2026-11-30', items: [
       { id: '123-espacio-fab', text: 'Las listas se deslizan un poco más al final: el botón + ya no tapa el ⋮ del último proyecto (ni lo último de Planos, Tareas…).' },
     ],

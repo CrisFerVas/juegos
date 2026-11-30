@@ -315,6 +315,7 @@ export async function renderViewer(view, ctx, sheetId, params) {
   const canTouchMarkups = () => canEdit(ctx.project.id) && markupsVisible && ['view', 'draw'].includes(state.mode);
   const drawTool = () => (state.mode === 'draw' ? markup.settings.tool : null);
   const selBar = view.querySelector('#sel-bar');
+  const selInfo = view.querySelector('#sel-info');
   selBar.addEventListener('pointerdown', (e) => e.stopPropagation());
   markup.onSelectionChange((m) => {
     if (m) maybeTutorial('formas', 900);
@@ -322,6 +323,7 @@ export async function renderViewer(view, ctx, sheetId, params) {
     markupBar.classList.toggle('hidden', !!m || state.mode !== 'draw');
     if (m) {
       selBar.querySelectorAll('[data-sel-color]').forEach((b) => b.classList.toggle('active', b.dataset.selColor === m.color));
+      selInfo.innerHTML = markupInfoHTML(m);
       showHint('Arrastra para mover · usa los círculos para cambiar el tamaño');
     } else if (state.mode === 'draw') syncMarkupBar();
     else showHint('');
@@ -342,6 +344,13 @@ export async function renderViewer(view, ctx, sheetId, params) {
     showHint('Arrastra la copia a su sitio · ⧉ para otra copia');
   };
   view.querySelector('#sel-done').onclick = () => markup.deselect();
+  const stampFmt = new Intl.DateTimeFormat('es', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  /** Autoría de la anotación seleccionada (nº 119): quién la hizo y quién la modificó por última vez, con fecha y hora. */
+  function markupInfoHTML(m) {
+    const line = (cls, verb, who, at) =>
+      at ? `<span class="${cls}"><b>${verb}</b> ${esc(who || 'Sin nombre')} · <time datetime="${new Date(at).toISOString()}">${esc(stampFmt.format(new Date(at)))}</time></span>` : '';
+    return line('sel-created', 'Creada por', m.author, m.createdAt) + (m.editedAt ? line('sel-edited', 'Modificada por', m.editedBy, m.editedAt) : '');
+  }
   function syncMarkupBar() {
     const s = markup.settings;
     markupBar.querySelectorAll('[data-tool]').forEach((b) => b.classList.toggle('active', b.dataset.tool === s.tool));

@@ -1094,8 +1094,16 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     notificaciones del sistema (los avisos de tareas no saltan), sin `window.open`/imprimir informes, sin `navigator.share`. Los
     datos de la app son **independientes** de los de Chrome/GitHub Pages (pasar con una copia .zip).
 
+119. **Autoría de las anotaciones del plano** (petición del usuario, trabajo en equipo). Al seleccionar una anotación (pulsación
+    larga) la barra `#sel-bar` muestra arriba `#sel-info`: «Creada por X · fecha y hora» (`author`, `createdAt`) y, si se cambió,
+    «Modificada por Y · fecha y hora» (`markupInfoHTML` en `viewer.js`, con año). `markup.js` → `stampEdit(m)` pone `editedBy`
+    (`userName()`) y `editedAt` al mover/redimensionar (`endEdit`), recolorear y recortar; deshacer devuelve los valores de antes;
+    una copia (`duplicateSelected`) es de quien la copia, sin «Modificada». Se sincronizan como campos del markup. En horizontal
+    va en una línea. Con una anotación seleccionada se oculta `#view-rail` (tapaba copiar/eliminar en horizontal). Prueba e2e
+    «anotar: al seleccionar se ve quién la hizo…» (teléfono y PC).
+
 ## Estado actual (para retomar)
-- Última versión publicada: **v123** (`CACHE` en `sw.js`; espacio bajo el botón +, nº 117), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v125** (`CACHE` en `sw.js`; autoría de las anotaciones, nº 119), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
   `GOOGLE_CLIENT_ID` de `js/drivebackup.js`, subir `CACHE`, publicar y explicarle «Conectar Google Drive»).

@@ -308,6 +308,12 @@ export function createMarkupLayer({ ctx, sheet, stage, getScale, getCalibration 
     render();
   }
 
+  /** Quién y cuándo modificó por última vez una anotación (nº 119; se ve al seleccionarla). */
+  function stampEdit(m) {
+    m.editedBy = userName();
+    m.editedAt = Date.now();
+  }
+
   async function persist(m) {
     const doc = {
       id: uid(),
@@ -777,17 +783,21 @@ export function createMarkupLayer({ ctx, sheet, stage, getScale, getCalibration 
     sel.points = sel.points.map(([qx, qy]) => [round(qx), round(qy)]);
     if (sel.fontSize) sel.fontSize = round(sel.fontSize);
     if (sel.clip) sel.clip = { keep: sel.clip.keep?.map(round) || null, cuts: (sel.clip.cuts || []).map((r) => r.map(round)) };
+    stampEdit(sel);
     await db.put('markups', sel);
     record({ op: 'edit', before: e.orig });
     render();
+    onSelect(sel); // actualiza «Modificada por…»
   }
 
   async function recolorSelected(color) {
     if (!sel || sel.color === color) return;
     const before = structuredClone(sel);
     sel.color = color;
+    stampEdit(sel);
     render(); // se ve al instante; después se guarda
     record({ op: 'edit', before });
+    onSelect(sel);
     await db.put('markups', sel);
   }
 
@@ -816,7 +826,7 @@ export function createMarkupLayer({ ctx, sheet, stage, getScale, getCalibration 
       return max + d <= 1 ? d : min - d >= 0 ? -d : 0;
     };
     const dx = off(Math.min(...xs), Math.max(...xs), W), dy = off(Math.min(...ys), Math.max(...ys), H);
-    const { id, createdAt, author, updatedAt, _rev, ...rest } = structuredClone(src);
+    const { id, createdAt, author, updatedAt, _rev, editedBy, editedAt, ...rest } = structuredClone(src);
     rest.points = rest.points.map(([x, y]) => [x + dx, y + dy]);
     if (rest.clip) {
       const mv = (r) => [r[0] + dx, r[1] + dy, r[2] + dx, r[3] + dy];
@@ -912,6 +922,7 @@ export function createMarkupLayer({ ctx, sheet, stage, getScale, getCalibration 
       if (mode === 'cut') clip.cuts.push(rn);
       else clip.keep = clip.keep ? [Math.max(clip.keep[0], rn[0]), Math.max(clip.keep[1], rn[1]), Math.min(clip.keep[2], rn[2]), Math.min(clip.keep[3], rn[3])] : rn;
       m.clip = clip;
+      stampEdit(m);
       await db.put('markups', m);
       entries.push({ op: 'edit', before });
     }
