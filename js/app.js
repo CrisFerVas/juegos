@@ -203,6 +203,7 @@ async function route() {
   const parts = path.replace(/^#\/?/, '').split('/').filter(Boolean);
   closeTaskDrawer();
   document.getElementById('modal-root').innerHTML = ''; // los diálogos no sobreviven a un cambio de pantalla
+  window.dispatchEvent(new Event('obraplan:route')); // ya se cerraron: quien quiera abrir una ventana tras navegar puede hacerlo
 
   // La pantalla de inicio (lista de proyectos) lleva el fondo del color del tema
   document.body.classList.toggle('home-screen', !parts[0]);

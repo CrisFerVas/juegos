@@ -488,13 +488,19 @@ async function uploadInBackground(ctx, files, v, folder) {
   else pt.fail(failed ? 'Ningún archivo se pudo procesar' : 'No se añadió ningún plano');
   // Se actualiza la lista si se sigue en los planos de este proyecto (aunque se haya salido y vuelto entretanto)
   const [path] = location.hash.split('?');
+  let routed = Promise.resolve();
   if (path === `#/p/${ctx.project.id}/plans` || path === `#/p/${ctx.project.id}`) {
     const y = window.scrollY;
+    // Al refrescar se cierran las ventanas abiertas: la de los nombres se abre cuando ya ha pasado (con las transiciones
+    // animadas puede tardar, sobre todo en un teléfono cargado)
+    routed = new Promise((resolve) => {
+      window.addEventListener('obraplan:route', resolve, { once: true });
+      setTimeout(resolve, 5000);
+    });
     window.dispatchEvent(new HashChangeEvent('hashchange'));
     setTimeout(() => window.scrollTo(0, y), 300);
   }
-  // Después de refrescar la lista (al cambiar de pantalla se cierran las ventanas abiertas)
-  if (reviewNames?.length) setTimeout(() => offerTitleBlockNames(ctx, reviewNames), 700);
+  if (reviewNames?.length) routed.then(() => setTimeout(() => offerTitleBlockNames(ctx, reviewNames), 350));
 }
 
 // ---------- Nombre de cada plano leído del cajetín (nº 133) ----------

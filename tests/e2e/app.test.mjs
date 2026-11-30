@@ -1500,9 +1500,11 @@ for (const desktop of [false, true]) {
       await page.click('.fab-menu button:has-text("Subir planos")');
     }
     await (await chooser).setFiles({ name: 'climatizacion.pdf', mimeType: 'application/pdf', buffer: bytes });
-    await page.waitForSelector('.modal .pdf-choice input[value=split]');
+    // Se espera al recuento de páginas (la pregunta se vuelve a dibujar con el número) antes de elegir
+    await page.waitForFunction(() => /3 páginas/.test(document.querySelector('.modal [data-pages]')?.textContent || ''), null, { timeout: 20000 });
     assert.equal(await page.isChecked('.modal input[name=titleblock]'), true, 'activado por defecto');
-    await page.check('.modal .pdf-choice input[value=split]');
+    await page.click('.modal .pdf-choice label:has(input[value=split])');
+    assert.equal(await page.isChecked('.modal .pdf-choice input[value=split]'), true);
     await page.click('.modal [type=submit]');
     // Ventana de revisión con las propuestas (la página sin cajetín no aparece)
     await page.waitForSelector('.modal .tb-row', { timeout: 30000 });

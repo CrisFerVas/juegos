@@ -1236,7 +1236,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     (`withNextLine`); se ignoran etiquetas y los textos que se repiten en ≥ 60 % de las hojas (proyecto, empresa).
     `plans.js`: casilla «Leer el código y el nombre de cada plano del cajetín» en Subir planos (recordada en
     `obraplan.readTitleBlock`, por defecto sí) → `titleBlockProposals` al terminar la subida y, **después** de refrescar la lista
-    (el cambio de pantalla cerraba la ventana), `titleBlockDialog`: lista con casilla + nombre editable (tachado el actual) y
+    (el cambio de pantalla cerraba la ventana: se espera al evento `obraplan:route`), `titleBlockDialog`: lista con casilla + nombre editable (tachado el actual) y
     «Aplicar nombres»; si hay otra ventana abierta, aviso con «Revisar». Solo PDF con texto. Prueba e2e «subir planos: el código
     y el título se leen del cajetín…» (teléfono y PC; PDF de 3 hojas, una sin cajetín).
 134. **Sello en las fotos de la cámara** (fecha y hora, proyecto, autor, GPS). `js/photostamp.js`: ajustes `obraplan.photoStamp`
@@ -1364,5 +1364,8 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   `until(page, fn)` de `tests/e2e/helpers.mjs`.
 - Con View Transitions, `startViewTransition` aplica el cambio de forma asíncrona: tras `saveThemeConfig` o un cambio de
   hash, el DOM/las variables nuevas no están al instante (en pruebas, `settle(page)`).
+- **Abrir una ventana justo después de navegar**: `route()` vacía `#modal-root` al empezar, pero con View Transitions eso ocurre
+  algo después del `hashchange` (más tarde con el teléfono cargado). Esperar al evento `obraplan:route` (lo emite `route()` tras
+  cerrarlas) en vez de un tiempo fijo (nº 133).
 - `node --check` no detecta importaciones de nombres que no existen: por eso `scripts/check.mjs` las revisa aparte
   (análisis con expresiones regulares: `export const/function/class`, `export { }` y `export const { a, b } = obj`).
