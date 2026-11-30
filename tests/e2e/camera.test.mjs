@@ -148,124 +148,66 @@ test('cámara en PC: Espacio dispara, Esc cierra', async () => {
   await context.close();
 });
 
-test('sello en las fotos: fecha, proyecto, autor y GPS impresos en la foto de la cámara (nº 134)', async () => {
-  const { page, context, errors } = await phoneWithCamera();
-  await context.grantPermissions(['camera', 'microphone', 'geolocation'], { origin: server.url.replace(/\/$/, '') });
-  await context.setGeolocation({ latitude: -12.12195, longitude: -77.03031, accuracy: 8 });
-  await openApp(page, server.url);
-  const pid = await loadDemo(page);
-  await page.evaluate(() => localStorage.setItem('obraplan.user', 'Fernando'));
-  // Configuración › Fotos y cámara: activarlo; la vista previa muestra lo que se imprimirá
-  await page.goto(`${server.url}#/config/fotos`);
-  await page.waitForSelector('#stamp-on');
-  await settle(page);
-  assert.equal(await page.isChecked('#stamp-on'), false, 'apagado por defecto');
-  assert.ok(await page.locator('#stamp-sub.off').count());
-  await page.check('#stamp-on');
-  assert.match(await page.locator('#stamp-preview').innerText(), /\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}:\d{2}[\s\S]*Nombre del proyecto · Fernando[\s\S]*12\.12195° S, 77\.03031° O \(±8 m\)/);
-  // Foto con la cámara dentro de un proyecto: la parte de abajo queda oscura (franja del sello) y la de arriba no
-  await page.goto(`${server.url}#/p/${pid}/plans`);
-  await page.waitForSelector('#q');
-  await page.evaluate(() => { window.__cam = import('/js/camera.js').then((m) => m.openCamera()); });
-  await page.waitForSelector('.camera-shutter');
-  await page.waitForTimeout(1200);
-  await page.click('.camera-shutter');
-  await page.waitForSelector('.camera-dock > .camera-strip .camera-thumb');
-  await page.click('.camera-top [data-cam=done]');
-  const lum = await page.evaluate(async () => {
-    const [shot] = await window.__cam;
-    const bmp = await createImageBitmap(shot);
-    const c = new OffscreenCanvas(bmp.width, bmp.height);
-    const g = c.getContext('2d');
-    g.drawImage(bmp, 0, 0);
-    const avg = (y0, y1) => {
-      const d = g.getImageData(0, Math.round(bmp.height * y0), bmp.width, Math.round(bmp.height * (y1 - y0))).data;
-      let s = 0;
-      for (let i = 0; i < d.length; i += 4 * 37) s += 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2];
-      return s / (d.length / (4 * 37));
-    };
-    return { top: avg(0.05, 0.25), bottom: avg(0.93, 0.99) };
-  });
-  assert.ok(lum.bottom < lum.top * 0.75, JSON.stringify(lum));
-  // Directamente: las líneas del sello y la franja en una imagen blanca
-  const r = await page.evaluate(async () => {
-    const { stampPhoto, stampLines } = await import('/js/photostamp.js');
-    const c = document.createElement('canvas'); c.width = 1200; c.height = 900;
-    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 1200, 900);
-    const out = await stampPhoto(await new Promise((res) => c.toBlob(res, 'image/jpeg')), { at: new Date(2026, 10, 30, 14, 5, 9), project: 'Torre Miraflores', author: 'Fernando' });
-    const bmp = await createImageBitmap(out);
-    const k = new OffscreenCanvas(1200, 900).getContext('2d'); k.drawImage(bmp, 0, 0);
-    const px = (x, y) => [...k.getImageData(x, y, 1, 1).data].slice(0, 3);
-    return { lines: stampLines({ at: new Date(2026, 10, 30, 14, 5, 9), project: 'Torre Miraflores', author: 'Fernando' }), corner: px(1190, 895), top: px(600, 50), w: bmp.width };
-  });
-  assert.deepEqual(r.lines, ['30/11/2026 14:05:09', 'Torre Miraflores · Fernando']);
-  assert.equal(r.w, 1200, 'mantiene la resolución');
-  assert.ok(r.corner.every((v) => v < 120) && r.top.every((v) => v > 240), JSON.stringify(r));
-  await expectNoErrors(page, errors);
-  await context.close();
-});
-
 for (const desktop of [false, true]) {
-  test(`cámara: vista previa del sello en directo, botón para activarlo y ajustes dentro de la cámara (nº 135, ${desktop ? 'PC' : 'teléfono'})`, async () => {
+  test(`fecha y hora en las fotos: automática abajo a la izquierda, sin vista previa ni menú en la cámara; botón para quitarla (nº 136, ${desktop ? 'PC' : 'teléfono'})`, async () => {
     const { page, context, errors } = await phoneWithCamera(desktop ? { desktop: true } : {});
-    await context.grantPermissions(['camera', 'microphone', 'geolocation'], { origin: server.url.replace(/\/$/, '') });
-    await context.setGeolocation({ latitude: -12.12195, longitude: -77.03031, accuracy: 8 });
     await openApp(page, server.url);
-    const pid = await loadDemo(page);
-    await page.evaluate(() => localStorage.setItem('obraplan.user', 'Fernando'));
-    await page.goto(`${server.url}#/p/${pid}/plans`);
-    await page.waitForSelector('#q');
+    // Brillo medio de una zona de la foto (0-1 del ancho y alto)
+    const shoot = async () => {
+      await page.evaluate(() => { window.__cam = import('/js/camera.js').then((m) => m.openCamera()); });
+      await page.waitForSelector('.camera-shutter');
+      await page.waitForTimeout(1000);
+      // Sin vista previa del sello ni menú de ajustes; la imagen ocupa toda la pantalla
+      assert.equal(await page.locator('.camera-stamp, .camera-settings, [data-cam=settings]').count(), 0);
+      const v = await page.locator('.camera-video').boundingBox();
+      assert.equal(Math.round(v.height), page.viewportSize().height);
+      await page.click('.camera-shutter');
+      await page.waitForSelector('.camera-dock > .camera-strip .camera-thumb');
+      await page.click('.camera-top [data-cam=done]');
+      return page.evaluate(async () => {
+        const [shot] = await window.__cam;
+        const bmp = await createImageBitmap(shot);
+        const c = new OffscreenCanvas(bmp.width, bmp.height);
+        const g = c.getContext('2d');
+        g.drawImage(bmp, 0, 0);
+        const lum = (x0, y0, x1, y1) => {
+          const d = g.getImageData(Math.round(bmp.width * x0), Math.round(bmp.height * y0), Math.round(bmp.width * (x1 - x0)), Math.round(bmp.height * (y1 - y0))).data;
+          let s = 0, n = 0, white = 0;
+          for (let i = 0; i < d.length; i += 4 * 7) {
+            const l = 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2];
+            s += l; n++;
+            if (d[i] > 235 && d[i + 1] > 235 && d[i + 2] > 235) white++;
+          }
+          return { avg: s / n, white: white / n };
+        };
+        return { w: bmp.width, corner: lum(0.02, 0.88, 0.3, 0.98), right: lum(0.7, 0.88, 0.98, 0.98) };
+      });
+    };
+    // Por defecto: activada (el botón del sello en amarillo) y la foto lleva texto blanco abajo a la izquierda
+    const on = await shoot();
+    assert.ok(on.corner.white > 0.02, `sin texto abajo a la izquierda: ${JSON.stringify(on)}`);
+    assert.ok(on.right.white < 0.005, `texto fuera de la esquina: ${JSON.stringify(on)}`);
+    assert.ok(on.w >= 1280, 'mantiene la resolución');
+    // Quitarla con el botón de la cámara (en PC, tecla S): la siguiente foto sale limpia
     await page.evaluate(() => { window.__cam = import('/js/camera.js').then((m) => m.openCamera()); });
     await page.waitForSelector('.camera-shutter');
-    await page.waitForTimeout(800);
-    // Apagado: sin sello en la imagen
-    assert.equal(await page.locator('.camera-stamp').isVisible(), false);
-    // Activarlo con su botón (en PC, con la tecla S): se ve en directo con la fecha, el proyecto, el autor y el GPS
+    assert.equal(await page.getAttribute('[data-cam=stamp]', 'aria-pressed'), 'true');
     if (desktop) await page.keyboard.press('s');
     else await page.click('[data-cam=stamp]');
-    await page.waitForSelector('.camera-stamp', { state: 'visible' });
-    assert.equal(await page.getAttribute('[data-cam=stamp]', 'aria-pressed'), 'true');
-    await page.waitForFunction(() => /° S/.test(document.querySelector('.camera-stamp-band').textContent), null, { timeout: 10000 });
-    const txt = await page.locator('.camera-stamp-band').innerText();
-    assert.match(txt, /\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}:\d{2}\s+Oficinas Centro Norte · Fernando\s+12\.12195° S, 77\.03031° O/);
-    // El sello se ve entero, dentro de la pantalla y encima de los controles de abajo
-    const band = await page.locator('.camera-stamp-band').boundingBox();
-    const vp = page.viewportSize();
-    assert.ok(band.y + band.height <= vp.height && band.y > 0, JSON.stringify(band));
-    // …justo al pie de la imagen (donde saldrá en la foto), no a media imagen, y por encima de los botones de abajo
-    const img = await page.locator('.camera-stamp').boundingBox();
-    assert.ok(Math.abs(band.y + band.height - (img.y + img.height)) < 2, `el sello no está al pie de la imagen: ${JSON.stringify({ band, img })}`);
-    const zooms = await page.locator('.camera-zooms').boundingBox();
-    assert.ok(band.y + band.height <= zooms.y, `tapado por los controles: ${JSON.stringify({ band, zooms })}`);
-    // Al desactivarlo, la imagen vuelve a ocupar toda la pantalla
-    await page.click('[data-cam=stamp]');
-    await page.waitForFunction(() => document.querySelector('.camera-video').style.top === '0px');
-    await page.click('[data-cam=stamp]');
-    await page.waitForSelector('.camera-stamp', { state: 'visible' });
-    // Ajustes dentro de la cámara: quitar el GPS se ve al momento en la vista previa
-    await page.click('[data-cam=settings]');
-    await page.waitForSelector('.camera-settings');
-    assert.equal(await page.isChecked('.camera-settings [data-cs=on]'), true);
-    await page.click('.camera-settings .cs-row:has([data-cs=gps])');
-    await page.waitForFunction(() => !/° S/.test(document.querySelector('.camera-stamp-band').textContent));
-    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('obraplan.photoStamp')).gps), false);
-    await page.click('.camera-settings [data-q=optimized]');
-    assert.equal(await page.evaluate(() => localStorage.getItem('obraplan.photoQuality')), 'optimized');
-    // Atrás (teléfono) o ✕ (PC) cierra solo los ajustes, no la cámara
-    if (desktop) await page.click('.camera-settings [data-cs=close]');
-    else await page.goBack();
-    await page.waitForSelector('.camera-settings', { state: 'detached' });
-    assert.ok(await page.locator('.camera').isVisible());
-    // Foto y después «Todos los ajustes»: la cámara se cierra con la foto y se abre ⚙ › Fotos y cámara
-    await page.click('.camera-shutter');
-    await page.waitForSelector('.camera-dock > .camera-strip .camera-thumb');
-    await page.click('[data-cam=settings]');
-    await page.click('.camera-settings [data-cs=more]');
-    const shots = await page.evaluate(() => window.__cam.then((l) => l.length));
-    assert.equal(shots, 1, 'lo hecho se conserva');
-    await page.waitForFunction(() => location.hash === '#/config/fotos');
+    assert.equal(await page.getAttribute('[data-cam=stamp]', 'aria-pressed'), 'false');
+    await page.click('[data-cam=close]');
+    await page.waitForSelector('.camera', { state: 'detached' });
+    const off = await shoot();
+    assert.ok(off.corner.white < 0.005, `con texto aunque está quitada: ${JSON.stringify(off)}`);
+    // Configuración › Fotos y cámara: la casilla refleja el estado y muestra un ejemplo
+    await page.goto(`${server.url}#/config/fotos`);
     await page.waitForSelector('#stamp-on');
-    assert.equal(await page.isChecked('#stamp-on'), true);
+    assert.equal(await page.isChecked('#stamp-on'), false);
+    await page.check('#stamp-on');
+    assert.match(await page.locator('#stamp-preview').innerText(), /^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/);
+    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('obraplan.photoStamp')).on), true);
+    // El texto exacto
+    assert.equal(await page.evaluate(() => import('/js/photostamp.js').then((m) => m.stampText(new Date(2026, 10, 30, 18, 5)))), '30/11/2026 18:05');
     await expectNoErrors(page, errors);
     await context.close();
   });

@@ -1,14 +1,15 @@
-// Sello en las fotos de la cámara (nº 134): fecha y hora, proyecto, autor y, si se permite, la ubicación GPS, impresos en
-// una franja abajo de la foto, como prueba ante el cliente o en un reclamo. Solo en las fotos hechas con la cámara de la
-// app (las de la galería no se sellan: su fecha no sería la de la foto). Ajuste por persona: ⚙ › Fotos y cámara.
-import { userName } from './ui.js';
+// Sello en las fotos de la cámara (nº 134, simplificado en el nº 136 a petición del usuario): la fecha y la hora se imprimen
+// solas abajo a la izquierda de cada foto hecha con la cámara de la app, como prueba ante el cliente o en un reclamo. No hay
+// vista previa en la cámara. Las fotos de la galería no se sellan (su fecha no sería la de la foto) ni los vídeos.
+// Se activa o desactiva con el botón del sello de la cámara o en ⚙ › Fotos y cámara (por defecto, activado).
 
 const KEY = 'obraplan.photoStamp';
-const DEFAULTS = { on: false, gps: true, project: true, author: true };
+const DEFAULTS = { on: true };
 
 export function stampSettings() {
   try {
-    return { ...DEFAULTS, ...(JSON.parse(localStorage.getItem(KEY)) || {}) };
+    const saved = JSON.parse(localStorage.getItem(KEY)) || {};
+    return { on: typeof saved.on === 'boolean' ? saved.on : DEFAULTS.on };
   } catch {
     return { ...DEFAULTS };
   }
@@ -23,46 +24,12 @@ export function setStampSettings(patch) {
   return next;
 }
 
-// Proyecto abierto (lo pone app.js al entrar en un proyecto): la cámara no sabe en qué proyecto se usa
-let projectName = '';
-export const setStampProject = (name) => (projectName = name || '');
-
-// ---------- Ubicación ----------
-let lastPos = null;
-let pending = null;
-/** Pide la ubicación en segundo plano (al abrir la cámara), para tenerla lista al hacer la foto. */
-export function warmPosition() {
-  const s = stampSettings();
-  if (!s.on || !s.gps || !navigator.geolocation || pending) return;
-  pending = new Promise((resolve) => {
-    navigator.geolocation.getCurrentPosition(
-      (p) => resolve((lastPos = { lat: p.coords.latitude, lon: p.coords.longitude, acc: p.coords.accuracy, at: Date.now() })),
-      () => resolve(null),
-      { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 }
-    );
-  }).finally(() => (pending = null));
-}
-/** Última ubicación conocida (de los últimos 5 minutos), esperando como mucho `wait` ms si se está pidiendo. */
-async function position(wait = 1500) {
-  if (pending) await Promise.race([pending, new Promise((r) => setTimeout(r, wait))]);
-  return lastPos && Date.now() - lastPos.at < 300000 ? lastPos : null;
-}
-
 const pad = (n) => String(n).padStart(2, '0');
-const when = (d) => `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
-const deg = (v, pos, neg) => `${Math.abs(v).toFixed(5)}° ${v >= 0 ? pos : neg}`;
+/** Texto del sello: «30/11/2026 18:15». */
+export const stampText = (d = new Date()) => `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 
-/** Líneas del sello (la primera, la fecha, va más grande). */
-export function stampLines({ at = new Date(), project = '', author = '', pos = null } = {}) {
-  const lines = [when(at)];
-  const who = [project, author].filter(Boolean).join(' · ');
-  if (who) lines.push(who);
-  if (pos) lines.push(`${deg(pos.lat, 'N', 'S')}, ${deg(pos.lon, 'E', 'O')}${pos.acc ? ` (±${Math.round(pos.acc)} m)` : ''}`);
-  return lines;
-}
-
-/** Dibuja el sello en una foto (JPEG). Devuelve la foto nueva o la original si no se pudo. */
-export async function stampPhoto(blob, info = {}) {
+/** Imprime la fecha y la hora abajo a la izquierda de una foto (JPEG, misma resolución). Si no se puede, devuelve la original. */
+export async function stampPhoto(blob, at = new Date()) {
   let bmp;
   try {
     bmp = await createImageBitmap(blob);
@@ -76,54 +43,26 @@ export async function stampPhoto(blob, info = {}) {
   const g = c.getContext('2d');
   g.drawImage(bmp, 0, 0);
   bmp.close?.();
-  const lines = stampLines(info);
-  const base = Math.max(14, Math.round(Math.min(w, h) * 0.032));
-  const sizes = lines.map((_, i) => (i === 0 ? base : Math.round(base * 0.78)));
-  const gap = Math.round(base * 0.35);
-  const padX = Math.round(base * 0.8);
-  const padY = Math.round(base * 0.6);
-  const band = sizes.reduce((a, s) => a + s, 0) + gap * (lines.length - 1) + padY * 2;
-  // Franja oscura con degradado hacia arriba, para que se lea sobre cualquier foto
-  const grad = g.createLinearGradient(0, h - band * 1.5, 0, h);
-  grad.addColorStop(0, 'rgba(0,0,0,0)');
-  grad.addColorStop(0.33, 'rgba(0,0,0,.55)');
-  grad.addColorStop(1, 'rgba(0,0,0,.72)');
-  g.fillStyle = grad;
-  g.fillRect(0, h - band * 1.5, w, band * 1.5);
-  g.textBaseline = 'top';
-  g.shadowColor = 'rgba(0,0,0,.6)';
-  g.shadowBlur = Math.round(base * 0.2);
-  let y = h - band + padY;
-  lines.forEach((t, i) => {
-    g.font = `${i === 0 ? 700 : 500} ${sizes[i]}px system-ui, -apple-system, Roboto, sans-serif`;
-    g.fillStyle = i === 0 ? '#ffffff' : 'rgba(255,255,255,.92)';
-    g.fillText(t, padX, y, w - padX * 2);
-    y += sizes[i] + gap;
-  });
+  const text = stampText(at);
+  const size = Math.max(14, Math.round(Math.min(w, h) * 0.034));
+  const margin = Math.round(size * 0.9);
+  g.font = `700 ${size}px system-ui, -apple-system, Roboto, sans-serif`;
+  g.textBaseline = 'alphabetic';
+  // Fondo oscuro suave detrás del texto, para que se lea sobre cualquier foto
+  const tw = g.measureText(text).width;
+  const px = Math.round(size * 0.45), py = Math.round(size * 0.3);
+  const bx = margin - px, by = h - margin - size - py, bw = tw + px * 2, bh = size + py * 2 + Math.round(size * 0.2);
+  g.fillStyle = 'rgba(0,0,0,.42)';
+  g.beginPath();
+  g.roundRect ? g.roundRect(bx, by, bw, bh, Math.round(size * 0.3)) : g.rect(bx, by, bw, bh);
+  g.fill();
+  g.shadowColor = 'rgba(0,0,0,.55)';
+  g.shadowBlur = Math.round(size * 0.15);
+  g.fillStyle = '#ffffff';
+  g.fillText(text, margin, h - margin);
   const out = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.92));
   return out || blob;
 }
 
-/** Lo que llevaría el sello ahora mismo (para la vista previa en directo de la cámara). */
-export function liveStampInfo() {
-  const s = stampSettings();
-  return {
-    at: new Date(),
-    project: s.project ? projectName : '',
-    author: s.author && userName() !== 'Yo' ? userName() : '',
-    pos: s.gps && lastPos && Date.now() - lastPos.at < 300000 ? lastPos : null,
-    gpsWaiting: s.gps && !lastPos && !!pending,
-  };
-}
-
 /** Sella una foto recién hecha con la cámara, si el sello está activado. */
-export async function maybeStamp(blob) {
-  const s = stampSettings();
-  if (!s.on) return blob;
-  return stampPhoto(blob, {
-    at: new Date(),
-    project: s.project ? projectName : '',
-    author: s.author && userName() !== 'Yo' ? userName() : '',
-    pos: s.gps ? await position() : null,
-  });
-}
+export const maybeStamp = (blob) => (stampSettings().on ? stampPhoto(blob, new Date()) : blob);

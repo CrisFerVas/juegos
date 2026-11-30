@@ -8,7 +8,7 @@ import { appIcon } from '../appicons.js';
 import { session, syncNow } from '../sync.js';
 import { photoQuality, setPhotoQuality } from '../media.js';
 import { FLASH_MODES } from '../camera.js';
-import { stampSettings, setStampSettings, stampLines } from '../photostamp.js';
+import { stampSettings, setStampSettings, stampText } from '../photostamp.js';
 import { renderThemeCard, renderReminders } from './settings.js';
 import { renderBackupCard, fmtBytes } from '../backupui.js';
 import { resetPrefs } from '../prefs.js';
@@ -128,15 +128,10 @@ export async function renderAppSettings(view, section = '') {
           <div class="seg-choice" role="group" aria-label="Flash por defecto">
             ${FLASH_MODES.map((m) => `<button type="button" data-flash="${m.id}">${{ off: 'Apagado', flash: 'Al disparar', torch: 'Siempre' }[m.id]}</button>`).join('')}
           </div>
-          <p class="pop-title" style="margin-top:12px">Sello en las fotos</p>
+          <p class="pop-title" style="margin-top:12px">Fecha y hora en las fotos</p>
           <label class="check-label stamp-opt"><input type="checkbox" id="stamp-on" ${stampSettings().on ? 'checked' : ''} />
-            <span>Imprimir fecha y hora en las fotos de la cámara <small class="muted">Las de la galería no se sellan (su fecha no sería la de la foto).</small></span></label>
-          <div class="stamp-sub" id="stamp-sub">
-            <label class="check-label"><input type="checkbox" data-stamp="project" ${stampSettings().project ? 'checked' : ''} /> Nombre del proyecto</label>
-            <label class="check-label"><input type="checkbox" data-stamp="author" ${stampSettings().author ? 'checked' : ''} /> Mi nombre</label>
-            <label class="check-label"><input type="checkbox" data-stamp="gps" ${stampSettings().gps ? 'checked' : ''} /> Ubicación GPS <small class="muted">(el teléfono pedirá permiso)</small></label>
-            <div class="stamp-preview" aria-hidden="true"><div class="stamp-preview-band" id="stamp-preview"></div></div>
-          </div>
+            <span>Imprimir la fecha y la hora abajo a la izquierda de las fotos de la cámara <small class="muted">También con el botón del sello de la cámara. Las fotos de la galería no se marcan.</small></span></label>
+          <div class="stamp-preview" aria-hidden="true"><span class="stamp-preview-tag" id="stamp-preview"></span></div>
           <p class="muted small">Videos adjuntos: se reducen a 720p y 30 fps para que pesen poco.</p>
           <button type="button" class="btn btn-sm" id="forget-cams">Volver a detectar las cámaras del teléfono</button>
         </section>
@@ -272,26 +267,17 @@ export async function renderAppSettings(view, section = '') {
     }
     syncFlash();
   }));
-  // Sello en las fotos (nº 134): vista previa con lo que se imprimirá
+  // Fecha y hora en las fotos (nº 136): ejemplo de cómo sale
   const drawStamp = () => {
-    const s = stampSettings();
-    view.querySelector('#stamp-sub').classList.toggle('off', !s.on);
-    const lines = stampLines({ project: s.project ? 'Nombre del proyecto' : '', author: s.author && userName() !== 'Yo' ? userName() : '', pos: s.gps ? { lat: -12.12195, lon: -77.03031, acc: 8 } : null });
-    view.querySelector('#stamp-preview').innerHTML = lines.map((t, i) => `<span class="${i ? '' : 'first'}">${esc(t)}</span>`).join('');
+    const box = view.querySelector('#stamp-preview');
+    box.textContent = stampText();
+    box.closest('.stamp-preview').classList.toggle('off', !stampSettings().on);
   };
   drawStamp();
   view.querySelector('#stamp-on').addEventListener('change', (e) => {
     setStampSettings({ on: e.target.checked });
     drawStamp();
   });
-  view.querySelectorAll('[data-stamp]').forEach((cb) =>
-    cb.addEventListener('change', () => {
-      setStampSettings({ [cb.dataset.stamp]: cb.checked });
-      // Al activar el GPS se pide el permiso enseguida (con un toque del usuario)
-      if (cb.dataset.stamp === 'gps' && cb.checked) navigator.geolocation?.getCurrentPosition(() => {}, () => {}, { timeout: 8000 });
-      drawStamp();
-    })
-  );
   view.querySelector('#forget-cams').addEventListener('click', () => {
     try {
       localStorage.removeItem('obraplan.cameraCaps');

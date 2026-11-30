@@ -92,7 +92,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 | `js/plantext.js` | Índice del texto de los PDF (posición de cada palabra) y búsqueda en los planos (nº 70) |
 | `js/autolinks.js` | Citas a otros planos dentro del dibujo («VER A-501») → zonas que abren ese plano (nº 132) |
 | `js/titleblock.js` | Código y título de cada plano leídos del cajetín al subir PDF (nº 133) |
-| `js/photostamp.js` | Sello en las fotos de la cámara: fecha, proyecto, autor y GPS (nº 134) |
+| `js/photostamp.js` | Fecha y hora impresas abajo a la izquierda en las fotos de la cámara (nº 136) |
 | `js/tutorials.js` | Tutoriales en pasos de cada función: catálogo, `maybeTutorial` (la primera vez), `openTutorial` (nº 84) |
 | `js/model3d.js`, `js/modelload.js`, `js/views/models.js` | Visor 3D (`model3d.js`), carga de formatos/comprimidos/IFC con three.js + web-ifc bajo demanda (`modelload.js`, nº 109) y sección «Modelos 3D» (nº 86) |
 | `js/measure3d.js` | Mediciones 3D al estilo Navisworks (nº 87); la casa de prueba está en `tests/e2e/fixtures/samplehouse.mjs` (nº 91) |
@@ -1262,9 +1262,19 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     66 px para la tira cuando aún no hay fotos), así el pie de la imagen —y el sello— queda siempre visible y en su sitio real.
     Sin sello, en vídeo o en horizontal (controles a los lados) la imagen ocupa toda la pantalla como antes. Se recalcula al
     activar el sello, al cambiar de modo y al aparecer la tira. Prueba: el pie del sello = pie de la imagen y por encima del zoom.
+136. **Fecha y hora automática en las fotos, sin vista previa ni menú** (al usuario no le gustó el panel de ajustes de la cámara
+    ni que la imagen cambiara al activar el sello: **sustituye a los nº 134-135**). `js/photostamp.js` simplificado: solo
+    `{ on }` (por defecto **activado**; `obraplan.photoStamp`, en `SYNCED`), `stampText(fecha)` = «30/11/2026 18:15» y
+    `stampPhoto(blob, fecha)` = texto blanco en negrita (3,4 % del lado menor) con fondo oscuro redondeado **abajo a la izquierda**,
+    JPEG 0,92 a la misma resolución (se pierde el EXIF); `maybeStamp` lo aplica en `camera.js` a cada foto. Sin proyecto, autor ni
+    GPS. Cámara: sin capa de vista previa, sin botón ⚙ ni panel, `fitGrid` como antes (imagen a pantalla completa); queda el botón
+    del sello (tampón, amarillo si está activo; tecla **S** en PC) que solo lo activa o desactiva con un aviso breve. ⚙ › Fotos y
+    cámara: casilla «Imprimir la fecha y la hora…» y un ejemplo pequeño. Galería y vídeos no se marcan. Prueba e2e
+    «fecha y hora en las fotos…» en `camera.test.mjs` (teléfono y PC: texto blanco en la esquina inferior izquierda y no a la
+    derecha, sin capas nuevas en la cámara, quitarla con el botón/S, casilla en Configuración).
 
 ## Estado actual (para retomar)
-- Última versión publicada: **v140** (`CACHE` en `sw.js`; sello al pie de la imagen en la cámara, nº 135), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v141** (`CACHE` en `sw.js`; fecha y hora automática en las fotos, sin vista previa ni menú, nº 136), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Antes de publicar**: recordar al usuario cambiar «Compartir proyecto» al modo cooperativo (ver ⚠️ en «Pendiente / ideas»).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en

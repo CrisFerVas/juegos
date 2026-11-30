@@ -5,8 +5,7 @@
 
 import { esc, trackOverlay } from './ui.js';
 import { recordMime } from './video.js';
-import { maybeStamp, warmPosition, stampSettings, setStampSettings, stampLines, liveStampInfo } from './photostamp.js';
-import { photoQuality, setPhotoQuality } from './media.js';
+import { maybeStamp, stampSettings, setStampSettings } from './photostamp.js';
 
 export const cameraSupported = () => !!(navigator.mediaDevices?.getUserMedia && window.isSecureContext);
 
@@ -37,7 +36,6 @@ const ICON = {
   chevron: svg('<path d="M6 9l6 6 6-6"/>', 14),
   // Sello: tampón de goma
   stamp: svg('<path d="M9.5 4.5a2.5 2.5 0 0 1 5 0c0 1.6-1 2.6-1 4.5v1.5h4A2.5 2.5 0 0 1 20 13v2H4v-2a2.5 2.5 0 0 1 2.5-2.5h4V9c0-1.9-1-2.9-1-4.5z"/><path d="M5 18.5h14"/>', 22),
-  settings: svg('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>', 22),
 };
 
 const load = (k, d) => {
@@ -88,7 +86,6 @@ async function probeCamera(deviceId) {
  */
 export async function openCamera({ video: allowVideo = false } = {}) {
   if (!cameraSupported()) return null;
-  warmPosition(); // si el sello lleva GPS, la ubicación se pide ya para tenerla al hacer la foto
   const canRecord = allowVideo && typeof MediaRecorder !== 'undefined' && !!recordMime();
   let mode = 'photo';
   let facing = 'environment';
@@ -181,7 +178,6 @@ export async function openCamera({ video: allowVideo = false } = {}) {
     el.innerHTML = `
       <video class="camera-video" autoplay playsinline muted></video>
       <div class="camera-grid" aria-hidden="true"></div>
-      <div class="camera-stamp" aria-hidden="true"><div class="camera-stamp-band"></div></div>
       <div class="camera-flash"></div>
       <div class="camera-top">
         <button type="button" class="camera-btn" data-cam="close" aria-label="Cerrar la cámara">${ICON.close}</button>
@@ -194,8 +190,7 @@ export async function openCamera({ video: allowVideo = false } = {}) {
       <div class="camera-side" role="toolbar" aria-label="Ajustes de la cámara">
         <button type="button" class="camera-tool" data-cam="flash"></button>
         <button type="button" class="camera-tool" data-cam="grid" aria-label="Cuadrícula" title="Cuadrícula">${ICON.grid}</button>
-        <button type="button" class="camera-tool" data-cam="stamp" title="Sello con fecha, proyecto y GPS">${ICON.stamp}</button>
-        <button type="button" class="camera-tool" data-cam="settings" aria-label="Ajustes de la cámara" title="Ajustes de la cámara">${ICON.settings}</button>
+        <button type="button" class="camera-tool" data-cam="stamp" title="Fecha y hora en las fotos">${ICON.stamp}</button>
         ${canRecord ? `<button type="button" class="camera-tool" data-cam="mic"></button>` : ''}
       </div>
       <div class="camera-menu hidden" role="menu" aria-label="Cámaras y resolución"></div>
@@ -237,34 +232,14 @@ export async function openCamera({ video: allowVideo = false } = {}) {
     const fitGrid = () => {
       const W = el.clientWidth, H = el.clientHeight, vw = video.videoWidth, vh = video.videoHeight;
       if (!vw || !vh || !W || !H) return;
-      // Con el sello (nº 135): la imagen ocupa solo el hueco entre la barra de arriba y los controles de abajo, para que el
-      // sello se vea al pie de la imagen, donde saldrá en la foto, sin que lo tapen los botones. En horizontal los controles
-      // van a los lados y la imagen ocupa todo el alto.
-      let top = 0, AH = H;
-      const elR = el.getBoundingClientRect();
-      const dock = el.querySelector('.camera-dock').getBoundingClientRect();
-      if (el.classList.contains('show-stamp') && mode === 'photo' && dock.width >= W * 0.6) {
-        const strip = el.querySelector('.camera-dock > .camera-strip');
-        const first = strip.classList.contains('on') ? strip : el.querySelector('.camera-zooms:not(:empty)') || el.querySelector('.camera-modes') || el.querySelector('.camera-bottom');
-        const bottom = first.getBoundingClientRect().top - elR.top - 10 - (strip.classList.contains('on') ? 0 : 66); // hueco para las miniaturas
-        top = el.querySelector('.camera-top').getBoundingClientRect().bottom - elR.top;
-        AH = Math.max(140, bottom - top);
-      }
-      Object.assign(video.style, { top: `${top}px`, height: `${AH}px`, bottom: 'auto' });
-      const k = Math.min(W / vw, AH / vh), w = vw * k, h = vh * k;
-      const box = { left: `${(W - w) / 2}px`, top: `${top + (AH - h) / 2}px`, width: `${w}px`, height: `${h}px`, right: 'auto', bottom: 'auto' };
-      Object.assign(grid.style, box);
-      // El sello de la vista previa, en la imagen y con el mismo tamaño relativo que tendrá en la foto (nº 134)
-      Object.assign(stampEl.style, box);
-      stampEl.style.setProperty('--stamp-base', `${Math.max(9, Math.min(w, h) * 0.032)}px`);
+      const k = Math.min(W / vw, H / vh), w = vw * k, h = vh * k;
+      Object.assign(grid.style, { left: `${(W - w) / 2}px`, top: `${(H - h) / 2}px`, width: `${w}px`, height: `${h}px`, right: 'auto', bottom: 'auto' });
     };
-    const stampEl = el.querySelector('.camera-stamp');
     const gridRO = new ResizeObserver(fitGrid);
     gridRO.observe(el);
     const files = () => shots.map((s) => s.file);
 
     const finish = (out) => {
-      clearInterval(stampTimer);
       if (recorder?.state === 'recording') recorder.stop();
       setTorch(false);
       stream?.getTracks().forEach((t) => t.stop());
@@ -320,7 +295,6 @@ export async function openCamera({ video: allowVideo = false } = {}) {
       strip.scrollLeft = strip.scrollWidth;
       shots.forEach((s) => (s.fresh = false));
       const last = el.querySelector('[data-cam=last]');
-      fitGrid(); // al aparecer la tira de miniaturas cambia el hueco de la imagen
       last.hidden = !n;
       last.innerHTML = n ? `<img src="${esc(shots[n - 1].url)}" alt="" /><span>${n}</span>` : '';
     };
@@ -501,91 +475,21 @@ export async function openCamera({ video: allowVideo = false } = {}) {
     });
     paintGrid();
 
-    // ---------- Sello: vista previa en directo, botón para activarlo y ajustes (nº 134) ----------
+    // ---------- Sello: fecha y hora abajo a la izquierda de cada foto (nº 136; sin vista previa) ----------
     const stampBtn = el.querySelector('[data-cam=stamp]');
-    let stampTimer = null;
-    const drawLiveStamp = () => {
-      const info = liveStampInfo();
-      const lines = stampLines(info);
-      if (info.gpsWaiting) lines.push('Buscando ubicación GPS…');
-      el.querySelector('.camera-stamp-band').innerHTML = lines.map((t, i) => `<span class="${i ? '' : 'first'}">${esc(t)}</span>`).join('');
-    };
     const paintStamp = () => {
       const on = stampSettings().on;
-      el.classList.toggle('show-stamp', on);
       stampBtn.classList.toggle('on', on);
       stampBtn.setAttribute('aria-pressed', String(on));
-      stampBtn.setAttribute('aria-label', on ? 'Sello activado' : 'Sello desactivado');
-      clearInterval(stampTimer);
-      fitGrid();
-      if (on) {
-        warmPosition();
-        drawLiveStamp();
-        stampTimer = setInterval(drawLiveStamp, 1000);
-      }
+      stampBtn.setAttribute('aria-label', on ? 'Fecha y hora en las fotos: activado' : 'Fecha y hora en las fotos: desactivado');
     };
     stampBtn.addEventListener('click', () => {
       const on = !stampSettings().on;
       setStampSettings({ on });
       paintStamp();
-      note(on ? 'Sello activado: fecha y hora en las fotos' : 'Sello desactivado');
+      note(on ? 'Las fotos llevarán la fecha y la hora' : 'Fotos sin fecha ni hora');
     });
     paintStamp();
-    el.querySelector('[data-cam=settings]').addEventListener('click', () => openCameraSettings());
-    /** Ajustes de la cámara dentro de la misma cámara (sin perder lo hecho) y acceso a ⚙ › Fotos y cámara. */
-    const openCameraSettings = () => {
-      if (el.querySelector('.camera-settings')) return;
-      const s = stampSettings();
-      const q = photoQuality();
-      const panel = document.createElement('div');
-      panel.className = 'camera-settings';
-      panel.setAttribute('role', 'dialog');
-      panel.setAttribute('aria-label', 'Ajustes de la cámara');
-      panel.innerHTML = `
-        <div class="camera-settings-card">
-          <header><strong>Ajustes de la cámara</strong><button type="button" class="camera-btn" data-cs="close" aria-label="Cerrar los ajustes">${ICON.close}</button></header>
-          <label class="cs-row"><span><b>Sello en las fotos</b><small>Fecha y hora impresas en la foto</small></span><input type="checkbox" class="cs-switch" data-cs="on" ${s.on ? 'checked' : ''} /></label>
-          <div class="cs-sub${s.on ? '' : ' off'}">
-            <label class="cs-row"><span>Nombre del proyecto</span><input type="checkbox" class="cs-switch" data-cs="project" ${s.project ? 'checked' : ''} /></label>
-            <label class="cs-row"><span>Mi nombre</span><input type="checkbox" class="cs-switch" data-cs="author" ${s.author ? 'checked' : ''} /></label>
-            <label class="cs-row"><span>Ubicación GPS</span><input type="checkbox" class="cs-switch" data-cs="gps" ${s.gps ? 'checked' : ''} /></label>
-          </div>
-          <div class="cs-row cs-quality"><span><b>Calidad de las fotos</b><small>${q === 'original' ? 'Tal como sale de la cámara' : 'Reducidas a 2560 px, ocupan menos'}</small></span>
-            <div class="cs-seg" role="group" aria-label="Calidad de las fotos">
-              <button type="button" data-q="original" class="${q === 'original' ? 'on' : ''}">Original</button>
-              <button type="button" data-q="optimized" class="${q === 'optimized' ? 'on' : ''}">Optimizada</button>
-            </div></div>
-          <button type="button" class="cs-more" data-cs="more">${ICON.settings}<span>Todos los ajustes de Fotos y cámara</span>${ICON.chevron}</button>
-          <p class="cs-note">${shots.length ? 'Lo que ya hiciste se guarda al ir a los ajustes.' : 'Se cerrará la cámara.'}</p>
-        </div>`;
-      el.appendChild(panel);
-      const closePanel = () => panel.remove();
-      trackOverlay(panel, closePanel);
-      panel.addEventListener('click', (e) => {
-        if (e.target === panel || e.target.closest('[data-cs=close]')) return closePanel();
-        const qb = e.target.closest('[data-q]');
-        if (qb) {
-          setPhotoQuality(qb.dataset.q);
-          panel.querySelectorAll('[data-q]').forEach((b) => b.classList.toggle('on', b === qb));
-          panel.querySelector('.cs-quality small').textContent = qb.dataset.q === 'original' ? 'Tal como sale de la cámara' : 'Reducidas a 2560 px, ocupan menos';
-        }
-        if (e.target.closest('[data-cs=more]')) {
-          closePanel();
-          // Se cierra la cámara conservando lo hecho (como «Listo») y se abre ⚙ › Fotos y cámara
-          stopRecording().then(() => {
-            finish(files());
-            setTimeout(() => (location.hash = '#/config/fotos'), 60);
-          });
-        }
-      });
-      panel.addEventListener('change', (e) => {
-        const k = e.target.dataset.cs;
-        if (!k) return;
-        setStampSettings({ [k]: e.target.checked });
-        if (k === 'on') panel.querySelector('.cs-sub').classList.toggle('off', !e.target.checked);
-        paintStamp();
-      });
-    };
     const micBtn = el.querySelector('[data-cam=mic]');
     const paintMic = () => {
       if (!micBtn) return;
@@ -673,7 +577,7 @@ export async function openCamera({ video: allowVideo = false } = {}) {
       try {
         blob = await takeBlob();
         if (blob) blob = await cropDigital(blob);
-        if (blob) blob = await maybeStamp(blob); // sello con fecha, proyecto y GPS (nº 134)
+        if (blob) blob = await maybeStamp(blob); // fecha y hora abajo a la izquierda (nº 136)
       } finally {
         busy = false;
         shutter.classList.remove('busy');
@@ -799,7 +703,6 @@ export async function openCamera({ video: allowVideo = false } = {}) {
       shutter.setAttribute('aria-label', m === 'video' ? 'Grabar vídeo' : 'Hacer foto');
       el.classList.add('switching');
       await restart();
-      fitGrid(); // en vídeo no hay sello: la imagen vuelve a ocupar toda la pantalla
       setTimeout(() => el.classList.remove('switching'), 120);
     };
     el.querySelectorAll('.camera-modes [data-mode]').forEach((b) => b.addEventListener('click', () => setMode(b.dataset.mode)));

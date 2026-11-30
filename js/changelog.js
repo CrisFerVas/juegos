@@ -4,6 +4,12 @@
 
 export const CHANGES = [
   {
+    v: 141, date: '2026-11-30', items: [
+      { id: '141-fecha-auto', text: 'Fotos de la cámara: la fecha y la hora se imprimen solas abajo a la izquierda, sin vista previa ni cambios en la imagen de la cámara.' },
+      { id: '141-sin-menu', text: 'Cámara: se quitó el menú de ajustes; queda el botón del sello para quitar o poner la fecha y la hora (también en ⚙ › Fotos y cámara).' },
+    ],
+  },
+  {
     v: 140, date: '2026-11-30', items: [
       { id: '140-sello-pie', text: 'Cámara: con el sello activado, la imagen se ajusta al hueco entre la barra de arriba y los botones de abajo y el sello se ve al pie de la imagen, justo donde saldrá en la foto.' },
     ],
