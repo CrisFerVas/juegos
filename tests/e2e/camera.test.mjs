@@ -204,3 +204,63 @@ test('sello en las fotos: fecha, proyecto, autor y GPS impresos en la foto de la
   await expectNoErrors(page, errors);
   await context.close();
 });
+
+for (const desktop of [false, true]) {
+  test(`cámara: vista previa del sello en directo, botón para activarlo y ajustes dentro de la cámara (nº 135, ${desktop ? 'PC' : 'teléfono'})`, async () => {
+    const { page, context, errors } = await phoneWithCamera(desktop ? { desktop: true } : {});
+    await context.grantPermissions(['camera', 'microphone', 'geolocation'], { origin: server.url.replace(/\/$/, '') });
+    await context.setGeolocation({ latitude: -12.12195, longitude: -77.03031, accuracy: 8 });
+    await openApp(page, server.url);
+    const pid = await loadDemo(page);
+    await page.evaluate(() => localStorage.setItem('obraplan.user', 'Fernando'));
+    await page.goto(`${server.url}#/p/${pid}/plans`);
+    await page.waitForSelector('#q');
+    await page.evaluate(() => { window.__cam = import('/js/camera.js').then((m) => m.openCamera()); });
+    await page.waitForSelector('.camera-shutter');
+    await page.waitForTimeout(800);
+    // Apagado: sin sello en la imagen
+    assert.equal(await page.locator('.camera-stamp').isVisible(), false);
+    // Activarlo con su botón (en PC, con la tecla S): se ve en directo con la fecha, el proyecto, el autor y el GPS
+    if (desktop) await page.keyboard.press('s');
+    else await page.click('[data-cam=stamp]');
+    await page.waitForSelector('.camera-stamp', { state: 'visible' });
+    assert.equal(await page.getAttribute('[data-cam=stamp]', 'aria-pressed'), 'true');
+    await page.waitForFunction(() => /° S/.test(document.querySelector('.camera-stamp-band').textContent), null, { timeout: 10000 });
+    const txt = await page.locator('.camera-stamp-band').innerText();
+    assert.match(txt, /\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}:\d{2}\s+Oficinas Centro Norte · Fernando\s+12\.12195° S, 77\.03031° O/);
+    // El sello se ve entero, dentro de la pantalla y encima de los controles de abajo
+    const band = await page.locator('.camera-stamp-band').boundingBox();
+    const vp = page.viewportSize();
+    assert.ok(band.y + band.height <= vp.height && band.y > 0, JSON.stringify(band));
+    if (!desktop) {
+      const dock = await page.locator('.camera-dock').boundingBox();
+      assert.ok(band.y + band.height <= dock.y + 10, `tapado por los controles: ${JSON.stringify({ band, dock })}`);
+    }
+    // Ajustes dentro de la cámara: quitar el GPS se ve al momento en la vista previa
+    await page.click('[data-cam=settings]');
+    await page.waitForSelector('.camera-settings');
+    assert.equal(await page.isChecked('.camera-settings [data-cs=on]'), true);
+    await page.click('.camera-settings .cs-row:has([data-cs=gps])');
+    await page.waitForFunction(() => !/° S/.test(document.querySelector('.camera-stamp-band').textContent));
+    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('obraplan.photoStamp')).gps), false);
+    await page.click('.camera-settings [data-q=optimized]');
+    assert.equal(await page.evaluate(() => localStorage.getItem('obraplan.photoQuality')), 'optimized');
+    // Atrás (teléfono) o ✕ (PC) cierra solo los ajustes, no la cámara
+    if (desktop) await page.click('.camera-settings [data-cs=close]');
+    else await page.goBack();
+    await page.waitForSelector('.camera-settings', { state: 'detached' });
+    assert.ok(await page.locator('.camera').isVisible());
+    // Foto y después «Todos los ajustes»: la cámara se cierra con la foto y se abre ⚙ › Fotos y cámara
+    await page.click('.camera-shutter');
+    await page.waitForSelector('.camera-dock > .camera-strip .camera-thumb');
+    await page.click('[data-cam=settings]');
+    await page.click('.camera-settings [data-cs=more]');
+    const shots = await page.evaluate(() => window.__cam.then((l) => l.length));
+    assert.equal(shots, 1, 'lo hecho se conserva');
+    await page.waitForFunction(() => location.hash === '#/config/fotos');
+    await page.waitForSelector('#stamp-on');
+    assert.equal(await page.isChecked('#stamp-on'), true);
+    await expectNoErrors(page, errors);
+    await context.close();
+  });
+}

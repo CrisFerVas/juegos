@@ -3170,3 +3170,55 @@ html[data-nav="zoom-in"] .sidebar, html[data-nav="zoom-out"] .sidebar { view-tra
 .stamp-preview-band { position: absolute; inset: auto 0 0 0; padding: 26px 12px 9px; display: flex; flex-direction: column; gap: 2px;
   background: linear-gradient(to bottom, rgba(0,0,0,0), rgba(0,0,0,.55) 33%, rgba(0,0,0,.72)); color: #fff; font-size: .72rem; text-shadow: 0 1px 2px rgba(0,0,0,.6); }
 .stamp-preview-band .first { font-weight: 700; font-size: .86rem; }
+
+/* ---------- nº 135: sello en directo en la cámara y ajustes dentro de la cámara ---------- */
+.camera-stamp { position: absolute; inset: 0; pointer-events: none; display: none; z-index: 1; }
+.camera.show-stamp .camera-stamp { display: block; }
+.camera[data-mode="video"] .camera-stamp { display: none; } /* los vídeos no se sellan */
+.camera-stamp-band { position: absolute; left: 0; right: 0; bottom: var(--stamp-lift, 0px); display: flex; flex-direction: column;
+  gap: calc(var(--stamp-base, 12px) * .35); padding: calc(var(--stamp-base, 12px) * 1.4) calc(var(--stamp-base, 12px) * .8) calc(var(--stamp-base, 12px) * .6);
+  background: linear-gradient(to bottom, rgba(0,0,0,0), rgba(0,0,0,.55) 33%, rgba(0,0,0,.72)); color: rgba(255,255,255,.92);
+  font-size: calc(var(--stamp-base, 12px) * .78); font-weight: 500; line-height: 1.1; text-shadow: 0 1px 2px rgba(0,0,0,.6); }
+.camera-stamp-band span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.camera-stamp-band .first { color: #fff; font-weight: 700; font-size: var(--stamp-base, 12px); font-variant-numeric: tabular-nums; }
+.camera-settings { position: absolute; inset: 0; z-index: 20; display: flex; align-items: flex-end; justify-content: center;
+  background: rgba(0,0,0,.35); animation: cs-fade .18s ease-out; }
+.camera-settings-card { width: min(440px, 100%); margin: 0 0 max(12px, env(safe-area-inset-bottom)); padding: 14px 16px 12px; border-radius: 22px;
+  background: rgba(28,28,30,.82); -webkit-backdrop-filter: saturate(180%) blur(22px); backdrop-filter: saturate(180%) blur(22px);
+  border: 1px solid var(--cam-edge); color: #fff; box-shadow: 0 18px 48px rgba(0,0,0,.5); animation: cs-up .26s cubic-bezier(.32,.72,0,1);
+  max-height: calc(100% - 24px); overflow: auto; }
+.camera-settings-card header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+.camera-settings-card header strong { font-size: 1.02rem; }
+.camera-settings-card header .camera-btn { width: 36px; height: 36px; }
+.cs-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 2px; border-top: 1px solid rgba(255,255,255,.08); cursor: pointer; }
+.cs-row > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.cs-row small { color: rgba(255,255,255,.6); font-size: .76rem; }
+.cs-sub { padding-left: 14px; transition: opacity .2s; }
+.cs-sub.off { opacity: .4; pointer-events: none; }
+input.cs-switch { appearance: none; -webkit-appearance: none; flex: none; width: 46px; height: 28px; border-radius: 99px; background: rgba(255,255,255,.22);
+  position: relative; cursor: pointer; transition: background .2s; margin: 0; }
+input.cs-switch::after { content: ''; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff;
+  box-shadow: 0 1px 3px rgba(0,0,0,.4); transition: transform .2s cubic-bezier(.32,.72,0,1); }
+input.cs-switch:checked { background: #34c759; }
+input.cs-switch:checked::after { transform: translateX(18px); }
+input.cs-switch:focus-visible { outline: 2px solid var(--cam-yellow); outline-offset: 2px; }
+.cs-quality { cursor: default; flex-wrap: wrap; }
+.cs-seg { display: flex; background: rgba(255,255,255,.12); border-radius: 10px; padding: 2px; }
+.cs-seg button { border: 0; background: transparent; color: #fff; padding: 7px 12px; border-radius: 8px; font: inherit; font-size: .84rem; cursor: pointer; min-height: 36px; }
+.cs-seg button.on { background: rgba(255,255,255,.9); color: #111; font-weight: 600; }
+.cs-more { display: flex; align-items: center; gap: 10px; width: 100%; margin-top: 8px; padding: 12px; border-radius: 14px; border: 0;
+  background: rgba(255,255,255,.1); color: #fff; font: inherit; font-weight: 600; cursor: pointer; min-height: 48px; text-align: left; }
+.cs-more span { flex: 1; }
+.cs-more svg:last-child { transform: rotate(-90deg); }
+@media (hover: hover) { .cs-more:hover { background: rgba(255,255,255,.16); } }
+.cs-note { margin: 8px 2px 0; font-size: .74rem; color: rgba(255,255,255,.55); }
+@keyframes cs-fade { from { opacity: 0; } }
+@keyframes cs-up { from { transform: translateY(24px) scale(.97); opacity: 0; } }
+@media (orientation: landscape) and (max-height: 540px) {
+  .camera-settings { align-items: center; }
+  .camera-settings-card { margin: 0; max-height: calc(100% - 16px); padding: 10px 14px 8px; }
+  .cs-row { padding: 6px 2px; }
+  .cs-row small { display: none; }
+  .cs-more { margin-top: 6px; min-height: 42px; padding: 8px 12px; }
+}
+@media (prefers-reduced-motion: reduce) { .camera-settings, .camera-settings-card { animation: none; } }

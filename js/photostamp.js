@@ -104,6 +104,18 @@ export async function stampPhoto(blob, info = {}) {
   return out || blob;
 }
 
+/** Lo que llevaría el sello ahora mismo (para la vista previa en directo de la cámara). */
+export function liveStampInfo() {
+  const s = stampSettings();
+  return {
+    at: new Date(),
+    project: s.project ? projectName : '',
+    author: s.author && userName() !== 'Yo' ? userName() : '',
+    pos: s.gps && lastPos && Date.now() - lastPos.at < 300000 ? lastPos : null,
+    gpsWaiting: s.gps && !lastPos && !!pending,
+  };
+}
+
 /** Sella una foto recién hecha con la cámara, si el sello está activado. */
 export async function maybeStamp(blob) {
   const s = stampSettings();

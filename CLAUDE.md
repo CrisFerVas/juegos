@@ -1247,9 +1247,18 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     fotos de la cámara de la app (la galería no: su fecha no sería la de la foto) y no vídeos. ⚙ › Fotos y cámara: casilla, qué
     incluir (activar GPS pide el permiso al momento) y vista previa. Prueba e2e en `camera.test.mjs` (GPS simulado, franja
     oscura abajo, líneas exactas, misma resolución).
+135. **Sello en directo, botón y ajustes dentro de la cámara** (petición del usuario). `camera.js`: capa `.camera-stamp` sobre la imagen
+    visible (la coloca `fitGrid` igual que la cuadrícula, con `--stamp-base` = 3,2 % del lado menor de la imagen, como en la foto,
+    y `--stamp-lift` para subir por encima de los controles de abajo si los tapan), redibujada cada segundo con `liveStampInfo()`
+    de `photostamp.js` («Buscando ubicación GPS…» mientras llega); oculta en modo vídeo. Botones nuevos en `.camera-side`:
+    **sello** (`data-cam=stamp`, icono de tampón, amarillo si está activo; tecla **S** en PC) y **ajustes** (`data-cam=settings`) →
+    panel `.camera-settings` de cristal dentro de la cámara (`trackOverlay`: Atrás lo cierra sin cerrar la cámara) con interruptores
+    (`input.cs-switch`: sello, proyecto, mi nombre, GPS), calidad Original/Optimizada y «Todos los ajustes de Fotos y cámara»
+    (cierra la cámara **devolviendo lo hecho**, como «Listo», y abre `#/config/fotos`). Trampa: `input[type=checkbox]` global
+    (`width: auto`) pisa a `.cs-switch` por especificidad → usar `input.cs-switch`. Pruebas e2e en `camera.test.mjs` (teléfono y PC).
 
 ## Estado actual (para retomar)
-- Última versión publicada: **v138** (`CACHE` en `sw.js`; nombres del cajetín nº 133, sello en las fotos nº 134), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v139** (`CACHE` en `sw.js`; sello en directo y ajustes dentro de la cámara nº 135), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Antes de publicar**: recordar al usuario cambiar «Compartir proyecto» al modo cooperativo (ver ⚠️ en «Pendiente / ideas»).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en

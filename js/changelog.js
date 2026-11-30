@@ -4,6 +4,13 @@
 
 export const CHANGES = [
   {
+    v: 139, date: '2026-11-30', items: [
+      { id: '139-sello-vivo', text: 'Cámara: con el sello activado se ve en directo sobre la imagen (fecha y hora, proyecto, tu nombre y GPS), tal como saldrá en la foto.' },
+      { id: '139-sello-boton', text: 'Cámara: botón del sello (tampón) en la columna de la derecha para activarlo o desactivarlo al momento (en PC, tecla S).' },
+      { id: '139-ajustes-camara', text: 'Cámara: botón ⚙ con los ajustes de la cámara (qué lleva el sello, calidad de las fotos) y acceso a todos los ajustes de Fotos y cámara, sin perder las fotos hechas.' },
+    ],
+  },
+  {
     v: 138, date: '2026-11-30', items: [
       { id: '138-cajetin', text: 'Subir planos: la app lee el código y el título de cada hoja en el cajetín (p. ej. «IM-01 INSTALACIONES MECÁNICAS») y te los propone para revisarlos antes de aplicarlos.' },
       { id: '138-sello', text: 'Fotos con sello: en ⚙ › Fotos y cámara puedes imprimir en las fotos de la cámara la fecha y hora, el proyecto, tu nombre y la ubicación GPS.' },
