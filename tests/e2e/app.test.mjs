@@ -977,3 +977,24 @@ test('tutoriales: salen la primera vez (se pueden omitir) y están en Configurac
   await expectNoErrors(page, errors);
   await context.close();
 });
+
+test('sin parpadeo: al terminar la transición la pantalla no repite su animación de entrada (nº 115)', async () => {
+  const { page, context, errors } = await newPhone(browser);
+  await openApp(page, server.url);
+  const pid = await loadDemo(page);
+  // Animaciones de entrada que siguen activas en la pantalla un rato después de navegar (con la transición ya terminada)
+  const restarted = () => page.evaluate(() => {
+    const view = document.getElementById('view');
+    return [...view.querySelectorAll(':scope > *, .project-card, .sheet-grid > *')]
+      .flatMap((el) => el.getAnimations()).filter((a) => /view-in|fade|card-in|rise/.test(a.animationName || '')).length;
+  });
+  for (const hash of [`#/p/${pid}/dashboard`, `#/p/${pid}/tasks`, '#/', `#/p/${pid}/plans`]) {
+    await page.evaluate((h) => (location.hash = h), hash);
+    await page.waitForFunction(() => !document.documentElement.dataset.nav, null, { timeout: 5000 });
+    await page.waitForTimeout(80); // justo después de terminar la transición
+    assert.equal(await restarted(), 0, `${hash}: la entrada no vuelve a empezar al acabar la transición`);
+    assert.ok(await page.evaluate(() => document.getElementById('view').classList.contains('entered')));
+  }
+  await expectNoErrors(page, errors);
+  await context.close();
+});

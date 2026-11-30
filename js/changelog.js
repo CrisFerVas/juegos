@@ -4,6 +4,11 @@
 
 export const CHANGES = [
   {
+    v: 120, date: '2026-11-30', items: [
+      { id: '120-parpadeo', text: 'Sin parpadeo al cambiar de pantalla (abrir un plano, volver atrás, abrir tareas…) ni al guardar algo.' },
+    ],
+  },
+  {
     v: 119, date: '2026-11-30', items: [
       { id: '119-3d-horizontal', text: 'Visor 3D con el teléfono en horizontal: panel de detalles más estrecho a la derecha y barra de herramientas en columna pegada a él, que se despliega hacia arriba (los menús se abren a su lado).' },
       { id: '119-3d-panel-btn', text: 'Visor 3D en horizontal: el botón para ocultar o mostrar el panel de detalles queda siempre visible, aunque la barra esté plegada.' },

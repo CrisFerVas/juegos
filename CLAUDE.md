@@ -1045,8 +1045,18 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     y la configuración de quien la carga). Salida en `scripts/proyecto-prueba/out/` (no se sube; 9 MB). Verificado restaurándola en
     un teléfono vacío desde ⚙ › Copia de seguridad › Restaurar: 3 proyectos, 132 tareas, 97 archivos, sin errores.
 
+115. **Sin parpadeo al navegar** (queja del usuario: «parpadeo constante al abrir un plano, ir atrás, abrir una tarea…»).
+    Medido grabando la pantalla fotograma a fotograma (CDP `Page.startScreencast`) con el proyecto de prueba: tras cada
+    transición la pantalla entera bajaba casi a negro (luminancia 94 → 6) y volvía a aparecer en ~0,3 s. Causa: durante la View
+    Transition `html[data-nav] #view > *` pone `animation: none` (para no duplicar la entrada) y, al quitar `data-nav`, la
+    animación de entrada (`view-in`, y `fade` del visor de planos, que oscurecía también su barra) **empezaba de cero** desde
+    opacidad 0. Arreglo: `markEntered()` (`app.js`) añade `.entered` a `#view` justo antes de quitar `data-nav` (y, sin
+    transición, a los 450 ms de pintar) y `#view.entered > *, … { animation: none }` en `styles.css`. Además, volver a pintar la
+    misma pantalla (`ctx.rerender` tras guardar) ya no repite la entrada. Lo que queda es el fundido propio de la transición.
+    Prueba e2e «sin parpadeo» (`app.test.mjs`; falla sin el arreglo: 5 animaciones reiniciadas).
+
 ## Estado actual (para retomar)
-- Última versión publicada: **v119** (`CACHE` en `sw.js`; visor 3D en horizontal y «solo el modelo», nº 113), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v120** (`CACHE` en `sw.js`; sin parpadeo al navegar, nº 115), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
   `GOOGLE_CLIENT_ID` de `js/drivebackup.js`, subir `CACHE`, publicar y explicarle «Conectar Google Drive»).

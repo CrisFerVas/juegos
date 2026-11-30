@@ -1555,6 +1555,8 @@ body.home-screen .btn-primary, body.home-screen .fab { filter: none; }
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .44s; animation-timing-function: var(--ease-mac); }
 /* Mientras dura, no se repite la entrada propia de cada pantalla */
 html[data-nav] #view > *, html[data-nav] .project-card, html[data-nav] .sheet-grid > * { animation: none !important; }
+/* nº 115: y después tampoco (si no, al quitar data-nav la entrada empezaba de cero → parpadeo de toda la pantalla) */
+#view.entered > *, #view.entered .project-card, #view.entered .sheet-grid > * { animation: none !important; }
 
 /* Abrir un proyecto: la pantalla nueva se amplía desde el centro (como abrir una app en macOS) */
 html[data-nav="zoom-in"]::view-transition-old(root) { animation-name: vt-zoom-old-in; }

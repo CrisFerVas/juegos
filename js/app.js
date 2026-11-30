@@ -229,6 +229,7 @@ async function route() {
       await renderProjects(document.getElementById('view'));
       maybeTutorial('bienvenida');
     }
+    if (token === renderToken) setTimeout(markEntered, 450);
     return;
   }
 
@@ -327,6 +328,7 @@ async function route() {
     await render();
   };
   await render();
+  if (token === renderToken) setTimeout(markEntered, 450);
   // Tutorial de la sección la primera vez que se abre (nº 84); el visor lanza los suyos
   const TUT = { plans: rest[0] ? null : 'planos', tasks: 'tareas', dashboard: 'panel', forms: 'partes', trash: 'papelera', models: 'modelos3d' };
   if (token === renderToken && TUT[section]) maybeTutorial(TUT[section]);
@@ -370,6 +372,8 @@ let lastHash = location.hash || '#/';
  * como una app de macOS, entrar en un plano o un parte se desliza hacia dentro, volver se desliza hacia fuera y
  * cambiar de sección es un fundido. Sin la API o con «reducir movimiento», cambia sin animación.
  */
+/** La pantalla actual ya hizo su entrada: no se repite al acabar la transición ni al volver a pintarla (ctx.rerender). */
+const markEntered = () => document.getElementById('view')?.classList.add('entered');
 navigate.transition = (render) => {
   const from = lastHash;
   const to = location.hash || '#/';
@@ -384,6 +388,9 @@ navigate.transition = (render) => {
   // La captura de la pantalla nueva se toma cuando está pintada o, como mucho, a los 350 ms (no bloquea si tarda)
   const t = document.startViewTransition(() => Promise.race([run(), new Promise((r) => setTimeout(r, 350))]));
   t.finished.catch(() => {}).finally(() => {
+    // Antes de reactivar las animaciones, la pantalla nueva queda como «ya entrada»: si no, su animación de entrada
+    // (opacidad desde 0) arrancaba al terminar la transición y toda la pantalla parpadeaba (nº 115)
+    markEntered();
     if (root.dataset.nav === kind) delete root.dataset.nav;
   });
   t.ready.catch(() => {});
