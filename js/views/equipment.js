@@ -227,8 +227,20 @@ export async function renderEquipment(view, ctx) {
       if (added.length) parts.push(`Añadido: ${added.join(', ')}`);
       if (already.length) parts.push(`ya estaba: ${already.join(', ')}`);
       if (wrong.length) parts.push(`sin letras, no vale: ${wrong.join(', ')}`);
-      say(parts.join(' · ').replace(/^./, (c) => c.toUpperCase()), added.length ? 'ok' : 'warn');
+      const msg = parts.join(' · ').replace(/^./, (c) => c.toUpperCase());
+      say(msg, added.length ? 'ok' : 'warn');
+      if (added.length) countFound(added, msg);
       return true;
+    };
+    // Cuántos equipos de los prefijos añadidos hay ya en los planos, con el texto que la app guardó al leerlos (y el del OCR):
+    // no hace falta volver a escanear. La lista se rehace con ellos al cerrar la ventana.
+    let countRun = 0;
+    const countFound = async (added, msg) => {
+      const run = ++countRun;
+      const found = await scanEquipment(ctx.sheets, { prefixes: added }).catch(() => null);
+      if (!found || run !== countRun || !box?.isConnected) return;
+      const n = found.size;
+      say(`${msg} · ${n ? `${plural(n, 'equipo encontrado', 'equipos encontrados')} en los planos` : 'aún no aparece en los planos'}`, n ? 'ok' : 'warn');
     };
     modal({
       title: 'Tipos de equipos que se buscan',
@@ -236,7 +248,7 @@ export async function renderEquipment(view, ctx) {
       body: `
         <p class="muted small">Prefijos de los códigos escritos en los planos. Se busca el prefijo seguido de un número
           (con o sin guion): <strong>UMA-01</strong>, <strong>VEX 2</strong>, <strong>FC-3A</strong>, <strong>VE-SAN2</strong>.
-          Los cambios se guardan al momento.</p>
+          Los cambios se guardan al momento y la lista se actualiza con el texto ya leído de los planos (también el del OCR), sin volver a escanearlos.</p>
         <div class="eq-prefix-add">
           <input name="newprefix" placeholder="Nuevo prefijo, p. ej. SPLIT" autocomplete="off" autocapitalize="characters" enterkeyhint="done" />
           <button type="button" class="btn btn-primary" data-add>Añadir</button>

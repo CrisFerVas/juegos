@@ -1429,9 +1429,15 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     del principio (hasta 6, sin tildes): «VE-SAN2» → «VE», con aviso «ya estaba». `modal()` acepta `onClose` (se llama al cerrarla de
     cualquier forma). La lista de Equipos se rehace al cerrar si cambió. Prueba e2e en `equipment.test.mjs` (teléfono y PC: lista
     antigua → aparecen EX/IN/UV, añadir varios, Intro, cerrar con ✕ guardando lo escrito, recargar, quitar TG).
+149. **Prefijo nuevo → equipos al momento, sin volver a escanear** (petición del usuario: que al cambiar la lista se puedan buscar de nuevo
+    o que la app guarde el texto y actualice la lista). Ya era así: todo el texto leído de los planos (PDF en `plantext:v1:…` y OCR en
+    `…:ocr`, almacén `meta`) queda guardado y `scanEquipment` recalcula la lista con los prefijos actuales cada vez que se abre
+    Equipos; el fallo era que el prefijo no se guardaba (nº 148). Ahora, al añadir un prefijo, el diálogo cuenta con `scanEquipment(…,
+    { prefixes: añadidos })` cuántos equipos hay ya («1 equipo encontrado en los planos» / «aún no aparece en los planos») y la lista se
+    rehace al cerrar. Prueba e2e: «CRAC-4» en el PDF de prueba no sale de serie y aparece al añadir CRAC.
 
 ## Estado actual (para retomar)
-- Última versión publicada: **v154** (`CACHE` en `sw.js`; prefijos de Equipos que no se guardaban, nº 148), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v155** (`CACHE` en `sw.js`; prefijos de Equipos: se guardan y cuentan los equipos al añadirlos, nº 148-149), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Antes de publicar**: recordar al usuario cambiar «Compartir proyecto» al modo cooperativo (ver ⚠️ en «Pendiente / ideas»).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en

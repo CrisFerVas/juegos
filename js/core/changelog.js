@@ -4,6 +4,11 @@
 
 export const CHANGES = [
   {
+    v: 155, date: '2026-12-01', items: [
+      { id: '155-prefijo-encuentra', text: 'Equipos › Tipos: al añadir un prefijo te dice cuántos equipos encuentra ya en los planos («3 equipos encontrados»). Usa el texto que la app guardó al leer los planos (también el del OCR), así que no hay que volver a escanearlos; la lista se actualiza al cerrar la ventana.' },
+    ],
+  },
+  {
     v: 154, date: '2026-12-01', items: [
       { id: '154-tipos-se-guardan', text: 'Equipos › Tipos: cada prefijo es una etiqueta que se quita con ✕ y se añade escribiéndolo y pulsando «Añadir» (o Intro). Se guarda al momento, sin depender de «Guardar» (en el teléfono ese toque podía perderse al cerrarse el teclado).' },
       { id: '154-tipos-nuevos', text: 'Si ya habías cambiado la lista de prefijos, ahora también aparecen los que trae la app de serie (EX, IN, UV). Si escribes un código entero («VE-SAN2») se toma su prefijo («VE») y te avisa si ya estaba.' },

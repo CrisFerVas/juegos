@@ -25,6 +25,7 @@ before(async () => {
   p2.drawText('M-02 VENTILACION', { x: 600, y: 40, size: 14, font });
   p2.drawText('UMA 01', { x: 300, y: 300, size: 22, font }); // el mismo equipo escrito de otra forma
   p2.drawText('VEX-12', { x: 300, y: 200, size: 22, font });
+  p2.drawText('CRAC-4', { x: 120, y: 450, size: 18, font }); // prefijo que no está de serie: sale al añadirlo (nº 149)
   // Palabra entre el prefijo y el número, con guion largo de AutoCAD (nº 145): «VE-SAN2», dos veces en el plano
   p2.drawText('VE-SAN2', { x: 500, y: 450, size: 18, font });
   p2.drawText('SUBE A NIVEL VE\u2013SAN2 450x250', { x: 450, y: 120, size: 18, font });
@@ -160,6 +161,11 @@ for (const desktop of [false, true]) {
     await page.press('[name=newprefix]', 'Enter');
     assert.ok((await chips()).includes('MUX'));
     assert.equal(await page.locator('.modal').count(), 1);
+    // Un prefijo nuevo encuentra sus equipos con el texto ya guardado de los planos, sin volver a escanear (nº 149)
+    assert.ok(!(await page.locator('.eq-code').allInnerTexts()).includes('CRAC-4'), 'CRAC-4 no sale sin su prefijo');
+    await page.fill('[name=newprefix]', 'crac');
+    await page.click('[data-add]');
+    await until(page, () => /1 equipo encontrado/.test(document.querySelector('[data-msg]').textContent));
     // Ya está guardado antes de cerrar (sin pulsar nada más)
     assert.ok((await page.evaluate(() => localStorage.getItem('obraplan.equipPrefixes'))).includes('MUX'));
     // Lo escrito sin pulsar «Añadir» también se guarda al cerrar con ✕
@@ -171,6 +177,7 @@ for (const desktop of [false, true]) {
     await page.waitForSelector('.eq-row', { timeout: 20000 });
     await settle(page);
     assert.ok((await page.locator('.eq-code').allInnerTexts()).includes('TG-1'));
+    assert.ok((await page.locator('.eq-code').allInnerTexts()).includes('CRAC-4'), 'CRAC-4 en la lista');
     await page.click('#eq-types');
     await page.waitForSelector('.eq-prefix');
     for (const p of ['SP', 'MUX', 'ZZZ', 'EX', 'VEX']) assert.ok((await chips()).includes(p), `sigue ${p} tras recargar`);
