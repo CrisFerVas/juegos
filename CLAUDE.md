@@ -1326,7 +1326,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     defecto `EQUIP_TYPES` (UMA, UMAE, AHU, FC, FCU, UE, UC, CU, UI, VRF, RTU, VEX, VE, EXT, EX, VIN, VI, INY, IN, UV, CH, CHL, ENF, TR, BAH, BAC, BC,
     BOM, VAV, CAV, TG, TD, TF, TC, cada uno con el nombre del tipo), editables en Equipos › Tipos (`obraplan.equipPrefixes`, en `SYNCED`).
     `sheetEquipment(sheet, sheets)` busca en el índice de texto (`sheetTextIndex`, nº 70) el prefijo en **mayúsculas** + número (con o
-    sin guion/espacio) + letra opcional, descarta los códigos de planos (`sheetCodes`, nº 132) y estima la caja con `spanBox` (sacada de
+    sin guion/espacio) + letra opcional (ampliado: tramos tras el número «UI-3.11/2», nº 144; palabra en medio «VE-SAN2», nº 145), descarta los códigos de planos (`sheetCodes`, nº 132) y estima la caja con `spanBox` (sacada de
     `autolinks.js` y compartida); código normalizado `key` = «UMA-1» («UMA 01» y «UMA-01» son el mismo). `scanEquipment` agrupa todos
     los planos PDF (con avance) y muestra la forma más escrita. Almacén nuevo **`equipment`** (IndexedDB **versión 7**,
     `SYNCED_STORES`, exportar/importar con `photoIds` reasignados): `{ id, projectId, key, display, status, name, notes, photoIds,
@@ -1348,18 +1348,20 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     el que toca, con el wasm dentro— y `lang/spa.traineddata.gz`; ~10 MB, fuera de `SHELL`, el SW lo guarda al usarlo). `js/plans/ocr.js`:
     `ocrSheet(sheet)` dibuja la página con pdf.js **por trozos** de 2048 px (solape 384, escala `scaleFor` ≈ 250 ppp en A1 y ≤ 50 Mpx en
     total; los trozos sin tinta se saltan) y los lee con PSM 11 (texto disperso) **en horizontal y girados 90°** (rótulos verticales que
-    se leen de abajo arriba; `setTransform(0,1,-1,0,h,0)` y vuelta px = y', py = h − x'); `useful` descarta confianza < 55 y lo que no
-    tiene al menos 2 letras/cifras (las líneas del dibujo dan «A», «>>»); si un rótulo sale entero en un trozo y cortado en el de al lado,
+    se leen de abajo arriba; `setTransform(0,1,-1,0,h,0)` y vuelta px = y', py = h − x'); `useful` descarta lo poco fiable (filtro
+    endurecido en el nº 143); si un rótulo sale entero en un trozo y cortado en el de al lado,
     queda el más largo. Se guarda en `meta` con la clave `plantext:v1:<pdf>:<pág>:ocr` (`ocrKeyOf` en `plantext.js`: aparte del texto del
     PDF, por dispositivo, no se sincroniza ni va en copias; `forgetPdfText`/`pruneOrphanText` la borran con el PDF) y `sheetTextIndex`
-    lo suma al índice (`ocr: 1`) → búsqueda, citas, equipos y cajetín lo usan. `forgetTextMemo` tras guardar. `runOcr(planos)`: de uno
-    en uno, `progressToast` con **Cancelar** (`progressToast` acepta ahora `{ action }`), `wakeLock`, y libera el lector al terminar.
+    lo suma al índice (`ocr: 1`) → búsqueda, citas, equipos y cajetín lo usan. `forgetTextMemo` tras guardar. El trabajo va con
+    `progressToast` y **Cancelar** (`progressToast` acepta ahora `{ action }`), `wakeLock`, y libera los lectores al terminar (el
+    `runOcr` inicial y el lector único `getWorker` se sustituyeron por la cola del nº 144 y el grupo de lectores del nº 143).
     `ocrDialog(ctx, plano?)`: «Solo este plano» / «Volver a reconocer» y «Todos los planos PDF sin reconocer (N)», con la explicación y el
-    consejo **PDFSHX = 1** de AutoCAD. Entradas: visor ⋮ › «Reconocer texto dibujado (OCR)» (al terminar ese plano, `ctx.rerender()`),
+    consejo **PDFSHX = 1** de AutoCAD. Entradas: visor ⋮ › «Reconocer texto dibujado (OCR)» (al terminar ese plano, el visor se vuelve a
+    abrir: escucha el evento `obraplan:ocr`, nº 144),
     búsqueda de Planos sin resultados (botón «¿Está dibujado? Reconocer texto (OCR)», repite la búsqueda al terminar) y Equipos (pantalla
     vacía y «¿Falta algún equipo?» al final). Medido en el contenedor: ~1,2 s por trozo; un A1 son ~24 trozos × 2 pasadas (en un teléfono,
     varios minutos por plano). Confunde algún símbolo («Ø150» → «9150»). Solo planos PDF (no las imágenes sueltas). **v148**: si el idioma no se descarga (sin conexión la primera vez; la vista
-    previa de Claude no sirve `.gz`), Tesseract lanza el error por su cuenta fuera de la promesa → «Algo ha fallado»; ahora `getWorker`
+    previa de Claude no sirve `.gz`), Tesseract lanza el error por su cuenta fuera de la promesa → «Algo ha fallado»; ahora `getPool`
     descarga antes `spa.traineddata.gz` y, si falla, lanza un error `ocrLoad` con un mensaje claro que no se registra (con
     `errorHandler` la promesa de Tesseract se quedaba colgada). Prueba e2e
     `tests/e2e/ocr.test.mjs` (PDF cuyo contenido es una imagen con rótulos y uno vertical; teléfono desde la búsqueda y PC desde ⋮).
@@ -1421,6 +1423,12 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   hace distinto: puede hacer falta afinar `titleblock.js`); fecha y hora en las fotos (tamaño y legibilidad en fotos reales de
   12 Mpx); cámara con «Listo» abajo y cambiar de cámara arriba; y cuánto tarda la «Torre Mirador» en crearse y abrirse en su
   Samsung (en el contenedor ~0,2 s y ~1,3 s).
+- **Pendiente de confirmar en su teléfono (v146–v152)**: Equipos con sus planos reales (que salgan todos sus códigos: «UI-3.11/2»,
+  «VE-SAN2»…; si usan otros prefijos o formatos, añadirlos a `EQUIP_TYPES` o al patrón); el **tiempo real del OCR** en su Samsung con
+  un A1/A0 (en el contenedor un A1 cargado tarda ~25 s con 3 lectores; en el teléfono serán varios minutos) y si se calienta o se
+  queda sin memoria con 3-4 lectores; que el **OCR automático** al subir acierte qué planos lo necesitan (`needsOcr`) y que la cola
+  continúe al volver a abrir la app; la notificación al terminar con la app en segundo plano. Le pedimos que repitiera el OCR del plano
+  «PLANOS-E03-AA» (ya subido) para ver los códigos completos; «VE-SAN2» sale sin repetirlo.
 - **Pendiente de confirmar en su teléfono (3D, v86–v98)**: qué calidad elige «Automática» en su Samsung y si «Alto» va
   fluido; si conserva Snowdon Towers (ya no se ofrece desde la v116), cuánto tarda en abrirlo (30 MB, 2,4 M triángulos) y si
   el teléfono aguanta la memoria (~0,5 GB abierto, ~1 GB de pico); la retícula con lupa al mantener pulsado para medir y si el panel de
@@ -1464,9 +1472,13 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   esa zona, relleno desde el trazo hasta las líneas, cerrar huecos, ignorar textos) y recortar a esa forma.
   El usuario compartió un plano real para probarlo (`1.- ANDÉN ESTACIÓN 02`, A0 girado 270°); **no está en el
   repo** (pedírselo de nuevo si hace falta).
-- **Ideas nuevas dadas al usuario (01/12/2026)**, por hacer: (2) escala automática leída del cajetín («ESC. 1:50»); (3) avance por
-  zonas pintado en el plano con % por estado; (4) informe fotográfico en PDF; (5) qué cambió entre versiones de un plano (texto
-  añadido/quitado); (6) fotos antes/después en una tarea. Hecha: (1) equipos (nº 141).
+- **Ideas nuevas dadas al usuario (01/12/2026)**, por hacer: (2) escala automática leída del cajetín («ESC. 1:50»; la siguiente
+  propuesta, el usuario no ha dicho aún); (3) avance por zonas pintado en el plano con % por estado; (4) informe fotográfico en PDF;
+  (5) qué cambió entre versiones de un plano (texto añadido/quitado); (6) fotos antes/después en una tarea. Hechas: (1) equipos
+  (nº 141, 144, 145) y, a petición suya, el OCR del texto dibujado (nº 142-144).
+- **OCR, posibles mejoras** si sigue pareciendo lento: reconocer solo la pasada girada en los trozos donde haya rótulos verticales,
+  bajar la escala en hojas A0, o un OCR con WebGPU (no sirve en su Android 10). El modelo `tessdata_fast` se probó y lee peor (nº 143).
+  Imágenes sueltas (planos subidos como foto) aún no se pueden reconocer: `hasText` exige PDF.
 - **Lista de mejoras del sector dada al usuario (30/11/2026)**, lo que queda: **código QR por zona o equipo** (el usuario dijo
   «todavía no»); **parte diario más completo** (clima automático, personal por empresa y horas, equipos, incidencias, informe
   semanal en PDF); **exportar mediciones a Excel** (metrados de ducto, tubería y áreas); **registro de equipos** y **protocolos
@@ -1494,6 +1506,8 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 - **Todo cambio debe valer en Android (táctil, vertical y horizontal) y en PC (ratón y teclado)**, adaptado a cada uno
   (p. ej. atajos de teclado y efectos al pasar el ratón en PC; gestos y tamaños táctiles en el móvil). Comprobar ambos.
 - Suele pedir cambios con una **captura de su teléfono** marcada en rojo; responder con lo que se cambió y la versión.
+- Quiere que lo pesado **pase solo y en segundo plano** (p. ej. el OCR al subir planos, nº 144) y que se le explique con
+  franqueza lo que la plataforma no permite (una web no trabaja con la app cerrada; sin WebGPU en su teléfono).
 - Prefiere interfaces **simples**: rechazó el panel de ajustes dentro de la cámara, la vista previa del sello y la tira de
   miniaturas (nº 136-137). Ante la duda, menos botones y menús, y que las cosas pasen solas.
 
