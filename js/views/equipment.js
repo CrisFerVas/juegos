@@ -160,7 +160,7 @@ export async function renderEquipment(view, ctx) {
     const { el } = modal({
       title: 'Añadir equipo',
       body: `
-        <label>Código <input name="code" required placeholder="p. ej. UMA-05" autocomplete="off" /></label>
+        <label>Código <input name="code" required placeholder="p. ej. UMA-05 o VI-OCU" autocomplete="off" /></label>
         <label>Descripción <input name="name" placeholder="p. ej. UMA de oficinas, 5.000 m³/h" /></label>
         <p class="muted small">Úsalo para equipos que no están escritos en ningún plano PDF.</p>`,
       submitLabel: 'Añadir',
@@ -169,7 +169,7 @@ export async function renderEquipment(view, ctx) {
         if (!code) {
           const input = form.querySelector('[name=code]');
           input.classList.add('invalid');
-          toast('Escribe un código con letras y número, como UMA-05', 'warn');
+          toast('Escribe un código de letras (y números si los tiene), como UMA-05 o VI-OCU', 'warn');
           return false;
         }
         const existing = items.find((it) => it.key === code.key);

@@ -97,11 +97,19 @@ function codeRegex(prefixes) {
   return new RegExp(`(^|[^A-Za-z0-9])(${alt})(?:[${DASH}_]([A-Z]{1,6})[${DASH}_]?|[${DASH}_ ]?)(\\d{1,3})([A-Z]?)((?:[./${DASH}]\\d{1,4}[A-Z]?)*)(?![A-Za-z0-9])`, 'g');
 }
 
+// Códigos solo con letras tras el guion (nº 152): «VI-OCU», «VE-SAN» (sin número). Con guion obligatorio y en mayúsculas; no
+// valen si siguen cifras o tramos («VE-SAN2» y «VI-OCU-2» los toma la expresión de arriba).
+function wordRegex(prefixes) {
+  const alt = [...prefixes].sort((a, b) => b.length - a.length).join('|');
+  return new RegExp(`(^|[^A-Za-z0-9])(${alt})[${DASH}_]([A-Z]{2,8})(?![A-Za-z0-9]|[${DASH}_./]\\d)`, 'g');
+}
+
 /** Códigos de equipos escritos en un plano: [{ key, prefix, text, b }] (b = caja 0-1 de la hoja). */
 export async function sheetEquipment(sheet, sheets, prefixes = equipPrefixes()) {
   if (!hasText(sheet) || !prefixes.length) return [];
   const planCodes = sheetCodes(sheets); // los códigos de planos («E-01») no son equipos
   const re = codeRegex(prefixes);
+  const words = wordRegex(prefixes);
   const out = [];
   for (const it of await sheetTextIndex(sheet)) {
     re.lastIndex = 0;
@@ -111,6 +119,12 @@ export async function sheetEquipment(sheet, sheets, prefixes = equipPrefixes()) 
       if (!ext && !sub && planCodes.has(`${prefix}${parseInt(n, 10)}${suffix}`)) continue;
       const start = m.index + lead.length;
       out.push({ key: keyOf(prefix, n, suffix, ext, sub), prefix, text: it.s.slice(start, re.lastIndex), b: spanBox(it, start, re.lastIndex) });
+    }
+    words.lastIndex = 0;
+    while ((m = words.exec(it.s))) {
+      const [, lead, prefix, word] = m;
+      const start = m.index + lead.length;
+      out.push({ key: `${prefix}-${word}`, prefix, text: it.s.slice(start, words.lastIndex), b: spanBox(it, start, words.lastIndex) });
     }
   }
   return out;
@@ -169,7 +183,14 @@ export async function saveEquip(projectId, key, patch, existing = null) {
 /** Código válido escrito a mano («uma 3» → { key: 'UMA-3', prefix: 'UMA', display: 'UMA-3' }; también «UI-3.11/2», «VE-SAN2») o null. */
 export function parseCode(text) {
   const m = /^\s*([A-Za-z]{1,5})(?:[-_]([A-Za-z]{1,6})-?|[-_ ]?)(\d{1,3})([A-Za-z]?)((?:[./-]\d{1,4}[A-Za-z]?)*)\s*$/.exec(text || '');
-  if (!m) return null;
-  const [prefix, sub, suffix, ext] = [m[1], m[2] || '', m[4], m[5]].map((x) => x.toUpperCase());
-  return { key: keyOf(prefix, m[3], suffix, ext, sub), prefix, display: `${prefix}-${sub}${m[3]}${suffix}${ext}` };
+  if (m) {
+    const [prefix, sub, suffix, ext] = [m[1], m[2] || '', m[4], m[5]].map((x) => x.toUpperCase());
+    return { key: keyOf(prefix, m[3], suffix, ext, sub), prefix, display: `${prefix}-${sub}${m[3]}${suffix}${ext}` };
+  }
+  // Sin número (nº 152): «VI-OCU», «VE SAN» o un nombre de una palabra («CHILLER»). Letras, cifras y separadores; el tipo
+  // es lo que va antes del primer separador.
+  const t = String(text || '').trim().toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[\s_‐‑–—]+/g, '-');
+  if (!/^[A-Z][A-Z0-9]*(?:[-./][A-Z0-9]+)*$/.test(t) || t.length > 24) return null;
+  const prefix = t.split(/[-./]/)[0].replace(/\d.*$/, '').slice(0, 6);
+  return { key: t, prefix, display: t };
 }

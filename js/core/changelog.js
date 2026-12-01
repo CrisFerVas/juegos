@@ -4,6 +4,12 @@
 
 export const CHANGES = [
   {
+    v: 158, date: '2026-12-01', items: [
+      { id: '158-codigos-letras', text: 'Equipos: se reconocen en los planos los códigos sin número, solo con letras tras el guion, como «VI-OCU» o «VE-SAN» (antes solo los que tenían número, como «VE-SAN2»).' },
+      { id: '158-anadir-letras', text: 'Equipos › Añadir: ya se puede añadir a mano un equipo con un nombre solo de letras («VI-OFI», «CHILLER»…).' },
+    ],
+  },
+  {
     v: 157, date: '2026-12-01', items: [
       { id: '157-ocr-repetir', text: 'Equipos › «Reconocer texto (OCR)»: si todos los planos ya pasaron por el OCR, ahora se puede «Volver a reconocer todos los planos PDF» (antes solo decía que ya estaba hecho).' },
       { id: '157-ocr-vacio', text: 'Si el OCR no encuentra ningún texto legible en un plano, lo avisa y ese plano no queda marcado como reconocido, así se puede intentar otra vez.' },

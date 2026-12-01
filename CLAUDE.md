@@ -1452,9 +1452,16 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     bytes de gzip (1F 8B) → si no, error `ocrLoad` explicado. Prueba e2e: la opción de repetir en Equipos y un servidor que responde
     HTML en vez del idioma. **Si sigue sin salir nada**: pedir al usuario el mensaje final del OCR («N textos encontrados…») y
     buscar un código en Planos; puede ser que el OCR lea mal sus rótulos (p. ej. «l» por «I») y el patrón de equipos no case.
+152. **Códigos de equipos sin número** (captura del usuario en PC: «VI-OCU» no se podía añadir a mano —«Escribe un código con letras
+    y número»— y en Equipos no salía ningún VE-/VI-: sus ventiladores van rotulados solo con letras). `equipment.js`: `wordRegex`
+    (además de `codeRegex`) = prefijo + **guion obligatorio** + 2-8 mayúsculas, sin cifras ni tramos detrás (`VE-SAN2` y `VI-OCU-2`
+    siguen siendo del patrón numérico) → clave «VI-OCU». `parseCode` (a mano): si no casa el patrón numérico, acepta cualquier código
+    de letras/cifras con separadores («vi ofi» → «VI-OFI», «CHILLER»; ≤ 24 caracteres, sin tildes); el tipo = lo que va antes del
+    primer separador. Riesgo conocido: un texto en mayúsculas tipo «IN-SITU» con un prefijo de la lista contaría como equipo.
+    Prueba e2e: «VI-OCU» y «EXTRACTOR VE-SAN» en el PDF de prueba (10 equipos) y alta a mano de «vi ofi».
 
 ## Estado actual (para retomar)
-- Última versión publicada: **v157** (`CACHE` en `sw.js`; OCR: repetir desde Equipos, planos sin texto no se marcan, idioma con «#», nº 151), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v158** (`CACHE` en `sw.js`; códigos de equipos sin número en planos y a mano, nº 152), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Antes de publicar**: recordar al usuario cambiar «Compartir proyecto» al modo cooperativo (ver ⚠️ en «Pendiente / ideas»).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
