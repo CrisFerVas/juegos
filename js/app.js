@@ -325,7 +325,7 @@ async function route() {
     settings: () => renderSettings(view, ctx),
     trash: () => renderTrash(view, ctx),
     models: () => renderModels(view, ctx),
-    equipment: () => renderEquipment(view, ctx),
+    equipment: () => renderEquipment(view, ctx, new URLSearchParams(query)),
   };
   const render = renderers[section] || renderers.plans;
   ctx.rerender = async () => {

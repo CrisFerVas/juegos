@@ -4,6 +4,11 @@
 
 export const CHANGES = [
   {
+    v: 167, date: '2026-12-01', items: [
+      { id: '167-volver-ficha-equipo', text: 'Equipos: si desde la ficha de un equipo abres uno de sus planos, al volver atrás (con el botón del teléfono o la flecha ← del plano) regresas a la misma ficha, no a la lista de planos.' },
+    ],
+  },
+  {
     v: 166, date: '2026-12-01', items: [
       { id: '166-codigo-espacios', text: 'Equipos › Añadir: ya se aceptan códigos con espacios junto a los puntos, guiones o barras, como «UI-2. 04/1» (se guarda como UI-2.04/1).' },
       { id: '166-ubicar-equipo', text: 'Equipos: en la ficha de cada equipo, «Ubicar en un plano» te deja elegir el plano y tocar el punto donde está. Sale una etiqueta verde en el plano que abre su ficha, y desde la ficha puedes ir a ese punto o quitar la ubicación (✕).' },

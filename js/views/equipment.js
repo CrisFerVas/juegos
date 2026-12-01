@@ -77,7 +77,7 @@ async function loadItems(ctx, opts = {}) {
 const statusOfItem = (it) => equipStatus(it.doc?.status);
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
-export async function renderEquipment(view, ctx) {
+export async function renderEquipment(view, ctx, params = new URLSearchParams()) {
   ctx.onTaskChanged = null;
   const editable = canEdit(ctx.project.id);
   const pdfs = ctx.sheets.filter(hasText).length;
@@ -200,6 +200,17 @@ export async function renderEquipment(view, ctx) {
     }));
   };
   draw();
+  // Al volver de un plano abierto desde la ficha (nº 162): `?open=<clave>` reabre esa ficha. Se quita de la dirección para que
+  // recargar o volver otra vez no la abra de nuevo.
+  const reopen = params.get('open');
+  if (reopen) {
+    history.replaceState(null, '', `#/p/${ctx.project.id}/equipment`);
+    const it = items.find((x) => x.key === reopen || x.aliasKey === reopen || (x.merged || []).includes(reopen));
+    if (it) {
+      body.querySelector(`[data-eq="${CSS.escape(it.key)}"]`)?.scrollIntoView({ block: 'center' });
+      openEquipDialog(ctx, it, { onChange: (doc, { renamed } = {}) => { it.doc = doc; renamed ? refresh() : draw(); }, onRemove: () => refresh() });
+    }
+  }
 
   // En tiempo real (nº 155): mientras el OCR trabaja avisa cada pocos segundos con lo encontrado y la lista se rehace sola,
   // sin repetir la entrada animada ni perder lo que se escribe en el buscador; los equipos nuevos se marcan un momento
@@ -423,6 +434,9 @@ export async function renderEquipment(view, ctx) {
 export async function openEquipDialog(ctx, item, { onChange = () => {}, onRemove = () => {} } = {}) {
   const editable = canEdit(ctx.project.id);
   let doc = item.doc;
+  // Abierta desde la pantalla Equipos (no desde el visor): al ir a un plano, Atrás vuelve a esta ficha
+  const fromList = location.hash.split('?')[0] === `#/p/${ctx.project.id}/equipment`;
+  const backHash = `#/p/${ctx.project.id}/equipment?open=${encodeURIComponent(item.key)}`;
   // En cola: dos cambios seguidos (estado y descripción) no deben crear dos documentos del mismo equipo
   let queue = Promise.resolve();
   const save = (patch) => (queue = queue.then(async () => {
@@ -453,7 +467,7 @@ export async function openEquipDialog(ctx, item, { onChange = () => {}, onRemove
       <div class="eq-section-head"><h4>En los planos</h4>${editable ? `<button type="button" class="btn btn-sm" data-pin-add>${icon('pin', 16)} Ubicar en un plano</button>` : ''}</div>
       ${item.places.length ? `<div class="eq-places">${item.places.map((p) => `
         <div class="eq-place-row">
-          <a class="eq-place" href="#/p/${ctx.project.id}/plans/${p.sheet.id}?${p.manualOnly ? `equip=${encodeURIComponent(item.key)}` : `find=${encodeURIComponent(p.text)}`}">
+          <a class="eq-place" data-go-plan href="#/p/${ctx.project.id}/plans/${p.sheet.id}?${p.manualOnly ? `equip=${encodeURIComponent(item.key)}` : `find=${encodeURIComponent(p.text)}`}${fromList ? `&back=${encodeURIComponent(backHash)}` : ''}">
             ${icon(p.pin ? 'pin' : 'plans', 18)}<span>${esc(sheetLabel(p.sheet))}</span><small class="muted">${p.manualOnly ? 'ubicado a mano' : p.count > 1 ? `${p.count} veces` : ''}</small>${icon('back', 16)}
           </a>
           ${editable && p.pin ? `<button type="button" class="icon-btn icon-btn-sm" data-pin-del="${esc(p.sheet.id)}" aria-label="Quitar la ubicación en ${esc(sheetLabel(p.sheet))}" title="Quitar la ubicación">✕</button>` : ''}
@@ -528,6 +542,13 @@ export async function openEquipDialog(ctx, item, { onChange = () => {}, onRemove
       paint();
     }));
     // Ubicar en un plano (nº 161): se elige el plano y en el visor se toca el punto (`?placeEquip=`)
+    // Ir al plano desde la ficha (nº 162): la entrada actual del historial pasa a ser «Equipos con esta ficha abierta», así
+    // Atrás (del teléfono o la ← del visor, por `back=`) vuelve aquí en vez de a la lista de planos
+    if (fromList) box.querySelectorAll('[data-go-plan]').forEach((a) => a.addEventListener('click', (e) => {
+      e.preventDefault();
+      history.replaceState(null, '', backHash);
+      location.hash = a.getAttribute('href');
+    }));
     box.querySelector('[data-pin-add]')?.addEventListener('click', () => pickSheetForEquip(ctx, item, close));
     box.querySelectorAll('[data-pin-del]').forEach((b) => b.addEventListener('click', async () => {
       const pins = (doc?.pins || []).filter((pin) => pin.sheetId !== b.dataset.pinDel);

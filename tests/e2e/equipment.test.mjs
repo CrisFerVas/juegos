@@ -333,3 +333,35 @@ for (const desktop of [false, true]) {
     await context.close();
   });
 }
+
+for (const desktop of [false, true]) {
+  test(`equipos (${desktop ? 'PC' : 'teléfono'}): al volver del plano abierto desde la ficha, se vuelve a la ficha (nº 162)`, async () => {
+    const { page, context, errors } = await newPhone(browser, { desktop });
+    await openApp(page, server.url);
+    const pid = await loadDemo(page);
+    await addPlans(page, pid);
+    await page.goto(`${server.url}#/p/${pid}/equipment`);
+    await page.reload();
+    await page.waitForSelector('.eq-row', { timeout: 20000 });
+    await settle(page);
+    await rowOf(page, 'UMA-01').click();
+    await page.waitForSelector('.modal .eq-place');
+    await page.locator('.modal .eq-place').first().click();
+    await page.waitForSelector('#stage img', { timeout: 15000 });
+    await settle(page);
+    assert.match(await page.evaluate(() => location.hash), /\/plans\/.*find=UMA/);
+    // Atrás: el botón del teléfono o, en PC, la ← del visor
+    if (desktop) await page.click('#viewer-back');
+    else await page.goBack();
+    await page.waitForSelector('.modal .eq-place', { timeout: 10000 });
+    assert.equal(await page.locator('.modal-head h2').last().innerText(), 'UMA-01');
+    assert.equal(await page.evaluate(() => location.hash.split('?')[0]), `#/p/${pid}/equipment`);
+    assert.ok(!(await page.evaluate(() => location.hash)).includes('open='), 'la dirección queda limpia');
+    // Cerrar la ficha deja la lista de Equipos
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('.modal', { state: 'detached' });
+    await rowOf(page, 'UMA-01').waitFor();
+    await expectNoErrors(page, errors);
+    await context.close();
+  });
+}

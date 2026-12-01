@@ -29,6 +29,8 @@ export function goToNeighbor(ctx, sheet, dir) {
   const next = list[i + dir];
   if (i < 0 || !next) return false;
   document.documentElement.dataset.navNext = dir > 0 ? 'push' : 'pop';
-  location.replace(`#/p/${ctx.project.id}/plans/${next.id}`);
+  // Se conserva a dónde vuelve la ← (nº 162)
+  const back = new URLSearchParams(location.hash.split('?')[1] || '').get('back');
+  location.replace(`#/p/${ctx.project.id}/plans/${next.id}${back ? `?back=${encodeURIComponent(back)}` : ''}`);
   return true;
 }

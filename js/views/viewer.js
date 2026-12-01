@@ -59,7 +59,16 @@ export async function renderViewer(view, ctx, sheetId, params) {
     listOpen: window.innerWidth > 900,
   };
 
-  view.innerHTML = viewerHTML({ ctx, sheet, src, W, H, versions, docSiblings, pageIdx, pageHref, vDate });
+  // Abierto desde otra pantalla que pide volver a ella (nº 162, p. ej. la ficha de un equipo): la ← vuelve atrás en el historial
+  const back = params.get('back') || '';
+  const backHref = back.startsWith(`#/p/${ctx.project.id}/`) ? back : '';
+  view.innerHTML = viewerHTML({ ctx, sheet, src, W, H, versions, docSiblings, pageIdx, pageHref, vDate, backHref });
+  if (backHref) {
+    view.querySelector('#viewer-back').addEventListener('click', (e) => {
+      e.preventDefault();
+      history.back(); // la entrada anterior es esa pantalla (la ficha la dejó preparada)
+    });
+  }
 
   const canvas = view.querySelector('#canvas');
   const stage = view.querySelector('#stage');
