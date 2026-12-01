@@ -4,6 +4,11 @@
 
 export const CHANGES = [
   {
+    v: 156, date: '2026-12-01', items: [
+      { id: '156-ocr-vista-previa', text: 'El reconocimiento de texto dibujado (OCR) funciona también en la vista previa de Claude en el PC (antes avisaba de que el lector no estaba disponible ahí). La primera vez descarga el idioma español (2 MB).' },
+    ],
+  },
+  {
     v: 155, date: '2026-12-01', items: [
       { id: '155-prefijo-encuentra', text: 'Equipos › Tipos: al añadir un prefijo te dice cuántos equipos encuentra ya en los planos («3 equipos encontrados»). Usa el texto que la app guardó al leer los planos (también el del OCR), así que no hay que volver a escanearlos; la lista se actualiza al cerrar la ventana.' },
     ],

@@ -29,6 +29,12 @@ export function ocrThreads() {
   return Math.max(1, Math.min(4, cores - 1, byMem));
 }
 
+// Idioma español (gzip) con extensión .wasm (nº 150): la vista previa de Claude no sirve .gz. Tesseract pide
+// `${langPath}/spa.traineddata`; con «?» al final esa parte queda como consulta y se descarga este archivo. El gzip lo reconoce
+// por sus primeros bytes. La misma dirección exacta en la comprobación previa, así la segunda vez sale de la caché.
+const LANG_PATH = `${BASE}lang/spa-traineddata-gz.wasm?`;
+const LANG_URL = `${LANG_PATH}/spa.traineddata`;
+
 let poolPromise = null;
 /** { scheduler, size }: varios lectores repartiéndose los trozos. */
 function getPool() {
@@ -38,12 +44,12 @@ function getPool() {
       try {
         // El idioma se comprueba antes: si la librería no lo consigue descargar, lanza el error por su cuenta (fuera de esta
         // promesa) y saldría «Algo ha fallado». La segunda descarga sale de la caché del service worker.
-        const lang = await fetch(`${BASE}lang/spa.traineddata.gz`);
+        const lang = await fetch(LANG_URL);
         if (!lang.ok) throw new Error(`Idioma del OCR: ${lang.status}`);
         await lang.arrayBuffer();
         ({ default: Tesseract } = await import(`${BASE}tesseract.esm.min.js`));
       } catch (err) {
-        // Sin conexión la primera vez, o un alojamiento que no sirve el idioma (la vista previa de Claude no sirve .gz):
+        // Sin conexión la primera vez, o un alojamiento que no sirve el idioma:
         // no es un fallo de la app, se explica y no se apunta en el registro de errores.
         const preview = /claudeusercontent|claude\.ai/.test(location.hostname);
         throw Object.assign(new Error(preview
@@ -52,8 +58,8 @@ function getPool() {
       }
       const make = async () => {
         const w = await Tesseract.createWorker('spa', 1, {
-          workerPath: `${BASE}worker.min.js`, corePath: `${BASE}core`, langPath: `${BASE}lang`,
-          gzip: true, cacheMethod: 'none', workerBlobURL: false,
+          workerPath: `${BASE}worker.min.js`, corePath: `${BASE}core`, langPath: LANG_PATH,
+          gzip: false, cacheMethod: 'none', workerBlobURL: false,
         });
         // Texto disperso: rótulos sueltos entre las líneas del dibujo, sin párrafos
         await w.setParameters({ tessedit_pageseg_mode: '11', preserve_interword_spaces: '1' });

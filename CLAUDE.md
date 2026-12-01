@@ -1435,9 +1435,17 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     Equipos; el fallo era que el prefijo no se guardaba (nº 148). Ahora, al añadir un prefijo, el diálogo cuenta con `scanEquipment(…,
     { prefixes: añadidos })` cuántos equipos hay ya («1 equipo encontrado en los planos» / «aún no aparece en los planos») y la lista se
     rehace al cerrar. Prueba e2e: «CRAC-4» en el PDF de prueba no sale de serie y aparece al añadir CRAC.
+150. **OCR en la vista previa de Claude** (captura del usuario en la app de escritorio de Windows: «El lector de texto no está
+    disponible en la vista previa de Claude»). La vista previa no sirve `.gz` ni tipos genéricos (`application/octet-stream`; solo
+    extensiones web: .js .wasm .json .txt…). El idioma (`@tesseract.js-data/spa` 4.0.0_best_int, gzip, 2,1 MB) va ahora como
+    `vendor/tesseract/lang/spa-traineddata-gz.wasm` (los mismos bytes; se quitó el `.gz`) en todas partes. `ocr.js`: `LANG_PATH` =
+    `…/spa-traineddata-gz.wasm?` → Tesseract pide `${langPath}/spa.traineddata` y esa parte queda como consulta; `gzip: false` (no añade
+    `.gz`) y Tesseract descomprime al ver los bytes de gzip. La comprobación previa usa la misma dirección exacta (`LANG_URL`) para
+    que la segunda descarga salga de la caché. Comprobado que la vista previa publica y sirve el archivo sin cambiar un byte (mismo
+    sha256). Por qué no `{ code, data }` en `createWorker`: en tesseract.js 6.0.1 `initialize` usa `l.data` como nombre del idioma.
 
 ## Estado actual (para retomar)
-- Última versión publicada: **v155** (`CACHE` en `sw.js`; prefijos de Equipos: se guardan y cuentan los equipos al añadirlos, nº 148-149), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v156** (`CACHE` en `sw.js`; OCR también en la vista previa de Claude, nº 150), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Antes de publicar**: recordar al usuario cambiar «Compartir proyecto» al modo cooperativo (ver ⚠️ en «Pendiente / ideas»).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
@@ -1556,7 +1564,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   contenedor de pruebas ambos CDN están bloqueados: `helpers.mjs` sirve los archivos de `node_modules` (npm
   `pdfjs-dist@4.10.38`, `pdf-lib@1.17.1`) con `Access-Control-Allow-Origin: *` (el `import()` de otro origen lo exige).
   El SW guarda en caché lo que viene de cdnjs y de jsDelivr.
-- En la vista previa de Claude: no se pueden publicar archivos `.gz` (el idioma del OCR no está: el OCR solo va en GitHub Pages);
+- En la vista previa de Claude: no se pueden publicar archivos `.gz` ni tipos genéricos (por eso el idioma del OCR va como `.wasm`, nº 150);
   sin cámara, sin descargas, sin `window.open`/imprimir y **sin conexión a otras webs** (p. ej.
   `raw.githubusercontent.com`: «Failed to fetch»). Los informes cuya dirección es `*.claudeusercontent.com` vienen de ahí.
   **No descargaba el wasm de web-ifc del CDN** (desde la v100 va con la app, nº 94): los scripts de jsDelivr sí cargan, pero la descarga del `.wasm`

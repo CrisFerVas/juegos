@@ -35,7 +35,9 @@ copy('tesseract.js/dist/worker.min.js', 'tesseract/worker.min.js');
 copy('tesseract.js/LICENSE.md', 'tesseract/LICENSE.md');
 for (const core of ['tesseract-core-simd-lstm.wasm.js', 'tesseract-core-lstm.wasm.js']) copy(`tesseract.js-core/${core}`, `tesseract/core/${core}`);
 copy('tesseract.js-core/LICENSE', 'tesseract/core/LICENSE');
-copy('@tesseract.js-data/spa/4.0.0_best_int/spa.traineddata.gz', 'tesseract/lang/spa.traineddata.gz');
+// El idioma (gzip) va con extensión .wasm: la vista previa de Claude no sirve .gz ni tipos genéricos (nº 150). Tesseract reconoce
+// el gzip por sus primeros bytes y lo descomprime; `ocr.js` le da la dirección con «?» para que su «/spa.traineddata» no cuente.
+copy('@tesseract.js-data/spa/4.0.0_best_int/spa.traineddata.gz', 'tesseract/lang/spa-traineddata-gz.wasm');
 copy('three/build/three.module.min.js', 'three/build/three.module.min.js');
 copy('three/LICENSE', 'three/LICENSE');
 
