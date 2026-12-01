@@ -4,6 +4,11 @@
 
 export const CHANGES = [
   {
+    v: 153, date: '2026-12-01', items: [
+      { id: '153-mantenimiento', text: 'Mantenimiento interno: el visor de planos y el visor 3D se reorganizaron en piezas más pequeñas para que los próximos cambios sean más seguros. No cambia nada a la vista; si notas algo distinto en el visor (zoom, deshacer, comparar versiones, «ver solo el plano», ratón en el 3D), márcalo como «No funciona».' },
+    ],
+  },
+  {
     v: 152, date: '2026-12-01', items: [
       { id: '152-subir-no-se-cierra', text: 'Arreglo: a veces la ventana «Subir planos» (u otra que se abre justo después de cerrar un menú) se cerraba sola nada más aparecer.' },
     ],

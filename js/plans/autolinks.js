@@ -3,6 +3,8 @@
 // Con el texto que la app ya lee de los PDF (plantext.js) se buscan esos códigos y se convierten en zonas tocables que abren
 // el plano citado. No se guarda nada: se calculan al abrir el plano (el texto ya está guardado).
 import { sheetTextIndex, hasText } from './plantext.js';
+import { esc } from '../core/ui.js';
+import { logError } from '../core/errors.js';
 
 // Código de plano: 1-4 letras, separador opcional (- _ . o espacio), número y, opcionalmente, «.N» y una letra final.
 const PART = '([A-Za-z]{1,4})[-_. ]?(\\d{1,4})(?:[.](\\d{1,3}))?([A-Za-z]?)';
@@ -70,4 +72,56 @@ export async function autoLinksFor(sheet, sheets, { max = 400 } = {}) {
     }
   }
   return out;
+}
+
+/**
+ * Capa del visor con las citas a otros planos (recuadros `#auto-links` y chip `#filter-autolinks` de 👁; sacada de viewer.js).
+ * Se recuerda por dispositivo. Devuelve `at(p, [mx, my])`: el plano citado bajo el punto `p` (0-1) con ese margen, o null
+ * (la capa de pines va encima, así que el visor comprueba el toque aquí). `label(sheet)` = nombre del plano.
+ */
+export function mountAutoLinks(view, ctx, sheet, label) {
+  const box = view.querySelector('#auto-links');
+  const chip = view.querySelector('#filter-autolinks');
+  const KEY = 'obraplan.autoLinks';
+  let on = true;
+  try {
+    on = localStorage.getItem(KEY) !== '0';
+  } catch {
+    /* sin almacenamiento */
+  }
+  const apply = () => {
+    box.classList.toggle('hidden', !on);
+    chip.classList.toggle('active', on);
+  };
+  apply();
+  chip.onclick = () => {
+    on = !on;
+    try {
+      localStorage.setItem(KEY, on ? '1' : '0');
+    } catch {
+      /* sin almacenamiento */
+    }
+    apply();
+  };
+  let list = [];
+  autoLinksFor(sheet, ctx.sheets)
+    .then((found) => {
+      list = found;
+      if (!found.length || !box.isConnected) return;
+      box.innerHTML = found.map((l) => {
+        const [a, b, c, d] = l.b;
+        const text = `Abrir ${label(l.target)}`;
+        return `<span class="auto-link" data-auto-link="${l.target.id}" title="${esc(text)}" aria-label="${esc(text)}" style="left:${a * 100}%;top:${b * 100}%;width:${(c - a) * 100}%;height:${(d - b) * 100}%"></span>`;
+      }).join('');
+      chip.textContent = `Citas a otros planos (${found.length})`;
+      chip.classList.remove('hidden');
+    })
+    .catch(logError('Citas a otros planos'));
+  return {
+    at(p, [mx, my]) {
+      if (!on || !list.length) return null;
+      const hit = list.find((l) => p.x >= l.b[0] - mx && p.x <= l.b[2] + mx && p.y >= l.b[1] - my && p.y <= l.b[3] + my);
+      return hit && ctx.sheet(hit.target.id) ? hit.target : null;
+    },
+  };
 }

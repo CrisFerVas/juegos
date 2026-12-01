@@ -607,3 +607,6 @@ window.addEventListener('popstate', (e) => {
 new MutationObserver(() => {
   for (const o of [...overlays]) if (!o.el.isConnected) releaseOverlay(o);
 }).observe(document.body, { childList: true, subtree: true });
+
+/** Teléfono: pantalla táctil y lado menor < 600 px (barras del visor de planos y del 3D, que empiezan plegadas). */
+export const isPhoneScreen = () => matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 600;

@@ -1,29 +1,27 @@
-import { db, statusOf, saveTask, fileUrl, isOverdue, deleteFile, uid } from '../core/db.js';
+import { db, statusOf, saveTask, fileUrl, isOverdue, deleteFile } from '../core/db.js';
 import { esc, toast, avatar, fmtDate, userName, modal } from '../core/ui.js';
 import { openTaskDrawer, newTaskForm, canModifyTask } from './taskDetail.js';
 import { canEdit } from '../core/sync.js';
+import { createViewport } from '../plans/viewport.js';
+import { createViewerHistory } from '../plans/viewerhistory.js';
+import { bindViewerRail, bindViewerFocus } from '../plans/viewerfocus.js';
 import { createPdfLayer, pdfPageWidthMm } from '../plans/hires.js';
-import { createCompare } from '../plans/compare.js';
+import { bindViewerCompare } from '../plans/viewercompare.js';
 import { loadPhotoPins, photoPinsHTML, addPhotoPin, openPhotoViewer, photoPinMenu, deletePhotoPin } from '../plans/photopins.js';
-import { trashPart, trashPin, untrashPhotos } from '../project/trashitems.js';
 import { createMarkupLayer, MARKUP_COLORS } from '../plans/markup.js';
 import { openExportDialog } from '../plans/exportplan.js';
 import { createFindBar } from '../plans/findtext.js';
-import { autoLinksFor } from '../plans/autolinks.js';
+import { mountAutoLinks } from '../plans/autolinks.js';
 import { mountEquipLayer, openEquipByKey } from './equipment.js';
 import { ocrDialog } from '../plans/ocr.js';
 import { logError } from '../core/errors.js';
 import { bindViewerKeys } from '../plans/viewerkeys.js';
 import { maybeTutorial, tutorialSeen } from '../core/tutorials.js';
 import { createLoupe } from '../plans/loupe.js';
-import { icon } from '../core/icons.js';
 import { openSheetPicker, sheetLabel } from './sheetpicker.js';
 import { viewerHTML, TOOL } from './viewertpl.js';
 import { loadLinkPins, linkPinsHTML, addLinkPin, addAttachPin, openAttachViewer, linkPinMenu, deleteLinkPin, openLinkTarget } from '../plans/linkpins.js';
 
-const MIN_SCALE = 0.05;
-/** Escala de los iconos del plano según el lado mayor del plano en pantalla (px): 40 % con el plano pequeño, 100 % desde 1600 px. */
-export const pinScaleFor = (planPx) => Math.min(1, Math.max(0.4, planPx / 1600));
 const TAP_TOLERANCE = 6;
 const LONG_PRESS_MS = 450;
 
@@ -79,56 +77,19 @@ export async function renderViewer(view, ctx, sheetId, params) {
     linkPins = await loadLinkPins(ctx.project.id, sheet.id); // enlaces y adjuntos viven en el mismo almacén
   };
 
-  // ---------- Transformación ----------
+  // ---------- Transformación (zoom y desplazamiento: viewport.js) ----------
   let pdfLayer = null;
   let markupRef = null;
   let compareRef = null;
-  const apply = () => {
-    stage.style.transform = `translate(${state.tx}px, ${state.ty}px) scale(${state.scale})`;
-    pdfLayer?.schedule();
-    // Tamaño de pines, fotos, enlaces y adjuntos proporcional al plano en pantalla: pequeños con el plano entero
-    // a la vista (no lo tapan aunque haya muchos) y crecen al ampliar hasta su tamaño normal.
-    const pinScale = pinScaleFor(Math.max(W, H) * state.scale);
-    stage.style.setProperty('--inv', pinScale / state.scale);
-    stage.classList.toggle('pins-compact', pinScale < 0.7);
-    markupRef?.refreshSelection();
-    markupRef?.refreshClipWin();
-    compareRef?.update();
-  };
-  const fit = () => {
-    const r = canvas.getBoundingClientRect();
-    state.scale = Math.min(r.width / W, r.height / H) * 0.95;
-    state.tx = (r.width - W * state.scale) / 2;
-    state.ty = (r.height - H * state.scale) / 2;
-    apply();
-  };
-  const zoomAt = (factor, cx, cy) => {
-    const next = Math.min(MAX_SCALE, Math.max(MIN_SCALE, state.scale * factor));
-    const k = next / state.scale;
-    state.tx = cx - (cx - state.tx) * k;
-    state.ty = cy - (cy - state.ty) * k;
-    state.scale = next;
-    apply();
-  };
-  const zoomCenter = (factor) => {
-    const r = canvas.getBoundingClientRect();
-    zoomAt(factor, r.width / 2, r.height / 2);
-  };
-  const centerOn = (x, y, scale) => {
-    const r = canvas.getBoundingClientRect();
-    if (scale) state.scale = scale;
-    state.tx = r.width / 2 - x * W * state.scale;
-    state.ty = r.height / 2 - y * H * state.scale;
-    apply();
-  };
-  /** Convierte coordenadas de pantalla en coordenadas normalizadas (0-1) del plano. */
-  const toPlan = (clientX, clientY) => {
-    const r = canvas.getBoundingClientRect();
-    return {
-      x: (clientX - r.left - state.tx) / state.scale / W,
-      y: (clientY - r.top - state.ty) / state.scale / H,
-    };
-  };
+  const { apply, fit, fitScale, zoomAt, zoomCenter, centerOn, toPlan } = createViewport({
+    state, stage, canvas, W, H, maxScale: MAX_SCALE,
+    onApply: () => {
+      pdfLayer?.schedule();
+      markupRef?.refreshSelection();
+      markupRef?.refreshClipWin();
+      compareRef?.update();
+    },
+  });
   const inside = (p) => p.x >= 0 && p.x <= 1 && p.y >= 0 && p.y <= 1;
 
   // ---------- Pines y lista ----------
@@ -190,10 +151,6 @@ export async function renderViewer(view, ctx, sheetId, params) {
       })
     );
     view.querySelector('.viewer-main').classList.toggle('list-open', state.listOpen);
-  };
-  const fitScale = () => {
-    const r = canvas.getBoundingClientRect();
-    return Math.min(r.width / W, r.height / H) * 0.95;
   };
   const flash = (id) => {
     const p = pinsEl.querySelector(`[data-pin="${id}"]`);
@@ -392,8 +349,8 @@ export async function renderViewer(view, ctx, sheetId, params) {
       btn.classList.toggle('active', tools.includes(s.tool));
     }
     markupBar.querySelector('.color-dot').style.background = s.color;
-    view.querySelector('#markup-undo').disabled = !hist.undo.length && !markup.multiPending();
-    view.querySelector('#markup-redo').disabled = !hist.redo.length;
+    view.querySelector('#markup-undo').disabled = !hist.canUndo() && !markup.multiPending();
+    view.querySelector('#markup-redo').disabled = !hist.canRedo();
     if (markup.selected()) return;
     canvas.dataset.tool = s.tool;
     const pending = markup.multiPending();
@@ -927,105 +884,9 @@ export async function renderViewer(view, ctx, sheetId, params) {
     setPop(null);
     closeFlyouts();
   }, true);
-  // Barra lateral: se puede plegar para ver más plano (se recuerda en este dispositivo)
-  const viewRail = view.querySelector('#view-rail');
-  const railToggle = view.querySelector('#rail-toggle');
-  const setRailCollapsed = (c, save = true) => {
-    viewRail.classList.toggle('collapsed', c);
-    railToggle.innerHTML = icon(c ? 'chevronUp' : 'chevronDown');
-    railToggle.setAttribute('aria-expanded', String(!c));
-    railToggle.title = c ? 'Mostrar las herramientas' : 'Plegar la barra';
-    if (save) try { localStorage.setItem('obraplan.railCollapsed', c ? '1' : '0'); } catch { /* sin almacenamiento */ }
-  };
-  // En el teléfono la barra se abre siempre plegada (deja ver el plano entero); en PC y tableta se recuerda como se dejó.
-  // `obraplan.railPhoneOpen = '1'` la deja abierta también en el teléfono (lo usan las pruebas).
-  const isPhone = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 600;
-  try {
-    if (isPhone ? localStorage.getItem('obraplan.railPhoneOpen') !== '1' : localStorage.getItem('obraplan.railCollapsed') === '1') setRailCollapsed(true, false);
-  } catch { /* sin almacenamiento */ }
-  railToggle.onclick = () => setRailCollapsed(!viewRail.classList.contains('collapsed'));
-  for (const el of [viewRail, view.querySelector('#version-chip'), view.querySelector('.page-nav')]) el?.addEventListener('pointerdown', (e) => e.stopPropagation());
-  // ---------- Modo «solo el plano» (escritorio): oculta el menú lateral y la lista de tareas ----------
-  const FOCUS_KEY = 'obraplan.viewerFocus';
-  const shell = view.closest('.shell');
-  const focusBtn = view.querySelector('#focus-toggle');
-  let listBeforeFocus = state.listOpen;
-  const setFocus = (on, { remember = true, animate = true } = {}) => {
-    if (!shell) return;
-    shell.classList.toggle('viewer-focus', on);
-    if (!animate) shell.classList.add('no-anim');
-    focusBtn.setAttribute('aria-pressed', String(on));
-    focusBtn.innerHTML = icon(on ? 'unfocus' : 'focus');
-    focusBtn.title = on ? 'Mostrar los menús (F o Esc)' : 'Ver solo el plano (F)';
-    if (on) {
-      listBeforeFocus = state.listOpen;
-      state.listOpen = false;
-    } else state.listOpen = listBeforeFocus;
-    drawPins();
-    // Cuando el lienzo termina de cambiar de tamaño, el plano se ajusta al nuevo espacio
-    setTimeout(() => {
-      shell.classList.remove('no-anim');
-      fit();
-    }, animate ? 440 : 30);
-    if (remember) {
-      try {
-        localStorage.setItem(FOCUS_KEY, on ? '1' : '');
-      } catch {
-        /* sin almacenamiento */
-      }
-    }
-  };
-  const isDesk = () => matchMedia('(min-width: 901px)').matches;
-  // Teléfono y tableta (nº 120): «Ver solo el plano» = sin la barra de arriba y a pantalla completa (sin las barras de
-  // Android); se sale con el botón de la esquina, Atrás o si el sistema sale de la pantalla completa.
-  const viewerEl = view.querySelector('.viewer');
-  let ownFullscreen = false;
-  const setFull = (on) => {
-    viewerEl.classList.toggle('viewer-full', on);
-    focusBtn.setAttribute('aria-pressed', String(on));
-    if (on && document.documentElement.requestFullscreen && !document.fullscreenElement) {
-      document.documentElement.requestFullscreen({ navigationUI: 'hide' }).then(() => (ownFullscreen = true)).catch(() => {});
-    } else if (!on && ownFullscreen && document.fullscreenElement) {
-      ownFullscreen = false;
-      document.exitFullscreen?.().catch(() => {});
-    }
-    setTimeout(fit, 260);
-  };
-  const onFullscreen = () => {
-    if (!view.isConnected) {
-      document.removeEventListener('fullscreenchange', onFullscreen);
-      return;
-    }
-    if (!document.fullscreenElement && ownFullscreen) {
-      ownFullscreen = false;
-      if (viewerEl.classList.contains('viewer-full')) setFull(false);
-    }
-  };
-  document.addEventListener('fullscreenchange', onFullscreen);
-  const leaveFull = () => {
-    if (view.isConnected) return;
-    window.removeEventListener('hashchange', leaveFull);
-    if (ownFullscreen && document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
-  };
-  window.addEventListener('hashchange', leaveFull);
-  view.querySelector('#exit-full').onclick = () => setFull(false);
-  view.querySelector('#exit-full').addEventListener('pointerdown', (e) => e.stopPropagation());
-  focusBtn.onclick = () => (isDesk() ? setFocus(!shell?.classList.contains('viewer-focus')) : setFull(!viewerEl.classList.contains('viewer-full')));
-  try {
-    if (isDesk() && localStorage.getItem(FOCUS_KEY) === '1') setFocus(true, { remember: false, animate: false });
-  } catch {
-    /* sin almacenamiento */
-  }
-  const focusKeys = (e) => {
-    if (!view.isConnected) return document.removeEventListener('keydown', focusKeys);
-    if (!isDesk() || e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('input, textarea, select, [contenteditable]')) return;
-    if (document.querySelector('#modal-root > *, .drawer')) return;
-    if (e.key === 'f' || e.key === 'F') {
-      e.preventDefault();
-      setFocus(!shell?.classList.contains('viewer-focus'));
-    } else if (e.key === 'Escape' && shell?.classList.contains('viewer-focus') && state.mode === 'view') setFocus(false);
-  };
-  document.addEventListener('keydown', focusKeys);
+  // Barra plegable y «ver solo el plano» (viewerfocus.js)
+  bindViewerRail(view);
+  bindViewerFocus({ view, state, drawPins, fit });
 
   view.querySelector('#toggle-list').onclick = () => {
     state.listOpen = !state.listOpen;
@@ -1056,50 +917,9 @@ export async function renderViewer(view, ctx, sheetId, params) {
     e.currentTarget.classList.toggle('active', state.linksVisible);
     drawPins();
   };
-  // Citas a otros planos (nº 132): códigos como «A-501» escritos en el plano que abren ese plano. Se recuerda por dispositivo.
-  const autoBox = view.querySelector('#auto-links');
-  const autoChip = view.querySelector('#filter-autolinks');
-  const AUTO_KEY = 'obraplan.autoLinks';
-  let autoOn = true;
-  try {
-    autoOn = localStorage.getItem(AUTO_KEY) !== '0';
-  } catch {
-    /* sin almacenamiento */
-  }
-  autoBox.classList.toggle('hidden', !autoOn);
-  autoChip.classList.toggle('active', autoOn);
-  autoChip.onclick = () => {
-    autoOn = !autoOn;
-    try {
-      localStorage.setItem(AUTO_KEY, autoOn ? '1' : '0');
-    } catch {
-      /* sin almacenamiento */
-    }
-    autoChip.classList.toggle('active', autoOn);
-    autoBox.classList.toggle('hidden', !autoOn);
-  };
-  let autoList = [];
-  // ¿Hay una cita bajo el punto tocado? (la capa de pines va encima, así que se comprueba aquí con un margen para el dedo)
-  autoLinkAt = (p) => {
-    if (!autoOn || !autoList.length) return null;
-    const mx = 10 / (W * state.scale);
-    const my = 10 / (H * state.scale);
-    const hit = autoList.find((l) => p.x >= l.b[0] - mx && p.x <= l.b[2] + mx && p.y >= l.b[1] - my && p.y <= l.b[3] + my);
-    return hit && ctx.sheet(hit.target.id) ? hit.target : null;
-  };
-  autoLinksFor(sheet, ctx.sheets)
-    .then((list) => {
-      autoList = list;
-      if (!list.length || !autoBox.isConnected) return;
-      autoBox.innerHTML = list.map((l) => {
-        const [a, b, c, d] = l.b;
-        const label = `Abrir ${sheetLabel(l.target)}`;
-        return `<span class="auto-link" data-auto-link="${l.target.id}" title="${esc(label)}" aria-label="${esc(label)}" style="left:${a * 100}%;top:${b * 100}%;width:${(c - a) * 100}%;height:${(d - b) * 100}%"></span>`;
-      }).join('');
-      autoChip.textContent = `Citas a otros planos (${list.length})`;
-      autoChip.classList.remove('hidden');
-    })
-    .catch(logError('Citas a otros planos'));
+  // Citas a otros planos (nº 132): códigos como «A-501» escritos en el plano que abren ese plano (autolinks.js)
+  const autoLayer = mountAutoLinks(view, ctx, sheet, sheetLabel);
+  autoLinkAt = (p) => autoLayer.at(p, [10 / (W * state.scale), 10 / (H * state.scale)]);
   // Códigos de equipos (nº 141): tocar «UMA-01» en el plano abre la ficha del equipo
   const equipLayer = mountEquipLayer(view, ctx, sheet);
   equipAt = (p) => equipLayer.at(p, [10 / (W * state.scale), 10 / (H * state.scale)]);
@@ -1108,108 +928,22 @@ export async function renderViewer(view, ctx, sheetId, params) {
     e.currentTarget.classList.toggle('active', state.photosVisible);
     drawPins();
   };
-  // ---------- Deshacer / rehacer en el plano ----------
-  // Historial común de la pantalla: anotaciones (las lleva markup.js, aquí solo su turno), fotos del plano
-  // (añadir, mover, borrar, quitar o añadir fotos a un punto) y pines de tareas movidos.
-  // Las fotos borradas no se eliminan del todo hasta salir del plano, para poder recuperarlas.
-  const hist = { undo: [], redo: [] };
-  const pinRefs = new Map(); // id de un punto de fotos -> { id } actual (al recuperarlo cambia de id)
-  const refOf = (id) => {
-    if (!pinRefs.has(id)) pinRefs.set(id, { id });
-    return pinRefs.get(id);
-  };
-  const strip = (d) => {
-    if (!d) return null;
-    const { id, _rev, ...rest } = structuredClone(d);
-    return rest;
-  };
-  function syncHistButtons() {
-    view.querySelector('#hist-undo').disabled = !hist.undo.length;
-    view.querySelector('#hist-redo').disabled = !hist.redo.length;
-    if (state.mode === 'draw') {
-      view.querySelector('#markup-undo').disabled = !hist.undo.length && !markup.multiPending();
-      view.querySelector('#markup-redo').disabled = !hist.redo.length;
-    }
-  }
-  function recordHist(entry) {
-    hist.undo.push(entry);
-    if (hist.undo.length > 100) hist.undo.shift();
-    hist.redo.length = 0;
-    if (entry.src !== 'markup') markup.clearRedo();
-    syncHistButtons();
-    if (entry.src === 'markup' && state.mode === 'draw') syncMarkupBar(); // p. ej. zona cerrada desde el aviso
-  }
-  function recordPhoto(id, before, after) {
-    const ref = refOf(id);
-    if (after?.id && after.id !== id) pinRefs.set(after.id, ref);
-    recordHist({ src: 'photo', ref, before: strip(before), after: strip(after) });
-  }
-  /** Deja un punto de fotos como `data` (o lo quita si es null). */
-  async function setPhotoPin(ref, data) {
-    const existing = await db.get('markups', ref.id);
-    if (!data) {
-      if (existing && !existing.trashedAt) await trashPin(existing); // a la papelera (nº 81), no se borra
-      return;
-    }
-    if (!existing) {
-      // Un documento borrado no se puede recuperar con el mismo id (sincronización): se crea de nuevo
-      ref.id = uid();
-      pinRefs.set(ref.id, ref);
-    }
-    await db.put('markups', { ...structuredClone(data), id: ref.id });
-  }
-  async function applyHist(entry, dir) {
-    if (entry.src === 'markup') return dir === 'undo' ? markup.undo() : markup.redo();
-    const target = dir === 'undo' ? entry.before : entry.after;
-    if (entry.src === 'photo') {
-      const prev = dir === 'undo' ? entry.after : entry.before;
-      await setPhotoPin(entry.ref, target);
-      // Papelera (nº 81): las fotos que vuelven salen de ella; las que se quitan de un punto que sigue, entran
-      const now = target?.photoIds || [], was = prev?.photoIds || [];
-      await untrashPhotos(ctx.project.id, now.filter((id) => !was.includes(id)), entry.ref.id);
-      if (target && prev) await trashPart({ ...prev, projectId: ctx.project.id, sheetId: prev.sheetId || sheet.id, type: 'photo' }, was.filter((id) => !now.includes(id)));
-      await reloadPhotos();
-    } else if (entry.src === 'task') {
-      const task = await db.get('tasks', entry.taskId);
-      if (task) {
-        Object.assign(task, target);
-        await saveTask(task, dir === 'undo' ? 'Reubicación deshecha' : 'Reubicada en el plano', userName());
-        await ctx.reload();
-      }
-    }
-  }
-  const histLabel = (e) => ({ markup: 'anotación', photo: 'foto', task: 'tarea' }[e.src]);
-  let histBusy = false;
-  async function undoHist() {
-    const e = hist.undo.pop();
-    if (!e || histBusy) return e && hist.undo.push(e);
-    histBusy = true;
-    try {
-      await applyHist(e, 'undo');
-      hist.redo.push(e);
-      toast(`Deshecho (${histLabel(e)})`);
-    } finally {
-      histBusy = false;
-    }
-    drawPins();
-    syncHistButtons();
-    if (state.mode === 'draw') syncMarkupBar();
-  }
-  async function redoHist() {
-    const e = hist.redo.pop();
-    if (!e || histBusy) return e && hist.redo.push(e);
-    histBusy = true;
-    try {
-      await applyHist(e, 'redo');
-      hist.undo.push(e);
-      toast(`Rehecho (${histLabel(e)})`);
-    } finally {
-      histBusy = false;
-    }
-    drawPins();
-    syncHistButtons();
-    if (state.mode === 'draw') syncMarkupBar();
-  }
+  // ---------- Deshacer / rehacer en el plano (viewerhistory.js) ----------
+  const hist = createViewerHistory({
+    view, ctx, sheet,
+    isDrawing: () => state.mode === 'draw',
+    getMarkup: () => markup,
+    reloadPhotos,
+    onChange: () => {
+      drawPins();
+      if (state.mode === 'draw') syncMarkupBar();
+    },
+    onMarkupRecord: () => syncMarkupBar(), // p. ej. zona cerrada desde el aviso
+  });
+  const recordHist = (entry) => hist.record(entry);
+  const recordPhoto = (id, before, after) => hist.recordPhoto(id, before, after);
+  const undoHist = () => hist.undo();
+  const redoHist = () => hist.redo();
   async function movePhotoTo(id, p) {
     const doc = photoPins.find((x) => x.id === id);
     setMode('view');
@@ -1341,77 +1075,19 @@ export async function renderViewer(view, ctx, sheetId, params) {
     })
   );
 
-  // Mantener el centro visible cuando cambia el tamaño del lienzo (rotación, lista lateral...).
-  let lastSize = null;
-  new ResizeObserver(([entry]) => {
-    const { width, height } = entry.contentRect;
-    if (lastSize && width && height) {
-      state.tx += (width - lastSize.width) / 2;
-      state.ty += (height - lastSize.height) / 2;
-      apply();
-    }
-    lastSize = { width, height };
-  }).observe(canvas);
-
   // Redibujado nítido desde el PDF original al hacer zoom
   pdfLayer = createPdfLayer({ sheet, stage, container: canvas, getState: () => state });
 
-  // ---------- Comparar versiones ----------
-  const compareBar = view.querySelector('#compare-bar');
-  const compare = createCompare({ sheet, stage, container: canvas, getState: () => state });
+  // ---------- Comparar versiones (viewercompare.js) ----------
+  const compare = bindViewerCompare({
+    view, sheet, versions, stage, canvas, state, markup, pdfLayer, showHint,
+    leaveDraw: () => {
+      if (state.mode !== 'view') setMode('view');
+      markup.deselect();
+    },
+    onClose: () => applyVisible(),
+  });
   compareRef = compare;
-  let compareMode = 'overlay';
-  async function openCompare(versionNumber) {
-    const v = versions.find((x) => x.version === Number(versionNumber)) || versions[0];
-    if (!v || !compareBar) return;
-    if (state.mode !== 'view') setMode('view');
-    markup.deselect();
-    compareBar.classList.remove('hidden');
-    compareBar.querySelector('#compare-version').value = v.version;
-    compareBar.querySelectorAll('[data-cmode]').forEach((b) => b.classList.toggle('active', b.dataset.cmode === compareMode));
-    compareBar.querySelector('#compare-legend').classList.toggle('hidden', compareMode !== 'overlay');
-    view.querySelector('#compare-btn')?.classList.add('btn-active');
-    stage.classList.add('comparing');
-    markup.setVisible(false);
-    // En la cortina la versión actual sigue redibujándose nítida; en la superposición la sustituye la diferencia
-    pdfLayer.setEnabled(compareMode !== 'overlay');
-    showHint(compareMode === 'overlay' ? 'Preparando la comparación...' : '');
-    try {
-      await compare.show(v, compareMode);
-      if (compare.aspectMismatch(v) > 0.015) toast('Las versiones tienen distinto tamaño de hoja: la comparación puede no coincidir exactamente', 'error');
-      showHint(compareMode === 'curtain' ? 'Arrastra la cortina ⇔ para ver una versión u otra' : '');
-    } catch (err) {
-      toast(err.message || 'No se pudo comparar', 'error');
-      closeCompare();
-    }
-  }
-  function closeCompare() {
-    if (!compareBar) return;
-    compare.close();
-    compareBar.classList.add('hidden');
-    view.querySelector('#compare-btn')?.classList.remove('btn-active');
-    stage.classList.remove('comparing');
-    applyVisible();
-    pdfLayer.setEnabled(true);
-    showHint('');
-  }
-  if (compareBar) {
-    view.querySelector('#compare-btn').onclick = () => (compare.active() ? closeCompare() : openCompare(versions[0].version));
-    view.querySelector('#version-chip').onclick = () => (compare.active() ? closeCompare() : openCompare(versions[0].version));
-    compareBar.addEventListener('pointerdown', (e) => e.stopPropagation());
-    compareBar.querySelector('#compare-version').onchange = (e) => openCompare(e.target.value);
-    compareBar.querySelectorAll('[data-cmode]').forEach((b) =>
-      (b.onclick = () => {
-        compareMode = b.dataset.cmode;
-        openCompare(compareBar.querySelector('#compare-version').value);
-      })
-    );
-    compareBar.querySelector('#compare-close').onclick = closeCompare;
-  }
-  const leaveCompare = () => compare.active() && closeCompare();
-  markupBtn.addEventListener('click', leaveCompare, true);
-  addBtn.addEventListener('click', leaveCompare, true);
-  photoBtn.addEventListener('click', leaveCompare, true);
 
   // ---------- Estado inicial ----------
   await reloadPhotos();
@@ -1421,7 +1097,7 @@ export async function renderViewer(view, ctx, sheetId, params) {
   await new Promise((r) => requestAnimationFrame(r));
   fit();
   setMode(state.mode);
-  if (params.get('compare')) openCompare(params.get('compare'));
+  if (params.get('compare')) compare.open(params.get('compare'));
   // ---------- Buscar texto escrito en el plano (nº 70; módulo findtext.js) ----------
   const finder = createFindBar({ view, sheet, W, H, maxScale: MAX_SCALE, canvas, stage, centerOn, fitScale, showHint });
   if (params.get('find')) finder.start(params.get('find'));

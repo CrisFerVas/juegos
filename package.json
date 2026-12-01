@@ -1,6 +1,6 @@
 {
   "name": "obraplan",
-  "version": "0.152.0",
+  "version": "0.153.0",
   "description": "Gestión de obra: planos, tareas en plano, equipo y sincronización multiusuario.",
   "private": true,
   "type": "module",
@@ -15,7 +15,7 @@
     "android": "node scripts/android.mjs",
     "test": "npm run check && npm run test:server && npm run test:e2e",
     "test:server": "node --disable-warning=ExperimentalWarning --test \"server/test/*.test.js\"",
-    "test:e2e": "node --test --test-concurrency=1 \"tests/e2e/*.test.mjs\"",
+    "test:e2e": "node --test --test-concurrency=3 \"tests/e2e/*.test.mjs\"",
     "admin": "node --disable-warning=ExperimentalWarning server/admin.js"
   },
   "devDependencies": {

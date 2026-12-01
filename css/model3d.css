@@ -1,0 +1,257 @@
+/* Visor de modelos 3D (js/models3d/): reglas separadas de styles.css (nº 147). Se carga después de styles.css,
+   así que ganan a las generales con la misma especificidad. Variables y animaciones (rail-up…) vienen de styles.css. */
+
+
+/* ---------- Visor ---------- */
+body.m3d-open { overflow: hidden; }
+.m3d {
+  position: fixed; inset: 0; z-index: 58; display: grid; grid-template-rows: auto 1fr; color: var(--text);
+  background: radial-gradient(130% 90% at 50% 0%, color-mix(in srgb, var(--accent) 10%, var(--surface-2)), var(--bg));
+  animation: m3d-in .28s var(--ease-mac, ease) both; touch-action: none; user-select: none; -webkit-user-select: none;
+}
+.m3d.closing { animation: m3d-out .18s ease forwards; pointer-events: none; }
+.m3d-bar {
+  display: flex; align-items: center; gap: 6px; padding: calc(6px + env(safe-area-inset-top, 0px)) 8px 6px;
+  background: var(--glass-bar, var(--bar)); color: var(--bar-text); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); z-index: 2;
+}
+.m3d-bar .icon-btn { color: var(--bar-text); }
+.m3d-title { flex: 1; min-width: 0; display: grid; }
+.m3d-title strong, .m3d-title small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.m3d-title small { opacity: .75; font-size: .76rem; }
+.m3d-stage { position: relative; min-height: 0; overflow: hidden; }
+.m3d-stage canvas { display: block; width: 100%; height: 100%; touch-action: none; outline: none; }
+.m3d-loading { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; padding: 24px; text-align: center; color: var(--muted); }
+.m3d-spin { width: 34px; height: 34px; border-radius: 50%; border: 3px solid color-mix(in srgb, var(--accent) 25%, transparent); border-top-color: var(--accent); animation: m3d-spin .8s linear infinite; }
+
+.m3d-rail {
+  position: absolute; right: calc(10px + var(--dock-r, 0px) + env(safe-area-inset-right, 0px)); top: calc(70px + env(safe-area-inset-top, 0px)); z-index: 3;
+  display: flex; flex-direction: column; gap: 4px; padding: 6px; border-radius: 18px;
+  background: var(--pane-bg, var(--surface)); -webkit-backdrop-filter: var(--pane-filter); backdrop-filter: var(--pane-filter);
+  border: 1px solid var(--pane-edge, var(--border)); box-shadow: var(--pane-shine), 0 12px 30px -12px rgba(0, 0, 0, .45);
+}
+.m3d-tool { width: 46px; height: 46px; display: grid; place-items: center; border-radius: 13px; border: 0; background: transparent; color: var(--text); cursor: pointer; }
+.m3d-tool:active { transform: scale(.92); }
+.m3d-tool.active { background: var(--accent); color: var(--on-accent, #fff); }@media (hover: hover) and (pointer: fine) { .m3d-tool:not(.active):hover { background: color-mix(in srgb, var(--text) 9%, transparent); }}
+
+.m3d-pop {
+  position: absolute; z-index: 4; right: calc(72px + var(--dock-r, 0px) + env(safe-area-inset-right, 0px)); top: calc(70px + env(safe-area-inset-top, 0px));
+  width: min(300px, calc(100vw - 96px)); max-height: calc(100% - 90px); overflow: auto; overscroll-behavior: contain; padding: 10px; border-radius: 18px;
+  background: var(--pane-bg, var(--surface)); -webkit-backdrop-filter: var(--pane-filter); backdrop-filter: var(--pane-filter);
+  border: 1px solid var(--pane-edge, var(--border)); box-shadow: var(--pane-shine), 0 24px 60px -18px rgba(0, 0, 0, .55);
+  transform-origin: top right; animation: m3d-pop .26s var(--ease-spring, ease) both; touch-action: pan-y;
+}
+.m3d-pop .pop-title { margin: 8px 6px 4px; font-size: .74rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.m3d-pop .pop-title:first-child { margin-top: 2px; }
+.m3d-row { display: block; width: 100%; text-align: left; padding: 10px 10px; border: 0; border-radius: 10px; background: transparent; color: var(--text); font: inherit; cursor: pointer; }
+.m3d-row:active { background: color-mix(in srgb, var(--accent) 16%, transparent); }@media (hover: hover) and (pointer: fine) { .m3d-row:hover { background: color-mix(in srgb, var(--text) 8%, transparent); }}
+.m3d-row-wrap { display: flex; align-items: center; }
+.m3d-add { color: var(--accent); font-weight: 600; }
+.m3d-seg { display: flex; margin: 4px 0 6px; }
+.m3d-seg button { flex: 1; }
+.m3d-pop input[type=range] { width: 100%; margin: 10px 0 4px; accent-color: var(--accent); }
+.m3d-switch { display: flex; align-items: center; gap: 10px; padding: 8px 6px; font-weight: 600; }
+.m3d-switch input, .m3d-layer input { width: 20px; height: 20px; accent-color: var(--accent); flex: none; }
+.m3d-layer-actions { display: flex; gap: 6px; margin: 2px 4px 6px; }
+.m3d-layers { display: grid; }
+.m3d-layer { display: flex; align-items: center; gap: 10px; padding: 8px 6px; border-radius: 10px; cursor: pointer; }
+.m3d-layer span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.m3d-layer small { color: var(--muted); font-variant-numeric: tabular-nums; }
+
+.m3d-info {
+  position: absolute; z-index: 4; left: 50%; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%);
+  width: min(440px, calc(100vw - 24px)); max-height: 48%; display: flex; flex-direction: column; border-radius: 20px; padding: 12px;
+  background: var(--pane-bg-strong, var(--surface)); -webkit-backdrop-filter: var(--pane-filter); backdrop-filter: var(--pane-filter);
+  border: 1px solid var(--pane-edge, var(--border)); box-shadow: var(--pane-shine), 0 24px 60px -18px rgba(0, 0, 0, .55);
+  animation: m3d-sheet .3s var(--ease-spring, ease) both; touch-action: pan-y;
+}
+.m3d-info-head { display: flex; align-items: flex-start; gap: 8px; }
+.m3d-info-head > div { flex: 1; min-width: 0; display: grid; }
+.m3d-info-head strong { overflow-wrap: anywhere; }
+.m3d-info-head small { color: var(--muted); }
+.m3d-props { overflow: auto; overscroll-behavior: contain; margin: 6px 0 8px; user-select: text; -webkit-user-select: text; }
+.m3d-props h4 { margin: 10px 0 4px; font-size: .74rem; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+.m3d-props dl { display: grid; grid-template-columns: minmax(90px, 40%) 1fr; gap: 3px 10px; margin: 0; font-size: .86rem; }
+.m3d-props dt { color: var(--muted); overflow-wrap: anywhere; }
+.m3d-props dd { margin: 0; overflow-wrap: anywhere; color: var(--text); }
+.m3d-info-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.m3d-hint {
+  position: absolute; z-index: 3; left: calc(50% - var(--dock-r, 0px) / 2); bottom: calc(18px + var(--dock-b, 0px) + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%);
+  max-width: calc(100vw - 24px - var(--dock-r, 0px)); padding: 9px 14px; border-radius: 999px; font-size: .82rem; text-align: center; color: #fff;
+  background: rgba(10, 14, 22, .72); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); animation: fade .3s ease both;
+}
+.m3d-help { display: grid; gap: 6px; padding-left: 18px; margin: 0 0 10px; }@media (orientation: landscape) and (max-height: 540px) {
+  .m3d-bar { padding-top: 4px; padding-bottom: 4px; }
+  .m3d-rail { top: auto; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); flex-direction: row; }
+  .m3d-tool { width: 42px; height: 42px; }
+  .m3d-pop { top: auto; right: calc(10px + var(--dock-r, 0px) + env(safe-area-inset-right, 0px)); bottom: calc(70px + env(safe-area-inset-bottom, 0px)); max-height: calc(100% - 84px); transform-origin: bottom right; }
+  .m3d-info { left: calc(12px + env(safe-area-inset-left, 0px)); transform: none; width: min(380px, 50vw); max-height: calc(100% - 24px); }
+  .m3d-hint { bottom: calc(12px + env(safe-area-inset-bottom, 0px)); left: calc(12px + env(safe-area-inset-left, 0px)); transform: none; max-width: calc(100vw - 260px); border-radius: 16px; }}@media (min-width: 901px) {
+  .m3d-info { left: auto; right: 84px; transform: none; bottom: 16px; width: 380px; max-height: calc(100% - 32px); }}@media (prefers-reduced-motion: reduce) {.m3d,.m3d-pop,.m3d-info { animation: none; }}
+
+/* ---------- Mediciones 3D (nº 87) ---------- */
+.m3d-svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.m3d-svg line { stroke-linecap: round; }
+.m3d-svg .m3d-halo { stroke: rgba(255, 255, 255, .85); }
+.m3d-tag rect { fill: #1d2330; stroke: rgba(255, 255, 255, .9); stroke-width: 1.2; }
+.m3d-tag text { fill: #fff; font: 600 12px/1 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-variant-numeric: tabular-nums; }
+.m3d-tag-main rect { fill: #ff6a00; }
+.m3d-tag-bad rect { fill: #e5484d; }
+.m3d-tag-sm text { font-size: 11px; font-weight: 500; }
+.m3d-tag-ghost rect { fill: rgba(29, 35, 48, .72); }
+.m3d-area { fill: rgba(255, 106, 0, .18); stroke: none; }
+.m3d-snap { fill: none; stroke: #ff6a00; stroke-width: 2.5; filter: drop-shadow(0 0 2px #fff); }
+.m3d-reticle { filter: drop-shadow(0 0 1.5px #fff) drop-shadow(0 0 1px rgba(0, 0, 0, .5)); }
+.m3d-reticle circle { fill: none; stroke: #ff6a00; stroke-width: 2; }
+.m3d-reticle path { stroke: #ff6a00; stroke-width: 2; }
+.m3d-loupe {
+  position: absolute; left: 0; top: 0; width: 130px; height: 130px; border-radius: 50%; pointer-events: none; z-index: 5;
+  border: 3px solid #fff; box-shadow: 0 10px 30px rgba(0, 0, 0, .45), 0 0 0 1px rgba(0, 0, 0, .2);
+}
+.m3d-tool[data-act=measure].active { background: #ff6a00; color: #fff; }
+.m3d-measure {
+  position: absolute; z-index: 4; left: calc(50% - var(--dock-r, 0px) / 2); bottom: calc(10px + var(--dock-b, 0px) + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%);
+  width: min(560px, calc(100vw - 20px - var(--dock-r, 0px))); max-height: 46%; overflow: auto; overscroll-behavior: contain; padding: 10px; border-radius: 20px;
+  display: grid; gap: 8px; touch-action: pan-x pan-y;
+  background: var(--pane-bg-strong, var(--surface)); -webkit-backdrop-filter: var(--pane-filter); backdrop-filter: var(--pane-filter);
+  border: 1px solid var(--pane-edge, var(--border)); box-shadow: var(--pane-shine), 0 24px 60px -18px rgba(0, 0, 0, .55);
+  animation: m3d-sheet .3s var(--ease-spring, ease) both;
+}
+.m3d-mtools { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+.m3d-mtools::-webkit-scrollbar { display: none; }
+.m3d-chip {
+  flex: none; border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: 999px;
+  padding: 7px 12px; font: inherit; font-size: .84rem; cursor: pointer; white-space: nowrap;
+}
+.m3d-chip.active { background: #ff6a00; border-color: #ff6a00; color: #fff; }
+.m3d-chip-sm { padding: 4px 9px; font-size: .78rem; }
+.m3d-mresult { display: grid; gap: 2px; min-height: 30px; align-content: center; padding: 0 4px; }
+.m3d-mvalue { font-size: 1.15rem; font-variant-numeric: tabular-nums; color: var(--text); overflow-wrap: anywhere; }
+.m3d-deltas { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: .8rem; font-variant-numeric: tabular-nums; }
+.m3d-deltas .dx { color: #d93d42; } .m3d-deltas .dy { color: #24865a; } .m3d-deltas .dz { color: #3654c4; }
+.m3d-mopts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font-size: .84rem; }
+.m3d-locks { display: flex; flex-wrap: wrap; gap: 4px; }
+.m3d-opt { display: inline-flex; align-items: center; gap: 6px; color: var(--text); white-space: nowrap; }
+.m3d-opt input { width: 18px; height: 18px; accent-color: #ff6a00; }
+.m3d-opt select { padding: 4px 6px; border-radius: 8px; font-size: .84rem; }
+.m3d-mactions { display: flex; flex-wrap: wrap; gap: 6px; }
+.m3d.measuring .m3d-hint { display: none; }@media (orientation: landscape) and (max-height: 540px) {
+  .m3d-measure { left: calc(10px + env(safe-area-inset-left, 0px)); transform: none; width: min(400px, 52vw); max-height: calc(100% - 20px); }}@media (min-width: 901px) {
+  .m3d-measure { left: auto; right: calc(84px + var(--dock-r, 0px)); transform: none; bottom: 16px; width: 400px; max-height: calc(100% - 32px); }}@media (hover: hover) and (pointer: fine) { .m3d-chip:not(.active):hover { background: color-mix(in srgb, var(--text) 8%, var(--surface)); }}
+/* Calidad de imagen del visor 3D (nº 88) */
+.m3d-qauto { font-weight: 500; padding-top: 2px; }
+.m3d-qauto small { font-weight: 400; }@media (hover: hover) and (pointer: fine) { .m3d-mtools { flex-wrap: wrap; overflow: visible; }}
+
+/* ---------- Visor 3D: panel de propiedades fijo a un lado y ratón al estilo Navisworks (nº 95) ---------- */
+.m3d-bar { grid-column: 1 / -1; }
+.m3d-stage { grid-column: 1; grid-row: 2; }
+.m3d-stage canvas.m3d-orbiting { cursor: grabbing; }
+.m3d-stage canvas.m3d-panning { cursor: move; }
+.m3d-stage canvas.m3d-picking { cursor: crosshair; }
+.m3d-dock-head, .m3d-dock-grip { display: none; }
+.m3d.docked { --dock-r: var(--dock-w, 360px); grid-template-columns: minmax(0, 1fr) var(--dock-w, 360px); }
+.m3d.docked .m3d-info {
+  position: relative; inset: auto; transform: none; width: auto; max-height: none; min-height: 0; z-index: 2;
+  grid-column: 2; grid-row: 2; border-radius: 0; border: 0; border-left: 1px solid var(--border); box-shadow: none;
+  background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; animation: none;
+  padding: 10px 14px calc(12px + env(safe-area-inset-bottom, 0px)); gap: 6px;
+}
+.m3d.docked .m3d-dock-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.m3d-dock-head strong { font-size: .74rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.m3d-info-body { display: flex; flex-direction: column; min-height: 0; flex: 1; }
+.m3d-info-body .m3d-props { flex: 1; }
+.m3d-info-empty { margin: 18px 4px; color: var(--muted); font-size: .9rem; text-align: center; }
+.m3d-tool[data-act=panel].active { background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); }@media (max-width: 900px) and (orientation: portrait) {
+  /* 1/4 del visor (nº 97): el nombre en una línea, las propiedades con su propio scroll y los botones en una fila deslizable */
+  .m3d.docked { --dock-r: 0px; --dock-h: max(25%, 150px); grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) var(--dock-h); --dock-b: var(--dock-h); }
+  .m3d.docked .m3d-info {
+    grid-column: 1; grid-row: 3; border-left: 0; border-top: 1px solid var(--border); border-radius: 16px 16px 0 0;
+    padding: 6px 10px calc(6px + env(safe-area-inset-bottom, 0px)); gap: 2px;
+  }
+  .m3d.docked .m3d-dock-head { position: absolute; top: 4px; right: 4px; z-index: 1; }
+  .m3d.docked .m3d-dock-head strong { display: none; }
+  .m3d.docked .m3d-dock-head .icon-btn { width: 30px; height: 30px; }
+  .m3d.docked .m3d-info-head { padding-right: 32px; }
+  .m3d.docked .m3d-info-head > div { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+  .m3d.docked .m3d-info-head strong { font-size: .9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; min-width: 0; }
+  .m3d.docked .m3d-info-head small { font-size: .74rem; white-space: nowrap; flex: none; }
+  .m3d.docked .m3d-props { margin: 2px 0 4px; }
+  .m3d.docked .m3d-props h4 { margin: 6px 0 2px; font-size: .66rem; }
+  .m3d.docked .m3d-props dl { font-size: .78rem; gap: 1px 8px; grid-template-columns: minmax(80px, 38%) 1fr; }
+  .m3d.docked .m3d-info-actions { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: 5px; flex: none; }
+  .m3d.docked .m3d-info-actions::-webkit-scrollbar { display: none; }
+  .m3d.docked .m3d-info-actions .btn { flex: none; padding: 4px 11px; min-height: 30px; font-size: .8rem; }
+  .m3d.docked:not(.has-sel) { grid-template-rows: auto minmax(0, 1fr); --dock-b: 0px; }
+  .m3d.docked:not(.has-sel) .m3d-info { display: none; }}@media (orientation: landscape) and (max-height: 540px) {
+  .m3d.docked { --dock-w: min(300px, 42vw) !important; }}@media (min-width: 901px) and (hover: hover) and (pointer: fine) {
+  .m3d.docked .m3d-dock-grip { display: block; position: absolute; left: -4px; top: 0; bottom: 0; width: 8px; cursor: col-resize; z-index: 3; }
+  .m3d-dock-grip:hover, .m3d-dock-grip.dragging { background: color-mix(in srgb, var(--accent) 45%, transparent); }}
+/* Corte desde una cara (nº 100): los 4 botones del corte en una línea */
+.m3d-pop .m3d-seg button { white-space: nowrap; padding-left: 4px; padding-right: 4px; font-size: .84rem; }
+
+/* ---------- Visor 3D en el teléfono (nº 101): barra abajo a la derecha, plegada al abrir, crece hacia arriba ---------- */
+.m3d-rail-tools { display: flex; flex-direction: inherit; gap: 4px; }
+.m3d-rail-toggle { display: none; }
+.m3d.phone .m3d-rail-toggle { display: grid; }
+.m3d.phone .m3d-rail { top: auto; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
+.m3d.phone .m3d-rail.collapsed .m3d-rail-tools { display: none; }
+.m3d.phone .m3d-rail:not(.collapsed) .m3d-rail-tools { animation: rail-up .26s var(--ease-spring, ease) both; transform-origin: bottom center; }
+.m3d.phone .m3d-rail { transition: bottom .25s var(--ease-mac, ease); }@media (orientation: landscape) and (max-height: 540px) {
+  .m3d.phone .m3d-rail:not(.collapsed) .m3d-rail-tools { animation-name: rail-left; transform-origin: right center; }
+  .m3d.phone .m3d-rail-toggle svg { transform: rotate(-90deg); }}@media (orientation: portrait) {
+  .m3d.phone .m3d-pop {
+    top: auto; bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    max-height: calc(100% - 96px); transform-origin: bottom right;
+  }
+  /* nº 102: el panel de detalles y el de medir ocupan solo la parte izquierda; la esquina inferior derecha es de la barra */
+  .m3d.phone.docked .m3d-info { margin-right: 76px; border-radius: 16px 16px 0 0; border-right: 1px solid var(--border); }
+  .m3d.phone .m3d-measure { left: 10px; right: 76px; width: auto; transform: none; }}
+/* nº 103: en el teléfono los botones del panel de detalles caben todos en una fila (etiquetas cortas, mismo ancho) */
+.m3d-info-actions .lbl-short { display: none; }@media (orientation: portrait) {
+  .m3d.phone.docked .m3d-info-actions { overflow: visible; gap: 4px; }
+  .m3d.phone.docked .m3d-info-actions .btn { flex: 1 1 0; min-width: 0; padding: 4px 2px; min-height: 30px; font-size: .74rem; justify-content: center; text-align: center; }
+  .m3d.phone.docked .m3d-info-actions .lbl-long { display: none; }
+  .m3d.phone.docked .m3d-info-actions .lbl-short { display: inline; }}
+
+/* nº 113: visor 3D · «solo el modelo» (sin barra de título y a pantalla completa) y teléfono en horizontal con el panel de
+   detalles estrecho a la derecha, la barra en columna pegada a él (crece hacia arriba) y el botón del panel siempre a mano */
+.m3d-exit-immersive { display: none; }
+.m3d.immersive .m3d-bar { display: none; }
+.m3d.immersive .m3d-exit-immersive {
+  display: grid; place-items: center; position: absolute; z-index: 5; width: 42px; height: 42px; padding: 0; border-radius: 50%;
+  top: calc(10px + env(safe-area-inset-top, 0px)); left: calc(10px + env(safe-area-inset-left, 0px)); cursor: pointer; color: var(--text);
+  background: var(--pane-bg, var(--surface)); -webkit-backdrop-filter: var(--pane-filter); backdrop-filter: var(--pane-filter);
+  border: 1px solid var(--pane-edge, var(--border)); box-shadow: var(--pane-shine), 0 10px 26px -10px rgba(0, 0, 0, .5); animation: fade .25s ease both;
+}
+.m3d.immersive .m3d-exit-immersive:active { transform: scale(.92); }
+.m3d.immersive:not(.phone) .m3d-rail, .m3d.immersive:not(.phone) .m3d-pop { top: calc(12px + env(safe-area-inset-top, 0px)); }@media (hover: hover) and (pointer: fine) { .m3d-exit-immersive:hover { background: var(--surface); }}@media (orientation: landscape) and (max-height: 540px) {
+  .m3d.docked { --dock-w: clamp(196px, 27vw, 236px) !important; }
+  .m3d.docked .m3d-info { padding: 6px 8px calc(8px + env(safe-area-inset-bottom, 0px)) 10px; gap: 2px; padding-right: calc(8px + env(safe-area-inset-right, 0px)); }
+  .m3d.docked .m3d-dock-head strong { font-size: .64rem; }
+  .m3d.docked .m3d-dock-head .icon-btn { width: 28px; height: 28px; }
+  .m3d.docked .m3d-info-head strong { font-size: .86rem; }
+  .m3d.docked .m3d-info-head small { font-size: .72rem; }
+  .m3d.docked .m3d-info-empty { margin: 10px 2px; font-size: .8rem; }
+  .m3d.docked .m3d-props h4 { margin: 6px 0 2px; font-size: .64rem; }
+  .m3d.docked .m3d-props dl { grid-template-columns: 1fr; gap: 0; font-size: .76rem; }
+  .m3d.docked .m3d-props dt { font-size: .66rem; margin-top: 4px; }
+  .m3d.docked .m3d-props dd { margin: 0; overflow-wrap: anywhere; }
+  .m3d.docked .m3d-info-actions { gap: 4px; flex: none; }
+  .m3d.docked .m3d-info-actions .btn { flex: 1 1 calc(50% - 4px); min-height: 30px; padding: 4px 6px; font-size: .76rem; justify-content: center; }
+  .m3d.docked .m3d-info-actions .lbl-long { display: none; }
+  .m3d.docked .m3d-info-actions .lbl-short { display: inline; }
+  .m3d.phone .m3d-rail { flex-direction: column; top: auto; right: calc(8px + var(--dock-r, 0px) + env(safe-area-inset-right, 0px)); bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+    padding: 4px; max-height: calc(100% - 16px); }
+  .m3d.phone.docked .m3d-rail { right: calc(6px + var(--dock-r, 0px)); }
+  .m3d.phone .m3d-rail-tools { flex-direction: column; min-height: 0; overflow-y: auto; scrollbar-width: none; }
+  .m3d.phone .m3d-rail-tools::-webkit-scrollbar { display: none; }
+  .m3d.phone .m3d-tool { width: 40px; height: 40px; flex: none; }
+  .m3d.phone .m3d-rail:not(.collapsed) .m3d-rail-tools { animation-name: rail-up; transform-origin: bottom center; }
+  .m3d.phone .m3d-rail-toggle svg { transform: none; }
+  /* Plegada: queda el botón del panel de detalles encima del de desplegar */
+  .m3d.phone .m3d-rail.collapsed .m3d-rail-tools { display: flex; animation: none; }
+  .m3d.phone .m3d-rail.collapsed .m3d-rail-tools > :not([data-act=panel]) { display: none; }
+  .m3d.phone .m3d-pop { top: auto; bottom: calc(8px + env(safe-area-inset-bottom, 0px)); right: calc(62px + var(--dock-r, 0px) + env(safe-area-inset-right, 0px));
+    width: min(300px, calc(100vw - var(--dock-r, 0px) - 84px)); max-height: calc(100% - 16px); transform-origin: bottom right; }
+  .m3d.phone .m3d-measure { right: calc(62px + var(--dock-r, 0px)); }
+  .m3d-hint { max-width: calc(100vw - var(--dock-r, 0px) - 90px); }}

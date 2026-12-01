@@ -65,7 +65,9 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   (`model3d.test.mjs`, también la «Torre Mirador» de ejemplo) y las mediciones con la casa de prueba (`measure3d.test.mjs`).
   Desde la v137: verificación en dos pasos, citas a otros planos, nombres del cajetín, fecha y hora en las fotos y cámara.
   Desde la v146: equipos (`equipment.test.mjs`); v147: OCR (`ocr.test.mjs`).
-  Total actual: 21 pruebas del servidor + 89 e2e (~10 min; lanzar `npm test` en segundo plano).
+  Total actual: 21 pruebas del servidor + 89 e2e. Desde la v153 los archivos e2e corren **3 a la vez**
+  (`--test-concurrency=3`, ~3 min en total con `npm test`; antes ~6,5 min): cada archivo tiene su propio servidor y navegador,
+  así que una prueba nueva no debe depender de otro archivo. Si un archivo crece mucho, partirlo por tema (como `viewer.test.mjs`).
 - CI: `.github/workflows/ci.yml` (Node 22, `npm ci`, `playwright install --with-deps chromium`, check + servidor + e2e).
 
 ## Módulos clave
@@ -87,7 +89,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 | `js/project/reminders.js` | Avisos en la app: permiso, ajustes, comprobación cada minuto, sincronización periódica |
 | `js/plans/loupe.js` | Lupa al dibujar con el dedo (imagen + lienzo nítido del PDF + anotaciones en vivo con `<use>`) |
 | `js/views/auth.js`, `js/views/account.js` | Acceso (login/registro/recuperar, invitación) y «Mi cuenta» (`#/account`) |
-| `js/views/viewer.js` | Visor de planos: zoom/paneo/pellizco, pines, modos view/add/place/draw/photo (plantilla en `viewertpl.js`, selector en `sheetpicker.js`, búsqueda en `findtext.js`, teclado en `viewerkeys.js`) |
+| `js/views/viewer.js` | Visor de planos: gestos/pellizco, pines, modos view/add/place/draw/photo (plantilla en `viewertpl.js`, selector en `sheetpicker.js`, búsqueda en `findtext.js`, teclado en `viewerkeys.js`; desde la v153 también `plans/viewport.js` zoom y coordenadas, `viewerhistory.js` deshacer/rehacer, `viewerfocus.js` barra plegable y «solo el plano», `viewercompare.js` comparar, `autolinks.js` `mountAutoLinks`) |
 | `js/core/icons.js` | Iconos SVG de línea por nombre (`icon('pin')`) para menú, barras y visor |
 | `js/plans/linkpins.js` | Enlaces a otros planos (`type:'link'`) y archivos adjuntos (`type:'attach'`) en el plano |
 | `js/media/video.js` | Reducir videos a 720p / 30 fps (canvas + MediaRecorder) |
@@ -107,6 +109,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 | `js/media/photostamp.js` | Fecha y hora impresas abajo a la izquierda en las fotos de la cámara (nº 136) |
 | `js/core/tutorials.js` | Tutoriales en pasos de cada función: catálogo, `maybeTutorial` (la primera vez), `openTutorial` (nº 84) |
 | `js/models3d/model3d.js`, `js/models3d/modelload.js`, `js/views/models.js` | Visor 3D (`model3d.js`), carga de formatos/comprimidos/IFC con three.js + web-ifc bajo demanda (`modelload.js`, nº 109) y sección «Modelos 3D» (nº 86) |
+| `js/models3d/mousenav.js`, `css/model3d.css` | Ratón al estilo Navisworks del visor 3D (nº 95-96) y los estilos del visor 3D (se cargan tras `styles.css`; nº 147) |
 | `js/models3d/measure3d.js` | Mediciones 3D al estilo Navisworks (nº 87); la casa de prueba está en `tests/e2e/fixtures/samplehouse.mjs` (nº 91) |
 | `js/core/changelog.js`, `js/views/feedback.js` | Novedades por versión con «Funciona / No funciona» y Enviar comentarios (nº 110) |
 | `js/models3d/samplehouse.js` | Vivienda 3D generada por código (IFC/GLB) para las pruebas de mediciones (medidas conocidas) |
@@ -1402,9 +1405,23 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     Ahora `pendingBack` guarda la última capa abierta al pedir el «atrás»: en ese `popstate` las capas abiertas después no se cierran y
     la entrada actual pasa a ser la de la más nueva (`replaceState`), así Atrás la cierra después como siempre. Prueba e2e determinista
     «ventanas: una que se abre mientras llega el «atrás»…» en `app.test.mjs` (falla sin el arreglo).
+147. **Mantenimiento (v153)** (el usuario pidió «iniciar con el mantenimiento» de la lista de mejoras dada el 01/12/2026; sin
+    cambios visibles). **`viewer.js`** 1.441 → 1.117 líneas: `js/plans/viewport.js` (`createViewport`: `apply/fit/fitScale/zoomAt/
+    zoomCenter/centerOn/toPlan` y el `ResizeObserver`; `pinScaleFor` y `MIN_SCALE` viven aquí), `js/plans/viewerhistory.js`
+    (`createViewerHistory`: pilas, `record/recordPhoto/undo/redo/canUndo/canRedo`, ids de puntos recuperados), `js/plans/viewerfocus.js`
+    (`bindViewerRail`, `bindViewerFocus`: «solo el plano» en PC y pantalla completa en el teléfono), `js/plans/viewercompare.js`
+    (`bindViewerCompare`) y `mountAutoLinks` en `autolinks.js`. **Trampa**: en `viewer.js` el historial se llama `hist`, no `history`
+    (taparía `window.history`, que el visor usa con `history.replaceState`). `isPhoneScreen()` en `ui.js` (visor de planos y 3D).
+    **`model3d.js`** 1.669 → 1.494: la navegación con ratón pasa a `js/models3d/mousenav.js` (`createMouseNav`, guarda el punto de
+    giro: `nav.pivot()/setPivot`). **CSS**: las 182 reglas del visor 3D (todo selector con `m3d`) pasan a `css/model3d.css`, enlazada
+    en `index.html` justo después de `styles.css` (script de separación que respeta `@media/@supports` y parte listas mixtas;
+    no está en el repo). Verificado con 28 capturas (inicio, Planos, Modelos y visor 3D con selección, Vistas y medir; teléfono
+    oscuro/claro, horizontal 832×384 y PC) antes/después: **0 píxeles distintos**. Pendiente de esta línea: reordenar el resto de
+    `styles.css` (bloques nº 105-146 añadidos al final que pisan reglas anteriores) con la misma comprobación por capturas.
+    **Pruebas**: `--test-concurrency=3` y las del visor y anotaciones pasan de `app.test.mjs` a `tests/e2e/viewer.test.mjs`.
 
 ## Estado actual (para retomar)
-- Última versión publicada: **v152** (`CACHE` en `sw.js`; arreglo de ventanas que se cerraban solas, nº 146), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v153** (`CACHE` en `sw.js`; mantenimiento: visores divididos, CSS del 3D aparte y pruebas en paralelo, nº 147), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Antes de publicar**: recordar al usuario cambiar «Compartir proyecto» al modo cooperativo (ver ⚠️ en «Pendiente / ideas»).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
