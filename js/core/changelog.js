@@ -4,6 +4,12 @@
 
 export const CHANGES = [
   {
+    v: 151, date: '2026-12-01', items: [
+      { id: '151-ve-san2', text: 'Equipos: se reconocen los códigos con una palabra entre el prefijo y el número, como «VE-SAN2» (ventilador del sanitario 2) o «UE-AA01». No hace falta volver a hacer el OCR: aparecen solos al abrir Equipos.' },
+      { id: '151-prefijos', text: 'Nuevos tipos que se buscan por defecto: EX (extractores), IN (inyectores) y UV (unidades de ventilación).' },
+    ],
+  },
+  {
     v: 150, date: '2026-12-01', items: [
       { id: '150-codigo-completo', text: 'Equipos: se reconoce el código completo, también lo que va después del número («UI-3.11/2», «UI-3.11/1»); antes solo se tomaba «UI-3».' },
       { id: '150-ocr-auto', text: 'Al subir planos, si el PDF trae los rótulos dibujados como líneas (SHX) o es un escaneo, el OCR empieza solo. Los PDF con su texto normal no lo necesitan.' },

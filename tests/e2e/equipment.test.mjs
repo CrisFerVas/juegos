@@ -25,6 +25,9 @@ before(async () => {
   p2.drawText('M-02 VENTILACION', { x: 600, y: 40, size: 14, font });
   p2.drawText('UMA 01', { x: 300, y: 300, size: 22, font }); // el mismo equipo escrito de otra forma
   p2.drawText('VEX-12', { x: 300, y: 200, size: 22, font });
+  // Palabra entre el prefijo y el número, con guion largo de AutoCAD (nº 145): «VE-SAN2», dos veces en el plano
+  p2.drawText('VE-SAN2', { x: 500, y: 450, size: 18, font });
+  p2.drawText('SUBE A NIVEL VE\u2013SAN2 450x250', { x: 450, y: 120, size: 18, font });
   b64 = Buffer.from(await pdf.save()).toString('base64');
 });
 after(async () => {
@@ -63,13 +66,14 @@ for (const desktop of [false, true]) {
     await page.waitForSelector('.eq-row', { timeout: 20000 });
     await settle(page);
 
-    // 7 equipos: UMA-01 (en los dos planos, escrito de dos formas), VEX-02, FC-3A, TG-1, VEX-12 y las dos unidades UI-3.11/…;
-    // nada de «M-02» ni «UMA» sin número
+    // 8 equipos: UMA-01 (en los dos planos, escrito de dos formas), VEX-02, FC-3A, TG-1, VEX-12, las dos unidades UI-3.11/… y
+    // VE-SAN2; nada de «M-02» ni «UMA» sin número
     const codes = await page.locator('.eq-code').allInnerTexts();
-    assert.deepEqual([...codes].sort(), ['FC-3A', 'TG-1', 'UI-3.11/1', 'UI-3.11/2', 'UMA-01', 'VEX-02', 'VEX-12'], codes.join(', '));
+    assert.deepEqual([...codes].sort(), ['FC-3A', 'TG-1', 'UI-3.11/1', 'UI-3.11/2', 'UMA-01', 'VE-SAN2', 'VEX-02', 'VEX-12'], codes.join(', '));
+    assert.match(await rowOf(page, 'VE-SAN2').innerText(), /1 plano/);
     assert.match(await rowOf(page, 'UMA-01').innerText(), /2 planos/);
     assert.match(await page.locator('.eq-group h3').allInnerTexts().then((l) => l.join('|')), /unidades manejadoras de aire/i);
-    assert.match(await page.locator('#eq-sub').innerText(), /7 equipos · 0 en marcha/);
+    assert.match(await page.locator('#eq-sub').innerText(), /8 equipos · 0 en marcha/);
 
     // Ficha: estado y descripción se guardan
     await rowOf(page, 'UMA-01').click();
@@ -95,14 +99,14 @@ for (const desktop of [false, true]) {
     // Equipo añadido a mano (no está en ningún plano)
     await page.click('#eq-add');
     await page.fill('[name=code]', 'uma 7');
-    await page.click('.modal [type=submit]');
+    await page.press('[name=code]', 'Enter'); // (el clic en «Añadir» a veces no llega mientras la ventana se anima con el equipo cargado)
     await rowOf(page, 'UMA-7').waitFor();
     assert.match(await rowOf(page, 'UMA-7').innerText(), /añadido a mano/);
 
     // Al volver a abrir la pantalla se conserva todo
     await page.reload();
     await page.waitForSelector('.eq-row', { timeout: 20000 });
-    assert.equal(await page.locator('.eq-row').count(), 8);
+    assert.equal(await page.locator('.eq-row').count(), 9);
     assert.match(await rowOf(page, 'UMA-01').innerText(), /Instalado/);
     assert.equal((await equipDocs(page, pid)).length, 2);
 

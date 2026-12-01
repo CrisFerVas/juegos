@@ -13,8 +13,8 @@ export const EQUIP_TYPES = {
   UMA: 'Unidades manejadoras de aire', UMAE: 'Unidades manejadoras de aire exterior', AHU: 'Unidades manejadoras de aire',
   FC: 'Fancoils', FCU: 'Fancoils', UE: 'Unidades exteriores', UC: 'Unidades condensadoras', CU: 'Unidades condensadoras',
   UI: 'Unidades interiores', VRF: 'Sistemas VRF', RTU: 'Equipos de cubierta (rooftop)',
-  VEX: 'Ventiladores de extracción', VE: 'Ventiladores de extracción', EXT: 'Extractores',
-  VIN: 'Ventiladores de inyección', VI: 'Ventiladores de inyección', INY: 'Inyectores',
+  VEX: 'Ventiladores de extracción', VE: 'Ventiladores de extracción', EXT: 'Extractores', EX: 'Extractores',
+  VIN: 'Ventiladores de inyección', VI: 'Ventiladores de inyección', INY: 'Inyectores', IN: 'Inyectores', UV: 'Unidades de ventilación',
   CH: 'Enfriadoras (chillers)', CHL: 'Enfriadoras (chillers)', ENF: 'Enfriadoras', TR: 'Torres de enfriamiento',
   BAH: 'Bombas de agua helada', BAC: 'Bombas de agua de condensación', BC: 'Bombas', BOM: 'Bombas',
   VAV: 'Cajas de caudal variable', CAV: 'Cajas de caudal constante',
@@ -58,17 +58,19 @@ export const typeLabel = (prefix) => EQUIP_TYPES[prefix] || `Equipos ${prefix}`;
 // ---------- Detección en el texto de los planos ----------
 /**
  * Código normalizado: «UMA 01», «UMA-1» y «uma_01» son el mismo equipo («UMA-1»). Lo que sigue al número también es parte
- * del código: «UI-3.11/2» (unidad 2 del local 3.11) y «UI-3.11/1» son equipos distintos (nº 144).
+ * del código: «UI-3.11/2» (unidad 2 del local 3.11) y «UI-3.11/1» son equipos distintos (nº 144). Entre el prefijo y el número
+ * puede ir una palabra corta del sistema o del local: «VE-SAN2» (ventilador del sanitario 2) = «VE-SAN-2» (nº 145).
  */
-const keyOf = (prefix, n, suffix, ext = '') => `${prefix}-${parseInt(n, 10)}${suffix || ''}${ext.replace(/[‐‑–—]/g, '-')}`;
+const keyOf = (prefix, n, suffix, ext = '', sub = '') => `${prefix}-${sub}${parseInt(n, 10)}${suffix || ''}${ext.replace(/[‐‑–—]/g, '-')}`;
 // Guiones que usan los programas de dibujo (AutoCAD escribe a veces «UI–3» con guion largo)
 const DASH = '\\-‐‑–—';
 
 function codeRegex(prefixes) {
   const alt = [...prefixes].sort((a, b) => b.length - a.length).join('|');
-  // Solo en mayúsculas, como se rotulan los equipos en los planos (así no se confunden con palabras normales). Tras el número,
-  // cualquier número de tramos «.11», «/2», «-A1» («UI-3.11/2»)
-  return new RegExp(`(^|[^A-Za-z0-9])(${alt})[${DASH}_ ]?(\\d{1,3})([A-Z]?)((?:[./${DASH}]\\d{1,4}[A-Z]?)*)(?![A-Za-z0-9])`, 'g');
+  // Solo en mayúsculas, como se rotulan los equipos en los planos (así no se confunden con palabras normales). Tras el prefijo,
+  // con guion, una palabra corta opcional («VE-SAN2», «UE-AA01»; sin guion no, para no tomar «VER 2»); tras el número, cualquier
+  // número de tramos «.11», «/2», «-A1» («UI-3.11/2»)
+  return new RegExp(`(^|[^A-Za-z0-9])(${alt})(?:[${DASH}_]([A-Z]{1,6})[${DASH}_]?|[${DASH}_ ]?)(\\d{1,3})([A-Z]?)((?:[./${DASH}]\\d{1,4}[A-Z]?)*)(?![A-Za-z0-9])`, 'g');
 }
 
 /** Códigos de equipos escritos en un plano: [{ key, prefix, text, b }] (b = caja 0-1 de la hoja). */
@@ -81,10 +83,10 @@ export async function sheetEquipment(sheet, sheets, prefixes = equipPrefixes()) 
     re.lastIndex = 0;
     let m;
     while ((m = re.exec(it.s))) {
-      const [, lead, prefix, n, suffix, ext] = m;
-      if (!ext && planCodes.has(`${prefix}${parseInt(n, 10)}${suffix}`)) continue;
+      const [, lead, prefix, sub = '', n, suffix, ext] = m;
+      if (!ext && !sub && planCodes.has(`${prefix}${parseInt(n, 10)}${suffix}`)) continue;
       const start = m.index + lead.length;
-      out.push({ key: keyOf(prefix, n, suffix, ext), prefix, text: it.s.slice(start, re.lastIndex), b: spanBox(it, start, re.lastIndex) });
+      out.push({ key: keyOf(prefix, n, suffix, ext, sub), prefix, text: it.s.slice(start, re.lastIndex), b: spanBox(it, start, re.lastIndex) });
     }
   }
   return out;
@@ -140,12 +142,10 @@ export async function saveEquip(projectId, key, patch, existing = null) {
   return doc;
 }
 
-/** Código válido escrito a mano («uma 3» → { key: 'UMA-3', prefix: 'UMA', display: 'UMA-3' }; también «UI-3.11/2») o null. */
+/** Código válido escrito a mano («uma 3» → { key: 'UMA-3', prefix: 'UMA', display: 'UMA-3' }; también «UI-3.11/2», «VE-SAN2») o null. */
 export function parseCode(text) {
-  const m = /^\s*([A-Za-z]{1,5})[-_ ]?(\d{1,3})([A-Za-z]?)((?:[./-]\d{1,4}[A-Za-z]?)*)\s*$/.exec(text || '');
+  const m = /^\s*([A-Za-z]{1,5})(?:[-_]([A-Za-z]{1,6})-?|[-_ ]?)(\d{1,3})([A-Za-z]?)((?:[./-]\d{1,4}[A-Za-z]?)*)\s*$/.exec(text || '');
   if (!m) return null;
-  const prefix = m[1].toUpperCase();
-  const suffix = m[3].toUpperCase();
-  const ext = m[4].toUpperCase();
-  return { key: keyOf(prefix, m[2], suffix, ext), prefix, display: `${prefix}-${m[2]}${suffix}${ext}` };
+  const [prefix, sub, suffix, ext] = [m[1], m[2] || '', m[4], m[5]].map((x) => x.toUpperCase());
+  return { key: keyOf(prefix, m[3], suffix, ext, sub), prefix, display: `${prefix}-${sub}${m[3]}${suffix}${ext}` };
 }

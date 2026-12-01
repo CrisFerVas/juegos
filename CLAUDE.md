@@ -1323,7 +1323,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     único cierre con estado compartido: partirlos más sería arriesgado. `check.mjs` comprueba ahora las importaciones sin usar.
     Comentarios antiguos que hablaban de jsDelivr corregidos (todo va en `vendor/`).
 141. **Equipos sacados de los planos** (idea nº 1 de la lista dada al usuario el 01/12/2026). `js/plans/equipment.js`: prefijos por
-    defecto `EQUIP_TYPES` (UMA, UMAE, AHU, FC, FCU, UE, UC, CU, UI, VRF, RTU, VEX, VE, EXT, VIN, VI, INY, CH, CHL, ENF, TR, BAH, BAC, BC,
+    defecto `EQUIP_TYPES` (UMA, UMAE, AHU, FC, FCU, UE, UC, CU, UI, VRF, RTU, VEX, VE, EXT, EX, VIN, VI, INY, IN, UV, CH, CHL, ENF, TR, BAH, BAC, BC,
     BOM, VAV, CAV, TG, TD, TF, TC, cada uno con el nombre del tipo), editables en Equipos › Tipos (`obraplan.equipPrefixes`, en `SYNCED`).
     `sheetEquipment(sheet, sheets)` busca en el índice de texto (`sheetTextIndex`, nº 70) el prefijo en **mayúsculas** + número (con o
     sin guion/espacio) + letra opcional, descarta los códigos de planos (`sheetCodes`, nº 132) y estima la caja con `spanBox` (sacada de
@@ -1388,9 +1388,15 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     la app cerrada del todo (Android la para): sigue al volver a abrirla. Pruebas e2e: códigos «UI-3.11/1» y «UI-3.11/2» en
     `equipment.test.mjs`; en `ocr.test.mjs` subir un escaneado → OCR solo, PDF con texto y con 4000 rayitas (`needsOcr`), y la cola
     que continúa tras recargar.
+145. **Códigos de equipos con una palabra en medio** (captura del usuario: «VE–SAN2» no salía en Equipos; solo las UI). La expresión de
+    `equipment.js` admite, **con guion** tras el prefijo, una palabra de 1-6 letras antes del número (`sub`: «VE-SAN2», «VE-SAN-2»,
+    «UE-AA01»; sin guion no, para no tomar «VER 2»); `keyOf(…, sub)` = «VE-SAN2»; `parseCode` igual; la exclusión de códigos de planos
+    solo sin `sub` ni `ext`. Prefijos nuevos por defecto: EX, IN, UV. Como la detección se hace sobre el índice de texto guardado, los
+    planos ya reconocidos por OCR no hay que repetirlos. Prueba e2e: «VE-SAN2» y «SUBE A NIVEL VE–SAN2» en `equipment.test.mjs` (el
+    envío del formulario «Añadir» con Intro: el clic a veces no llegaba con la ventana animándose y el equipo cargado).
 
 ## Estado actual (para retomar)
-- Última versión publicada: **v150** (`CACHE` en `sw.js`; OCR automático en cola y código completo de equipos, nº 144), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v151** (`CACHE` en `sw.js`; códigos de equipos como «VE-SAN2», nº 145), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Antes de publicar**: recordar al usuario cambiar «Compartir proyecto» al modo cooperativo (ver ⚠️ en «Pendiente / ideas»).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
