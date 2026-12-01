@@ -1,6 +1,6 @@
 # PlanMark · Gestión de obra
 
-Aplicación web para gestionar proyectos de construcción, inspirada en herramientas de campo como Fieldwire:
+Aplicación web para gestionar proyectos de construcción:
 planos con tareas ancladas, listas de pendientes, seguimiento por responsable y equipo de obra.
 
 Funciona en el navegador (escritorio, tablet y móvil) de dos maneras:
