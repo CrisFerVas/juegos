@@ -4,6 +4,11 @@
 
 export const CHANGES = [
   {
+    v: 152, date: '2026-12-01', items: [
+      { id: '152-subir-no-se-cierra', text: 'Arreglo: a veces la ventana «Subir planos» (u otra que se abre justo después de cerrar un menú) se cerraba sola nada más aparecer.' },
+    ],
+  },
+  {
     v: 151, date: '2026-12-01', items: [
       { id: '151-ve-san2', text: 'Equipos: se reconocen los códigos con una palabra entre el prefijo y el número, como «VE-SAN2» (ventilador del sanitario 2) o «UE-AA01». No hace falta volver a hacer el OCR: aparecen solos al abrir Equipos.' },
       { id: '151-prefijos', text: 'Nuevos tipos que se buscan por defecto: EX (extractores), IN (inyectores) y UV (unidades de ventilación).' },

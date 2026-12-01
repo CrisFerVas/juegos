@@ -1521,3 +1521,27 @@ for (const desktop of [false, true]) {
     await context.close();
   });
 }
+
+test('ventanas: una que se abre mientras llega el «atrás» de la que se cerró no se cierra sola (menú + → Subir planos)', async () => {
+  const { page, context, errors } = await newPhone(browser);
+  await openApp(page, server.url);
+  await loadDemo(page);
+  const r = await page.evaluate(async () => {
+    const { modal } = await import('/js/core/ui.js');
+    const tick = () => new Promise((res) => setTimeout(res, 0));
+    const a = modal({ title: 'A', body: '<p>a</p>' });
+    await new Promise((res) => setTimeout(res, 50));
+    a.el.remove(); // se cierra desde la app: pide history.back() (llega más tarde)
+    await Promise.resolve();
+    await tick(); // ya se pidió el «atrás»
+    const b = modal({ title: 'B', body: '<p>b</p>' }); // se abre antes de que llegue
+    await new Promise((res) => setTimeout(res, 400));
+    const alive = b.el.isConnected;
+    history.back(); // Atrás del usuario: ahora sí la cierra
+    await new Promise((res) => setTimeout(res, 400));
+    return { alive, closed: !b.el.isConnected || b.el.classList.contains('closing') };
+  });
+  assert.deepEqual(r, { alive: true, closed: true });
+  await expectNoErrors(page, errors);
+  await context.close();
+});

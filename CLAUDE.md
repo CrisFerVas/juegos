@@ -65,7 +65,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   (`model3d.test.mjs`, también la «Torre Mirador» de ejemplo) y las mediciones con la casa de prueba (`measure3d.test.mjs`).
   Desde la v137: verificación en dos pasos, citas a otros planos, nombres del cajetín, fecha y hora en las fotos y cámara.
   Desde la v146: equipos (`equipment.test.mjs`); v147: OCR (`ocr.test.mjs`).
-  Total actual: 21 pruebas del servidor + 88 e2e (~10 min; lanzar `npm test` en segundo plano).
+  Total actual: 21 pruebas del servidor + 89 e2e (~10 min; lanzar `npm test` en segundo plano).
 - CI: `.github/workflows/ci.yml` (Node 22, `npm ci`, `playwright install --with-deps chromium`, check + servidor + e2e).
 
 ## Módulos clave
@@ -1394,9 +1394,15 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     solo sin `sub` ni `ext`. Prefijos nuevos por defecto: EX, IN, UV. Como la detección se hace sobre el índice de texto guardado, los
     planos ya reconocidos por OCR no hay que repetirlos. Prueba e2e: «VE-SAN2» y «SUBE A NIVEL VE–SAN2» en `equipment.test.mjs` (el
     envío del formulario «Añadir» con Intro: el clic a veces no llegaba con la ventana animándose y el equipo cargado).
+146. **Arreglo: la ventana «Subir planos» se cerraba sola a veces** (encontrado por una prueba e2e intermitente, 2 de cada 5). Carrera
+    en `trackOverlay` (`ui.js`): al cerrarse el menú del + desde la app, `releaseOverlay` pide `history.back()`, que llega más tarde; si
+    entretanto se abría otra ventana (la de subir, al elegir el archivo), el `popstate` volvía a una entrada anterior y la cerraba.
+    Ahora `pendingBack` guarda la última capa abierta al pedir el «atrás»: en ese `popstate` las capas abiertas después no se cierran y
+    la entrada actual pasa a ser la de la más nueva (`replaceState`), así Atrás la cierra después como siempre. Prueba e2e determinista
+    «ventanas: una que se abre mientras llega el «atrás»…» en `app.test.mjs` (falla sin el arreglo).
 
 ## Estado actual (para retomar)
-- Última versión publicada: **v151** (`CACHE` en `sw.js`; códigos de equipos como «VE-SAN2», nº 145), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v152** (`CACHE` en `sw.js`; arreglo de ventanas que se cerraban solas, nº 146), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Antes de publicar**: recordar al usuario cambiar «Compartir proyecto» al modo cooperativo (ver ⚠️ en «Pendiente / ideas»).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
@@ -1515,7 +1521,8 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 - Cámara simulada de Chromium (`--use-fake-device-for-media-stream`): `getPhotoCapabilities` dice 1920×1080 pero
   `takePhoto` da 3840×2160; por eso la etiqueta de Mpx usa el mayor de ambos y luego el tamaño real.
 - pdf-lib usa nombres propios en sus enumeraciones (`TextRenderingMode.Outline`, no `Stroke`).
-- Toda capa nueva que tape la pantalla debe registrarse con `trackOverlay` (los `modal()` ya lo hacen).
+- Toda capa nueva que tape la pantalla debe registrarse con `trackOverlay` (los `modal()` ya lo hacen). `history.back()` es asíncrono:
+  una capa abierta antes de que llegue su `popstate` no debe cerrarse (nº 146, `pendingBack`).
 - Chromium sin interfaz (aun con `isMobile`) no aplica el zoom de página por pellizco: los problemas de
   zoom de página en Android no se pueden reproducir en las pruebas; hay que confirmarlos en el teléfono.
 - Pruebas de pellizco en Playwright: usar CDP `Input.dispatchTouchEvent` con varios `touchPoints`

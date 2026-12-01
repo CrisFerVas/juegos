@@ -563,12 +563,37 @@ function releaseOverlay(entry, viaBack = false) {
   // Cerrada desde la app: se quita su entrada si sigue siendo la actual (si entretanto se navegó
   // o se abrió otra capa, queda como sobrante y se salta al volver atrás).
   setTimeout(() => {
-    if (location.href === entry.href && history.state?.ovl === entry.id) history.back();
+    if (location.href === entry.href && history.state?.ovl === entry.id) {
+      // `history.back()` llega más tarde (popstate): las capas que se abran entretanto no son las que se quieren cerrar
+      // (p. ej. el menú del + se cierra y enseguida se abre «Subir planos»: antes la ventana se cerraba sola)
+      pendingBack = overlaySeq;
+      history.back();
+    }
   }, 0);
 }
+let pendingBack = null; // número de la última capa abierta cuando se pidió history.back() desde la app
 
 window.addEventListener('popstate', (e) => {
   const at = e.state?.ovl || 0;
+  if (pendingBack != null) {
+    const since = pendingBack;
+    pendingBack = null;
+    const newer = overlays.filter((o) => o.id > since);
+    if (newer.length) {
+      // Se queda la capa nueva y su entrada pasa a ser la actual (Atrás la cerrará como a cualquier otra)
+      try {
+        history.replaceState({ ...(history.state || {}), ovl: newer[newer.length - 1].id }, '', location.href);
+      } catch {
+        /* historial no disponible */
+      }
+      for (const o of [...overlays].reverse()) {
+        if (o.id <= at || o.id > since) continue;
+        releaseOverlay(o, true);
+        o.close();
+      }
+      return;
+    }
+  }
   // Se cierran las capas abiertas después de la entrada a la que se ha vuelto (de arriba abajo)
   for (const o of [...overlays].reverse()) {
     if (o.id <= at) break;
