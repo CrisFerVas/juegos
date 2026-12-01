@@ -10,7 +10,7 @@ import { savePhotos } from '../media/media.js';
 import { mountAnnotatedPhoto, mediaList, mediaThumb } from '../media/photoannotate.js';
 import { hasText } from '../plans/plantext.js';
 import {
-  EQUIP_STATUS, EQUIP_TYPES, equipStatus, equipPrefixes, setEquipPrefixes, typeLabel, scanEquipment, sheetEquipment,
+  EQUIP_STATUS, EQUIP_TYPES, equipStatus, equipPrefixes, setEquipPrefixes, cleanPrefix, typeLabel, scanEquipment, sheetEquipment,
   equipDocs, saveEquip, parseCode, byCode,
 } from '../plans/equipment.js';
 import { sheetLabel } from './sheetpicker.js';
@@ -187,21 +187,99 @@ export async function renderEquipment(view, ctx) {
   }
   view.querySelector('#eq-add')?.addEventListener('click', addDialog);
 
+  // Tipos que se buscan (nº 148): cada prefijo es una etiqueta que se quita con ✕ y se añade con el campo de abajo; todo se guarda
+  // al momento (antes había que pulsar «Guardar» con el teclado abierto y en el teléfono ese toque se podía perder).
   view.querySelector('#eq-types').addEventListener('click', () => {
-    const current = equipPrefixes();
+    const before = equipPrefixes().join(',');
+    let list = equipPrefixes();
+    let box;
+    const say = (msg, type = '') => {
+      const el = box.querySelector('[data-msg]');
+      el.textContent = msg;
+      el.className = `small eq-prefix-msg ${type}`;
+    };
+    const draw = () => {
+      box.querySelector('[data-chips]').innerHTML = list.map((p) => `
+        <span class="chip active eq-prefix" style="--c:var(--accent)" title="${esc(typeLabel(p))}">${esc(p)}
+          <button type="button" class="eq-prefix-x" data-remove="${esc(p)}" aria-label="Quitar ${esc(p)}">✕</button></span>`).join('');
+      box.querySelector('[data-count]').textContent = `${list.length} ${list.length === 1 ? 'prefijo' : 'prefijos'}`;
+    };
+    const save = () => {
+      list = setEquipPrefixes(list);
+      draw();
+    };
+    // Añade lo escrito (uno o varios separados por comas o espacios). Si se escribe un código entero se toma su prefijo.
+    const addTyped = () => {
+      const input = box.querySelector('[name=newprefix]');
+      const words = input.value.split(/[\s,;]+/).filter(Boolean);
+      if (!words.length) return false;
+      const added = [], already = [], wrong = [];
+      for (const w of words) {
+        const p = cleanPrefix(w);
+        if (!p) wrong.push(w);
+        else if (list.includes(p) || added.includes(p)) already.push(p === w.toUpperCase() ? p : `${p} (de ${w})`);
+        else added.push(p);
+      }
+      list = [...list, ...added];
+      save();
+      input.value = '';
+      const parts = [];
+      if (added.length) parts.push(`Añadido: ${added.join(', ')}`);
+      if (already.length) parts.push(`ya estaba: ${already.join(', ')}`);
+      if (wrong.length) parts.push(`sin letras, no vale: ${wrong.join(', ')}`);
+      say(parts.join(' · ').replace(/^./, (c) => c.toUpperCase()), added.length ? 'ok' : 'warn');
+      return true;
+    };
     modal({
       title: 'Tipos de equipos que se buscan',
+      submitLabel: 'Listo',
       body: `
-        <p class="muted small">Prefijos de los códigos escritos en los planos, separados por comas. Se busca el prefijo seguido de un número
-          (con o sin guion): <strong>UMA-01</strong>, <strong>VEX 2</strong>, <strong>FC-3A</strong>.</p>
-        <label>Prefijos <textarea name="prefixes" rows="5">${esc(current.join(', '))}</textarea></label>
-        <button type="button" class="btn btn-sm" data-reset>Volver a los de siempre</button>`,
-      onOpen: (el) => el.querySelector('[data-reset]').addEventListener('click', () => {
-        el.querySelector('[name=prefixes]').value = Object.keys(EQUIP_TYPES).join(', ');
-      }),
-      onSubmit: (v) => {
-        setEquipPrefixes(v.prefixes.split(/[\s,;]+/));
-        renderEquipment(view, ctx).catch(logError('Equipos'));
+        <p class="muted small">Prefijos de los códigos escritos en los planos. Se busca el prefijo seguido de un número
+          (con o sin guion): <strong>UMA-01</strong>, <strong>VEX 2</strong>, <strong>FC-3A</strong>, <strong>VE-SAN2</strong>.
+          Los cambios se guardan al momento.</p>
+        <div class="eq-prefix-add">
+          <input name="newprefix" placeholder="Nuevo prefijo, p. ej. SPLIT" autocomplete="off" autocapitalize="characters" enterkeyhint="done" />
+          <button type="button" class="btn btn-primary" data-add>Añadir</button>
+        </div>
+        <p data-msg class="small eq-prefix-msg" aria-live="polite"></p>
+        <div class="eq-prefix-head"><strong data-count></strong>
+          <button type="button" class="btn btn-sm" data-reset>Volver a los de siempre</button></div>
+        <div class="eq-prefix-chips" data-chips></div>`,
+      onOpen: (el) => {
+        box = el;
+        el.querySelector('.modal-foot [data-close]')?.remove(); // todo se guarda al momento: no hay nada que cancelar
+        draw();
+        el.querySelector('[data-add]').addEventListener('click', () => {
+          if (!addTyped()) say('Escribe un prefijo, por ejemplo SPLIT', 'warn');
+          el.querySelector('[name=newprefix]').focus();
+        });
+        el.querySelector('[name=newprefix]').addEventListener('keydown', (e) => {
+          if (e.key !== 'Enter') return;
+          e.preventDefault(); // Intro añade, no cierra la ventana
+          addTyped();
+        });
+        el.querySelector('[data-chips]').addEventListener('click', (e) => {
+          const p = e.target.closest('[data-remove]')?.dataset.remove;
+          if (!p) return;
+          if (list.length === 1) return say('Tiene que quedar al menos un prefijo', 'warn');
+          list = list.filter((x) => x !== p);
+          save();
+          say(`Quitado: ${p}`, 'ok');
+        });
+        el.querySelector('[data-reset]').addEventListener('click', () => {
+          list = Object.keys(EQUIP_TYPES);
+          save();
+          say('Vuelve a la lista de siempre', 'ok');
+        });
+        // En el teléfono no se abre el teclado solo (taparía la lista)
+        if (matchMedia('(pointer: coarse)').matches) setTimeout(() => el.contains(document.activeElement) && document.activeElement.blur(), 60);
+      },
+      onSubmit: () => {
+        addTyped(); // lo escrito sin pulsar «Añadir» también vale
+      },
+      onClose: () => {
+        if (box?.querySelector('[name=newprefix]').value.trim()) addTyped();
+        if (equipPrefixes().join(',') !== before) renderEquipment(view, ctx).catch(logError('Equipos'));
       },
     });
   });

@@ -1419,9 +1419,19 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     oscuro/claro, horizontal 832×384 y PC) antes/después: **0 píxeles distintos**. Pendiente de esta línea: reordenar el resto de
     `styles.css` (bloques nº 105-146 añadidos al final que pisan reglas anteriores) con la misma comprobación por capturas.
     **Pruebas**: `--test-concurrency=3` y las del visor y anotaciones pasan de `app.test.mjs` a `tests/e2e/viewer.test.mjs`.
+148. **Equipos › Tipos: los prefijos no se guardaban** (captura del usuario, v153: añadía prefijos y no se guardaban; su lista no tenía
+    EX/IN/UV, así que había guardado la lista entera con una versión anterior y desde entonces quedaba congelada). En el simulador el
+    guardado funcionaba: la causa probable es el toque en «Guardar» con el teclado abierto (al cerrarse el teclado la ventana se mueve y
+    el toque se pierde). Ahora: `obraplan.equipPrefixes` guarda solo los cambios `{ add, remove }` respecto a `EQUIP_TYPES` (la lista
+    entera antigua se convierte al leerla; `ADDED_LATER` = EX, IN, UV no cuentan como quitados), así los prefijos nuevos de serie llegan a
+    todos. Diálogo con **etiquetas** (`.eq-prefix`, ✕ quita) y campo «Nuevo prefijo» + «Añadir» (o Intro); **cada cambio se guarda al
+    momento**; lo escrito sin pulsar «Añadir» se guarda al pulsar «Listo» o al cerrar; sin botón Cancelar. `cleanPrefix` toma las letras
+    del principio (hasta 6, sin tildes): «VE-SAN2» → «VE», con aviso «ya estaba». `modal()` acepta `onClose` (se llama al cerrarla de
+    cualquier forma). La lista de Equipos se rehace al cerrar si cambió. Prueba e2e en `equipment.test.mjs` (teléfono y PC: lista
+    antigua → aparecen EX/IN/UV, añadir varios, Intro, cerrar con ✕ guardando lo escrito, recargar, quitar TG).
 
 ## Estado actual (para retomar)
-- Última versión publicada: **v153** (`CACHE` en `sw.js`; mantenimiento: visores divididos, CSS del 3D aparte y pruebas en paralelo, nº 147), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v154** (`CACHE` en `sw.js`; prefijos de Equipos que no se guardaban, nº 148), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Antes de publicar**: recordar al usuario cambiar «Compartir proyecto» al modo cooperativo (ver ⚠️ en «Pendiente / ideas»).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en

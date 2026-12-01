@@ -31,27 +31,51 @@ export const EQUIP_STATUS = [
 export const equipStatus = (id) => EQUIP_STATUS.find((s) => s.id === id) || EQUIP_STATUS[0];
 
 // ---------- Prefijos (por usuario, se sincronizan con las preferencias) ----------
+// Se guardan solo los cambios respecto a la lista de serie: { add: [...], remove: [...] } (nº 148). Así los prefijos que la app
+// añada en versiones nuevas (p. ej. EX, IN y UV en la v151) aparecen también a quien ya había cambiado la lista. Antes se guardaba
+// la lista entera (un array): se convierte al leerla.
 const PREFIX_KEY = 'obraplan.equipPrefixes';
-const cleanPrefix = (p) => String(p || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 5);
+/** Prefijos que llegaron después de que se pudiera guardar la lista entera: una lista antigua no los quitaba a propósito. */
+const ADDED_LATER = ['EX', 'IN', 'UV'];
+const DEFAULTS = () => Object.keys(EQUIP_TYPES);
+/** «UMA», «uma», «VE-SAN2» → «UMA», «UMA», «VE»: las letras del principio (hasta 6). */
+export const cleanPrefix = (p) => (String(p || '').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').match(/[A-Z]+/)?.[0] || '').slice(0, 6);
 
-export function equipPrefixes() {
+function prefixChanges() {
+  let saved = null;
   try {
-    const saved = JSON.parse(localStorage.getItem(PREFIX_KEY));
-    if (Array.isArray(saved) && saved.length) return [...new Set(saved.map(cleanPrefix).filter(Boolean))];
+    saved = JSON.parse(localStorage.getItem(PREFIX_KEY));
   } catch {
     /* sin almacenamiento o valor dañado */
   }
-  return Object.keys(EQUIP_TYPES);
+  if (Array.isArray(saved)) {
+    // Formato antiguo (lista entera)
+    const list = new Set(saved.map(cleanPrefix).filter(Boolean));
+    const defs = DEFAULTS();
+    return { add: [...list].filter((p) => !defs.includes(p)), remove: defs.filter((p) => !list.has(p) && !ADDED_LATER.includes(p)) };
+  }
+  const list = (x) => (Array.isArray(x) ? [...new Set(x.map(cleanPrefix).filter(Boolean))] : []);
+  return { add: list(saved?.add), remove: list(saved?.remove) };
 }
+
+export function equipPrefixes() {
+  const { add, remove } = prefixChanges();
+  const list = [...DEFAULTS().filter((p) => !remove.includes(p)), ...add.filter((p) => !DEFAULTS().includes(p))];
+  return list.length ? [...new Set(list)] : DEFAULTS();
+}
+/** Guarda la lista que se ve (se convierte en cambios respecto a la de serie). Devuelve la lista guardada. */
 export function setEquipPrefixes(list) {
   const clean = [...new Set(list.map(cleanPrefix).filter(Boolean))];
+  const defs = DEFAULTS();
+  const add = clean.filter((p) => !defs.includes(p));
+  const remove = clean.length ? defs.filter((p) => !clean.includes(p)) : [];
   try {
-    if (clean.length) localStorage.setItem(PREFIX_KEY, JSON.stringify(clean));
-    else localStorage.removeItem(PREFIX_KEY);
+    if (!add.length && !remove.length) localStorage.removeItem(PREFIX_KEY);
+    else localStorage.setItem(PREFIX_KEY, JSON.stringify({ add, remove }));
   } catch {
     /* sin almacenamiento */
   }
-  return clean.length ? clean : Object.keys(EQUIP_TYPES);
+  return equipPrefixes();
 }
 export const typeLabel = (prefix) => EQUIP_TYPES[prefix] || `Equipos ${prefix}`;
 

@@ -139,11 +139,48 @@ for (const desktop of [false, true]) {
     await page.goto(`${server.url}#/p/${pid}/equipment`);
     await page.waitForSelector('.eq-row', { timeout: 20000 });
     await settle(page);
+    // Tipos (nº 148): una lista guardada con el formato antiguo (lista entera de la v150, sin EX/IN/UV) se convierte y los
+    // prefijos que la app trajo después aparecen; cada cambio se guarda al momento, sin depender de «Guardar».
+    await page.evaluate(() => {
+      const v150 = ['UMA', 'UMAE', 'AHU', 'FC', 'FCU', 'UE', 'UC', 'CU', 'UI', 'VRF', 'RTU', 'VEX', 'VE', 'EXT', 'VIN', 'VI', 'INY', 'CH', 'CHL',
+        'ENF', 'TR', 'BAH', 'BAC', 'BC', 'BOM', 'VAV', 'CAV', 'TG', 'TD', 'TF', 'TC'];
+      localStorage.setItem('obraplan.equipPrefixes', JSON.stringify(v150));
+    });
+    const chips = () => page.locator('.eq-prefix').evaluateAll((els) => els.map((e) => e.firstChild.textContent.trim()));
     await page.click('#eq-types');
-    await page.fill('[name=prefixes]', 'vex');
+    await page.waitForSelector('.eq-prefix');
+    for (const p of ['EX', 'IN', 'UV', 'UMA']) assert.ok((await chips()).includes(p), `aparece ${p}`);
+    // Varios a la vez con el botón; un código entero cuenta por su prefijo
+    await page.fill('[name=newprefix]', 'vex-9, sp');
+    await page.click('[data-add]');
+    await until(page, () => /SP/.test(document.querySelector('[data-msg]').textContent));
+    assert.match(await page.locator('[data-msg]').innerText(), /Añadido: SP.*ya estaba: VEX/);
+    // Intro añade sin cerrar la ventana
+    await page.fill('[name=newprefix]', 'mux');
+    await page.press('[name=newprefix]', 'Enter');
+    assert.ok((await chips()).includes('MUX'));
+    assert.equal(await page.locator('.modal').count(), 1);
+    // Ya está guardado antes de cerrar (sin pulsar nada más)
+    assert.ok((await page.evaluate(() => localStorage.getItem('obraplan.equipPrefixes'))).includes('MUX'));
+    // Lo escrito sin pulsar «Añadir» también se guarda al cerrar con ✕
+    await page.fill('[name=newprefix]', 'zzz');
+    await page.click('.modal [data-close]');
+    await page.waitForSelector('.modal', { state: 'detached' });
+    // Quitar TG: TG-1 (sin datos) deja de salir al cerrar; los equipos con datos o añadidos a mano siguen (UMA-01, UMA-7)
+    await page.reload();
+    await page.waitForSelector('.eq-row', { timeout: 20000 });
+    await settle(page);
+    assert.ok((await page.locator('.eq-code').allInnerTexts()).includes('TG-1'));
+    await page.click('#eq-types');
+    await page.waitForSelector('.eq-prefix');
+    for (const p of ['SP', 'MUX', 'ZZZ', 'EX', 'VEX']) assert.ok((await chips()).includes(p), `sigue ${p} tras recargar`);
+    await page.click('.eq-prefix-x[data-remove="TG"]');
+    assert.ok(!(await chips()).includes('TG'));
     await page.click('.modal [type=submit]');
-    await until(page, () => document.querySelectorAll('.eq-row').length === 4);
-    assert.deepEqual((await page.locator('.eq-code').allInnerTexts()).sort(), ['UMA-01', 'UMA-7', 'VEX-02', 'VEX-12']);
+    await until(page, () => {
+      const codes = [...document.querySelectorAll('.eq-code')].map((e) => e.textContent);
+      return codes.includes('VEX-02') && codes.includes('UMA-01') && !codes.includes('TG-1');
+    }, null, { timeout: 20000 });
     await expectNoErrors(page, errors);
     await context.close();
   });

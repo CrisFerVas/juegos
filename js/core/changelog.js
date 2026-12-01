@@ -4,6 +4,12 @@
 
 export const CHANGES = [
   {
+    v: 154, date: '2026-12-01', items: [
+      { id: '154-tipos-se-guardan', text: 'Equipos › Tipos: cada prefijo es una etiqueta que se quita con ✕ y se añade escribiéndolo y pulsando «Añadir» (o Intro). Se guarda al momento, sin depender de «Guardar» (en el teléfono ese toque podía perderse al cerrarse el teclado).' },
+      { id: '154-tipos-nuevos', text: 'Si ya habías cambiado la lista de prefijos, ahora también aparecen los que trae la app de serie (EX, IN, UV). Si escribes un código entero («VE-SAN2») se toma su prefijo («VE») y te avisa si ya estaba.' },
+    ],
+  },
+  {
     v: 153, date: '2026-12-01', items: [
       { id: '153-mantenimiento', text: 'Mantenimiento interno: el visor de planos y el visor 3D se reorganizaron en piezas más pequeñas para que los próximos cambios sean más seguros. No cambia nada a la vista; si notas algo distinto en el visor (zoom, deshacer, comparar versiones, «ver solo el plano», ratón en el 3D), márcalo como «No funciona».' },
     ],

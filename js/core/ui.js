@@ -238,7 +238,7 @@ export function progressToast(title, msg = '', { action } = {}) {
  * Abre un modal. `body` es HTML. Si se pasa `onSubmit`, el cuerpo se envuelve en un <form>
  * y recibe un objeto con los valores del formulario. Devolver `false` mantiene el modal abierto.
  */
-export function modal({ title, body, submitLabel = 'Guardar', onSubmit, wide = false, sheet = false, full = false, onOpen }) {
+export function modal({ title, body, submitLabel = 'Guardar', onSubmit, wide = false, sheet = false, full = false, onOpen, onClose }) {
   const root = document.getElementById('modal-root');
   const wrap = document.createElement('div');
   wrap.className = 'modal-backdrop';
@@ -264,6 +264,7 @@ export function modal({ title, body, submitLabel = 'Guardar', onSubmit, wide = f
     wrap.classList.add('closing');
     wrap.inert = true;
     setTimeout(() => wrap.remove(), reduceMotion() ? 0 : 190);
+    onClose?.(); // al cerrarla de cualquier forma: ✕, Cancelar, Atrás, fondo, Esc o tras guardar
   };
   trackOverlay(wrap, close);
   // En pantallas táctiles, el "clic" que sigue al toque que abrió el diálogo no debe cerrarlo
