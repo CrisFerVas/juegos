@@ -4,6 +4,12 @@
 
 export const CHANGES = [
   {
+    v: 157, date: '2026-12-01', items: [
+      { id: '157-ocr-repetir', text: 'Equipos › «Reconocer texto (OCR)»: si todos los planos ya pasaron por el OCR, ahora se puede «Volver a reconocer todos los planos PDF» (antes solo decía que ya estaba hecho).' },
+      { id: '157-ocr-vacio', text: 'Si el OCR no encuentra ningún texto legible en un plano, lo avisa y ese plano no queda marcado como reconocido, así se puede intentar otra vez.' },
+    ],
+  },
+  {
     v: 156, date: '2026-12-01', items: [
       { id: '156-ocr-vista-previa', text: 'El reconocimiento de texto dibujado (OCR) funciona también en la vista previa de Claude en el PC (antes avisaba de que el lector no estaba disponible ahí). La primera vez descarga el idioma español (2 MB).' },
     ],

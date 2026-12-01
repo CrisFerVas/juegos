@@ -1443,9 +1443,18 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     `.gz`) y Tesseract descomprime al ver los bytes de gzip. La comprobación previa usa la misma dirección exacta (`LANG_URL`) para
     que la segunda descarga salga de la caché. Comprobado que la vista previa publica y sirve el archivo sin cambiar un byte (mismo
     sha256). Por qué no `{ code, data }` en `createWorker`: en tesseract.js 6.0.1 `initialize` usa `l.data` como nombre del idioma.
+151. **OCR en PC (vista previa): «terminó» pero no salían equipos** (informe del usuario, v156, sin más datos). Puntos débiles
+    corregidos: (1) desde Equipos, con todos los planos ya reconocidos, `ocrDialog` solo decía «ya está reconocido» y no había forma
+    de repetirlo → opción **«Volver a reconocer todos los planos PDF (N)»** (`scope: 'redo'`, `force`); (2) un OCR sin ningún texto
+    legible marcaba el plano como hecho (`saveOcr` con `[]`) → ahora no se guarda (se puede reintentar) y avisa «OCR sin
+    resultados»; (3) la dirección del idioma pasa de `…wasm?` a `…wasm#` (`LANG_PATH`): el fragmento nunca llega al servidor,
+    con «?» un alojamiento que no ignore la consulta podía devolver otra cosa; la comprobación previa pide `LANG_FILE` y exige los
+    bytes de gzip (1F 8B) → si no, error `ocrLoad` explicado. Prueba e2e: la opción de repetir en Equipos y un servidor que responde
+    HTML en vez del idioma. **Si sigue sin salir nada**: pedir al usuario el mensaje final del OCR («N textos encontrados…») y
+    buscar un código en Planos; puede ser que el OCR lea mal sus rótulos (p. ej. «l» por «I») y el patrón de equipos no case.
 
 ## Estado actual (para retomar)
-- Última versión publicada: **v156** (`CACHE` en `sw.js`; OCR también en la vista previa de Claude, nº 150), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v157** (`CACHE` en `sw.js`; OCR: repetir desde Equipos, planos sin texto no se marcan, idioma con «#», nº 151), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Antes de publicar**: recordar al usuario cambiar «Compartir proyecto» al modo cooperativo (ver ⚠️ en «Pendiente / ideas»).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en

@@ -30,10 +30,11 @@ export function ocrThreads() {
 }
 
 // Idioma español (gzip) con extensión .wasm (nº 150): la vista previa de Claude no sirve .gz. Tesseract pide
-// `${langPath}/spa.traineddata`; con «?» al final esa parte queda como consulta y se descarga este archivo. El gzip lo reconoce
-// por sus primeros bytes. La misma dirección exacta en la comprobación previa, así la segunda vez sale de la caché.
-const LANG_PATH = `${BASE}lang/spa-traineddata-gz.wasm?`;
-const LANG_URL = `${LANG_PATH}/spa.traineddata`;
+// `${langPath}/spa.traineddata`; con «#» al final esa parte queda como fragmento, que el navegador no envía al servidor (nº 151:
+// con «?» un servidor que no ignore la consulta podría devolver otra cosa), y se descarga este archivo. El gzip lo reconoce por
+// sus primeros bytes.
+const LANG_FILE = `${BASE}lang/spa-traineddata-gz.wasm`;
+const LANG_PATH = `${LANG_FILE}#`;
 
 let poolPromise = null;
 /** { scheduler, size }: varios lectores repartiéndose los trozos. */
@@ -44,9 +45,10 @@ function getPool() {
       try {
         // El idioma se comprueba antes: si la librería no lo consigue descargar, lanza el error por su cuenta (fuera de esta
         // promesa) y saldría «Algo ha fallado». La segunda descarga sale de la caché del service worker.
-        const lang = await fetch(LANG_URL);
+        const lang = await fetch(LANG_FILE);
         if (!lang.ok) throw new Error(`Idioma del OCR: ${lang.status}`);
-        await lang.arrayBuffer();
+        const head = new Uint8Array(await lang.arrayBuffer(), 0, 2);
+        if (head[0] !== 0x1f || head[1] !== 0x8b) throw new Error('Idioma del OCR: el archivo recibido no es el idioma'); // p. ej. una página de error
         ({ default: Tesseract } = await import(`${BASE}tesseract.esm.min.js`));
       } catch (err) {
         // Sin conexión la primera vez, o un alojamiento que no sirve el idioma:
@@ -291,7 +293,7 @@ async function drain() {
   const pt = progressToast('Reconociendo texto (OCR)', `Preparando ${threads > 1 ? `${threads} lectores en paralelo` : 'el lector'}…`,
     { action: { label: 'Cancelar', run: () => (cancelled = true) } });
   const lock = await navigator.wakeLock?.request('screen').catch(() => null);
-  let ok = 0, found = 0, n = 0, current = null;
+  let ok = 0, found = 0, n = 0, empty = 0, current = null;
   const drop = async (id) => writeQueue((await readQueue()).filter((e) => e.sheetId !== id));
   try {
     for (;;) {
@@ -313,7 +315,9 @@ async function drain() {
           (n - 1 + (t ? d / t : 0)) / total),
       });
       if (!items) break;
-      await saveOcr(sheet, items);
+      // Sin ningún texto legible no se marca como reconocido: se puede volver a intentar (nº 151)
+      if (items.length) await saveOcr(sheet, items);
+      else empty++;
       await drop(sheet.id);
       current = null;
       ok++;
@@ -323,8 +327,10 @@ async function drain() {
     if (cancelled) {
       await writeQueue([]);
       pt.fail(ok ? `Se reconocieron ${ok} plano${ok === 1 ? '' : 's'}; el resto se canceló.` : 'No se reconoció ningún plano.', 'OCR cancelado');
+    } else if (ok && !found) {
+      pt.fail(`No se encontró texto legible en ${ok === 1 ? 'el plano' : `los ${ok} planos`}. Puede que el dibujo sea muy pequeño o borroso.`, 'OCR sin resultados');
     } else if (ok) {
-      const msg = `${found} textos encontrados en ${ok} plano${ok === 1 ? '' : 's'}. Ya se pueden buscar.`;
+      const msg = `${found} textos encontrados en ${ok - empty} plano${ok - empty === 1 ? '' : 's'}${empty ? ` (${empty} sin texto legible)` : ''}. Ya se pueden buscar.`;
       pt.done(msg, 'Texto reconocido');
       notifyIfHidden(msg);
     } else pt.close();
@@ -353,9 +359,11 @@ export async function ocrDialog(ctx, sheet = null, { onFinish = () => {} } = {})
   const options = [
     sheet && { id: 'one', label: thisDone ? 'Volver a reconocer este plano' : 'Solo este plano', hint: 'Unos segundos o pocos minutos, según el tamaño.' },
     pending.length && { id: 'all', label: `Todos los planos PDF sin reconocer (${pending.length})`, hint: 'Puede tardar varios minutos. Si cierras la app, continúa al volver a abrirla.' },
+    // Ya reconocidos todos (nº 151): antes solo salía «ya está reconocido» y no había forma de repetirlo
+    !sheet && !pending.length && pdfs.length && { id: 'redo', label: `Volver a reconocer todos los planos PDF (${pdfs.length})`, hint: 'Ya se reconocieron. Repítelo si falta algún texto. Puede tardar varios minutos.' },
   ].filter(Boolean);
   if (!options.length) {
-    toast('El texto de todos los planos PDF ya está reconocido.', 'info', { important: true });
+    toast('No hay planos PDF en este proyecto.', 'info', { important: true });
     return;
   }
   modal({
@@ -372,8 +380,8 @@ export async function ocrDialog(ctx, sheet = null, { onFinish = () => {} } = {})
         exportados con <strong>PDFSHX = 1</strong> en AutoCAD: así el texto sale perfecto sin OCR.</p>`,
     submitLabel: 'Reconocer',
     onSubmit: (v) => {
-      const list = v.scope === 'all' ? pending : [sheet];
-      queueOcr(list, { force: v.scope === 'one' }).then((n) => n && onFinish(n)).catch(logError('OCR de planos'));
+      const list = v.scope === 'all' ? pending : v.scope === 'redo' ? pdfs : [sheet];
+      queueOcr(list, { force: v.scope !== 'all' }).then((n) => n && onFinish(n)).catch(logError('OCR de planos'));
     },
   });
 }

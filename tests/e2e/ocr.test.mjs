@@ -113,6 +113,13 @@ test('OCR (teléfono): la búsqueda sin resultados ofrece reconocer el texto dib
   await page.waitForSelector('.eq-row', { timeout: 20000 });
   const codes = await page.locator('.eq-code').allInnerTexts();
   for (const t of ['UMA-07', 'VEX-21', 'UMA-09']) assert.ok(codes.includes(t), `Equipos: falta ${t} en ${codes}`);
+  // Con todo reconocido, Equipos deja repetirlo (nº 151; antes solo decía «ya está reconocido»)
+  await settle(page);
+  await page.click('.eq-ocr-hint [data-ocr]');
+  await page.waitForSelector('.ocr-option');
+  assert.match(await page.locator('.ocr-option').innerText(), /Volver a reconocer todos los planos PDF \(1\)/);
+  await page.click('.modal [data-close]');
+  await page.waitForSelector('.modal', { state: 'detached' });
 
   // El rótulo vertical queda en su sitio: a la derecha y abajo, más alto que ancho
   const box = await page.evaluate(async () => {
@@ -160,7 +167,8 @@ test('OCR: si el lector no se puede cargar (sin conexión la primera vez, vista 
   await openApp(page, server.url);
   const pid = await loadDemo(page);
   await addPlan(page, pid, await drawnPdf(page));
-  await page.route('**/vendor/tesseract/lang/**', (r) => r.abort());
+  // Un alojamiento que responde con una página en vez del idioma (nº 151): se detecta por los primeros bytes y se explica
+  await page.route('**/vendor/tesseract/lang/**', (r) => r.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><p>No encontrado</p>' }));
   await page.goto(`${server.url}#/p/${pid}/plans/ocr-1`);
   await page.reload();
   await page.waitForSelector('#viewer-more');
