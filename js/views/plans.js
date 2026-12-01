@@ -3,7 +3,7 @@ import { esc, modal, toast, progressToast, confirmDialog, pickFiles, userName, t
 import { icon } from '../core/icons.js';
 import { hasText, searchSheets, fold, forgetPdfText, warmTextIndex, sheetTextIndex } from '../plans/plantext.js';
 import { titleBlockNames } from '../plans/titleblock.js';
-import { ocrDialog } from '../plans/ocr.js';
+import { ocrDialog, needsOcr, queueOcr } from '../plans/ocr.js';
 import { logError } from '../core/errors.js';
 import { maybeTutorial } from '../core/tutorials.js';
 import { canEdit } from '../core/sync.js';
@@ -502,6 +502,34 @@ async function uploadInBackground(ctx, files, v, folder) {
     setTimeout(() => window.scrollTo(0, y), 300);
   }
   if (reviewNames?.length) routed.then(() => setTimeout(() => offerTitleBlockNames(ctx, reviewNames), 350));
+  // OCR automático (nº 144): solo los planos cuyo PDF no trae el texto (rótulos SHX dibujados como líneas, escaneados)
+  if (fromPdf.length) {
+    setAutoOcr(!!v.ocr);
+    if (v.ocr) ocrIfNeeded(fromPdf);
+  }
+}
+
+// ---------- OCR automático al subir (nº 144) ----------
+const OCR_KEY = 'obraplan.autoOcr';
+const autoOcr = () => {
+  try {
+    return localStorage.getItem(OCR_KEY) !== '0';
+  } catch {
+    return true;
+  }
+};
+const setAutoOcr = (on) => {
+  try {
+    localStorage.setItem(OCR_KEY, on ? '1' : '0');
+  } catch {
+    /* sin almacenamiento */
+  }
+};
+/** Pone en la cola de OCR los planos que lo necesitan (en segundo plano: la cola avisa de su avance). */
+async function ocrIfNeeded(sheets) {
+  const list = [];
+  for (const s of sheets) if (await needsOcr(s).catch(() => false)) list.push(s);
+  if (list.length) await queueOcr(list);
 }
 
 // ---------- Nombre de cada plano leído del cajetín (nº 133) ----------
@@ -570,6 +598,9 @@ function uploadDialog(ctx, files, current = '') {
       ${folderPickerHTML(ctx, current)}
       ${files.some(isPdf) ? `<label class="check-label tb-check"><input type="checkbox" name="titleblock" ${tbDefault() ? 'checked' : ''} />
         <span>Leer el código y el nombre de cada plano del cajetín <small class="muted">(podrás revisarlos antes de aplicarlos)</small></span></label>` : ''}
+      ${files.some(isPdf) ? `<label class="check-label tb-check"><input type="checkbox" name="ocr" ${autoOcr() ? 'checked' : ''} />
+        <span>Reconocer el texto dibujado (OCR) si el PDF no lo trae como texto <small class="muted">(se hace después de subir;
+          si cierras la app, continúa al volver a abrirla)</small></span></label>` : ''}
       <p class="muted small">Se conserva el PDF original para verlo con toda su calidad al hacer zoom. Puedes seguir usando la app mientras se suben.</p>`,
     submitLabel: 'Subir',
     onSubmit: async (v, form) => {
@@ -767,6 +798,7 @@ function editSheet(ctx, sheet) {
       close();
       toast(`Versión ${sheet.version} subida`);
       ctx.rerender();
+      if (sheet.pdfFileId && autoOcr()) ocrIfNeeded([sheet]).catch(logError('OCR de planos'));
     } catch (err) {
       btn.disabled = false;
       btn.textContent = `Subir nueva versión (v${current + 1})...`;

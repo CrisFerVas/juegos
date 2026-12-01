@@ -4,6 +4,13 @@
 
 export const CHANGES = [
   {
+    v: 150, date: '2026-12-01', items: [
+      { id: '150-codigo-completo', text: 'Equipos: se reconoce el código completo, también lo que va después del número («UI-3.11/2», «UI-3.11/1»); antes solo se tomaba «UI-3».' },
+      { id: '150-ocr-auto', text: 'Al subir planos, si el PDF trae los rótulos dibujados como líneas (SHX) o es un escaneo, el OCR empieza solo. Los PDF con su texto normal no lo necesitan.' },
+      { id: '150-ocr-cola', text: 'El OCR sigue en segundo plano: si cierras la app a mitad, continúa al volver a abrirla, y si estás en otra app te avisa al terminar.' },
+    ],
+  },
+  {
     v: 149, date: '2026-12-01', items: [
       { id: '149-ocr-rapido', text: 'OCR unas 2,5 veces más rápido: usa varios núcleos del procesador a la vez (hasta 4 lectores en paralelo, según el teléfono) y dibuja el plano por franjas en vez de una vez por trozo.' },
       { id: '149-ocr-limpio', text: 'OCR más limpio: ya no guarda como texto las rayitas del dibujo que se leían como «AN», «NN» o «LAN».' },

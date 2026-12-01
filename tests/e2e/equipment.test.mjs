@@ -18,6 +18,9 @@ before(async () => {
   p1.drawText('FC 3A', { x: 200, y: 250, size: 22, font });
   p1.drawText('TABLERO TG-1', { x: 450, y: 250, size: 22, font });
   p1.drawText('Planta UMA nueva y ver M-02', { x: 60, y: 520, size: 12, font }); // sin número / código de plano: nada
+  // Código completo con local y unidad (nº 144): son dos equipos distintos, no «UI-3»
+  p1.drawText('UI-3.11/2 SPLIT PARED', { x: 200, y: 120, size: 18, font });
+  p1.drawText('UI-3.11/1 SPLIT PARED', { x: 450, y: 120, size: 18, font });
   const p2 = pdf.addPage([842, 595]);
   p2.drawText('M-02 VENTILACION', { x: 600, y: 40, size: 14, font });
   p2.drawText('UMA 01', { x: 300, y: 300, size: 22, font }); // el mismo equipo escrito de otra forma
@@ -60,12 +63,13 @@ for (const desktop of [false, true]) {
     await page.waitForSelector('.eq-row', { timeout: 20000 });
     await settle(page);
 
-    // 5 equipos: UMA-01 (en los dos planos, escrito de dos formas), VEX-02, FC-3A, TG-1 y VEX-12; nada de «M-02» ni «UMA» sin número
+    // 7 equipos: UMA-01 (en los dos planos, escrito de dos formas), VEX-02, FC-3A, TG-1, VEX-12 y las dos unidades UI-3.11/…;
+    // nada de «M-02» ni «UMA» sin número
     const codes = await page.locator('.eq-code').allInnerTexts();
-    assert.deepEqual([...codes].sort(), ['FC-3A', 'TG-1', 'UMA-01', 'VEX-02', 'VEX-12'], codes.join(', '));
+    assert.deepEqual([...codes].sort(), ['FC-3A', 'TG-1', 'UI-3.11/1', 'UI-3.11/2', 'UMA-01', 'VEX-02', 'VEX-12'], codes.join(', '));
     assert.match(await rowOf(page, 'UMA-01').innerText(), /2 planos/);
     assert.match(await page.locator('.eq-group h3').allInnerTexts().then((l) => l.join('|')), /unidades manejadoras de aire/i);
-    assert.match(await page.locator('#eq-sub').innerText(), /5 equipos · 0 en marcha/);
+    assert.match(await page.locator('#eq-sub').innerText(), /7 equipos · 0 en marcha/);
 
     // Ficha: estado y descripción se guardan
     await rowOf(page, 'UMA-01').click();
@@ -98,7 +102,7 @@ for (const desktop of [false, true]) {
     // Al volver a abrir la pantalla se conserva todo
     await page.reload();
     await page.waitForSelector('.eq-row', { timeout: 20000 });
-    assert.equal(await page.locator('.eq-row').count(), 6);
+    assert.equal(await page.locator('.eq-row').count(), 8);
     assert.match(await rowOf(page, 'UMA-01').innerText(), /Instalado/);
     assert.equal((await equipDocs(page, pid)).length, 2);
 
@@ -113,10 +117,10 @@ for (const desktop of [false, true]) {
     // En el visor: los códigos están marcados y tocar uno abre su ficha
     await page.goto(`${server.url}#/p/${pid}/plans/eq-1`);
     await page.waitForSelector('.equip-link', { timeout: 15000 });
-    assert.equal(await page.locator('.equip-link').count(), 4);
+    assert.equal(await page.locator('.equip-link').count(), 6);
     await settle(page);
     await page.click('#filters-toggle');
-    assert.equal(await page.locator('#filter-equip').innerText(), 'Equipos (4)');
+    assert.equal(await page.locator('#filter-equip').innerText(), 'Equipos (6)');
     await page.click('#filters-toggle');
     await page.waitForTimeout(300);
     const boxes = await page.locator('.equip-link').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON()));

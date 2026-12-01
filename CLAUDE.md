@@ -65,7 +65,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   (`model3d.test.mjs`, también la «Torre Mirador» de ejemplo) y las mediciones con la casa de prueba (`measure3d.test.mjs`).
   Desde la v137: verificación en dos pasos, citas a otros planos, nombres del cajetín, fecha y hora en las fotos y cámara.
   Desde la v146: equipos (`equipment.test.mjs`); v147: OCR (`ocr.test.mjs`).
-  Total actual: 21 pruebas del servidor + 86 e2e (~10 min; lanzar `npm test` en segundo plano).
+  Total actual: 21 pruebas del servidor + 88 e2e (~10 min; lanzar `npm test` en segundo plano).
 - CI: `.github/workflows/ci.yml` (Node 22, `npm ci`, `playwright install --with-deps chromium`, check + servidor + e2e).
 
 ## Módulos clave
@@ -1373,9 +1373,24 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     lee peor: 45 rótulos en vez de 48 y junta textos). **Basura**: las rayas del dibujo daban cientos de «AN», «NN», «LAN», «7 ul»
     (543 textos para 100 rótulos); `useful` exige ahora confianza ≥ 60, ≥ 3 letras/cifras y un bloque con cifras de ≥ 2 caracteres
     («UMA-01», «400x200», «150») o una palabra de ≥ 4 letras con vocal. La prueba e2e comprueba que no se guarda basura.
+144. **Código completo de los equipos y OCR automático en cola** (captura del usuario: «UI–3.11/2 SPLIT PARED» salía como «UI-3»; pidió
+    que el OCR empiece solo al subir el plano si su texto no se puede leer, y que siga aunque la app no esté abierta).
+    **Código**: la expresión de `equipment.js` admite tras el número tramos `.11`, `/2`, `-A1` (`ext`) y guiones largos de AutoCAD
+    («UI–3», `DASH`); `keyOf(prefix, n, suffix, ext)` = «UI-3.11/2» (distinto de «UI-3.11/1»); `parseCode` igual; la exclusión de códigos
+    de planos solo sin `ext`. **OCR automático**: `needsOcr(sheet)` (`ocr.js`) = no reconocido aún, < 200 trozos de texto en el PDF y
+    (≥ 3000 segmentos de trazo en `getOperatorList` —`constructPath`, `argsArray[i][0].length`— o imagen y < 20 textos: escaneado).
+    Casilla «Reconocer el texto dibujado (OCR)…» en Subir planos (`obraplan.autoOcr`, por defecto sí, en `SYNCED`) → `ocrIfNeeded`
+    (`plans.js`) tras subir y también al subir una versión nueva. **Cola** en `meta` `ocr:queue` = [{ projectId, sheetId, force }]
+    (`queueOcr`, `processQueue` → `drain`: de uno en uno, quita cada plano al terminarlo, evento `obraplan:ocr` { sheetId } —el visor lo
+    escucha y se vuelve a abrir si es su plano—; Cancelar vacía la cola; un plano que falla se quita; sin lector se reintenta, salvo en
+    la vista previa de Claude). `startOcrResume()` (desde `boot` de `app.js`): a los 6 s de abrir y al volver a la app continúa la cola.
+    Si termina con la app en segundo plano y hay permiso de notificaciones, aviso del sistema. **Límite**: una web no puede trabajar con
+    la app cerrada del todo (Android la para): sigue al volver a abrirla. Pruebas e2e: códigos «UI-3.11/1» y «UI-3.11/2» en
+    `equipment.test.mjs`; en `ocr.test.mjs` subir un escaneado → OCR solo, PDF con texto y con 4000 rayitas (`needsOcr`), y la cola
+    que continúa tras recargar.
 
 ## Estado actual (para retomar)
-- Última versión publicada: **v149** (`CACHE` en `sw.js`; OCR más rápido en varios núcleos, nº 143), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v150** (`CACHE` en `sw.js`; OCR automático en cola y código completo de equipos, nº 144), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Antes de publicar**: recordar al usuario cambiar «Compartir proyecto» al modo cooperativo (ver ⚠️ en «Pendiente / ideas»).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en

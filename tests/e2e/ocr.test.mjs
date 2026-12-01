@@ -52,18 +52,18 @@ async function drawnPdf(page) {
   return Buffer.from(await pdf.save()).toString('base64');
 }
 
-async function addPlan(page, pid, b64) {
-  await page.evaluate(async ({ p, b64 }) => {
+async function addPlan(page, pid, b64, id = 'ocr-1') {
+  await page.evaluate(async ({ p, b64, id }) => {
     const { db, saveFile } = await import('/js/core/db.js');
     const { fileToSheets } = await import('/js/media/media.js');
     const file = new File([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], 'ventilacion.pdf', { type: 'application/pdf' });
     const { pdf, sheets } = await fileToSheets(file, () => {});
     const pdfFileId = await saveFile(p, pdf, file.name);
     const s = sheets[0];
-    await db.put('sheets', { id: 'ocr-1', projectId: p, name: 'M-03 Ventilación', folder: '', version: 1,
+    await db.put('sheets', { id, projectId: p, name: 'M-03 Ventilación', folder: '', version: 1,
       fileId: await saveFile(p, s.blob, s.name), thumbId: await saveFile(p, s.thumb, s.name), width: s.width, height: s.height,
       pdfFileId, pdfPage: 1, createdAt: Date.now() });
-  }, { p: pid, b64 });
+  }, { p: pid, b64, id });
 }
 
 const outside = (requests, origin) => requests.filter((u) => !u.startsWith(origin) && !/^(data|blob):/.test(u));
@@ -171,6 +171,70 @@ test('OCR: si el lector no se puede cargar (sin conexión la primera vez, vista 
   await page.click('.modal [type=submit]');
   await page.waitForSelector('.toast-error', { timeout: 60000 });
   assert.match(await page.locator('.toast-error').innerText(), /No se pudo cargar el lector de texto/);
+  await expectNoErrors(page, errors);
+  await context.close();
+});
+
+test('OCR automático (nº 144): al subir un plano sin texto empieza solo; uno con texto normal no lo necesita', async () => {
+  const { page, context, errors } = await newPhone(browser);
+  await openApp(page, server.url);
+  const pid = await loadDemo(page);
+  const drawn = Buffer.from(await drawnPdf(page), 'base64');
+  // ¿Hace falta? El dibujado (imagen sin texto) sí; un PDF con su texto normal no
+  const { PDFDocument, StandardFonts } = await import('pdf-lib');
+  const txt = await PDFDocument.create();
+  const font = await txt.embedFont(StandardFonts.Helvetica);
+  txt.addPage([842, 595]).drawText('UMA-07 VEX-21 RJ. EXT. 400x200', { x: 100, y: 300, size: 20, font });
+  await addPlan(page, pid, Buffer.from(await txt.save()).toString('base64'));
+  assert.equal(await page.evaluate(async () => (await import('/js/plans/ocr.js')).needsOcr(await (await import('/js/core/db.js')).db.get('sheets', 'ocr-1'))), false);
+  // Rótulos SHX: sin texto y miles de rayitas → sí
+  const shx = await PDFDocument.create();
+  const sp = shx.addPage([842, 595]);
+  let d = '';
+  for (let i = 0; i < 4000; i++) d += `M${(i % 80) * 10} ${Math.floor(i / 80) * 10} l4 6 `;
+  sp.drawSvgPath(d, { x: 20, y: 575, borderWidth: 0.5 });
+  await addPlan(page, pid, Buffer.from(await shx.save()).toString('base64'), 'shx-1');
+  assert.equal(await page.evaluate(async () => (await import('/js/plans/ocr.js')).needsOcr(await (await import('/js/core/db.js')).db.get('sheets', 'shx-1'))), true);
+  await page.evaluate(async () => (await import('/js/core/db.js')).db.del('sheets', 'shx-1'));
+
+  await page.goto(`${server.url}#/p/${pid}/plans`);
+  await page.waitForSelector('#q');
+  await settle(page);
+  const chooser = page.waitForEvent('filechooser');
+  await page.click('#plans-fab');
+  await page.click('.fab-menu button:has-text("Subir planos")');
+  await (await chooser).setFiles({ name: 'escaneado.pdf', mimeType: 'application/pdf', buffer: drawn });
+  await page.waitForSelector('.modal input[name=ocr]');
+  assert.equal(await page.isChecked('.modal input[name=ocr]'), true, 'activado por defecto');
+  await page.waitForFunction(() => /página/.test(document.querySelector('.modal [data-pages]')?.textContent || ''), null, { timeout: 20000 });
+  await page.click('.modal [type=submit]');
+  // Sin hacer nada más: se reconoce solo
+  await page.waitForSelector('.toast-ok:has-text("Texto reconocido")', { timeout: 120000 });
+  const state = await page.evaluate(async () => {
+    const { db } = await import('/js/core/db.js');
+    const keys = await db.metaKeys('plantext:v1:');
+    return { queue: await db.metaGet('ocr:queue'), ocr: keys.filter((k) => k.endsWith(':ocr')).length };
+  });
+  assert.equal(state.queue, undefined, 'la cola queda vacía');
+  assert.equal(state.ocr, 1, 'solo el plano que lo necesitaba');
+  await expectNoErrors(page, errors);
+  await context.close();
+});
+
+test('OCR (nº 144): si la app se cerró a mitad, la cola continúa al volver a abrirla', async () => {
+  const { page, context, errors } = await newPhone(browser);
+  await openApp(page, server.url);
+  const pid = await loadDemo(page);
+  await addPlan(page, pid, await drawnPdf(page));
+  // Lo que quedaría guardado si se cerró la app con el plano en la cola
+  await page.evaluate(async (p) => (await import('/js/core/db.js')).db.metaSet('ocr:queue', [{ projectId: p, sheetId: 'ocr-1', force: false }]), pid);
+  await page.reload();
+  await page.waitForSelector('.toast-ok:has-text("Texto reconocido")', { timeout: 120000 });
+  const left = await page.evaluate(async () => (await import('/js/core/db.js')).db.metaGet('ocr:queue'));
+  assert.equal(left, undefined);
+  await page.goto(`${server.url}#/p/${pid}/equipment`);
+  await page.waitForSelector('.eq-row', { timeout: 20000 });
+  assert.ok((await page.locator('.eq-code').allInnerTexts()).includes('UMA-07'));
   await expectNoErrors(page, errors);
   await context.close();
 });

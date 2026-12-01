@@ -438,6 +438,8 @@ async function boot() {
     } else if (type === 'auth-expired') showLogin('Tu sesión ha caducado. Vuelve a iniciar sesión; los cambios pendientes se enviarán después.');
   });
   window.addEventListener('hashchange', () => navigate.transition(route));
+  // OCR pendiente (nº 144): si la app se cerró a mitad del reconocimiento, continúa
+  import('./plans/ocr.js').then((m) => m.startOcrResume()).catch(logError('OCR de planos'));
   route();
   afterRecovery();
   announceNews();

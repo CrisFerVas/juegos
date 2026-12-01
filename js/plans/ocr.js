@@ -8,7 +8,8 @@
 import { db } from '../core/db.js';
 import { esc, modal, toast, progressToast, logError } from '../core/ui.js';
 import { openDoc } from './hires.js';
-import { hasText, ocrKeyOf, forgetTextMemo, fold } from './plantext.js';
+import { hasText, ocrKeyOf, forgetTextMemo, fold, sheetTextIndex } from './plantext.js';
+import { loadPdfJs } from '../media/media.js';
 
 const BASE = new URL('../../vendor/tesseract/', import.meta.url).href;
 const TILE = 2048;
@@ -47,7 +48,7 @@ function getPool() {
         const preview = /claudeusercontent|claude\.ai/.test(location.hostname);
         throw Object.assign(new Error(preview
           ? 'El lector de texto no está disponible en la vista previa de Claude. Ábrelo desde la app (GitHub Pages).'
-          : 'No se pudo cargar el lector de texto. La primera vez necesita conexión para guardarlo en el teléfono.'), { ocrLoad: true, cause: err });
+          : 'No se pudo cargar el lector de texto. La primera vez necesita conexión para guardarlo en el teléfono.'), { ocrLoad: true, preview, cause: err });
       }
       const make = async () => {
         const w = await Tesseract.createWorker('spa', 1, {
@@ -220,47 +221,114 @@ async function saveOcr(sheet, items) {
   forgetTextMemo(sheet);
 }
 
-// ---------- Trabajo en segundo plano ----------
-let running = null; // { cancel }
-
 /**
- * Reconoce el texto de varios planos, de uno en uno, con un aviso de progreso que se puede cancelar.
- * `onSheetDone(sheet)` se llama al terminar cada plano. Devuelve el número de planos reconocidos.
+ * ¿Hace falta OCR? Si el PDF trae el texto (pocas veces menos de 200 trozos en un plano real) no; si tiene poco texto y
+ * muchísimos trazos (los rótulos SHX son miles de rayitas) o es una imagen escaneada sin texto, sí.
  */
-export async function runOcr(sheets, { onSheetDone = () => {} } = {}) {
-  if (running) {
-    toast('Ya se está reconociendo el texto de otros planos. Espera a que termine.', 'warn');
-    return 0;
+export async function needsOcr(sheet) {
+  if (!hasText(sheet) || (await ocrDone(sheet))) return false;
+  const text = (await sheetTextIndex(sheet)).length;
+  if (text >= 200) return false;
+  const { OPS } = await loadPdfJs();
+  const ops = await (await (await openDoc(sheet.pdfFileId)).getPage(sheet.pdfPage || 1)).getOperatorList();
+  let segments = 0, images = 0;
+  for (let i = 0; i < ops.fnArray.length; i++) {
+    const f = ops.fnArray[i];
+    if (f === OPS.constructPath) segments += ops.argsArray[i]?.[0]?.length || 0;
+    else if (f === OPS.paintImageXObject || f === OPS.paintInlineImageXObject || f === OPS.paintImageMaskXObject) images++;
   }
+  return segments >= 3000 || (images > 0 && text < 20);
+}
+
+// ---------- Cola en segundo plano ----------
+// Los planos pendientes se guardan en `meta` (por dispositivo): si la app se cierra a mitad, el reconocimiento sigue al
+// volver a abrirla (o al volver a ella). Una web no puede seguir trabajando con la app cerrada del todo: el sistema la para.
+const QUEUE = 'ocr:queue';
+const readQueue = async () => (await db.metaGet(QUEUE).catch(() => null)) || [];
+const writeQueue = (q) => (q.length ? db.metaSet(QUEUE, q) : db.metaDel(QUEUE)).catch(() => {});
+let running = null; // promesa del trabajo en curso
+
+/** Añade planos a la cola y la procesa. `force`: también si ya se reconocieron (volver a hacerlo). Devuelve cuántos se hicieron. */
+export async function queueOcr(sheets, { force = false } = {}) {
+  const q = await readQueue();
+  for (const s of sheets) if (hasText(s) && !q.some((e) => e.sheetId === s.id)) q.push({ projectId: s.projectId, sheetId: s.id, force });
+  await writeQueue(q);
+  return processQueue();
+}
+
+/** Procesa la cola (si ya se está haciendo, devuelve ese mismo trabajo). */
+export function processQueue() {
+  if (!running) running = drain().finally(() => (running = null));
+  return running;
+}
+
+/** Al abrir la app y al volver a ella: continúa lo que quedó pendiente. */
+export function startOcrResume() {
+  const resume = async () => {
+    if (!running && document.visibilityState === 'visible' && (await readQueue()).length) processQueue().catch(logError('OCR de planos'));
+  };
+  setTimeout(resume, 6000); // que la app termine de arrancar
+  document.addEventListener('visibilitychange', resume);
+}
+
+/** Aviso del sistema si el reconocimiento termina mientras se está en otra app (si se dio permiso de notificaciones). */
+async function notifyIfHidden(body) {
+  if (document.visibilityState === 'visible' || typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
+  const reg = await navigator.serviceWorker?.getRegistration?.().catch(() => null);
+  reg?.showNotification('Texto reconocido (OCR)', { body, tag: 'obraplan-ocr', icon: new URL('../../icons/icon-192.png', import.meta.url).href, data: { url: location.href } })
+    .catch(() => {});
+}
+
+async function drain() {
   let cancelled = false;
-  running = { cancel: () => (cancelled = true) };
   const threads = ocrThreads();
   const pt = progressToast('Reconociendo texto (OCR)', `Preparando ${threads > 1 ? `${threads} lectores en paralelo` : 'el lector'}…`,
     { action: { label: 'Cancelar', run: () => (cancelled = true) } });
   const lock = await navigator.wakeLock?.request('screen').catch(() => null);
-  let ok = 0, found = 0;
+  let ok = 0, found = 0, n = 0, current = null;
+  const drop = async (id) => writeQueue((await readQueue()).filter((e) => e.sheetId !== id));
   try {
-    for (const [i, sheet] of sheets.entries()) {
-      if (cancelled) break;
+    for (;;) {
+      const q = await readQueue();
+      if (!q.length || cancelled) break;
+      const entry = q[0];
+      const sheet = await db.get('sheets', entry.sheetId);
+      if (!sheet || sheet.trashedAt || !hasText(sheet) || (!entry.force && (await ocrDone(sheet)))) {
+        await drop(entry.sheetId);
+        continue;
+      }
+      current = sheet.id;
+      n++;
+      const total = n - 1 + q.length;
       const name = sheet.docId ? `${sheet.docName} · pág. ${sheet.docPage}` : sheet.name;
       const items = await ocrSheet(sheet, {
         isCancelled: () => cancelled,
-        onProgress: (d, t) => pt.update(`${sheets.length > 1 ? `Plano ${i + 1} de ${sheets.length} · ` : ''}${name} · ${t ? Math.round((d / t) * 100) : 0} %`,
-          (i + (t ? d / t : 0)) / sheets.length),
+        onProgress: (d, t) => pt.update(`${total > 1 ? `Plano ${n} de ${total} · ` : ''}${name} · ${t ? Math.round((d / t) * 100) : 0} %`,
+          (n - 1 + (t ? d / t : 0)) / total),
       });
       if (!items) break;
       await saveOcr(sheet, items);
+      await drop(sheet.id);
+      current = null;
       ok++;
       found += items.length;
-      onSheetDone(sheet);
+      window.dispatchEvent(new CustomEvent('obraplan:ocr', { detail: { sheetId: sheet.id } }));
     }
-    if (cancelled) pt.fail(ok ? `Se reconocieron ${ok} de ${sheets.length} planos.` : 'No se reconoció ningún plano.', 'OCR cancelado');
-    else pt.done(`${found} textos encontrados en ${ok} plano${ok === 1 ? '' : 's'}. Ya se pueden buscar.`, 'Texto reconocido');
+    if (cancelled) {
+      await writeQueue([]);
+      pt.fail(ok ? `Se reconocieron ${ok} plano${ok === 1 ? '' : 's'}; el resto se canceló.` : 'No se reconoció ningún plano.', 'OCR cancelado');
+    } else if (ok) {
+      const msg = `${found} textos encontrados en ${ok} plano${ok === 1 ? '' : 's'}. Ya se pueden buscar.`;
+      pt.done(msg, 'Texto reconocido');
+      notifyIfHidden(msg);
+    } else pt.close();
   } catch (err) {
-    if (!err?.ocrLoad) logError('OCR de planos')(err);
+    if (!err?.ocrLoad) {
+      logError('OCR de planos')(err);
+      if (current) await drop(current); // un plano que falla no se reintenta sin fin
+    } else if (err.preview) await writeQueue([]); // en la vista previa de Claude no se podrá nunca: no se reintenta al abrirla
     pt.fail(err?.message || 'No se pudo reconocer el texto', 'OCR');
   } finally {
-    running = null;
     lock?.release?.().catch(() => {});
     releasePool();
   }
@@ -269,16 +337,16 @@ export async function runOcr(sheets, { onSheetDone = () => {} } = {}) {
 
 /**
  * Ventana para reconocer el texto dibujado: este plano o todos los PDF del proyecto que aún no se hicieron.
- * `onSheetDone(sheet)` para refrescar lo que se ve (p. ej. el visor) y `onFinish(planos)` al terminar.
+ * `onFinish(planos)` al terminar (cada plano terminado avisa con el evento `obraplan:ocr`).
  */
-export async function ocrDialog(ctx, sheet = null, { onSheetDone, onFinish = () => {} } = {}) {
+export async function ocrDialog(ctx, sheet = null, { onFinish = () => {} } = {}) {
   const pdfs = ctx.sheets.filter(hasText);
   const pending = [];
   for (const s of pdfs) if (!(await ocrDone(s))) pending.push(s);
   const thisDone = sheet ? await ocrDone(sheet) : false;
   const options = [
     sheet && { id: 'one', label: thisDone ? 'Volver a reconocer este plano' : 'Solo este plano', hint: 'Unos segundos o pocos minutos, según el tamaño.' },
-    pending.length && { id: 'all', label: `Todos los planos PDF sin reconocer (${pending.length})`, hint: 'Puede tardar varios minutos: deja la app abierta.' },
+    pending.length && { id: 'all', label: `Todos los planos PDF sin reconocer (${pending.length})`, hint: 'Puede tardar varios minutos. Si cierras la app, continúa al volver a abrirla.' },
   ].filter(Boolean);
   if (!options.length) {
     toast('El texto de todos los planos PDF ya está reconocido.', 'info', { important: true });
@@ -299,7 +367,7 @@ export async function ocrDialog(ctx, sheet = null, { onSheetDone, onFinish = () 
     submitLabel: 'Reconocer',
     onSubmit: (v) => {
       const list = v.scope === 'all' ? pending : [sheet];
-      runOcr(list, { onSheetDone }).then((n) => n && onFinish(n)).catch(logError('OCR de planos'));
+      queueOcr(list, { force: v.scope === 'one' }).then((n) => n && onFinish(n)).catch(logError('OCR de planos'));
     },
   });
 }

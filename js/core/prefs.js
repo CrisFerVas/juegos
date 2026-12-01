@@ -16,6 +16,7 @@ const SYNCED = {
   photoQuality: 'obraplan.photoQuality',
   photoStamp: 'obraplan.photoStamp',
   equipPrefixes: 'obraplan.equipPrefixes',
+  autoOcr: 'obraplan.autoOcr',
   flashMode: 'obraplan.flashMode',
   markupTool: 'obraplan.markup',
   markupsVisible: 'obraplan.markupsVisible',

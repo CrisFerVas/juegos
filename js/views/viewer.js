@@ -898,12 +898,15 @@ export async function renderViewer(view, ctx, sheetId, params) {
   view.querySelector('#zoom-out').onclick = () => zoomCenter(1 / 1.4);
   view.querySelector('#zoom-fit').onclick = fit;
   view.querySelector('#export-pdf').onclick = () => openExportDialog(ctx, [currentSheet()]);
-  // Texto dibujado como líneas (fuentes SHX): reconocerlo con OCR (nº 142). Al terminar este plano se vuelve a abrir para
-  // que la búsqueda, las citas y los equipos lo incluyan.
+  // Texto dibujado como líneas (fuentes SHX): reconocerlo con OCR (nº 142). Cuando termina el de este plano (desde aquí o desde
+  // la cola automática, nº 144) se vuelve a abrir para que la búsqueda, las citas y los equipos lo incluyan.
   const ocrBtn = view.querySelector('#ocr-text');
-  if (ocrBtn) ocrBtn.onclick = () => ocrDialog(ctx, currentSheet(), {
-    onSheetDone: (s) => s.id === currentSheet().id && location.hash.includes(`/plans/${s.id}`) && ctx.rerender(),
-  });
+  if (ocrBtn) ocrBtn.onclick = () => ocrDialog(ctx, currentSheet());
+  const onOcr = (e) => {
+    if (!canvas.isConnected) return window.removeEventListener('obraplan:ocr', onOcr);
+    if (e.detail?.sheetId === currentSheet().id && location.hash.includes(`/plans/${e.detail.sheetId}`)) ctx.rerender();
+  };
+  window.addEventListener('obraplan:ocr', onOcr);
   // Ventanas de la barra superior: capas/filtros (ojo) y menú (⋮)
   const toolbar = view.querySelector('.viewer-toolbar');
   const setPop = (cls) => {
