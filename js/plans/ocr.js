@@ -145,7 +145,7 @@ function crop(src, sx, sy, w, h, rotate = false) {
  * y antes se repetía para cada trozo), mientras los lectores leen la franja anterior; dentro de una franja, todos los trozos
  * (en horizontal y girados) se leen a la vez repartidos entre los lectores. Solo hay dos franjas en memoria.
  */
-export async function ocrSheet(sheet, { onProgress = () => {}, isCancelled = () => false } = {}) {
+export async function ocrSheet(sheet, { onProgress = () => {}, isCancelled = () => false, onPartial = null } = {}) {
   const page = await (await openDoc(sheet.pdfFileId)).getPage(sheet.pdfPage || 1);
   const base = page.getViewport({ scale: 1 });
   const scale = scaleFor(base.width, base.height);
@@ -218,6 +218,8 @@ export async function ocrSheet(sheet, { onProgress = () => {}, isCancelled = () 
     next = i + 1 < strips.length ? render(strips[i + 1]) : null; // se dibuja la siguiente mientras se lee esta
     await read(strips[i], canvas);
     canvas.width = canvas.height = 0;
+    // Lo encontrado hasta ahora, para ir mostrándolo (nº 155)
+    if (onPartial && i + 1 < strips.length) await onPartial(out.map(({ s, b }) => ({ s, b, ocr: 1 })));
     if (isCancelled()) {
       await next?.catch(() => {});
       return null;
@@ -227,11 +229,16 @@ export async function ocrSheet(sheet, { onProgress = () => {}, isCancelled = () 
 }
 
 /** ¿Se reconoció ya el texto de este plano? */
-export const ocrDone = async (sheet) => hasText(sheet) && !!(await db.metaGet(ocrKeyOf(sheet)).catch(() => null));
+// Un resultado a medias (`partial`, nº 155) ya se usa para buscar, pero el plano no cuenta como reconocido
+export const ocrDone = async (sheet) => {
+  if (!hasText(sheet)) return false;
+  const saved = await db.metaGet(ocrKeyOf(sheet)).catch(() => null);
+  return !!saved && !saved.partial;
+};
 
 /** Guarda el texto reconocido de un plano y hace que el índice lo incluya. */
-async function saveOcr(sheet, items) {
-  await db.metaSet(ocrKeyOf(sheet), { at: Date.now(), items });
+async function saveOcr(sheet, items, partial = false) {
+  await db.metaSet(ocrKeyOf(sheet), partial ? { at: Date.now(), items, partial: true } : { at: Date.now(), items });
   forgetTextMemo(sheet);
 }
 
@@ -293,6 +300,7 @@ async function notifyIfHidden(body) {
     .catch(() => {});
 }
 
+const PARTIAL_EVERY = 3000;
 async function drain() {
   let cancelled = false;
   const threads = ocrThreads();
@@ -315,8 +323,17 @@ async function drain() {
       n++;
       const total = n - 1 + q.length;
       const name = sheet.docId ? `${sheet.docName} · pág. ${sheet.docPage}` : sheet.name;
+      // Cada pocos segundos se guarda lo encontrado y se avisa (Equipos y la búsqueda lo muestran mientras sigue, nº 155)
+      let lastPartial = Date.now(), partialCount = 0;
       const items = await ocrSheet(sheet, {
         isCancelled: () => cancelled,
+        onPartial: async (found) => {
+          if (Date.now() - lastPartial < PARTIAL_EVERY || found.length <= partialCount) return;
+          lastPartial = Date.now();
+          partialCount = found.length;
+          await saveOcr(sheet, found, true);
+          window.dispatchEvent(new CustomEvent('obraplan:ocr', { detail: { sheetId: sheet.id, partial: true } }));
+        },
         onProgress: (d, t) => pt.update(`${total > 1 ? `Plano ${n} de ${total} · ` : ''}${name} · ${t ? Math.round((d / t) * 100) : 0} %`,
           (n - 1 + (t ? d / t : 0)) / total),
       });

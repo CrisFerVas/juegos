@@ -204,6 +204,44 @@ for (const desktop of [false, true]) {
       const codes = [...document.querySelectorAll('.eq-code')].map((e) => e.textContent);
       return codes.includes('VEX-02') && codes.includes('UMA-01') && !codes.includes('TG-1');
     }, null, { timeout: 20000 });
+
+    // Corregir el nombre de un equipo mal leído (nº 156): se ve con el nombre nuevo y recuerda cómo se leyó
+    const codesNow = () => page.locator('.eq-code').allInnerTexts();
+    await settle(page);
+    await rowOf(page, 'VI-OCU').click();
+    await page.waitForSelector('#eq-code');
+    await page.fill('#eq-code', 'vi-ocx');
+    await page.press('#eq-code', 'Enter');
+    await page.waitForSelector('.eq-code-hint [data-code-reset]');
+    assert.match(await page.locator('.eq-code-hint').innerText(), /se leyó «VI-OCU»/);
+    assert.equal(await page.locator('.modal-head h2').last().innerText(), 'VI-OCX');
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('.modal', { state: 'detached' });
+    await until(page, () => [...document.querySelectorAll('.eq-code')].some((e) => e.textContent === 'VI-OCX'));
+    assert.ok(!(await codesNow()).includes('VI-OCU'));
+    // Con el nombre de otro equipo de la lista se juntan en uno (mismo plano: sigue «1 plano»)
+    const before = (await codesNow()).length;
+    await settle(page);
+    await rowOf(page, 'VE-SAN').click();
+    await page.waitForSelector('#eq-code');
+    await page.fill('#eq-code', 'VE-SAN2');
+    await page.press('#eq-code', 'Enter');
+    await page.waitForSelector('.eq-code-hint [data-code-reset]');
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('.modal', { state: 'detached' });
+    await until(page, (n) => document.querySelectorAll('.eq-code').length === n - 1, before);
+    assert.ok(!(await codesNow()).includes('VE-SAN'));
+    assert.match(await rowOf(page, 'VE-SAN2').innerText(), /1 plano/);
+    // Se conserva al volver a abrir; «Volver al leído» lo deshace
+    await page.reload();
+    await page.waitForSelector('.eq-row', { timeout: 20000 });
+    await settle(page);
+    assert.ok((await codesNow()).includes('VI-OCX'));
+    await rowOf(page, 'VI-OCX').click();
+    await page.click('[data-code-reset]');
+    await until(page, () => [...document.querySelectorAll('.modal-head h2')].pop()?.textContent === 'VI-OCU');
+    await page.keyboard.press('Escape');
+    await until(page, () => [...document.querySelectorAll('.eq-code')].some((e) => e.textContent === 'VI-OCU'));
     await expectNoErrors(page, errors);
     await context.close();
   });

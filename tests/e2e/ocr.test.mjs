@@ -163,6 +163,38 @@ test('OCR (PC): desde el menú ⋮ del visor, solo este plano; después los equi
   await context.close();
 });
 
+test('OCR desde Equipos (nº 155): la lista se va completando sola, sin recargar la pantalla', async () => {
+  const { page, context, errors } = await newPhone(browser, { desktop: true });
+  await openApp(page, server.url);
+  const pid = await loadDemo(page);
+  await addPlan(page, pid, await drawnPdf(page));
+  await page.goto(`${server.url}#/p/${pid}/equipment`);
+  await page.reload();
+  await page.waitForSelector('.eq-empty [data-ocr]', { timeout: 20000 });
+  await settle(page);
+  await page.evaluate(() => (window.__sameView = document.querySelector('#eq-body')));
+  await page.click('.eq-empty [data-ocr]');
+  await page.waitForSelector('.ocr-option');
+  await page.click('.modal [type=submit]');
+  await page.waitForSelector('.eq-row', { timeout: 120000 });
+  const codes = await page.locator('.eq-code').allInnerTexts();
+  for (const t of ['UMA-07', 'VEX-21', 'VI-PCI']) assert.ok(codes.includes(t), `falta ${t} en ${codes}`);
+  assert.ok(await page.evaluate(() => window.__sameView === document.querySelector('#eq-body')), 'la misma pantalla, sin recargar');
+  // Un plano a medias (resultado parcial) ya cuenta para buscar pero no como reconocido
+  const done = await page.evaluate(async () => {
+    const { db } = await import('/js/core/db.js');
+    const k = (await db.metaKeys('plantext:v1:')).find((x) => x.endsWith(':ocr'));
+    const saved = await db.metaGet(k);
+    await db.metaSet(k, { ...saved, partial: true });
+    const { ocrDone } = await import('/js/plans/ocr.js');
+    const sheet = await db.get('sheets', 'ocr-1');
+    return ocrDone(sheet);
+  });
+  assert.equal(done, false);
+  await expectNoErrors(page, errors);
+  await context.close();
+});
+
 test('OCR: si el lector no se puede cargar (sin conexión la primera vez, vista previa), se explica sin registrar un error', async () => {
   const { page, context, errors } = await newPhone(browser);
   await openApp(page, server.url);

@@ -861,7 +861,7 @@ export async function renderViewer(view, ctx, sheetId, params) {
   if (ocrBtn) ocrBtn.onclick = () => ocrDialog(ctx, currentSheet());
   const onOcr = (e) => {
     if (!canvas.isConnected) return window.removeEventListener('obraplan:ocr', onOcr);
-    if (e.detail?.sheetId === currentSheet().id && location.hash.includes(`/plans/${e.detail.sheetId}`)) ctx.rerender();
+    if (!e.detail?.partial && e.detail?.sheetId === currentSheet().id && location.hash.includes(`/plans/${e.detail.sheetId}`)) ctx.rerender();
   };
   window.addEventListener('obraplan:ocr', onOcr);
   // Ventanas de la barra superior: capas/filtros (ojo) y menú (⋮)

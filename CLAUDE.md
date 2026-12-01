@@ -65,7 +65,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   (`model3d.test.mjs`, también la «Torre Mirador» de ejemplo) y las mediciones con la casa de prueba (`measure3d.test.mjs`).
   Desde la v137: verificación en dos pasos, citas a otros planos, nombres del cajetín, fecha y hora en las fotos y cámara.
   Desde la v146: equipos (`equipment.test.mjs`); v147: OCR (`ocr.test.mjs`).
-  Total actual: 21 pruebas del servidor + 89 e2e. Desde la v153 los archivos e2e corren **3 a la vez**
+  Total actual: 21 pruebas del servidor + 90 e2e. Desde la v153 los archivos e2e corren **3 a la vez**
   (`--test-concurrency=3`, ~3 min en total con `npm test`; antes ~6,5 min): cada archivo tiene su propio servidor y navegador,
   así que una prueba nueva no debe depender de otro archivo. Si un archivo crece mucho, partirlo por tema (como `viewer.test.mjs`).
 - CI: `.github/workflows/ci.yml` (Node 22, `npm ci`, `playwright install --with-deps chromium`, check + servidor + e2e).
@@ -1476,9 +1476,24 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     en el contenedor. **Hay que volver a reconocer** los planos ya hechos (Equipos › OCR › «Volver a reconocer todos», nº 151).
     Método de diagnóstico (scripts en el scratchpad, no en el repo): `pdftoppm` para ver el plano, `ocrSheet` en Playwright con el PDF
     real y registrar temporalmente lo que `useful` descarta (texto + confianza). Prueba e2e: «VI-PCI» dibujado en el PDF del OCR.
+155. **Equipos en tiempo real durante el OCR** (petición del usuario con captura: «que la lista se actualice conforme vaya
+    encontrando»). `ocrSheet(…, { onPartial })` entrega lo encontrado tras cada franja; `drain` lo guarda como resultado parcial
+    (`saveOcr(sheet, items, true)` → `{ …, partial: true }` en la misma clave `…:ocr`) como mucho cada `PARTIAL_EVERY` (3 s) y emite
+    `obraplan:ocr { sheetId, partial: true }`. `ocrDone` ya no cuenta un parcial como reconocido (si se cancela, el plano queda
+    pendiente y lo leído sigue sirviendo para buscar). El visor ignora los avisos parciales (solo se recarga al terminar el plano).
+    Equipos (`renderEquipment`): `refresh()` recarga `loadItems` y repinta sin la entrada animada (`.eq-live`), conservando el foco y
+    el cursor del buscador; los equipos nuevos llevan `.eq-new` (brillo 1,6 s). Con el plano real del usuario (7002-02): 7 avisos en
+    21 s. Prueba e2e «OCR desde Equipos…» (la lista se completa sin recargar `#eq-body`; un parcial no cuenta como hecho).
+156. **Corregir el nombre de un equipo** (misma petición: «editar los nombres por si el OCR se equivocó»). Ficha (`openEquipDialog`):
+    campo «Nombre del equipo» (`#eq-code`, se guarda al salir del campo o con Intro) → `doc.alias` (validado con `parseCode`; si es
+    igual al leído se borra). `loadItems`: con alias el equipo se muestra con ese nombre y tipo (`readAs` = como se leyó, aviso
+    «Corregido a mano. En el plano se leyó «…»» + «Volver al leído»); si coincide con otro equipo de la lista **se juntan** (gana el
+    que tiene datos, luego el que ya se llamaba así; planos juntados por hoja). `doc.display` guarda siempre el nombre leído.
+    `openEquipByKey` (visor) también usa el alias. Prueba e2e en `equipment.test.mjs` (renombrar, juntar con otro del mismo plano →
+    «1 plano», recargar, volver al leído).
 
 ## Estado actual (para retomar)
-- Última versión publicada: **v160** (`CACHE` en `sw.js`; OCR: rótulos de equipos sin cifras ya no se descartan, nº 154), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v161** (`CACHE` en `sw.js`; Equipos en tiempo real durante el OCR y corregir nombres, nº 155-156), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Antes de publicar**: recordar al usuario cambiar «Compartir proyecto» al modo cooperativo (ver ⚠️ en «Pendiente / ideas»).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en

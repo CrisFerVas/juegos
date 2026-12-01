@@ -19,12 +19,43 @@ import { ocrDialog } from '../plans/ocr.js';
 /** Equipos del proyecto: los encontrados en los planos más los añadidos a mano, cada uno con su documento (o null). */
 async function loadItems(ctx, opts = {}) {
   const [found, docs] = await Promise.all([scanEquipment(ctx.sheets, opts), equipDocs(ctx.project.id)]);
-  const items = [...found.values()].map((eq) => ({ ...eq, doc: docs.get(eq.key) || null }));
+  let items = [...found.values()].map((eq) => ({ ...eq, doc: docs.get(eq.key) || null }));
   for (const doc of docs.values()) {
     if (found.has(doc.key)) continue;
     const prefix = doc.key.split('-')[0];
     items.push({ key: doc.key, prefix, display: doc.display || doc.key, places: [], doc });
   }
+  // Nombre corregido a mano (nº 156, p. ej. cuando el OCR leyó mal): se ve con ese nombre y, si coincide con otro equipo de la
+  // lista, se juntan en uno (planos de los dos; se quedan los datos del que los tenga)
+  for (const it of items) {
+    const fixed = it.doc?.alias && parseCode(it.doc.alias);
+    if (!fixed) continue;
+    it.readAs = it.display; // como se leyó en el plano
+    it.display = fixed.display;
+    it.prefix = fixed.prefix;
+    it.aliasKey = fixed.key;
+  }
+  const byKey = new Map();
+  for (const it of items) {
+    const k = it.aliasKey || it.key;
+    const prev = byKey.get(k);
+    if (!prev) {
+      byKey.set(k, it);
+      continue;
+    }
+    // Se queda el que tiene datos (o el que ya se llamaba así); el otro aporta sus planos
+    const score = (x) => (x.doc ? 2 : 0) + (x.key === k ? 1 : 0);
+    const [keep, drop] = score(it) > score(prev) ? [it, prev] : [prev, it];
+    keep.places = keep.places.map((pl) => ({ ...pl }));
+    for (const pl of drop.places) {
+      const same = keep.places.find((x) => x.sheet.id === pl.sheet.id);
+      if (same) same.count += pl.count;
+      else keep.places.push(pl);
+    }
+    keep.merged = [...(keep.merged || []), drop.key, ...(drop.merged || [])];
+    byKey.set(k, keep);
+  }
+  items = [...byKey.values()];
   return items.sort((a, b) => byCode(a.display, b.display));
 }
 
@@ -70,6 +101,7 @@ export async function renderEquipment(view, ctx) {
   if (token !== view.dataset.eqToken || !view.isConnected) return;
   progress.classList.add('hidden');
   const body = view.querySelector('#eq-body');
+  let fresh = new Set(); // equipos que acaban de aparecer (se marcan un momento)
 
   const draw = () => {
     const q = state.q.trim().toUpperCase();
@@ -120,7 +152,7 @@ export async function renderEquipment(view, ctx) {
             ${list.map((it, i) => {
               const st = statusOfItem(it);
               const bits = [it.doc?.name, it.places.length ? plural(it.places.length, 'plano', 'planos') : 'añadido a mano', it.doc?.photoIds?.length ? plural(it.doc.photoIds.length, 'foto', 'fotos') : ''].filter(Boolean);
-              return `<button type="button" class="eq-row" data-eq="${esc(it.key)}" style="--i:${i};--c:${st.color}">
+              return `<button type="button" class="eq-row${fresh.has(it.aliasKey || it.key) ? ' eq-new' : ''}" data-eq="${esc(it.key)}" style="--i:${i};--c:${st.color}">
                 <span class="eq-code">${esc(it.display)}</span>
                 <span class="eq-info">${esc(bits.join(' · '))}</span>
                 <span class="eq-pill">${st.label}</span>
@@ -146,14 +178,51 @@ export async function renderEquipment(view, ctx) {
     }));
     body.querySelectorAll('[data-eq]').forEach((b) => b.addEventListener('click', () => {
       const it = items.find((x) => x.key === b.dataset.eq);
-      if (it) openEquipDialog(ctx, it, { onChange: (doc) => { it.doc = doc; draw(); } , onRemove: () => { items = items.filter((x) => x !== it); draw(); } });
+      if (it) openEquipDialog(ctx, it, { onChange: (doc, { renamed } = {}) => { it.doc = doc; renamed ? refresh() : draw(); }, onRemove: () => { items = items.filter((x) => x !== it); draw(); } });
     }));
   };
   draw();
 
-  // Reconocer el texto dibujado de los planos (nº 142) y volver a armar la lista con lo nuevo
+  // En tiempo real (nº 155): mientras el OCR trabaja avisa cada pocos segundos con lo encontrado y la lista se rehace sola,
+  // sin repetir la entrada animada ni perder lo que se escribe en el buscador; los equipos nuevos se marcan un momento
+  let busy = false, again = false;
+  async function refresh() {
+    if (busy) return void (again = true);
+    busy = true;
+    try {
+      const before = new Set(items.map((it) => it.aliasKey || it.key));
+      const next = await loadItems(ctx);
+      if (token !== view.dataset.eqToken || !view.isConnected) return;
+      items = next;
+      fresh = new Set(next.map((it) => it.aliasKey || it.key).filter((k) => !before.has(k)));
+      const q = document.activeElement?.id === 'eq-q' ? document.activeElement : null;
+      const pos = q?.selectionStart;
+      body.classList.add('eq-live');
+      draw();
+      if (q) {
+        const input = body.querySelector('#eq-q');
+        input.focus();
+        input.setSelectionRange(pos, pos);
+      }
+    } catch (err) {
+      logError('Equipos: actualizar')(err);
+    } finally {
+      busy = false;
+      if (again) {
+        again = false;
+        refresh();
+      }
+    }
+  }
+  const onOcr = () => {
+    if (!view.isConnected || token !== view.dataset.eqToken) return window.removeEventListener('obraplan:ocr', onOcr);
+    refresh();
+  };
+  window.addEventListener('obraplan:ocr', onOcr);
+
+  // Reconocer el texto dibujado de los planos (nº 142); la lista se va completando con los avisos del OCR
   function ocr() {
-    ocrDialog(ctx, null, { onFinish: () => view.isConnected && view.dataset.eqToken === token && renderEquipment(view, ctx).catch(logError('Equipos')) });
+    ocrDialog(ctx, null, { onFinish: () => view.isConnected && view.dataset.eqToken === token && refresh() });
   }
 
   function addDialog() {
@@ -316,7 +385,7 @@ export async function openEquipDialog(ctx, item, { onChange = () => {}, onRemove
   // En cola: dos cambios seguidos (estado y descripción) no deben crear dos documentos del mismo equipo
   let queue = Promise.resolve();
   const save = (patch) => (queue = queue.then(async () => {
-    doc = await saveEquip(ctx.project.id, item.key, { display: item.display, ...patch }, doc);
+    doc = await saveEquip(ctx.project.id, item.key, { display: item.readAs || item.display, ...patch }, doc);
     item.doc = doc;
     onChange(doc);
   }).catch(logError('Equipos: guardar')));
@@ -328,6 +397,10 @@ export async function openEquipDialog(ctx, item, { onChange = () => {}, onRemove
     const media = await mediaList(doc?.photoIds || []);
     box.innerHTML = `
       <p class="muted eq-type">${esc(typeLabel(item.prefix))}</p>
+      ${editable ? `<label>Nombre del equipo <input id="eq-code" value="${esc(item.display)}" autocomplete="off" autocapitalize="characters" spellcheck="false" /></label>
+      <p class="muted small eq-code-hint">${item.readAs
+        ? `Corregido a mano. En el plano se leyó «${esc(item.readAs)}». <button type="button" class="btn-link" data-code-reset>Volver al leído</button>`
+        : 'Si el OCR lo leyó mal, corrígelo aquí. Si lo cambias al nombre de otro equipo de la lista, se juntan en uno.'}</p>` : ''}
       <div class="eq-status" role="radiogroup" aria-label="Estado del equipo">
         ${EQUIP_STATUS.map((s) => `<button type="button" role="radio" aria-checked="${s.id === st.id}" class="${s.id === st.id ? 'active' : ''}" data-set="${s.id}" style="--c:${s.color}" ${editable ? '' : 'disabled'}>${s.label}</button>`).join('')}
       </div>
@@ -352,6 +425,37 @@ export async function openEquipDialog(ctx, item, { onChange = () => {}, onRemove
       });
       await save({ status: b.dataset.set });
     }));
+    // Corregir el nombre (nº 156): se guarda como `alias`; la lista se rehace (y se junta con otro equipo si se llama igual)
+    const code = box.querySelector('#eq-code');
+    const rename = (text) => {
+      const fixed = text ? parseCode(text) : null;
+      if (text && !fixed) {
+        code.classList.add('invalid');
+        toast('Escribe un nombre de letras (y números si los tiene), como VE-OCU o UMA-05', 'warn');
+        return;
+      }
+      code?.classList.remove('invalid');
+      const original = item.readAs || item.display;
+      const alias = !fixed || fixed.key === (parseCode(original)?.key ?? item.key) ? '' : fixed.display;
+      if ((doc?.alias || '') === alias) return;
+      queue = queue.then(async () => {
+        doc = await saveEquip(ctx.project.id, item.key, { display: original, alias }, doc);
+        item.doc = doc;
+        if (alias) item.readAs = original;
+        else delete item.readAs;
+        item.display = alias || original;
+        el.querySelector('.modal-head h2').textContent = item.display;
+        onChange(doc, { renamed: true });
+        paint();
+      }).catch(logError('Equipos: renombrar'));
+    };
+    code?.addEventListener('change', () => rename(code.value.trim()));
+    code?.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter') return;
+      e.preventDefault();
+      code.blur(); // dispara «change»
+    });
+    box.querySelector('[data-code-reset]')?.addEventListener('click', () => rename(''));
     const name = box.querySelector('#eq-name');
     const notes = box.querySelector('#eq-notes');
     name.addEventListener('change', () => save({ name: name.value.trim() }));
@@ -395,7 +499,9 @@ export async function openEquipByKey(ctx, key) {
   const [found, docs] = await Promise.all([scanEquipment(ctx.sheets), equipDocs(ctx.project.id)]);
   const eq = found.get(key);
   if (!eq) return;
-  openEquipDialog(ctx, { ...eq, doc: docs.get(key) || null });
+  const doc = docs.get(key) || null;
+  const fixed = doc?.alias && parseCode(doc.alias); // nombre corregido a mano (nº 156)
+  openEquipDialog(ctx, fixed ? { ...eq, doc, readAs: eq.display, display: fixed.display, prefix: fixed.prefix } : { ...eq, doc });
 }
 
 /**

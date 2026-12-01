@@ -4,6 +4,12 @@
 
 export const CHANGES = [
   {
+    v: 161, date: '2026-12-01', items: [
+      { id: '161-equipos-en-vivo', text: 'Equipos: mientras el OCR trabaja, la lista se va completando sola con los equipos que encuentra (cada pocos segundos, sin esperar a que termine el plano). Los nuevos se marcan un momento.' },
+      { id: '161-corregir-nombre', text: 'Equipos: en la ficha de cada equipo se puede corregir su nombre si el OCR lo leyó mal. Si lo cambias al nombre de otro equipo de la lista, se juntan en uno. «Volver al leído» lo deshace.' },
+    ],
+  },
+  {
     v: 160, date: '2026-12-01', items: [
       { id: '160-ocr-codigos-sin-cifras', text: 'OCR: ya no se descartan los rótulos de equipos sin número, como «VI-OCU» o «VE-PCI» (se tiraban como si fueran rayas del dibujo). Para que salgan en Equipos, vuelve a reconocer tus planos: Equipos › «Reconocer texto (OCR)» › «Volver a reconocer todos los planos PDF».' },
     ],

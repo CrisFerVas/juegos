@@ -2988,3 +2988,17 @@ html[data-nav="zoom-in"] .sidebar, html[data-nav="zoom-out"] .sidebar { view-tra
 }
 .eq-prefix-x:hover, .eq-prefix-x:focus-visible { opacity: 1; background: color-mix(in srgb, currentColor 14%, transparent); }
 @media (pointer: coarse) { .eq-prefix-x { width: 34px; height: 34px; } }
+
+/* Equipos en tiempo real (nº 155): al rehacerse la lista mientras trabaja el OCR no se repite la entrada; los nuevos brillan */
+.eq-live .eq-row { animation: none; }
+.eq-live .eq-row.eq-new { animation: eq-new 1.6s var(--ease-out, ease) both; animation-delay: 0s; }
+@keyframes eq-new {
+  0% { opacity: 0; transform: translateY(-6px); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 55%, transparent); }
+  25% { opacity: 1; transform: none; }
+  100% { box-shadow: 0 0 0 0 transparent; }
+}
+@media (prefers-reduced-motion: reduce) { .eq-live .eq-row.eq-new { animation: none; } }
+/* Ficha de equipo: corregir el nombre (nº 156) */
+.eq-code-hint { margin: -4px 0 8px; }
+.btn-link { border: 0; background: none; padding: 0; color: var(--accent); font: inherit; text-decoration: underline; cursor: pointer; }
+#eq-code { text-transform: uppercase; font-weight: 600; }
