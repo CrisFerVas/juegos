@@ -1459,9 +1459,17 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     de letras/cifras con separadores («vi ofi» → «VI-OFI», «CHILLER»; ≤ 24 caracteres, sin tildes); el tipo = lo que va antes del
     primer separador. Riesgo conocido: un texto en mayúsculas tipo «IN-SITU» con un prefijo de la lista contaría como equipo.
     Prueba e2e: «VI-OCU» y «EXTRACTOR VE-SAN» en el PDF de prueba (10 equipos) y alta a mano de «vi ofi».
+153. **Equipos que el OCR lee «casi bien»** (captura del usuario en PC, v158: el OCR leyó 1.980 textos en 6 planos pero Equipos solo
+    mostró «VE-PCI» y «VI-PCI», cuando hay ~15 VE/VI; sin ver sus planos, se supuso que son «VE-PCI-01…» mal leídos). `equipment.js`:
+    el número admite «O» por cero y «l» por uno (`NUM`, `fixDigits`; exige al menos una cifra real); entre la palabra y el número
+    vale un espacio («VE-PCI 01»); si un código de solo letras acaba su texto y hay un número suelto justo a su derecha en la misma
+    línea (`numberAfter`, cajas 0-1 corregidas con la proporción de la hoja), se juntan («VE-PCI» + «03» → VE-PCI-3). El nombre
+    mostrado lleva el número corregido y guion («VE-PCI-02»). La expresión de solo letras ya no casa si detrás viene un número
+    (con espacio u O/l). Prueba e2e con los tres casos (13 equipos). **Si el usuario sigue viendo pocos**: pedirle que busque «PCI» en
+    Planos (los resultados muestran cómo leyó el OCR cada rótulo) y ajustar con esos textos.
 
 ## Estado actual (para retomar)
-- Última versión publicada: **v158** (`CACHE` en `sw.js`; códigos de equipos sin número en planos y a mano, nº 152), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v159** (`CACHE` en `sw.js`; códigos de equipos leídos por OCR con espacio, O por cero o número separado, nº 153), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Antes de publicar**: recordar al usuario cambiar «Compartir proyecto» al modo cooperativo (ver ⚠️ en «Pendiente / ideas»).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en

@@ -4,6 +4,11 @@
 
 export const CHANGES = [
   {
+    v: 159, date: '2026-12-01', items: [
+      { id: '159-ocr-codigos', text: 'Equipos: se reconocen mejor los códigos que lee el OCR, aunque tengan un espacio antes del número («VE-PCI 01»), el cero leído como letra O («VE-PCI-O2») o el número separado del código. Antes todos quedaban juntos en un solo «VE-PCI».' },
+    ],
+  },
+  {
     v: 158, date: '2026-12-01', items: [
       { id: '158-codigos-letras', text: 'Equipos: se reconocen en los planos los códigos sin número, solo con letras tras el guion, como «VI-OCU» o «VE-SAN» (antes solo los que tenían número, como «VE-SAN2»).' },
       { id: '158-anadir-letras', text: 'Equipos › Añadir: ya se puede añadir a mano un equipo con un nombre solo de letras («VI-OFI», «CHILLER»…).' },

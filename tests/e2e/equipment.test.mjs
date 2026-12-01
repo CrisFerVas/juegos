@@ -31,6 +31,11 @@ before(async () => {
   // Solo letras tras el guion (nº 152): «VI-OCU» y «VE-SAN» son equipos (distinto de «VE-SAN2»)
   p2.drawText('VI-OCU', { x: 120, y: 520, size: 18, font });
   p2.drawText('EXTRACTOR VE-SAN', { x: 120, y: 380, size: 18, font });
+  // Lo que deja el OCR (nº 153): espacio antes del número, «O» en vez de cero, y código y número en dos textos sueltos
+  p2.drawText('VE-PCI 01', { x: 60, y: 300, size: 16, font });
+  p2.drawText('VE-PCI-O2', { x: 60, y: 260, size: 16, font });
+  p2.drawText('VE-PCI', { x: 60, y: 220, size: 16, font });
+  p2.drawText('03', { x: 60 + font.widthOfTextAtSize('VE-PCI', 16) + 6, y: 220, size: 16, font });
   p2.drawText('SUBE A NIVEL VE\u2013SAN2 450x250', { x: 450, y: 120, size: 18, font });
   b64 = Buffer.from(await pdf.save()).toString('base64');
 });
@@ -73,11 +78,11 @@ for (const desktop of [false, true]) {
     // 8 equipos: UMA-01 (en los dos planos, escrito de dos formas), VEX-02, FC-3A, TG-1, VEX-12, las dos unidades UI-3.11/… y
     // VE-SAN2, y los de solo letras VI-OCU y VE-SAN (nº 152); nada de «M-02» ni «UMA» suelto
     const codes = await page.locator('.eq-code').allInnerTexts();
-    assert.deepEqual([...codes].sort(), ['FC-3A', 'TG-1', 'UI-3.11/1', 'UI-3.11/2', 'UMA-01', 'VE-SAN', 'VE-SAN2', 'VEX-02', 'VEX-12', 'VI-OCU'], codes.join(', '));
+    assert.deepEqual([...codes].sort(), ['FC-3A', 'TG-1', 'UI-3.11/1', 'UI-3.11/2', 'UMA-01', 'VE-PCI-01', 'VE-PCI-02', 'VE-PCI-03', 'VE-SAN', 'VE-SAN2', 'VEX-02', 'VEX-12', 'VI-OCU'], codes.join(', '));
     assert.match(await rowOf(page, 'VE-SAN2').innerText(), /1 plano/);
     assert.match(await rowOf(page, 'UMA-01').innerText(), /2 planos/);
     assert.match(await page.locator('.eq-group h3').allInnerTexts().then((l) => l.join('|')), /unidades manejadoras de aire/i);
-    assert.match(await page.locator('#eq-sub').innerText(), /10 equipos · 0 en marcha/);
+    assert.match(await page.locator('#eq-sub').innerText(), /13 equipos · 0 en marcha/);
 
     // Ficha: estado y descripción se guardan
     await rowOf(page, 'UMA-01').click();
@@ -118,7 +123,7 @@ for (const desktop of [false, true]) {
     // Al volver a abrir la pantalla se conserva todo
     await page.reload();
     await page.waitForSelector('.eq-row', { timeout: 20000 });
-    assert.equal(await page.locator('.eq-row').count(), 12);
+    assert.equal(await page.locator('.eq-row').count(), 15);
     assert.match(await rowOf(page, 'UMA-01').innerText(), /Instalado/);
     assert.equal((await equipDocs(page, pid)).length, 3);
 

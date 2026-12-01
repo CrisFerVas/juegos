@@ -85,7 +85,11 @@ export const typeLabel = (prefix) => EQUIP_TYPES[prefix] || `Equipos ${prefix}`;
  * del código: «UI-3.11/2» (unidad 2 del local 3.11) y «UI-3.11/1» son equipos distintos (nº 144). Entre el prefijo y el número
  * puede ir una palabra corta del sistema o del local: «VE-SAN2» (ventilador del sanitario 2) = «VE-SAN-2» (nº 145).
  */
-const keyOf = (prefix, n, suffix, ext = '', sub = '') => `${prefix}-${sub}${parseInt(n, 10)}${suffix || ''}${ext.replace(/[‐‑–—]/g, '-')}`;
+const keyOf = (prefix, n, suffix, ext = '', sub = '') => `${prefix}-${sub}${parseInt(fixDigits(n), 10)}${suffix || ''}${ext.replace(/[‐‑–—]/g, '-')}`;
+/** El OCR lee a veces el cero como «O» y el uno como «l» (nº 153): en la parte del número se corrigen. */
+const fixDigits = (n) => String(n).replace(/O/g, '0').replace(/l/g, '1');
+// Número del código: cifras, con «O»/«l» del OCR, y al menos una cifra de verdad (se comprueba al leer)
+const NUM = '[0-9Ol]{1,3}';
 // Guiones que usan los programas de dibujo (AutoCAD escribe a veces «UI–3» con guion largo)
 const DASH = '\\-‐‑–—';
 
@@ -94,14 +98,15 @@ function codeRegex(prefixes) {
   // Solo en mayúsculas, como se rotulan los equipos en los planos (así no se confunden con palabras normales). Tras el prefijo,
   // con guion, una palabra corta opcional («VE-SAN2», «UE-AA01»; sin guion no, para no tomar «VER 2»); tras el número, cualquier
   // número de tramos «.11», «/2», «-A1» («UI-3.11/2»)
-  return new RegExp(`(^|[^A-Za-z0-9])(${alt})(?:[${DASH}_]([A-Z]{1,6})[${DASH}_]?|[${DASH}_ ]?)(\\d{1,3})([A-Z]?)((?:[./${DASH}]\\d{1,4}[A-Z]?)*)(?![A-Za-z0-9])`, 'g');
+  // Entre la palabra y el número también vale un espacio («VE-PCI 01», nº 153)
+  return new RegExp(`(^|[^A-Za-z0-9])(${alt})(?:[${DASH}_]([A-Z]{1,6})[${DASH}_ ]?|[${DASH}_ ]?)(${NUM})([A-Z]?)((?:[./${DASH}]\\d{1,4}[A-Z]?)*)(?![A-Za-z0-9])`, 'g');
 }
 
 // Códigos solo con letras tras el guion (nº 152): «VI-OCU», «VE-SAN» (sin número). Con guion obligatorio y en mayúsculas; no
 // valen si siguen cifras o tramos («VE-SAN2» y «VI-OCU-2» los toma la expresión de arriba).
 function wordRegex(prefixes) {
   const alt = [...prefixes].sort((a, b) => b.length - a.length).join('|');
-  return new RegExp(`(^|[^A-Za-z0-9])(${alt})[${DASH}_]([A-Z]{2,8})(?![A-Za-z0-9]|[${DASH}_./]\\d)`, 'g');
+  return new RegExp(`(^|[^A-Za-z0-9])(${alt})[${DASH}_]([A-Z]{2,8})(?![A-Za-z0-9]|[${DASH}_./ ][0-9Ol]{0,2}\\d)`, 'g');
 }
 
 /** Códigos de equipos escritos en un plano: [{ key, prefix, text, b }] (b = caja 0-1 de la hoja). */
@@ -111,23 +116,58 @@ export async function sheetEquipment(sheet, sheets, prefixes = equipPrefixes()) 
   const re = codeRegex(prefixes);
   const words = wordRegex(prefixes);
   const out = [];
-  for (const it of await sheetTextIndex(sheet)) {
+  const index = await sheetTextIndex(sheet);
+  const aspect = sheet.height && sheet.width ? sheet.height / sheet.width : 1;
+  for (const it of index) {
     re.lastIndex = 0;
     let m;
     while ((m = re.exec(it.s))) {
       const [, lead, prefix, sub = '', n, suffix, ext] = m;
-      if (!ext && !sub && planCodes.has(`${prefix}${parseInt(n, 10)}${suffix}`)) continue;
+      if (!/\d/.test(n)) continue; // «VE-PCI-OO»: sin ninguna cifra no es un número
+      if (!ext && !sub && planCodes.has(`${prefix}${parseInt(fixDigits(n), 10)}${suffix}`)) continue;
       const start = m.index + lead.length;
-      out.push({ key: keyOf(prefix, n, suffix, ext, sub), prefix, text: it.s.slice(start, re.lastIndex), b: spanBox(it, start, re.lastIndex) });
+      // En el nombre que se ve, el número ya corregido («VE-PCI-O2» → «VE-PCI-02»)
+      const raw = it.s.slice(start, re.lastIndex);
+      const at = raw.lastIndexOf(n + suffix + ext);
+      const text = at < 0 ? raw : raw.slice(0, at) + fixDigits(n) + raw.slice(at + n.length);
+      out.push({ key: keyOf(prefix, n, suffix, ext, sub), prefix, text, b: spanBox(it, start, re.lastIndex) });
     }
     words.lastIndex = 0;
     while ((m = words.exec(it.s))) {
       const [, lead, prefix, word] = m;
       const start = m.index + lead.length;
-      out.push({ key: `${prefix}-${word}`, prefix, text: it.s.slice(start, words.lastIndex), b: spanBox(it, start, words.lastIndex) });
+      const end = words.lastIndex;
+      // El OCR puede separar «VE-PCI» y «01» en dos textos: si el código acaba el texto y hay un número suelto justo a su
+      // derecha en la misma línea, son el mismo rótulo (nº 153)
+      const tail = end >= it.s.trimEnd().length ? numberAfter(index, it, aspect) : null;
+      if (tail) {
+        out.push({ key: keyOf(prefix, tail.n, tail.suffix, '', word), prefix, text: `${it.s.slice(start, end)}-${fixDigits(tail.n)}${tail.suffix}`,
+          b: union(spanBox(it, start, end), tail.it.b) });
+        continue;
+      }
+      out.push({ key: `${prefix}-${word}`, prefix, text: it.s.slice(start, end), b: spanBox(it, start, end) });
     }
   }
   return out;
+}
+
+const union = (a, b) => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])];
+/** Número suelto («01», «-02», «O3A») justo a la derecha de un texto horizontal y en su misma línea. */
+function numberAfter(index, it, aspect) {
+  const [x0, y0, x1, y1] = it.b;
+  const h = y1 - y0;
+  // Las cajas van de 0 a 1 en cada eje: el alto de la letra pasado a unidades horizontales (alto / ancho de la hoja)
+  const hx = h * aspect;
+  if (!(h > 0) || x1 - x0 < hx) return null; // solo texto horizontal
+  for (const o of index) {
+    if (o === it) continue;
+    const m = new RegExp(`^\\s*[${DASH}_]?(${NUM})([A-Z]?)\\s*$`).exec(o.s);
+    if (!m || !/\d/.test(m[1])) continue;
+    const [a0, b0, , b1] = o.b;
+    const overlap = Math.min(y1, b1) - Math.max(y0, b0);
+    if (a0 >= x1 - hx * 0.3 && a0 - x1 <= hx * 1.5 && overlap > h * 0.5) return { it: o, n: m[1], suffix: m[2] };
+  }
+  return null;
 }
 
 /**
@@ -155,7 +195,7 @@ export async function scanEquipment(sheets, { prefixes = equipPrefixes(), onProg
   // Se muestra la forma más escrita en los planos («UMA-01» antes que «UMA 01»)
   for (const eq of found.values()) {
     eq.display = [...eq.forms.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0][0]
-      .replace(/^([A-Z]+)[_ ‐‑–—]/, '$1-').replace(/[‐‑–—]/g, '-');
+      .replace(/^([A-Z]+)[_ ‐‑–—]/, '$1-').replace(/[‐‑–—]/g, '-').replace(/([A-Z]) (?=\d)/g, '$1-');
     delete eq.forms;
   }
   return found;
