@@ -152,3 +152,23 @@ test('OCR (PC): desde el menú ⋮ del visor, solo este plano; después los equi
   await expectNoErrors(page, errors);
   await context.close();
 });
+
+test('OCR: si el lector no se puede cargar (sin conexión la primera vez, vista previa), se explica sin registrar un error', async () => {
+  const { page, context, errors } = await newPhone(browser);
+  await openApp(page, server.url);
+  const pid = await loadDemo(page);
+  await addPlan(page, pid, await drawnPdf(page));
+  await page.route('**/vendor/tesseract/lang/**', (r) => r.abort());
+  await page.goto(`${server.url}#/p/${pid}/plans/ocr-1`);
+  await page.reload();
+  await page.waitForSelector('#viewer-more');
+  await settle(page);
+  await page.click('#viewer-more');
+  await page.click('#ocr-text');
+  await page.waitForSelector('.ocr-option');
+  await page.click('.modal [type=submit]');
+  await page.waitForSelector('.toast-error', { timeout: 60000 });
+  assert.match(await page.locator('.toast-error').innerText(), /No se pudo cargar el lector de texto/);
+  await expectNoErrors(page, errors);
+  await context.close();
+});

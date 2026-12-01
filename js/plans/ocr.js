@@ -20,11 +20,26 @@ let workerPromise = null;
 function getWorker() {
   if (!workerPromise) {
     workerPromise = (async () => {
-      const { default: Tesseract } = await import(`${BASE}tesseract.esm.min.js`);
-      const w = await Tesseract.createWorker('spa', 1, {
-        workerPath: `${BASE}worker.min.js`, corePath: `${BASE}core`, langPath: `${BASE}lang`,
-        gzip: true, cacheMethod: 'none', workerBlobURL: false,
-      });
+      let w;
+      try {
+        // El idioma se comprueba antes: si la librería no lo consigue descargar, lanza el error por su cuenta (fuera de esta
+        // promesa) y saldría «Algo ha fallado». La segunda descarga sale de la caché del service worker.
+        const lang = await fetch(`${BASE}lang/spa.traineddata.gz`);
+        if (!lang.ok) throw new Error(`Idioma del OCR: ${lang.status}`);
+        await lang.arrayBuffer();
+        const { default: Tesseract } = await import(`${BASE}tesseract.esm.min.js`);
+        w = await Tesseract.createWorker('spa', 1, {
+          workerPath: `${BASE}worker.min.js`, corePath: `${BASE}core`, langPath: `${BASE}lang`,
+          gzip: true, cacheMethod: 'none', workerBlobURL: false,
+        });
+      } catch (err) {
+        // Sin conexión la primera vez, o un alojamiento que no sirve el idioma (la vista previa de Claude no sirve .gz):
+        // no es un fallo de la app, se explica y no se apunta en el registro de errores.
+        const preview = /claudeusercontent|claude\.ai/.test(location.hostname);
+        throw Object.assign(new Error(preview
+          ? 'El lector de texto no está disponible en la vista previa de Claude. Ábrelo desde la app (GitHub Pages).'
+          : 'No se pudo cargar el lector de texto. La primera vez necesita conexión para guardarlo en el teléfono.'), { ocrLoad: true, cause: err });
+      }
       // Texto disperso: rótulos sueltos entre las líneas del dibujo, sin párrafos
       await w.setParameters({ tessedit_pageseg_mode: '11', preserve_interword_spaces: '1' });
       return w;
@@ -178,7 +193,7 @@ export async function runOcr(sheets, { onSheetDone = () => {} } = {}) {
     if (cancelled) pt.fail(ok ? `Se reconocieron ${ok} de ${sheets.length} planos.` : 'No se reconoció ningún plano.', 'OCR cancelado');
     else pt.done(`${found} textos encontrados en ${ok} plano${ok === 1 ? '' : 's'}. Ya se pueden buscar.`, 'Texto reconocido');
   } catch (err) {
-    logError('OCR de planos')(err);
+    if (!err?.ocrLoad) logError('OCR de planos')(err);
     pt.fail(err?.message || 'No se pudo reconocer el texto', 'OCR');
   } finally {
     running = null;

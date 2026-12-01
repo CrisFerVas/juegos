@@ -65,7 +65,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   (`model3d.test.mjs`, también la «Torre Mirador» de ejemplo) y las mediciones con la casa de prueba (`measure3d.test.mjs`).
   Desde la v137: verificación en dos pasos, citas a otros planos, nombres del cajetín, fecha y hora en las fotos y cámara.
   Desde la v146: equipos (`equipment.test.mjs`); v147: OCR (`ocr.test.mjs`).
-  Total actual: 21 pruebas del servidor + 85 e2e (~10 min; lanzar `npm test` en segundo plano).
+  Total actual: 21 pruebas del servidor + 86 e2e (~10 min; lanzar `npm test` en segundo plano).
 - CI: `.github/workflows/ci.yml` (Node 22, `npm ci`, `playwright install --with-deps chromium`, check + servidor + e2e).
 
 ## Módulos clave
@@ -1358,11 +1358,14 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     consejo **PDFSHX = 1** de AutoCAD. Entradas: visor ⋮ › «Reconocer texto dibujado (OCR)» (al terminar ese plano, `ctx.rerender()`),
     búsqueda de Planos sin resultados (botón «¿Está dibujado? Reconocer texto (OCR)», repite la búsqueda al terminar) y Equipos (pantalla
     vacía y «¿Falta algún equipo?» al final). Medido en el contenedor: ~1,2 s por trozo; un A1 son ~24 trozos × 2 pasadas (en un teléfono,
-    varios minutos por plano). Confunde algún símbolo («Ø150» → «9150»). Solo planos PDF (no las imágenes sueltas). Prueba e2e
+    varios minutos por plano). Confunde algún símbolo («Ø150» → «9150»). Solo planos PDF (no las imágenes sueltas). **v148**: si el idioma no se descarga (sin conexión la primera vez; la vista
+    previa de Claude no sirve `.gz`), Tesseract lanza el error por su cuenta fuera de la promesa → «Algo ha fallado»; ahora `getWorker`
+    descarga antes `spa.traineddata.gz` y, si falla, lanza un error `ocrLoad` con un mensaje claro que no se registra (con
+    `errorHandler` la promesa de Tesseract se quedaba colgada). Prueba e2e
     `tests/e2e/ocr.test.mjs` (PDF cuyo contenido es una imagen con rótulos y uno vertical; teléfono desde la búsqueda y PC desde ⋮).
 
 ## Estado actual (para retomar)
-- Última versión publicada: **v147** (`CACHE` en `sw.js`; OCR del texto dibujado, nº 142), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v148** (`CACHE` en `sw.js`; OCR del texto dibujado, nº 142), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Antes de publicar**: recordar al usuario cambiar «Compartir proyecto» al modo cooperativo (ver ⚠️ en «Pendiente / ideas»).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
@@ -1469,7 +1472,8 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   contenedor de pruebas ambos CDN están bloqueados: `helpers.mjs` sirve los archivos de `node_modules` (npm
   `pdfjs-dist@4.10.38`, `pdf-lib@1.17.1`) con `Access-Control-Allow-Origin: *` (el `import()` de otro origen lo exige).
   El SW guarda en caché lo que viene de cdnjs y de jsDelivr.
-- En la vista previa de Claude: sin cámara, sin descargas, sin `window.open`/imprimir y **sin conexión a otras webs** (p. ej.
+- En la vista previa de Claude: no se pueden publicar archivos `.gz` (el idioma del OCR no está: el OCR solo va en GitHub Pages);
+  sin cámara, sin descargas, sin `window.open`/imprimir y **sin conexión a otras webs** (p. ej.
   `raw.githubusercontent.com`: «Failed to fetch»). Los informes cuya dirección es `*.claudeusercontent.com` vienen de ahí.
   **No descargaba el wasm de web-ifc del CDN** (desde la v100 va con la app, nº 94): los scripts de jsDelivr sí cargan, pero la descarga del `.wasm`
   falla → «RuntimeError: Aborted(both async and sync fetching of the wasm failed)» en `IfcAPI.Init` (informe del

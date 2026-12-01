@@ -4,6 +4,11 @@
 
 export const CHANGES = [
   {
+    v: 148, date: '2026-12-01', items: [
+      { id: '148-ocr-sin-lector', text: 'OCR: si el lector de texto no se puede descargar (sin conexión la primera vez), la app lo explica en vez de mostrar «Algo ha fallado».' },
+    ],
+  },
+  {
     v: 147, date: '2026-12-01', items: [
       { id: '147-ocr', text: 'Reconocer texto dibujado (OCR): si los rótulos del PDF están dibujados como líneas (fuentes SHX de AutoCAD), en el visor ⋮ › «Reconocer texto dibujado (OCR)» el teléfono los lee, también los verticales, sin conexión.' },
       { id: '147-ocr-usos', text: 'Lo reconocido se puede buscar en Planos y en el visor, y sale en Equipos y en las citas a otros planos.' },
