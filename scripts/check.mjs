@@ -3,8 +3,9 @@
 //  2. Importaciones entre módulos de la app: el archivo existe y exporta los nombres importados
 //     (un error aquí deja la app en blanco en el teléfono).
 //  3. La lista SHELL de sw.js coincide con los archivos reales (si no, falla el modo sin conexión).
-//  4. La versión de sw.js (CACHE), package.json, CLAUDE.md y la primera entrada de js/changelog.js coinciden.
+//  4. La versión de sw.js (CACHE), package.json, CLAUDE.md y la primera entrada de js/core/changelog.js coinciden.
 //  5. Lo que index.html carga existe.
+//  6. Ninguna importación queda sin usar.
 import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, statSync } from 'node:fs';
 import { join, dirname, posix } from 'node:path';
@@ -79,6 +80,18 @@ for (const file of appScripts()) {
   }
 }
 
+// Importaciones sin usar: restos de código quitado que confunden al leer el módulo
+for (const file of appScripts()) {
+  const src = read(file);
+  for (const m of src.matchAll(/^import\s*\{([^}]*)\}\s*from\s*['"][^'"]+['"];?\s*$/gm)) {
+    const rest = src.slice(0, m.index) + src.slice(m.index + m[0].length);
+    for (const part of m[1].split(',')) {
+      const local = part.trim().split(/\s+as\s+/).pop().trim();
+      if (local && !new RegExp(`(^|[^\\w$.])${local.replace(/\$/g, '\\$')}(?![\\w$])`).test(rest)) fail(`Importación sin usar: ${file} importa «${local}» y no lo usa`);
+    }
+  }
+}
+
 // ---------- 3 y 4. Service worker y versión ----------
 const sw = readSW();
 if (sw.version == null) fail('sw.js: no se encuentra «const CACHE = \'obraplan-vNN\'»');
@@ -94,9 +107,9 @@ const pkg = JSON.parse(read('package.json'));
 if (sw.version != null && pkg.version !== `0.${sw.version}.0`) fail(`Versión: package.json dice ${pkg.version} y sw.js v${sw.version} (deberían coincidir: 0.${sw.version}.0)  → npm run release`);
 const claude = read('CLAUDE.md').match(/Última versión publicada: \*\*v(\d+)\*\*/);
 if (claude && sw.version != null && Number(claude[1]) !== sw.version) fail(`Versión: CLAUDE.md dice v${claude[1]} y sw.js v${sw.version}  → npm run release`);
-// Novedades (nº 110): la primera entrada de js/changelog.js es la versión actual
-const news = read('js/changelog.js').match(/\bv:\s*(\d+)/);
-if (sw.version != null && (!news || Number(news[1]) !== sw.version)) fail(`Novedades: js/changelog.js empieza por v${news?.[1]} y sw.js es v${sw.version}  → añade lo nuevo de esta versión a CHANGES`);
+// Novedades (nº 110): la primera entrada de js/core/changelog.js es la versión actual
+const news = read('js/core/changelog.js').match(/\bv:\s*(\d+)/);
+if (sw.version != null && (!news || Number(news[1]) !== sw.version)) fail(`Novedades: js/core/changelog.js empieza por v${news?.[1]} y sw.js es v${sw.version}  → añade lo nuevo de esta versión a CHANGES`);
 
 // ---------- 5. index.html ----------
 const html = read('index.html');

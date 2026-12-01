@@ -42,7 +42,7 @@ test('novedades: marcar «Funciona / No funciona» y enviarlo con el informe té
   await openApp(page, server.url);
   await page.goto(`${server.url}#/config/novedades`);
   await page.waitForSelector('#sec-novedades .news-mark');
-  const version = await page.evaluate(() => import('/js/changelog.js').then((m) => m.CURRENT_VERSION));
+  const version = await page.evaluate(() => import('/js/core/changelog.js').then((m) => m.CURRENT_VERSION));
   assert.match(await page.locator('#sec-novedades').innerText(), new RegExp(`Versión ${version}`));
   const items = page.locator('#sec-novedades [data-item]');
   await items.nth(0).locator('[data-mark=ok]').click();
@@ -119,11 +119,11 @@ test('librerías dentro de la app: descargar planos en PDF (pdf-lib) y leerlo (p
   await openApp(page, server.url);
   const pid = await loadDemo(page);
   const r = await page.evaluate(async (p) => {
-    const { db } = await import('/js/db.js');
+    const { db } = await import('/js/core/db.js');
     const sheets = await db.byProject('sheets', p);
     const ctx = { project: await db.get('projects', p), sheets, tasks: await db.byProject('tasks', p), markups: await db.byProject('markups', p), members: await db.byProject('members', p) };
-    const blob = await (await import('/js/exportplan.js')).buildSheetsPdf(ctx, sheets);
-    const pdfjs = await (await import('/js/media.js')).loadPdfJs();
+    const blob = await (await import('/js/plans/exportplan.js')).buildSheetsPdf(ctx, sheets);
+    const pdfjs = await (await import('/js/media/media.js')).loadPdfJs();
     const doc = await pdfjs.getDocument({ data: new Uint8Array(await blob.arrayBuffer()), isEvalSupported: false }).promise;
     return { sheets: sheets.length, pages: doc.numPages, worker: pdfjs.GlobalWorkerOptions.workerSrc };
   }, pid);

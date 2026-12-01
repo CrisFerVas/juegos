@@ -1,10 +1,10 @@
-import { db, createProject, createTask, saveFile, importProject, uid, statusOf, isOverdue, fileUrl } from '../db.js';
-import { icon } from '../icons.js';
-import { esc, modal, toast, progressToast, pickFiles, fmtDateTime, MEMBER_COLORS, userName } from '../ui.js';
-import { demoFloorPlan } from '../media.js';
-import { session, roleOf, ROLE_LABELS } from '../sync.js';
+import { db, createProject, createTask, saveFile, importProject, uid, statusOf, isOverdue, fileUrl } from '../core/db.js';
+import { icon } from '../core/icons.js';
+import { esc, modal, toast, progressToast, pickFiles, fmtDateTime, MEMBER_COLORS, userName } from '../core/ui.js';
+import { demoFloorPlan } from '../media/media.js';
+import { session, roleOf, ROLE_LABELS } from '../core/sync.js';
 import { lastBackupAt } from './diagnostics.js';
-import { addSelfToNewProjects } from '../profile.js';
+import { addSelfToNewProjects } from '../core/profile.js';
 
 const BACKUP_WARN_DAYS = 7;
 const NAG_KEY = 'obraplan.backupNagUntil';
@@ -197,7 +197,7 @@ export async function renderProjects(view) {
 
   view.querySelector('#backup-now')?.addEventListener('click', async (e) => {
     e.currentTarget.disabled = true;
-    const { doDeviceBackup } = await import('../backupui.js');
+    const { doDeviceBackup } = await import('../backup/backupui.js');
     if (await doDeviceBackup()) view.querySelector('#backup-warning')?.remove();
     else e.target.disabled = false;
   });
@@ -227,7 +227,7 @@ export async function renderProjects(view) {
       e.preventDefault();
       e.stopPropagation();
       const p = projects.find((x) => x.id === b.dataset.pmenu);
-      const { projectMenu } = await import('../projectactions.js');
+      const { projectMenu } = await import('../project/projectactions.js');
       projectMenu(p, { onDeleted: () => renderProjects(view) });
     })
   );
@@ -238,7 +238,7 @@ export async function renderProjects(view) {
     if (/\.zip$/i.test(file.name) || file.type === 'application/zip') {
       const pt = progressToast('Restaurando la copia', file.name);
       try {
-        const { restoreFromZip } = await import('../devicebackup.js');
+        const { restoreFromZip } = await import('../backup/devicebackup.js');
         const r = await restoreFromZip(file, (m, f) => pt.update(m, f));
         pt.done(`${r.projects} proyecto${r.projects === 1 ? '' : 's'} y ${r.files} archivos`, 'Copia restaurada');
         renderProjects(view);

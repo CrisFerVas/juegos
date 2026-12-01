@@ -1,6 +1,6 @@
 // Mi cuenta: perfil, email, contraseña, códigos de recuperación, dispositivos con sesión abierta y baja.
-import { esc, toast, modal, confirmDialog, download, fmtDateTime, userName, setUserName, initials } from '../ui.js';
-import { session, api, logout, updateAccount, forgetSession } from '../sync.js';
+import { esc, toast, modal, confirmDialog, download, fmtDateTime, userName, setUserName, initials } from '../core/ui.js';
+import { session, api, logout, updateAccount, forgetSession } from '../core/sync.js';
 import { passwordField, bindPasswordToggles } from './auth.js';
 
 const dateFmt = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'long', year: 'numeric' });

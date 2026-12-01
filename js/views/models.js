@@ -1,13 +1,13 @@
 // Modelos 3D del proyecto (nº 86): lista, subir (FBX de Navisworks, IFC de Revit, GLB/glTF, OBJ), renombrar, descargar,
 // papelera y abrir en el visor 3D (`model3d.js`). Documentos del almacén `models`:
 //   { id, projectId, name, format, fileId, size, thumbId, views: [{ id, name, pos, target, clip }], upZ, createdAt, author }
-import { db, uid, saveFile, fileUrl, fileBlob, deleteFile } from '../db.js';
-import { esc, toast, modal, confirmDialog, pickFiles, userName, fmtDateTime, download, logError, fmtSize } from '../ui.js';
-import { icon } from '../icons.js';
-import { canEdit } from '../sync.js';
-import { openModelViewer } from '../model3d.js';
-import { modelFormat, packOf, zipModel, FORMAT_LABEL, MODEL_EXT } from '../modelload.js';
-import { maybeTutorial } from '../tutorials.js';
+import { db, uid, saveFile, fileUrl, fileBlob, deleteFile } from '../core/db.js';
+import { esc, toast, modal, confirmDialog, pickFiles, userName, fmtDateTime, download, logError, fmtSize } from '../core/ui.js';
+import { icon } from '../core/icons.js';
+import { canEdit } from '../core/sync.js';
+import { openModelViewer } from '../models3d/model3d.js';
+import { modelFormat, packOf, zipModel, FORMAT_LABEL, MODEL_EXT } from '../models3d/modelload.js';
+import { maybeTutorial } from '../core/tutorials.js';
 
 const MAX_SIZE = 400 * 1048576;
 
@@ -18,7 +18,7 @@ export function openModel(ctx, model, onChange) {
 }
 
 /** Elige archivos y los guarda como modelos. Devuelve los documentos creados. */
-export async function uploadModels(ctx) {
+async function uploadModels(ctx) {
   const files = await pickFiles({ accept: '*/*', multiple: true }); // Android oculta los .fbx/.ifc si se filtra por extensión
   const created = [];
   for (const f of files) {
@@ -50,15 +50,15 @@ export async function uploadModels(ctx) {
 }
 
 // ---------- Modelo de ejemplo (nº 110, nº 139) ----------
-// Edificio de oficinas «Torre Mirador» generado en el propio teléfono (js/samplebuilding.js): IFC4 de ~2.200 elementos con
+// Edificio de oficinas «Torre Mirador» generado en el propio teléfono (js/models3d/samplebuilding.js): IFC4 de ~2.200 elementos con
 // estructura, fachada, núcleo e instalaciones completas, con propiedades, cantidades y materiales en español, sin descargar
 // nada. Se guarda comprimido (gzip). Sustituye a la vivienda de dos plantas (v116-v143), que sigue para las pruebas.
-export const SAMPLE = { id: 'torre', name: 'Torre Mirador (ejemplo)', file: 'torre-mirador-ejemplo.ifc' };
+const SAMPLE = { id: 'torre', name: 'Torre Mirador (ejemplo)', file: 'torre-mirador-ejemplo.ifc' };
 const isCurrentSample = (m) => m.sample === SAMPLE.id;
 
 /** Crea el modelo de ejemplo en el proyecto. Devuelve el documento creado. */
 export async function addSampleModel(projectId) {
-  const { buildingIfc } = await import('../samplebuilding.js');
+  const { buildingIfc } = await import('../models3d/samplebuilding.js');
   let blob = new Blob([buildingIfc()], { type: 'application/octet-stream' });
   let pack = null;
   if (typeof CompressionStream === 'function') {
@@ -92,7 +92,7 @@ async function createSample(ctx, btn, refresh) {
   }
 }
 
-export async function trashModel(model) {
+async function trashModel(model) {
   await db.put('models', { ...model, trashedAt: Date.now(), trashedBy: userName() });
 }
 export async function restoreModel(model) {

@@ -1,9 +1,9 @@
-import { db } from './db.js';
-import { esc, toast, initials, trackOverlay, modal, logError } from './ui.js';
-import { icon } from './icons.js';
-import { applyTheme } from './theme.js';
-import { statusOf, isOverdue } from './db.js';
-import { session, initSession, onSync, logout, canEdit, roleOf, ROLE_LABELS, syncNow, acceptInvite, api } from './sync.js';
+import { db } from './core/db.js';
+import { esc, toast, initials, trackOverlay, logError } from './core/ui.js';
+import { icon } from './core/icons.js';
+import { applyTheme } from './core/theme.js';
+import { statusOf, isOverdue } from './core/db.js';
+import { session, initSession, onSync, logout, canEdit, roleOf, ROLE_LABELS, syncNow, acceptInvite, api } from './core/sync.js';
 import { renderAuth } from './views/auth.js';
 import { renderAccount } from './views/account.js';
 import { renderProjects } from './views/projects.js';
@@ -17,16 +17,16 @@ import { renderTrash } from './views/trash.js';
 import { renderModels, isOldSampleHouse, purgeModel } from './views/models.js';
 import { renderAppSettings, appMenuHTML } from './views/appsettings.js';
 import { renderReceive } from './views/receive.js';
-import { startPrefsSync } from './prefs.js';
+import { startPrefsSync } from './core/prefs.js';
 import { renderForms } from './views/forms.js';
 import { renderFormDetail } from './views/formDetail.js';
 import { renderTemplateEditor } from './views/templateEditor.js';
 import { closeTaskDrawer, refreshTaskDrawer, openTaskDrawer } from './views/taskDetail.js';
-import { start as startReminders } from './reminders.js';
-import { startBackupScheduler } from './backupui.js';
-import { startDesktopFx } from './fx.js';
-import { maybeTutorial } from './tutorials.js';
-import { unseenNews } from './changelog.js';
+import { start as startReminders } from './project/reminders.js';
+import { startBackupScheduler } from './backup/backupui.js';
+import { startDesktopFx } from './core/fx.js';
+import { maybeTutorial } from './core/tutorials.js';
+import { unseenNews } from './core/changelog.js';
 
 const app = document.getElementById('app');
 

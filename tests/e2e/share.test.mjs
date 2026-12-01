@@ -70,7 +70,7 @@ test('compartir proyecto (teléfono): copia por el menú de compartir, enlace co
   await b.page.click('#receive-open');
   await b.page.waitForFunction(() => /#\/p\/[^/]+\/plans/.test(location.hash), null, { timeout: 20000 });
   await b.page.waitForFunction(() => /Arquitectura/.test(document.querySelector('#view')?.innerText || ''), null, { timeout: 20000 });
-  assert.equal(await b.page.evaluate(() => import('/js/db.js').then((m) => m.db.all('tasks')).then((l) => l.length)), 10);
+  assert.equal(await b.page.evaluate(() => import('/js/core/db.js').then((m) => m.db.all('tasks')).then((l) => l.length)), 10);
   // Volver a recibirlo: avisa de que ya lo tiene y pide confirmación antes de reemplazar
   await b.page.goto(`${server.url}#/recibir`);
   const [ch2] = await Promise.all([b.page.waitForEvent('filechooser'), b.page.click('#receive-pick')]);
@@ -111,7 +111,7 @@ test('recibir proyecto compartido a la app instalada (WhatsApp › Compartir ›
   await openApp(a.page, server.url);
   const pid = await loadDemo(a.page);
   const b64 = await a.page.evaluate(async (p) => {
-    const { buildBackupZip } = await import('/js/devicebackup.js');
+    const { buildBackupZip } = await import('/js/backup/devicebackup.js');
     const buf = new Uint8Array(await (await buildBackupZip(() => {}, { projectId: p })).arrayBuffer());
     let s = '';
     for (let i = 0; i < buf.length; i += 0x8000) s += String.fromCharCode(...buf.subarray(i, i + 0x8000));
@@ -138,7 +138,7 @@ test('recibir proyecto compartido a la app instalada (WhatsApp › Compartir ›
   await page.click('#receive-open');
   await page.waitForFunction(() => /#\/p\/[^/]+\/plans/.test(location.hash), null, { timeout: 20000 });
   assert.equal(await page.evaluate(() => caches.has('obraplan-inbox')), false, 'el archivo recibido se borra al abrirlo');
-  await until(page, () => import('/js/db.js').then((m) => m.db.all('projects')).then((l) => l.length === 1));
+  await until(page, () => import('/js/core/db.js').then((m) => m.db.all('projects')).then((l) => l.length === 1));
   await expectNoErrors(page, errors);
   await context.close();
 });

@@ -1,16 +1,16 @@
 // Papelera del proyecto: planos y documentos, tareas (nº 81) y fotos, adjuntos y enlaces del plano (nº 81) eliminados.
 // Se conservan 30 días; luego se borran solos.
-import { fileUrl } from '../db.js';
-import { esc, toast, confirmDialog, fmtDateTime } from '../ui.js';
-import { icon } from '../icons.js';
-import { canEdit } from '../sync.js';
-import { prettyPath, normPath } from '../folders.js';
+import { fileUrl } from '../core/db.js';
+import { esc, toast, confirmDialog, fmtDateTime } from '../core/ui.js';
+import { icon } from '../core/icons.js';
+import { canEdit } from '../core/sync.js';
+import { prettyPath, normPath } from '../plans/folders.js';
 import { purgeSheet, restoreSheet } from './plans.js';
-import { restoreTask, purgeTask, restorePin, purgePin } from '../trashitems.js';
+import { restoreTask, purgeTask, restorePin, purgePin } from '../project/trashitems.js';
 import { restoreModel, purgeModel } from './models.js';
-import { openTrashPreview } from '../trashpreview.js';
+import { openTrashPreview } from '../project/trashpreview.js';
 
-export const TRASH_DAYS = 30;
+const TRASH_DAYS = 30;
 const DAY = 86400000;
 
 /** Borra definitivamente lo que lleva más de 30 días en la papelera. */

@@ -129,7 +129,7 @@ export async function expectNoErrors(page, errors) {
 
 /** Cuenta documentos de un almacén de IndexedDB. */
 export const countStore = (page, store) =>
-  page.evaluate(async (s) => (await import('/js/db.js')).db.all(s).then((l) => l.length), store);
+  page.evaluate(async (s) => (await import('/js/core/db.js')).db.all(s).then((l) => l.length), store);
 
 /**
  * Espera a que `fn` (que se ejecuta en la página y puede ser asíncrona, p. ej. consultas a IndexedDB) devuelva

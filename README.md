@@ -103,20 +103,16 @@ manifest.webmanifest    Configuración PWA
 sw.js                   Service worker (uso sin conexión)
 css/styles.css          Estilos (modo claro/oscuro, adaptable a móvil)
 js/app.js               Enrutador, estructura principal y arranque (modo local / equipo)
-js/db.js                Modelo de datos y persistencia (IndexedDB), bandeja de cambios, copia de seguridad
-js/sync.js              Cuentas, roles y motor de sincronización con el servidor
-js/media.js             PDF → imagen base sin pérdida (pdf.js), miniaturas, compresión de fotos, plano demo
-js/hires.js             Redibujado nítido desde el PDF original al hacer zoom en el visor
-js/markup.js            Anotaciones y mediciones sobre el plano
-js/compare.js           Comparación de versiones (superposición de colores y cortina)
-js/photopins.js         Fotos de obra colocadas sobre el plano y visor de fotos
-js/photoannotate.js     Anotaciones sobre fotos (editor a pantalla completa)
-js/camera.js            Cámara integrada con vista previa en directo
-js/forms.js             Partes: plantillas incluidas, creación, resumen e impresión
-js/signature.js         Firma con el dedo
-js/ui.js                Utilidades de interfaz (modales, avisos, formato, tema)
-js/icons.js             Iconos de línea (SVG) de la navegación y el visor
-js/views/               Vistas: auth, projects, dashboard, plans, viewer, tasks, taskDetail, forms, formDetail, templateEditor, team, settings
+js/core/                Base común: datos (db), sincronización (sync), interfaz (ui, icons), temas, preferencias,
+                        registro de errores, novedades y tutoriales
+js/plans/               Planos: anotaciones y mediciones (markup), PDF nítido (hires), comparación, fotos, enlaces y
+                        adjuntos en el plano, carpetas, búsqueda de texto, citas a otros planos, cajetín, exportar a PDF
+js/media/               PDF → imagen (media), cámara, sello de fecha, anotar fotos, vídeos y firma
+js/models3d/            Visor 3D, carga de formatos (FBX, IFC, GLB, OBJ), mediciones, calidad y modelos de ejemplo
+js/backup/              Copias de seguridad (dispositivo y Google Drive) y compartir un proyecto
+js/project/             Papelera, acciones del proyecto, partes, avisos de tareas y gráfico de avance
+js/views/               Pantallas: inicio, panel, planos, visor, tareas, partes, equipo, ajustes, configuración…
+vendor/                 Librerías externas copiadas de node_modules (npm run vendor): pdf.js, pdf-lib, three.js, web-ifc
 server/app.js           API HTTP (cuentas, permisos, sincronización, archivos) y servidor de la app
 server/store.js         Esquema y consultas SQLite
 server/test/            Pruebas de la API (node --test)
@@ -131,7 +127,7 @@ El servidor comprueba el rol de cada cambio, guarda la versión más reciente de
 comentarios e historial) y renumera tareas con número repetido. Los planos y fotos se suben aparte (`PUT /api/files/:id`) y
 los demás dispositivos los descargan cuando los necesitan.
 
-Los PDF se procesan con [pdf.js](https://mozilla.github.io/pdf.js/), que se carga desde jsDelivr (versión 4.10.38) la primera vez que se abre o se sube un PDF.
+Los PDF se procesan con [pdf.js](https://mozilla.github.io/pdf.js/) 4.10.38, que va dentro de la app (`vendor/pdfjs`) y funciona sin conexión.
 
 ## Limitaciones actuales y próximos pasos
 

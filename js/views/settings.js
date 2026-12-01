@@ -1,10 +1,10 @@
-import { db, exportProject } from '../db.js';
-import { esc, toast, download } from '../ui.js';
-import { MODES, THEMES, getThemeConfig, saveThemeConfig, effectiveScheme } from '../theme.js';
-import { session, isAdmin } from '../sync.js';
+import { db, exportProject } from '../core/db.js';
+import { esc, toast, download } from '../core/ui.js';
+import { MODES, THEMES, getThemeConfig, saveThemeConfig, effectiveScheme } from '../core/theme.js';
+import { session, isAdmin } from '../core/sync.js';
 import {
   remindersSupported, permission, getReminderSettings, saveReminderSettings, enableReminders, testReminder, reminderPlan, slotsFor, fmtMin,
-} from '../reminders.js';
+} from '../project/reminders.js';
 
 export function renderSettings(view, ctx) {
   ctx.onTaskChanged = null;
@@ -94,12 +94,12 @@ export function renderSettings(view, ctx) {
   });
   view.querySelector('#backup-zip').addEventListener('click', async (e) => {
     e.currentTarget.disabled = true;
-    const { downloadProjectBackup } = await import('../projectactions.js');
+    const { downloadProjectBackup } = await import('../project/projectactions.js');
     await downloadProjectBackup(p);
     e.target.disabled = false;
   });
   view.querySelector('#delete')?.addEventListener('click', async () => {
-    const { deleteProjectDialog } = await import('../projectactions.js');
+    const { deleteProjectDialog } = await import('../project/projectactions.js');
     deleteProjectDialog(p, { onDeleted: () => (location.hash = '#/') });
   });
 }

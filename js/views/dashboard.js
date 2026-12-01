@@ -1,7 +1,7 @@
-import { STATUSES, statusOf, isOverdue, todayISO } from '../db.js';
-import { esc, avatar, fmtDate } from '../ui.js';
+import { STATUSES, statusOf, isOverdue, todayISO } from '../core/db.js';
+import { esc, avatar, fmtDate } from '../core/ui.js';
 import { openTaskDrawer, newTaskForm } from './taskDetail.js';
-import { renderProgressChart } from '../progresschart.js';
+import { renderProgressChart } from '../project/progresschart.js';
 
 function bars(rows, total) {
   if (!rows.length) return '<p class="muted small">Sin datos</p>';

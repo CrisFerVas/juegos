@@ -21,15 +21,22 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 
 ## Arquitectura
 - **Frontend sin compilación**: HTML + CSS + módulos ES (`index.html`, `css/styles.css`, `js/`). PWA con `sw.js`.
-- **Dos modos** (`js/sync.js` decide al arrancar):
+- **Carpetas de `js/`** (nº 140; cada módulo nuevo va en la de su área, no en `js/` suelto):
+  `app.js` (entrada y enrutador) · `core/` (datos, sincronización, interfaz, iconos, temas, preferencias, errores, novedades,
+  tutoriales: lo que usa toda la app; **no importa de las demás carpetas**, salvo la carga diferida de la cámara en `ui.js`) · `plans/` (visor de
+  planos: anotaciones, PDF nítido, comparación, fotos/enlaces en el plano, carpetas, texto, cajetín, exportar) · `media/` (PDF →
+  imagen, cámara, sello, fotos, vídeo, firma) · `models3d/` (visor 3D, formatos, mediciones, ajustes de calidad, ejemplos) ·
+  `backup/` (copias y compartir) · `project/` (papelera, acciones del proyecto, partes, avisos, gráfico) · `views/` (pantallas).
+  Rutas a `vendor/` con `new URL('../../vendor/…', import.meta.url)`. `npm run check` también falla con importaciones sin usar.
+- **Dos modos** (`js/core/sync.js` decide al arrancar):
   - *Local*: sin servidor (GitHub Pages, vista previa). Datos solo en IndexedDB del navegador.
   - *Equipo*: si responde `api/health`, pide login; sincroniza con el servidor.
 - **Servidor** (`server/`): Node ≥ 22.5, sin dependencias, SQLite integrado (`node:sqlite`).
   `npm start` (PORT, HOST, DATA_DIR=./data), `npm run test:server` (21 tests de la API: `api.test.js`, `account.test.js`),
   `npm run admin -- reset-password <email>` / `users` (`server/admin.js`). `Dockerfile` incluido (no probado).
-- **Datos** (`js/db.js`, IndexedDB versión 6). Almacenes sincronizados:
+- **Datos** (`js/core/db.js`, IndexedDB versión 6). Almacenes sincronizados:
   `projects, members, sheets, tasks, files, markups, forms, templates, folders, models`. Internos: `outbox`, `meta`.
-  Al añadir un almacén: subir `VERSION` en `js/db.js`, añadirlo a `STORES`, a `SYNCED_STORES`
+  Al añadir un almacén: subir `VERSION` en `js/core/db.js`, añadirlo a `STORES`, a `SYNCED_STORES`
   en `server/store.js`, a exportar/importar en `db.js` y, si hace falta, a `sw.js`.
 - **Sincronización**: local primero. Cada `db.put/del` crea una entrada en `outbox`; `syncNow()` envía a
   `POST /api/sync` con cursores por proyecto. Gana la versión más reciente (`_rev`); en tareas se fusionan
@@ -43,7 +50,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 - **Definición de «terminado»**: `npm run release` (sube `CACHE`, regenera la lista `SHELL` de `sw.js`, versión `0.NN.0` en
   `package.json` y aquí) → `npm test` en verde (= `check` + `test:server` + `test:e2e`) → prueba e2e nueva si la función es
   importante → actualizar este archivo → commit + push → vista previa. **No editar `CACHE` ni `SHELL` a mano.**
-- **Novedades**: tras `npm run release`, añadir arriba de `CHANGES` (`js/changelog.js`) lo que cambió para el usuario en la versión
+- **Novedades**: tras `npm run release`, añadir arriba de `CHANGES` (`js/core/changelog.js`) lo que cambió para el usuario en la versión
   nueva (si no, `npm run check` falla).
 - `npm run check` (`scripts/check.mjs`, sin dependencias): sintaxis de todos los .js, que cada `import { x } from './y.js'`
   exista y exporte `x` (un fallo así deja la app en blanco en el teléfono), `SHELL` = archivos reales, versión coherente
@@ -64,47 +71,47 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 | Archivo | Función |
 | --- | --- |
 | `js/app.js` | Enrutador por hash `#/p/:id/<sección>/...`, menú, estado de sincronización |
-| `js/media.js` | PDF → imagen base PNG (≤16 Mpx, límite iOS) + PDF original; fotos en calidad original o 2560 px (`photoQuality`) |
-| `js/hires.js` | Redibujado nítido de la zona visible desde el PDF al hacer zoom |
-| `js/markup.js` | Anotaciones (svg, coords normalizadas 0-1), selección por pulsación larga, mediciones |
-| `js/compare.js` | Comparar versiones: superposición rojo/azul/gris y cortina, nítida con zoom |
-| `js/photopins.js` | Fotos colocadas en el plano (markups `type:'photo'`) y visor de fotos |
-| `js/photoannotate.js` | Anotar fotos (markups con `sheetId = 'photo:<fileId>'`) |
-| `js/camera.js` | Cámara integrada (getUserMedia): modos Foto/Vídeo, zoom, flash, cuadrícula (nº 111); alternativa si está bloqueada |
-| `js/forms.js`, `views/forms.js`, `views/formDetail.js`, `views/templateEditor.js` | Partes e inspecciones |
-| `js/signature.js` | Firma con el dedo |
-| `js/exportplan.js` | Descarga de planos en PDF con anotaciones/mediciones/tareas en vectorial (pdf-lib 1.17.1, cdnjs) |
-| `js/folders.js` | Carpetas y subcarpetas de planos (rutas `A/B/C` en `sheet.folder`; vacías en el almacén `folders`) |
-| `js/reminders-core.js` | Reglas y horario de avisos de tareas; script clásico (`self.ObraReminders`) usado por la app y por `sw.js` (`importScripts`) |
-| `js/reminders.js` | Avisos en la app: permiso, ajustes, comprobación cada minuto, sincronización periódica |
-| `js/loupe.js` | Lupa al dibujar con el dedo (imagen + lienzo nítido del PDF + anotaciones en vivo con `<use>`) |
+| `js/media/media.js` | PDF → imagen base PNG (≤16 Mpx, límite iOS) + PDF original; fotos en calidad original o 2560 px (`photoQuality`) |
+| `js/plans/hires.js` | Redibujado nítido de la zona visible desde el PDF al hacer zoom |
+| `js/plans/markup.js` | Anotaciones (svg, coords normalizadas 0-1), selección por pulsación larga, mediciones |
+| `js/plans/compare.js` | Comparar versiones: superposición rojo/azul/gris y cortina, nítida con zoom |
+| `js/plans/photopins.js` | Fotos colocadas en el plano (markups `type:'photo'`) y visor de fotos |
+| `js/media/photoannotate.js` | Anotar fotos (markups con `sheetId = 'photo:<fileId>'`) |
+| `js/media/camera.js` | Cámara integrada (getUserMedia): modos Foto/Vídeo, zoom, flash, cuadrícula (nº 111); alternativa si está bloqueada |
+| `js/project/forms.js`, `views/forms.js`, `views/formDetail.js`, `views/templateEditor.js` | Partes e inspecciones |
+| `js/media/signature.js` | Firma con el dedo |
+| `js/plans/exportplan.js` | Descarga de planos en PDF con anotaciones/mediciones/tareas en vectorial (pdf-lib 1.17.1, cdnjs) |
+| `js/plans/folders.js` | Carpetas y subcarpetas de planos (rutas `A/B/C` en `sheet.folder`; vacías en el almacén `folders`) |
+| `js/project/reminders-core.js` | Reglas y horario de avisos de tareas; script clásico (`self.ObraReminders`) usado por la app y por `sw.js` (`importScripts`) |
+| `js/project/reminders.js` | Avisos en la app: permiso, ajustes, comprobación cada minuto, sincronización periódica |
+| `js/plans/loupe.js` | Lupa al dibujar con el dedo (imagen + lienzo nítido del PDF + anotaciones en vivo con `<use>`) |
 | `js/views/auth.js`, `js/views/account.js` | Acceso (login/registro/recuperar, invitación) y «Mi cuenta» (`#/account`) |
 | `js/views/viewer.js` | Visor de planos: zoom/paneo/pellizco, pines, modos view/add/place/draw/photo (plantilla en `viewertpl.js`, selector en `sheetpicker.js`, búsqueda en `findtext.js`, teclado en `viewerkeys.js`) |
-| `js/icons.js` | Iconos SVG de línea por nombre (`icon('pin')`) para menú, barras y visor |
-| `js/linkpins.js` | Enlaces a otros planos (`type:'link'`) y archivos adjuntos (`type:'attach'`) en el plano |
-| `js/video.js` | Reducir videos a 720p / 30 fps (canvas + MediaRecorder) |
-| `js/drivebackup.js`, `js/backupui.js` | Copia incremental en Google Drive (API REST + Google Identity Services) y su aviso diario |
-| `js/devicebackup.js` | Copia en el dispositivo: .zip (datos.json + archivos/) en Descargas o en una carpeta elegida; restaurar |
-| `js/views/appsettings.js`, `js/prefs.js` | Configuración de la app (`#/config/<sección>`, menú ⚙) y preferencias del usuario (sincronizar, restablecer) |
-| `js/views/trash.js`, `js/trashitems.js`, `js/trashpreview.js` | Papelera del proyecto (`#/p/:id/trash`): planos, tareas, fotos, adjuntos, enlaces y modelos; vista previa, restaurar, eliminar definitivamente, vaciar, caducidad 30 días |
-| `js/errorlog.js` | Registro de errores (script clásico, antes que la app): `self.ObraErrors` (`log/list/clear/report/onError`), localStorage `obraplan.errorLog` (60), pantalla de rescate |
-| `js/errors.js`, `js/views/diagnostics.js` | `logError('Contexto')` para `.catch`; ⚙ › Diagnóstico (estado, errores, «Copiar informe») y `lastBackupAt()` |
-| `js/progresschart.js` | Gráfico «Avance de la obra» del Panel (curva, pendientes, ritmo, categorías; tabla) |
-| `js/fx.js` | Efectos de escritorio: inclinación 3D de tarjetas con reflejo que sigue al ratón |
-| `js/plantext.js` | Índice del texto de los PDF (posición de cada palabra) y búsqueda en los planos (nº 70) |
-| `js/autolinks.js` | Citas a otros planos dentro del dibujo («VER A-501») → zonas que abren ese plano (nº 132) |
-| `js/titleblock.js` | Código y título de cada plano leídos del cajetín al subir PDF (nº 133) |
-| `js/photostamp.js` | Fecha y hora impresas abajo a la izquierda en las fotos de la cámara (nº 136) |
-| `js/tutorials.js` | Tutoriales en pasos de cada función: catálogo, `maybeTutorial` (la primera vez), `openTutorial` (nº 84) |
-| `js/model3d.js`, `js/modelload.js`, `js/views/models.js` | Visor 3D (`model3d.js`), carga de formatos/comprimidos/IFC con three.js + web-ifc bajo demanda (`modelload.js`, nº 109) y sección «Modelos 3D» (nº 86) |
-| `js/measure3d.js` | Mediciones 3D al estilo Navisworks (nº 87); la casa de prueba está en `tests/e2e/fixtures/samplehouse.mjs` (nº 91) |
-| `js/changelog.js`, `js/views/feedback.js` | Novedades por versión con «Funciona / No funciona» y Enviar comentarios (nº 110) |
-| `js/samplehouse.js` | Vivienda 3D generada por código (IFC/GLB) para las pruebas de mediciones (medidas conocidas) |
-| `js/ifcgen.js`, `js/samplebuilding.js` | Generador IFC4 común y edificio de oficinas «Torre Mirador», modelo de ejemplo de la app (nº 139) |
+| `js/core/icons.js` | Iconos SVG de línea por nombre (`icon('pin')`) para menú, barras y visor |
+| `js/plans/linkpins.js` | Enlaces a otros planos (`type:'link'`) y archivos adjuntos (`type:'attach'`) en el plano |
+| `js/media/video.js` | Reducir videos a 720p / 30 fps (canvas + MediaRecorder) |
+| `js/backup/drivebackup.js`, `js/backup/backupui.js` | Copia incremental en Google Drive (API REST + Google Identity Services) y su aviso diario |
+| `js/backup/devicebackup.js` | Copia en el dispositivo: .zip (datos.json + archivos/) en Descargas o en una carpeta elegida; restaurar |
+| `js/views/appsettings.js`, `js/core/prefs.js` | Configuración de la app (`#/config/<sección>`, menú ⚙) y preferencias del usuario (sincronizar, restablecer) |
+| `js/views/trash.js`, `js/project/trashitems.js`, `js/project/trashpreview.js` | Papelera del proyecto (`#/p/:id/trash`): planos, tareas, fotos, adjuntos, enlaces y modelos; vista previa, restaurar, eliminar definitivamente, vaciar, caducidad 30 días |
+| `js/core/errorlog.js` | Registro de errores (script clásico, antes que la app): `self.ObraErrors` (`log/list/clear/report/onError`), localStorage `obraplan.errorLog` (60), pantalla de rescate |
+| `js/core/errors.js`, `js/views/diagnostics.js` | `logError('Contexto')` para `.catch`; ⚙ › Diagnóstico (estado, errores, «Copiar informe») y `lastBackupAt()` |
+| `js/project/progresschart.js` | Gráfico «Avance de la obra» del Panel (curva, pendientes, ritmo, categorías; tabla) |
+| `js/core/fx.js` | Efectos de escritorio: inclinación 3D de tarjetas con reflejo que sigue al ratón |
+| `js/plans/plantext.js` | Índice del texto de los PDF (posición de cada palabra) y búsqueda en los planos (nº 70) |
+| `js/plans/autolinks.js` | Citas a otros planos dentro del dibujo («VER A-501») → zonas que abren ese plano (nº 132) |
+| `js/plans/titleblock.js` | Código y título de cada plano leídos del cajetín al subir PDF (nº 133) |
+| `js/media/photostamp.js` | Fecha y hora impresas abajo a la izquierda en las fotos de la cámara (nº 136) |
+| `js/core/tutorials.js` | Tutoriales en pasos de cada función: catálogo, `maybeTutorial` (la primera vez), `openTutorial` (nº 84) |
+| `js/models3d/model3d.js`, `js/models3d/modelload.js`, `js/views/models.js` | Visor 3D (`model3d.js`), carga de formatos/comprimidos/IFC con three.js + web-ifc bajo demanda (`modelload.js`, nº 109) y sección «Modelos 3D» (nº 86) |
+| `js/models3d/measure3d.js` | Mediciones 3D al estilo Navisworks (nº 87); la casa de prueba está en `tests/e2e/fixtures/samplehouse.mjs` (nº 91) |
+| `js/core/changelog.js`, `js/views/feedback.js` | Novedades por versión con «Funciona / No funciona» y Enviar comentarios (nº 110) |
+| `js/models3d/samplehouse.js` | Vivienda 3D generada por código (IFC/GLB) para las pruebas de mediciones (medidas conocidas) |
+| `js/models3d/ifcgen.js`, `js/models3d/samplebuilding.js` | Generador IFC4 común y edificio de oficinas «Torre Mirador», modelo de ejemplo de la app (nº 139) |
 | `vendor/`, `scripts/vendor.mjs` | Librerías externas copiadas de `node_modules` (`npm run vendor`): pdf.js, pdf-lib, three.js, web-ifc |
 | `android/`, `scripts/android.mjs` | App Android de demostración: WebView con la web dentro (assets), cámara, archivos y descargas (`npm run android`, nº 118) |
-| `js/shareproject.js`, `js/views/receive.js` | Compartir un proyecto (copia .zip + enlace/QR) y «Recibir un proyecto» (`#/recibir`, share target de la app instalada, nº 128) |
-| `js/theme.js` | Temas (nº 51): modo claro/oscuro/sistema + 4 temas con paleta clara y oscura y degradado (`THEMES`), hoja `<style id="theme-vars">` |
+| `js/backup/shareproject.js`, `js/views/receive.js` | Compartir un proyecto (copia .zip + enlace/QR) y «Recibir un proyecto» (`#/recibir`, share target de la app instalada, nº 128) |
+| `js/core/theme.js` | Temas (nº 51): modo claro/oscuro/sistema + 4 temas con paleta clara y oscura y degradado (`THEMES`), hoja `<style id="theme-vars">` |
 
 ## Funcionalidades hechas (en orden)
 1. App base: proyectos, panel, planos (PDF multipágina/imagen), visor con tareas en plano, lista/tablero,
@@ -398,7 +405,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     del color principal del tema (`--accent` → 72 % con negro), textos en `var(--on-accent, #fff)`, tarjetas sin borde con sombra
     y el `.fab`/`.btn-primary` invertidos (fondo `--surface`, icono `--accent`).
 47. **Auditoría y sistema de mejora (fases 1 y 2).** Fase 1 (red de seguridad): ver «Proceso de trabajo» arriba
-    (`check`, `release`, pruebas e2e en el repo, CI). Fase 2 (ver lo que pasa en el teléfono): `js/errorlog.js` se carga
+    (`check`, `release`, pruebas e2e en el repo, CI). Fase 2 (ver lo que pasa en el teléfono): `js/core/errorlog.js` se carga
     con `<script>` antes del módulo y guarda errores no controlados, promesas rechazadas y fallos de carga de recursos;
     si a los 6 s de `load` la app no arrancó (`window.__obraplanBooted` lo pone `boot()`), pinta una **pantalla de rescate**
     («tus datos no se han borrado», Recargar, Copiar informe). Con la app en marcha, cada error nuevo muestra un aviso
@@ -413,7 +420,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     (2) `ctx.rerender()` tras cambiar de pantalla repintaba la pantalla anterior encima → comprueba `renderToken`.
     **Seguridad**: pdf.js 3.11.174 tenía la vulnerabilidad CVE-2024-4367 (JS arbitrario al abrir un PDF malicioso):
     todas las llamadas a `getDocument` llevan `isEvalSupported: false`. Resuelto en la v80 (pdf.js 4.10.38, nº 79).
-48. **Iconos de colores en la Configuración de la app** (petición del usuario con una imagen de referencia): `js/appicons.js`
+48. **Iconos de colores en la Configuración de la app** (petición del usuario con una imagen de referencia): `js/core/appicons.js`
     → `appIcon(id, size)` = baldosa redondeada con degradado (`--c1` claro → `--c2` oscuro) y dibujo SVG propio en blanco
     (detalles en `currentColor` = tono oscuro). Ids = los de `CONFIG_SECTIONS` (perfil, apariencia, fotos, avisos, copia,
     almacenamiento, diagnostico, acerca, restablecer). Se usan en el menú ⚙ (40 px), la barra lateral de Configuración
@@ -479,7 +486,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     anima a 0 (`grid-template-columns`, curva `--ease-mac`) y se cierra la lista de tareas (se restaura al salir); al
     terminar, `fit()` ajusta el plano al espacio nuevo. Se recuerda en `localStorage obraplan.viewerFocus`. Quedan la
     barra superior, la barra de herramientas y el chip de versión. Prueba e2e «solo el plano».
-57. **Gráfico «Avance de la obra»** (hoy «Avance de tareas», nº 74) al final del Panel (`js/progresschart.js`, SVG propio sin librerías; guía de la skill
+57. **Gráfico «Avance de la obra»** (hoy «Avance de tareas», nº 74) al final del Panel (`js/project/progresschart.js`, SVG propio sin librerías; guía de la skill
     dataviz: una sola escala, marcas finas, rejilla discreta, leyenda con 2 series + etiquetas directas al final, detalle
     al pasar, vista de tabla). Selector de 4 vistas (recordado en `obraplan.dashChart`): **Avance** (curva acumulada:
     total de tareas en gris discontinuo frente a cerradas en azul con área), **Pendientes** (abiertas en el tiempo,
@@ -490,7 +497,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     cambiar el ancho (`ResizeObserver`). El proyecto de ejemplo reparte ahora `createdAt` en las últimas 6 semanas y
     `completedAt` de las cerradas, para que la curva tenga forma. Prueba e2e «gráfico de avance».
 58. **Escritorio con profundidad y efectos 3D** (solo ≥ 901 px; la inclinación solo con ratón y sin «reducir movimiento»):
-    `js/fx.js` (`startDesktopFx` en `boot`): un `pointermove` delegado inclina `.project-card, .sheet-card, .kpi,
+    `js/core/fx.js` (`startDesktopFx` en `boot`): un `pointermove` delegado inclina `.project-card, .sheet-card, .kpi,
     .home-stat` hacia el puntero (`--rx/--ry`, máx. 6°, menos en tarjetas anchas) con reflejo de luz (`::after` radial en
     `--mx/--my`, `soft-light`), se elevan y «se hunden» al pulsar (`.fx-press`). Fondo ambiental: `body::before` fijo con
     dos manchas `--grad-a/--grad-b` difuminadas (no en la pantalla de inicio). Tarjetas, carpetas, menú lateral y ficha de
@@ -573,7 +580,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     coloca respecto a la barra entera) → encima del extremo derecho de la barra, más compactos (colores 28 px) y con
     animación `fly-up`. Prueba e2e «no se dibuja fuera de la hoja».
 70. **Buscar texto escrito dentro de los planos** (p. ej. el nombre de un equipo) y buscador sin el recuadro azul interior.
-    `js/plantext.js`: `sheetTextIndex(sheet)` lee el texto de la página con pdf.js (`getTextContent`) y guarda
+    `js/plans/plantext.js`: `sheetTextIndex(sheet)` lee el texto de la página con pdf.js (`getTextContent`) y guarda
     `[{ s, b: [x0,y0,x1,y1] }]` (0-1 de la hoja; caja calculada con `Util.transform(viewport.transform, item.transform)`, vale
     con páginas giradas) en el almacén interno `meta` (`plantext:v1:<pdfFileId>:<página>`; no va en copias ni se sincroniza,
     se rehace si falta). `fold` = sin mayúsculas ni tildes. Solo planos PDF (las imágenes no tienen texto; no hay OCR).
@@ -650,8 +657,8 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     descarga el lector nuevo, ~1,5 MB).
 80. **Auditoría · visor dividido y estilos ordenados.** `viewer.js` (1.576 → ~1.250 líneas) reparte en módulos con límites
     claros: `js/views/viewertpl.js` (plantilla HTML del visor, `viewerHTML(...)`, y `TOOL`/`railTool`/`railGroup`),
-    `js/views/sheetpicker.js` (`openSheetPicker`, `sheetLabel`), `js/findtext.js` (`createFindBar(...)` → `start/next/
-    close/active`) y `js/viewerkeys.js` (`bindViewerKeys(...)`). La lógica de gestos, pines, anotaciones e historial sigue
+    `js/views/sheetpicker.js` (`openSheetPicker`, `sheetLabel`), `js/plans/findtext.js` (`createFindBar(...)` → `start/next/
+    close/active`) y `js/plans/viewerkeys.js` (`bindViewerKeys(...)`). La lógica de gestos, pines, anotaciones e historial sigue
     en `viewer.js` (comparte demasiado estado para separarla sin riesgo). `styles.css`: quitadas **211 declaraciones que
     nunca se aplicaban** (mismo selector, mismo `@media/@supports` y misma propiedad redefinida más abajo, sin tocar las
     repetidas dentro de la misma regla, que son respaldos tipo `100vh; 100dvh`) y los `!important` innecesarios del bloque
@@ -660,7 +667,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     píxel a píxel antes/después (47 capturas, incluidos el menú lateral y el menú ⚙), 0 diferencias (script de capturas con fecha fija, sin animaciones ni lienzo nítido; no está
     en el repo, se rehace con `serveApp`/`loadDemo` de `helpers.mjs`). Trampa: el orden de `db.byProject('sheets')` no es
     fijo; para capturas, ordenar por nombre.
-81. **Papelera también para tareas, fotos del plano, adjuntos y enlaces** (auditoría). `js/trashitems.js`: eliminar pone
+81. **Papelera también para tareas, fotos del plano, adjuntos y enlaces** (auditoría). `js/project/trashitems.js`: eliminar pone
     `trashedAt`/`trashedBy` (`trashTask`, `trashPin`, `trashPart` = solo unas fotos/archivos de un punto, como un punto
     aparte en el mismo sitio) en vez de borrar; `restoreTask/restorePin` lo quitan; `purgeTask/purgePin` borran de verdad
     (archivos y anotaciones de fotos; `purgePin` no borra un archivo que otro punto aún usa). `loadContext` separa
@@ -688,7 +695,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     de ejemplo» cuando ya hay proyectos (sigue en la pantalla vacía). Queda: saludo, «Proyectos» (buscador si hay > 3,
     importar, nuevo) con sus tarjetas y, debajo, el **aviso de copia de seguridad** (solo si no hay copia en 7 días: se
     mantiene a propósito porque los datos solo están en el teléfono). Prueba e2e «pantalla de inicio» actualizada.
-84. **Tutoriales** (`js/tutorials.js`): 16 guías en pasos (`TUTORIALS`: `id`, `icon`, `title` corto, `summary` de una línea,
+84. **Tutoriales** (`js/core/tutorials.js`): 16 guías en pasos (`TUTORIALS`: `id`, `icon`, `title` corto, `summary` de una línea,
     `steps: [{ title, text, target? }]`): primeros pasos, organizar planos, moverte por el plano, tareas en el plano,
     dibujar y resaltar, líneas/zonas/copias, medir, fotos, enlaces y adjuntos, buscar texto, gestionar tareas, Panel,
     partes, papelera, copias de seguridad y atajos de teclado (solo PC). **Desde la v135 solo si se activa en Configuración (nº 129)**; activados, salen la primera vez que se usa cada
@@ -725,7 +732,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     `trashModel/restoreModel/purgeModel`, 30 días). Almacén nuevo **`models`** (IndexedDB **versión 6**, `SYNCED_STORES`,
     exportar/importar con `fileId` y `targetModelId` reasignados; las copias .zip/Drive lo incluyen solas por `STORES`):
     `{ id, projectId, name, format, fileId, size, thumbId, views: [{ id, name, pos, target, clip }], upZ, author }`.
-    **Visor** (`js/model3d.js`, `openModelViewer({ model | blob+name, canEdit, onChange })`, capa `.m3d` a pantalla completa
+    **Visor** (`js/models3d/model3d.js`, `openModelViewer({ model | blob+name, canEdit, onChange })`, capa `.m3d` a pantalla completa
     con z 58 —debajo de los diálogos— y `trackOverlay`): three.js **0.170.0** con **import map** en `index.html`
     (`three` y `three/addons/` → jsDelivr; los complementos importan «three»), cargado con `import()` solo al abrir un modelo;
     IFC con **web-ifc 0.0.77** (`IFC_BASE` en jsDelivr, wasm de un hilo: GitHub Pages no tiene `crossOriginIsolated`).
@@ -749,7 +756,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 87. **Casa de ejemplo 3D y mediciones al estilo Navisworks** (encargo del usuario programado para la 1:01 pm de Perú; el usuario
     tiene Navisworks Freedom, que no exporta, y el .nwc no lo abre ni el Freedom: se le propuso pedir FBX/IFC a quien lo
     genera o, más adelante, convertir con Autodesk Platform Services + un servidor propio).
-    **Casa** (`js/samplehouse.js`, sin dependencias ni DOM): vivienda de 2 plantas 10 × 8 m generada por código →
+    **Casa** (`js/models3d/samplehouse.js`, sin dependencias ni DOM): vivienda de 2 plantas 10 × 8 m generada por código →
     `houseIfc()` (IFC4 con proyecto, parcela, edificio, 4 plantas, 62 elementos: cimentación, muros con huecos reales
     `IfcOpeningElement`, forjado con hueco de escalera, cubierta a dos aguas, hastiales, escalera, barandilla, 7 puertas,
     14 ventanas con marco y vidrio, muebles, unidad de conductos, conducto, difusores, unidad exterior y tuberías; colores con
@@ -758,7 +765,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     propiedades en `extras`). Prisma genérico (polígono convexo en u-v extruido) y cilindros. **Desde la v97 la casa ya no está en
     la app** (nº 91): el ejemplo es Snowdon Towers y la casa solo vive en `tests/e2e/fixtures/samplehouse.mjs`. Medidas conocidas (las usan las pruebas): hueco de V-01 1,50 × 1,20,
     conducto ↔ forjado 0,10, sofá ↔ muro sur 0,35, esquina SE (10, 0, 0).
-    **Mediciones** (`js/measure3d.js`, botón de regla en `.m3d-rail`, tecla **M**): punto a punto, varios puntos (desde un
+    **Mediciones** (`js/models3d/measure3d.js`, botón de regla en `.m3d-rail`, tecla **M**): punto a punto, varios puntos (desde un
     origen), acumulado, ángulo, área (Newell; tocar cerca del primer punto cierra), **distancia mínima entre dos objetos**
     (`meshDistance`: triángulos en coordenadas del mundo, cota inicial por muestreo, barrido ordenado por X con poda por
     cajas, triángulo-triángulo exacto —Ericson: punto-triángulo, segmento-segmento y cortes—, cede el hilo; 0 = interferencia,
@@ -928,7 +935,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     textos con `--text`/`--muted`; tarjetas de proyecto, aviso de copia y pantalla vacía con degradado suave del tema
     (`--grad-a` 14 % → `--grad-b` 24 % sobre blanco), borde y sombra teñidos; botón principal y `.fab` vuelven al degradado del
     tema; botón de importar y buscador teñidos. En oscuro no cambia nada (sigue el degradado hundido del nº 64).
-106. **Vista previa en la Papelera** (petición del usuario, PC y Android). `js/trashpreview.js` → `openTrashPreview(ctx, item,
+106. **Vista previa en la Papelera** (petición del usuario, PC y Android). `js/project/trashpreview.js` → `openTrashPreview(ctx, item,
     { onRestore, onPurge })`: ventana con el contenido de lo eliminado y, abajo, quién y cuándo lo eliminó, los días que le quedan
     y **Restaurar** / **Eliminar definitivamente** (los mismos pasos que en la lista, con confirmación). Se abre tocando la
     miniatura (con un ojo encima), el nombre o el botón **Ver** de cada elemento (los seguidores, solo con «Ver»). Por tipo
@@ -957,7 +964,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     × móvil oscuro/claro, horizontal, PC claro/oscuro, reloj fijo, sin animaciones) antes/después: 0 diferencias. **JS**: fuera
     exportaciones sin uso (`$`, `$$`, `hasAppIcon`, `getTemplate`, `MEASURE_TYPES`, `isTrashed`); `fmtSize` en `ui.js` sustituye
     4 copias de `mb()`; `drivebackup.js` usa el `snapshot` de `devicebackup.js` (era una copia idéntica); `sheetLabel` solo en
-    `views/sheetpicker.js`. **`js/modelload.js`** (nuevo, ~450 líneas sacadas de `model3d.js`, que queda en ~1.680): formatos,
+    `views/sheetpicker.js`. **`js/models3d/modelload.js`** (nuevo, ~450 líneas sacadas de `model3d.js`, que queda en ~1.680): formatos,
     comprimidos, carga de three.js/web-ifc, lectura de IFC y de los demás formatos; `views/models.js`, `linkpins.js` y
     `trashpreview.js` importan de ahí los ayudantes de formato. **Servidor**: entrega `vendor/` (el wasm de IFC, nº 94; antes caía
     al CDN) y el `Dockerfile` lo copia; prueba nueva en `api.test.js` (falla sin el arreglo). **Repo**: quitados 3 archivos
@@ -971,10 +978,10 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     en `STATIC_SHELL` (`scripts/project.mjs`: se precargan, funcionan sin conexión desde el primer día); three.js y web-ifc
     (5,7 MB el script) se guardan al usarlos. **Al cambiar la versión de una librería: `npm install` + `npm run vendor`.**
     `helpers.mjs` ya no sirve los CDN: los **bloquea** (si la app pidiera uno, las pruebas fallarían). (b) **Modelo de ejemplo
-    propio**: la vivienda vuelve a la app (`js/samplehouse.js`; `tests/e2e/fixtures/samplehouse.mjs` la reexporta) y
+    propio**: la vivienda vuelve a la app (`js/models3d/samplehouse.js`; `tests/e2e/fixtures/samplehouse.mjs` la reexporta) y
     `addSampleModel` la genera en el teléfono como «Vivienda de ejemplo» (IFC, `sample: true`), sin descargas. Snowdon Towers
     (Autodesk, nº 91/93) ya no se ofrece por licencia; quien lo descargó lo conserva. Las «Casa de ejemplo…» antiguas se siguen
-    borrando (`isOldSampleHouse`). (c) **⚙ › Novedades** (`js/changelog.js` `CHANGES` + `views/feedback.js` `renderNews`): cambios
+    borrando (`isOldSampleHouse`). (c) **⚙ › Novedades** (`js/core/changelog.js` `CHANGES` + `views/feedback.js` `renderNews`): cambios
     de cada versión con «✓ Funciona / ✗ No funciona» (`obraplan.feedbackMarks`, por dispositivo), comentario y envío.
     **`npm run check` exige que la primera entrada de `CHANGES` sea la versión actual**: en cada versión, añadir arriba lo que
     cambió para el usuario (ids estables). Tras actualizar sale una vez el aviso «PlanMark se actualizó a la versión N» con
@@ -1063,7 +1070,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     misma pantalla (`ctx.rerender` tras guardar) ya no repite la entrada. Lo que queda es el fundido propio de la transición.
     Prueba e2e «sin parpadeo» (`app.test.mjs`; falla sin el arreglo: 5 animaciones reiniciadas).
 
-116. **Menú ⋮ de cada proyecto en el inicio** (captura del usuario). `js/projectactions.js`: `projectMenu(project)` (hoja de
+116. **Menú ⋮ de cada proyecto en el inicio** (captura del usuario). `js/project/projectactions.js`: `projectMenu(project)` (hoja de
     acciones: Ajustes del proyecto → `#/p/:id/settings`, **Descargar copia de seguridad (.zip)**, **Eliminar proyecto** solo si
     `isAdmin`), `downloadProjectBackup(project)` (`buildBackupZip(onProgress, { projectId })` + `snapshot({ projectId })` de
     `devicebackup.js`: solo las filas y archivos de ese proyecto, `prefs: null`; descarga `PlanMark-<código>-AAAA-MM-DD.zip`) y
@@ -1161,7 +1168,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     en `appsettings.js`): nombre*, cargo, empresa, email, teléfono y color (como la ficha de Equipo de `team.js`); el nombre sigue
     en `obraplan.user` y el resto en `obraplan.profile` (`userProfile/setUserProfile` en `ui.js`; en `SYNCED` de `prefs.js`, así
     viaja en las copias y en la cuenta). Casilla «Aparecer con estos datos en el Equipo de todos mis proyectos» (`inTeams`, por
-    defecto sí): al guardar, `syncSelfMember(antes, yo)` (`js/profile.js`) crea o actualiza la ficha de esa persona en el Equipo de
+    defecto sí): al guardar, `syncSelfMember(antes, yo)` (`js/core/profile.js`) crea o actualiza la ficha de esa persona en el Equipo de
     cada proyecto donde puede editar, buscándola por `selfOf` (= `currentUserId()`: 'local' o el id de la cuenta, para que en
     modo equipo cada uno solo marque la suya), por email o por el nombre anterior; al crear un proyecto, `addSelfToNewProjects`.
     En modo equipo el nombre y el email son los de la cuenta (solo lectura, se cambian en Mi cuenta). Prueba e2e «perfil: los
@@ -1183,7 +1190,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 
 128. **Compartir un proyecto con enlace o QR, sin servidor** (petición del usuario: «invitar a alguien con un link o QR»;
     se le explicó que la colaboración en vivo necesita publicar el servidor y eligió «solo compartir una copia»).
-    `js/shareproject.js` → `shareProjectDialog(project)` (⋮ del proyecto «Compartir proyecto (enlace o QR)» y Equipo ›
+    `js/backup/shareproject.js` → `shareProjectDialog(project)` (⋮ del proyecto «Compartir proyecto (enlace o QR)» y Equipo ›
     «Invitar a alguien», solo en modo local): 1) **copia** `.zip` del proyecto (`buildBackupZip({ projectId })`) enviada con
     `navigator.share({ files })` si `canShare` lo permite (WhatsApp, correo…); si no, se descarga con instrucciones; 2) **enlace
     + QR** (`receiveUrl` = esta misma instalación `#/recibir?p=<proyecto>&de=<nombre>`; QR con `qrcode-generator` 2.0.4,
@@ -1222,7 +1229,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     `verifiedBy/At`, `reopenStatus` y (solo el admin) `rejections`. **Arreglo de paso** en `modal()` (`ui.js`): un primer
     «Guardar» con un campo obligatorio vacío contaba como envío y el siguiente en < 500 ms se ignoraba. Pruebas: servidor (21) y
     e2e «tareas: verificación en dos pasos…» (teléfono y PC).
-132. **Citas a otros planos dentro del dibujo** («VER A-501», «DETALLE 3/E-02»). `js/autolinks.js`: `sheetCode(sheet)` lee el código
+132. **Citas a otros planos dentro del dibujo** («VER A-501», «DETALLE 3/E-02»). `js/plans/autolinks.js`: `sheetCode(sheet)` lee el código
     del principio del nombre del plano (1-4 letras, separador opcional, número, «.N» y letra opcionales; normalizado sin ceros a
     la izquierda: «E-01» = «E1»); `sheetCodes` descarta los códigos repetidos; `autoLinksFor(sheet, sheets)` busca en el texto del
     PDF (`sheetTextIndex`, nº 70) los códigos **en mayúsculas** de otros planos (no el suyo) y estima la caja por la posición de los
@@ -1231,7 +1238,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     `.pins` va encima y se quedaba con los toques) con margen de 10 px de pantalla; en PC el cursor pasa a mano
     (`.over-auto-link`). Ocultas al anotar y al comparar. Solo PDF (sin OCR). Prueba e2e «visor: los códigos de otros planos…»
     (teléfono y PC).
-133. **Nombre de cada plano leído del cajetín** (al subir PDF). `js/titleblock.js` → `titleBlockNames(pages)` (índices de texto
+133. **Nombre de cada plano leído del cajetín** (al subir PDF). `js/plans/titleblock.js` → `titleBlockNames(pages)` (índices de texto
     de `sheetTextIndex`): zona del cajetín = abajo a la derecha (x > .55 e y > .55), franja derecha (x > .8) o inferior (y > .88);
     **código** = el que sigue a una etiqueta «LÁMINA / PLANO N° / HOJA / CÓDIGO» (a la derecha o debajo, `valueAfter`) o, si no, el
     código de letra más grande del cajetín (se descartan formatos A0-A4 y «R-1/REV»); **título** = el que sigue a «TÍTULO /
@@ -1242,7 +1249,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     (el cambio de pantalla cerraba la ventana: se espera al evento `obraplan:route`), `titleBlockDialog`: lista con casilla + nombre editable (tachado el actual) y
     «Aplicar nombres»; si hay otra ventana abierta, aviso con «Revisar». Solo PDF con texto. Prueba e2e «subir planos: el código
     y el título se leen del cajetín…» (teléfono y PC; PDF de 3 hojas, una sin cajetín).
-134. **(Sustituido por el nº 136.) Sello en las fotos de la cámara** (fecha y hora, proyecto, autor, GPS). `js/photostamp.js`: ajustes `obraplan.photoStamp`
+134. **(Sustituido por el nº 136.) Sello en las fotos de la cámara** (fecha y hora, proyecto, autor, GPS). `js/media/photostamp.js`: ajustes `obraplan.photoStamp`
     (`{ on: false, gps, project, author }`, en `SYNCED` de `prefs.js`), `setStampProject` (lo llama `app.js` al cargar un
     proyecto), `warmPosition` (la cámara pide la ubicación al abrirse; `position()` espera ≤ 1,5 s y vale 5 min),
     `stampLines` y `stampPhoto` (franja con degradado oscuro abajo y texto blanco proporcional, JPEG 0,92 a la misma
@@ -1266,7 +1273,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     Sin sello, en vídeo o en horizontal (controles a los lados) la imagen ocupa toda la pantalla como antes. Se recalcula al
     activar el sello, al cambiar de modo y al aparecer la tira. Prueba: el pie del sello = pie de la imagen y por encima del zoom.
 136. **Fecha y hora automática en las fotos, sin vista previa ni menú** (al usuario no le gustó el panel de ajustes de la cámara
-    ni que la imagen cambiara al activar el sello: **sustituye a los nº 134-135**). `js/photostamp.js` simplificado: solo
+    ni que la imagen cambiara al activar el sello: **sustituye a los nº 134-135**). `js/media/photostamp.js` simplificado: solo
     `{ on }` (por defecto **activado**; `obraplan.photoStamp`, en `SYNCED`), `stampText(fecha)` = «30/11/2026 18:15» y
     `stampPhoto(blob, fecha)` = texto blanco en negrita (3,4 % del lado menor) con fondo oscuro redondeado **abajo a la izquierda**,
     JPEG 0,92 a la misma resolución (se pierde el EXIF); `maybeStamp` lo aplica en `camera.js` a cada foto. Sin proyecto, autor ni
@@ -1284,9 +1291,9 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     `[data-cam=flip]` (`.camera-flip`, 44 px) en `.camera-top`, arriba a la derecha (si solo hay una cámara queda invisible pero
     ocupa su sitio, así el chip de resolución sigue centrado). Las pruebas usan `[data-cam=done]` sin `.camera-top`.
 139. **Modelo de ejemplo 3D = edificio de oficinas grande** (petición del usuario: «un proyecto más grande y complejo»). Nuevo
-    `js/ifcgen.js` (generador IFC4 común, sacado de `samplehouse.js`: `box/prism/cyl/carve` y `writeIfc(elementos, meta)`; ahora
+    `js/models3d/ifcgen.js` (generador IFC4 común, sacado de `samplehouse.js`: `box/prism/cyl/carve` y `writeIfc(elementos, meta)`; ahora
     **comparte** los conjuntos de propiedades iguales y los puntos/direcciones repetidos → archivos mucho más pequeños; la
-    vivienda sigue igual y la usan las pruebas de mediciones). Nuevo `js/samplebuilding.js` → `buildingIfc()`: «Torre Mirador»,
+    vivienda sigue igual y la usan las pruebas de mediciones). Nuevo `js/models3d/samplebuilding.js` → `buildingIfc()`: «Torre Mirador»,
     huella 36 × 22 m, retícula de pilares 7,20 × 5,50, **sótano** de aparcamiento (muros de contención, rampa en la ampliación
     este, 18 coches, sala de instalaciones: depósitos de incendios y de agua, grupo de presión, grupo electrógeno, cuadro
     general), **planta baja** de 4,50 m (vestíbulo, recepción, puerta automática, marquesina), **7 plantas** de 3,60 m (forjados
@@ -1302,13 +1309,23 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     tenga la vivienda puede añadir la torre). Abre en ~1,3 s en el contenedor. `IFC_NAMES` (modelload.js) añade cuadros
     eléctricos, grupos electrógenos, torres de refrigeración y vegetación. Prueba e2e «modelo de ejemplo…» (comprimido, capas de
     estructura e instalaciones, > 2.000 elementos, nada pedido fuera de la app).
+140. **Auditoría de código y carpetas por área** (petición del usuario: buenas prácticas, ordenar y particionar). Los 50 módulos sueltos
+    de `js/` pasan a `core/`, `plans/`, `media/`, `models3d/`, `backup/` y `project/` (ver «Arquitectura»; `git mv`, rutas relativas
+    reescritas por script, también `sw.js` —`importScripts('js/project/reminders-core.js')`—, `index.html` —`js/core/errorlog.js`—,
+    pruebas, `scripts/check.mjs` y `scripts/proyecto-prueba`). Revisión con ESLint (temporal, no se añade al repo): 14 restos
+    corregidos (importaciones y variables sin uso, una expresión con coma en `backupui.js`) y 0 errores; 53 exportaciones que solo
+    se usaban dentro de su archivo pasan a internas y se quitan `PDFJS_VERSION` y `buildingElementCount` (sin uso). `fmtBytes`
+    (`backupui.js`) y `fmtSize` (`ui.js`) eran dos formateadores de tamaño: queda `fmtSize` (con GB). Del visor 3D sale
+    `js/models3d/viewsettings.js` (calidad de imagen y vistas estándar, sin estado). `viewer.js` y `model3d.js` siguen siendo un
+    único cierre con estado compartido: partirlos más sería arriesgado. `check.mjs` comprueba ahora las importaciones sin usar.
+    Comentarios antiguos que hablaban de jsDelivr corregidos (todo va en `vendor/`).
 
 ## Estado actual (para retomar)
-- Última versión publicada: **v144** (`CACHE` en `sw.js`; modelo de ejemplo 3D: edificio de oficinas, nº 139), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v145** (`CACHE` en `sw.js`; código ordenado por carpetas, nº 140), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Antes de publicar**: recordar al usuario cambiar «Compartir proyecto» al modo cooperativo (ver ⚠️ en «Pendiente / ideas»).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
-  `GOOGLE_CLIENT_ID` de `js/drivebackup.js`, subir `CACHE`, publicar y explicarle «Conectar Google Drive»).
+  `GOOGLE_CLIENT_ID` de `js/backup/drivebackup.js`, subir `CACHE`, publicar y explicarle «Conectar Google Drive»).
 - **Pendiente de confirmar en su teléfono** (en las pruebas solo se pudo simular): flash de la cámara, grabación y
   reducción de videos (formato que genera Chrome), «Elegir carpeta» de la copia en el dispositivo, bloqueo del zoom de
   página en menús, y que con la v44+ abrir una tarea ya no muestra el menú lateral (su vídeo era de la v43).

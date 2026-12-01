@@ -1,10 +1,10 @@
-import { db, STATUSES, statusOf, createTask, saveTask, saveFile, fileUrl, deleteFile, isOverdue, uid, applyStatus, rejectTask } from '../db.js';
-import { esc, modal, toast, confirmDialog, fmtDateTime, fmtDate, choosePhotos, userName, trackOverlay, MEMBER_COLORS, avatar } from '../ui.js';
-import { savePhotos } from '../media.js';
-import { mountAnnotatedPhoto, openPhotoAnnotator, deletePhotoMarkups, mediaList, mediaThumb } from '../photoannotate.js';
-import { canEdit, isTaskOwner, isAdmin, currentUserEmail } from '../sync.js';
-import { trashTask, restoreTask } from '../trashitems.js';
-import { icon } from '../icons.js';
+import { db, STATUSES, statusOf, createTask, saveTask, fileUrl, deleteFile, isOverdue, uid, applyStatus, rejectTask } from '../core/db.js';
+import { esc, modal, toast, confirmDialog, fmtDateTime, fmtDate, choosePhotos, userName, trackOverlay, MEMBER_COLORS, avatar } from '../core/ui.js';
+import { savePhotos } from '../media/media.js';
+import { mountAnnotatedPhoto, openPhotoAnnotator, deletePhotoMarkups, mediaList, mediaThumb } from '../media/photoannotate.js';
+import { canEdit, isTaskOwner, isAdmin, currentUserEmail } from '../core/sync.js';
+import { trashTask, restoreTask } from '../project/trashitems.js';
+import { icon } from '../core/icons.js';
 
 let drawer = null;
 
@@ -37,7 +37,7 @@ const memberOptions = (ctx, selected) =>
   (canEdit(ctx.project.id) ? `<option value="${NEW_MEMBER}">＋ Añadir persona...</option>` : '');
 
 /** Alta rápida de un responsable desde el formulario de la tarea (queda en Equipo). Devuelve la persona o null. */
-export function quickAddMember(ctx) {
+function quickAddMember(ctx) {
   return new Promise((resolve) => {
     let created = null;
     const { el } = modal({
@@ -189,7 +189,7 @@ export async function openTaskDrawer(ctx, taskId) {
 /** ¿Puede el usuario modificar esta tarea? (permiso en el proyecto y ser quien la creó) */
 export const canModifyTask = (ctx, task) => canEdit(ctx.project.id) && isTaskOwner(task);
 /** ¿Es el usuario el responsable de la tarea? (por el email de la persona asignada; solo en modo equipo) */
-export const isMyTask = (ctx, task) => {
+const isMyTask = (ctx, task) => {
   const email = currentUserEmail();
   return !!email && (ctx.member(task.assigneeId)?.email || '').toLowerCase() === email;
 };
@@ -202,7 +202,7 @@ export const canChangeTaskStatus = (ctx, task) =>
 /** ¿Puede verificar o rechazar la tarea? (nº 131) Quien la creó o el administrador; el responsable solo la marca completada. */
 export const canVerifyTask = (ctx, task) => canEdit(ctx.project.id) && (isTaskOwner(task) || isAdmin(ctx.project.id));
 /** Estados que esta persona puede poner a la tarea (el responsable no puede ponerla «Verificada»). */
-export const statusesFor = (ctx, task) => STATUSES.filter((s) => s.id !== 'verified' || canVerifyTask(ctx, task));
+const statusesFor = (ctx, task) => STATUSES.filter((s) => s.id !== 'verified' || canVerifyTask(ctx, task));
 
 /** Bloque de verificación de la ficha (nº 131): pendiente de verificar, verificada o rechazada antes. */
 function verifyHTML(ctx, task) {

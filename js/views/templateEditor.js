@@ -1,6 +1,6 @@
-import { db, uid } from '../db.js';
-import { esc, toast, confirmDialog } from '../ui.js';
-import { FIELD_TYPES } from '../forms.js';
+import { db, uid } from '../core/db.js';
+import { esc, toast, confirmDialog } from '../core/ui.js';
+import { FIELD_TYPES } from '../project/forms.js';
 
 const newField = () => ({ id: uid().slice(0, 8), label: 'Nuevo campo', type: 'text' });
 

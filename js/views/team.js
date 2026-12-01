@@ -1,6 +1,6 @@
-import { db, uid, statusOf } from '../db.js';
-import { esc, modal, toast, confirmDialog, avatar, initials, fmtDateTime, MEMBER_COLORS } from '../ui.js';
-import { session, api, isAdmin, syncNow, ROLE_LABELS } from '../sync.js';
+import { db, uid, statusOf } from '../core/db.js';
+import { esc, modal, toast, confirmDialog, avatar, initials, fmtDateTime, MEMBER_COLORS } from '../core/ui.js';
+import { session, api, isAdmin, syncNow, ROLE_LABELS } from '../core/sync.js';
 
 export function renderTeam(view, ctx) {
   ctx.onTaskChanged = null;
@@ -47,7 +47,7 @@ export function renderTeam(view, ctx) {
 
   if (session.mode === 'server') renderAccess(view.querySelector('#access'), ctx);
   view.querySelector('#add').addEventListener('click', () => memberForm(ctx));
-  view.querySelector('#share-project')?.addEventListener('click', () => import('../shareproject.js').then((m) => m.shareProjectDialog(ctx.project)));
+  view.querySelector('#share-project')?.addEventListener('click', () => import('../backup/shareproject.js').then((m) => m.shareProjectDialog(ctx.project)));
   view.querySelectorAll('[data-edit]').forEach((b) => b.addEventListener('click', () => memberForm(ctx, ctx.member(b.dataset.edit))));
 }
 

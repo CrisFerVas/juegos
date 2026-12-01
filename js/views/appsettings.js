@@ -1,23 +1,23 @@
 // Configuración de la app (no de un proyecto): perfil, apariencia, fotos y cámara, avisos, copia de seguridad,
 // almacenamiento, sincronización, versión y restablecer. Ruta: #/config o #/config/<sección>.
-import { db } from '../db.js';
-import { syncSelfMember } from '../profile.js';
-import { esc, toast, confirmDialog, userName, setUserName, userProfile, setUserProfile, MEMBER_COLORS, initials } from '../ui.js';
-import { icon } from '../icons.js';
-import { appIcon } from '../appicons.js';
-import { session, syncNow } from '../sync.js';
-import { photoQuality, setPhotoQuality } from '../media.js';
-import { FLASH_MODES } from '../camera.js';
-import { stampSettings, setStampSettings, stampText } from '../photostamp.js';
+import { db } from '../core/db.js';
+import { syncSelfMember } from '../core/profile.js';
+import { esc, toast, confirmDialog, userName, setUserName, userProfile, setUserProfile, MEMBER_COLORS, initials, fmtSize } from '../core/ui.js';
+import { icon } from '../core/icons.js';
+import { appIcon } from '../core/appicons.js';
+import { session, syncNow } from '../core/sync.js';
+import { photoQuality, setPhotoQuality } from '../media/media.js';
+import { FLASH_MODES } from '../media/camera.js';
+import { stampSettings, setStampSettings, stampText } from '../media/photostamp.js';
 import { renderThemeCard, renderReminders } from './settings.js';
-import { renderBackupCard, fmtBytes } from '../backupui.js';
-import { resetPrefs } from '../prefs.js';
+import { renderBackupCard } from '../backup/backupui.js';
+import { resetPrefs } from '../core/prefs.js';
 import { renderDiagnostics } from './diagnostics.js';
 import { renderNews, renderFeedback } from './feedback.js';
-import { TUTORIALS, openTutorial, tutorialSeen, autoTutorials, setAutoTutorials, resetTutorials } from '../tutorials.js';
+import { TUTORIALS, openTutorial, tutorialSeen, autoTutorials, setAutoTutorials, resetTutorials } from '../core/tutorials.js';
 
 /** Secciones (también son las opciones del menú ⚙ de la barra). */
-export const CONFIG_SECTIONS = [
+const CONFIG_SECTIONS = [
   { id: 'perfil', label: 'Perfil', icon: 'account', desc: 'Tu nombre en comentarios e historial' },
   { id: 'apariencia', label: 'Apariencia y temas', icon: 'palette', desc: 'Modo claro u oscuro y colores' },
   { id: 'fotos', label: 'Fotos y cámara', icon: 'camera', desc: 'Calidad de las fotos y flash' },
@@ -306,14 +306,14 @@ export async function renderAppSettings(view, section = '') {
     box.innerHTML = `
       ${est ? `
         <div class="storage-bar"><span style="width:${pct.toFixed(1)}%"></span></div>
-        <p class="small"><strong>${fmtBytes(est.usage || 0)}</strong> usados de ${fmtBytes(est.quota || 0)} disponibles para la app</p>` : ''}
+        <p class="small"><strong>${fmtSize(est.usage || 0)}</strong> usados de ${fmtSize(est.quota || 0)} disponibles para la app</p>` : ''}
       <dl class="kv">
         <dt>Proyectos</dt><dd>${projects.length}</dd>
         <dt>Planos</dt><dd>${sheets.length}</dd>
-        <dt>Archivos (planos, fotos, videos, adjuntos)</dt><dd>${files.length} · ${fmtBytes(filesBytes)}</dd>
-        <dt>Fotos e imágenes</dt><dd>${fmtBytes(byType(/^image\//))}</dd>
-        <dt>Videos</dt><dd>${fmtBytes(byType(/^video\//))}</dd>
-        <dt>PDF</dt><dd>${fmtBytes(byType(/pdf/))}</dd>
+        <dt>Archivos (planos, fotos, videos, adjuntos)</dt><dd>${files.length} · ${fmtSize(filesBytes)}</dd>
+        <dt>Fotos e imágenes</dt><dd>${fmtSize(byType(/^image\//))}</dd>
+        <dt>Videos</dt><dd>${fmtSize(byType(/^video\//))}</dd>
+        <dt>PDF</dt><dd>${fmtSize(byType(/pdf/))}</dd>
         <dt>Protección contra borrado</dt><dd>${persisted == null ? '—' : persisted ? '✅ Activada (Chrome no los borra aunque falte espacio)' : 'No concedida todavía'}</dd>
       </dl>
       ${persisted === false ? '<button type="button" class="btn btn-sm" id="persist">Pedir protección contra borrado</button>' : ''}`;
@@ -373,7 +373,7 @@ export async function renderAppSettings(view, section = '') {
   view.querySelector('#reset-app').addEventListener('click', async () => {
     if (!(await confirmDialog('¿Restablecer la configuración de la app como recién instalada? Tus proyectos, planos, fotos y tareas NO se borran.', { okLabel: 'Restablecer' }))) return;
     if (!server) {
-      const { disconnectDrive } = await import('../drivebackup.js');
+      const { disconnectDrive } = await import('../backup/drivebackup.js');
       disconnectDrive();
     }
     await resetPrefs();

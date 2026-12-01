@@ -1,5 +1,5 @@
-import { login, register, recover, inviteInfo, acceptInvite } from '../sync.js';
-import { esc } from '../ui.js';
+import { login, register, recover, inviteInfo, acceptInvite } from '../core/sync.js';
+import { esc } from '../core/ui.js';
 
 const ROLE_NAMES = { admin: 'administrador', miembro: 'miembro', seguidor: 'seguidor (solo lectura)' };
 

@@ -1,12 +1,12 @@
 // ⚙ › Novedades y ⚙ › Enviar comentarios (nº 110): lo que trae cada versión con «Funciona / No funciona» y un formulario
 // para contar un fallo o una idea. Sin servidor, el envío se hace con lo que tenga el teléfono: compartir (WhatsApp,
 // Gmail…), correo o copiar. Se adjunta el informe técnico de Diagnóstico (sin planos, fotos ni textos de tareas).
-import { esc, toast } from '../ui.js';
-import { CHANGES, CURRENT_VERSION, readMarks, setMark } from '../changelog.js';
+import { esc, toast } from '../core/ui.js';
+import { CHANGES, CURRENT_VERSION, readMarks, setMark } from '../core/changelog.js';
 import { deviceInfo } from './diagnostics.js';
 
 /** Dirección a la que llegan los comentarios por correo. Vacía = quien envía elige el destinatario. */
-export const FEEDBACK_EMAIL = '';
+const FEEDBACK_EMAIL = '';
 
 const fmtDay = (iso) => new Date(`${iso}T12:00:00`).toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' });
 
@@ -17,7 +17,7 @@ async function techReport() {
 }
 
 /** Envía un texto con lo que haya disponible. `how` = 'share' | 'mail' | 'copy'. Devuelve true si salió. */
-export async function sendText(how, subject, text) {
+async function sendText(how, subject, text) {
   if (how === 'share' && navigator.share) {
     try {
       await navigator.share({ title: subject, text });

@@ -1,10 +1,10 @@
-import { db, fileUrl, saveFile, deleteFile, createTask } from '../db.js';
-import { esc, toast, confirmDialog, choosePhotos, modal, userName, fmtDateTime } from '../ui.js';
-import { canEdit, isAdmin } from '../sync.js';
-import { savePhotos } from '../media.js';
-import { CHECK_RESULTS, checkSummary, missingRequired, printForm, KIND_LABEL } from '../forms.js';
-import { captureSignature } from '../signature.js';
-import { mountAnnotatedPhoto, openPhotoAnnotator, deletePhotoMarkups, mediaList, mediaThumb } from '../photoannotate.js';
+import { db, fileUrl, saveFile, deleteFile, createTask } from '../core/db.js';
+import { esc, toast, confirmDialog, choosePhotos, modal, userName, fmtDateTime } from '../core/ui.js';
+import { canEdit, isAdmin } from '../core/sync.js';
+import { savePhotos } from '../media/media.js';
+import { CHECK_RESULTS, checkSummary, missingRequired, printForm, KIND_LABEL } from '../project/forms.js';
+import { captureSignature } from '../media/signature.js';
+import { mountAnnotatedPhoto, openPhotoAnnotator, deletePhotoMarkups, mediaList, mediaThumb } from '../media/photoannotate.js';
 import { openTaskDrawer } from './taskDetail.js';
 
 export async function renderFormDetail(view, ctx, formId) {

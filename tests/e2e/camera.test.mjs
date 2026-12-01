@@ -31,7 +31,7 @@ test('cámara: varias fotos con miniaturas, vista previa, borrar una y terminar'
   const { page, context, errors } = await phoneWithCamera();
   await openApp(page, server.url);
   await page.evaluate(() => {
-    window.__cam = import('/js/camera.js').then((m) => m.openCamera());
+    window.__cam = import('/js/media/camera.js').then((m) => m.openCamera());
   });
   await page.waitForSelector('.camera-shutter');
   await page.waitForTimeout(1000);
@@ -76,7 +76,7 @@ test('cámara: modo vídeo graba con portada y duración, y se guarda en un punt
   const { page, context, errors } = await phoneWithCamera();
   await openApp(page, server.url);
   const pid = await loadDemo(page);
-  const sid = await page.evaluate(async (p) => (await import('/js/db.js')).db.byProject('sheets', p).then((l) => l[0].id), pid);
+  const sid = await page.evaluate(async (p) => (await import('/js/core/db.js')).db.byProject('sheets', p).then((l) => l[0].id), pid);
   await page.goto(`${server.url}#/p/${pid}/plans/${sid}`);
   await page.waitForSelector('#photo-mode');
   await settle(page);
@@ -115,7 +115,7 @@ test('cámara: modo vídeo graba con portada y duración, y se guarda en un punt
   await page.click('.modal [type=submit]');
   await page.waitForSelector('.photo-pin', { timeout: 15000 });
   const pin = await page.evaluate(async (p) => {
-    const { db } = await import('/js/db.js');
+    const { db } = await import('/js/core/db.js');
     const m = (await db.byProject('markups', p)).find((x) => x.type === 'photo');
     const files = await Promise.all(m.photoIds.map((id) => db.get('files', id)));
     return files.map((f) => ({ type: f.type, size: f.blob.size }));
@@ -140,7 +140,7 @@ test('cámara en PC: Espacio dispara, Esc cierra', async () => {
   const { page, context, errors } = await phoneWithCamera({ desktop: true });
   await openApp(page, server.url);
   await page.evaluate(() => {
-    window.__cam = import('/js/camera.js').then((m) => m.openCamera({ video: true }));
+    window.__cam = import('/js/media/camera.js').then((m) => m.openCamera({ video: true }));
   });
   await page.waitForSelector('.camera-shutter');
   await page.waitForTimeout(1000);
@@ -159,7 +159,7 @@ for (const desktop of [false, true]) {
     await openApp(page, server.url);
     // Brillo medio de una zona de la foto (0-1 del ancho y alto)
     const shoot = async () => {
-      await page.evaluate(() => { window.__cam = import('/js/camera.js').then((m) => m.openCamera()); });
+      await page.evaluate(() => { window.__cam = import('/js/media/camera.js').then((m) => m.openCamera()); });
       await page.waitForSelector('.camera-shutter');
       await page.waitForTimeout(1000);
       // Sin vista previa del sello ni menú de ajustes; la imagen ocupa toda la pantalla
@@ -194,7 +194,7 @@ for (const desktop of [false, true]) {
     assert.ok(on.right.white < 0.005, `texto fuera de la esquina: ${JSON.stringify(on)}`);
     assert.ok(on.w >= 1280, 'mantiene la resolución');
     // Quitarla con el botón de la cámara (en PC, tecla S): la siguiente foto sale limpia
-    await page.evaluate(() => { window.__cam = import('/js/camera.js').then((m) => m.openCamera()); });
+    await page.evaluate(() => { window.__cam = import('/js/media/camera.js').then((m) => m.openCamera()); });
     await page.waitForSelector('.camera-shutter');
     assert.equal(await page.getAttribute('[data-cam=stamp]', 'aria-pressed'), 'true');
     if (desktop) await page.keyboard.press('s');
@@ -212,7 +212,7 @@ for (const desktop of [false, true]) {
     assert.match(await page.locator('#stamp-preview').innerText(), /^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/);
     assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('obraplan.photoStamp')).on), true);
     // El texto exacto
-    assert.equal(await page.evaluate(() => import('/js/photostamp.js').then((m) => m.stampText(new Date(2026, 10, 30, 18, 5)))), '30/11/2026 18:05');
+    assert.equal(await page.evaluate(() => import('/js/media/photostamp.js').then((m) => m.stampText(new Date(2026, 10, 30, 18, 5)))), '30/11/2026 18:05');
     await expectNoErrors(page, errors);
     await context.close();
   });

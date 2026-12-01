@@ -1,8 +1,8 @@
-import { db, STATUSES, statusOf, isOverdue, saveTask, deleteFile, fileUrl, fileIsVideo, applyStatus } from '../db.js';
-import { esc, avatar, fmtDate, download, toast, confirmDialog, userName } from '../ui.js';
+import { STATUSES, statusOf, isOverdue, saveTask, fileUrl, fileIsVideo, applyStatus } from '../core/db.js';
+import { esc, avatar, fmtDate, download, toast, confirmDialog, userName } from '../core/ui.js';
 import { openTaskDrawer, newTaskForm, canChangeTaskStatus, canVerifyTask } from './taskDetail.js';
-import { canEdit, isTaskOwner } from '../sync.js';
-import { trashTask, restoreTask } from '../trashitems.js';
+import { canEdit, isTaskOwner } from '../core/sync.js';
+import { trashTask, restoreTask } from '../project/trashitems.js';
 
 // Los filtros se mantienen mientras la sesión esté abierta.
 const filters = { q: '', status: 'open', category: '', assignee: '', sheet: '', overdue: false, sort: 'number', mode: 'list', expanded: false };

@@ -1,8 +1,8 @@
-// ⚙ › Diagnóstico: estado del dispositivo, copias y registro de errores (js/errorlog.js), con un informe para copiar.
-import { db } from '../db.js';
-import { esc, toast, confirmDialog, fmtDateTime } from '../ui.js';
-import { session } from '../sync.js';
-import { backupState } from '../drivebackup.js';
+// ⚙ › Diagnóstico: estado del dispositivo, copias y registro de errores (js/core/errorlog.js), con un informe para copiar.
+import { db } from '../core/db.js';
+import { esc, toast, confirmDialog, fmtDateTime } from '../core/ui.js';
+import { session } from '../core/sync.js';
+import { backupState } from '../backup/drivebackup.js';
 import { appVersion } from './appsettings.js';
 
 const errors = () => self.ObraErrors?.list() || [];

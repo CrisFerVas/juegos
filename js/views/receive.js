@@ -1,11 +1,11 @@
 // «Recibir un proyecto» (#/recibir, nº 128): adonde lleva el enlace o el QR de «Compartir proyecto». Se elige el .zip recibido
 // (o llega solo si se compartió desde WhatsApp a la app instalada: el service worker lo guarda en la caché `obraplan-inbox`)
 // y se carga el proyecto. Si ya existía (mismo proyecto), se pregunta antes de reemplazarlo.
-import { db } from '../db.js';
-import { esc, pickFiles, progressToast, confirmDialog, fmtSize } from '../ui.js';
-import { icon } from '../icons.js';
-import { restoreFromZip, zipProjects } from '../devicebackup.js';
-import { logError } from '../errors.js';
+import { db } from '../core/db.js';
+import { esc, pickFiles, progressToast, confirmDialog, fmtSize } from '../core/ui.js';
+import { icon } from '../core/icons.js';
+import { restoreFromZip, zipProjects } from '../backup/devicebackup.js';
+import { logError } from '../core/errors.js';
 
 const INBOX = 'obraplan-inbox';
 

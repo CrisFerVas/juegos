@@ -1,10 +1,10 @@
 // Selector de planos del visor (nº 66): ventana desplegable de cristal bajo el título, compacta, agrupada por carpeta,
 // con miniaturas, buscador y animación como los menús del sistema. Separado de viewer.js en la auditoría (nº 80).
 
-import { statusOf, fileUrl } from '../db.js';
-import { esc, trackOverlay } from '../ui.js';
-import { icon } from '../icons.js';
-import { normPath, prettyPath } from '../folders.js';
+import { statusOf, fileUrl } from '../core/db.js';
+import { esc, trackOverlay } from '../core/ui.js';
+import { icon } from '../core/icons.js';
+import { normPath, prettyPath } from '../plans/folders.js';
 
 export const sheetLabel = (s) => (s ? (s.docId ? `${s.docName} · pág. ${s.docPage}` : s.name) : '');
 

@@ -46,7 +46,7 @@ test('visor: crear una tarea en el plano, anotar y deshacer/rehacer', async () =
   const { page, context, errors } = await newPhone(browser);
   await openApp(page, server.url);
   const pid = await loadDemo(page);
-  const sheetId = await page.evaluate(async (p) => (await import('/js/db.js')).db.byProject('sheets', p).then((l) => l[0].id), pid);
+  const sheetId = await page.evaluate(async (p) => (await import('/js/core/db.js')).db.byProject('sheets', p).then((l) => l[0].id), pid);
   await page.goto(`${server.url}#/p/${pid}/plans/${sheetId}`);
   await page.waitForSelector('#stage img, #stage canvas', { timeout: 15000 });
   await page.waitForTimeout(500);
@@ -58,7 +58,7 @@ test('visor: crear una tarea en el plano, anotar y deshacer/rehacer', async () =
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
   await page.fill('.modal input[name="title"]', 'Revisar rejilla de impulsión');
   await page.click('.modal button[type="submit"]');
-  await until(page, (n) => import('/js/db.js').then((m) => m.db.all('tasks')).then((l) => l.length === n + 1), tasksBefore, { timeout: 10000 });
+  await until(page, (n) => import('/js/core/db.js').then((m) => m.db.all('tasks')).then((l) => l.length === n + 1), tasksBefore, { timeout: 10000 });
   // Se abre la ficha de la tarea nueva: Atrás la cierra
   await page.waitForFunction(() => document.body.classList.contains('drawer-open'));
   await page.goBack();
@@ -94,7 +94,7 @@ test('papelera: mover un plano y restaurarlo con sus tareas', async () => {
   const { page, context, errors } = await newPhone(browser);
   await openApp(page, server.url);
   const pid = await loadDemo(page);
-  const sheetsActive = () => page.evaluate(async (p) => (await import('/js/db.js')).db.byProject('sheets', p).then((l) => l.filter((s) => !s.trashedAt).length), pid);
+  const sheetsActive = () => page.evaluate(async (p) => (await import('/js/core/db.js')).db.byProject('sheets', p).then((l) => l.filter((s) => !s.trashedAt).length), pid);
   const total = await sheetsActive();
   const tasks = await countStore(page, 'tasks');
 
@@ -102,11 +102,11 @@ test('papelera: mover un plano y restaurarlo con sus tareas', async () => {
   if (!(await page.locator('[data-edit]').first().isVisible())) await page.locator('.folder-toggle').first().click();
   await page.locator('[data-edit]').first().click();
   await page.click('.modal #del');
-  await until(page, (n) => import('/js/db.js').then((m) => m.db.all('sheets')).then((l) => l.filter((s) => !s.trashedAt).length === n - 1), total, { timeout: 10000 });
+  await until(page, (n) => import('/js/core/db.js').then((m) => m.db.all('sheets')).then((l) => l.filter((s) => !s.trashedAt).length === n - 1), total, { timeout: 10000 });
 
   await page.goto(`${server.url}#/p/${pid}/trash`);
   await page.click('[data-restore]');
-  await until(page, (n) => import('/js/db.js').then((m) => m.db.all('sheets')).then((l) => l.filter((s) => !s.trashedAt).length === n), total, { timeout: 10000 });
+  await until(page, (n) => import('/js/core/db.js').then((m) => m.db.all('sheets')).then((l) => l.filter((s) => !s.trashedAt).length === n), total, { timeout: 10000 });
   assert.equal(await countStore(page, 'tasks'), tasks, 'las tareas del plano se conservan');
   await expectNoErrors(page, errors);
   await context.close();
@@ -119,7 +119,7 @@ test('copia de seguridad .zip: se crea y se restaura en un teléfono vacío', as
   const counts = {};
   for (const s of ['projects', 'sheets', 'tasks', 'files', 'markups']) counts[s] = await countStore(a.page, s);
   const zipB64 = await a.page.evaluate(async () => {
-    const { buildBackupZip } = await import('/js/devicebackup.js');
+    const { buildBackupZip } = await import('/js/backup/devicebackup.js');
     const r = await buildBackupZip();
     const blob = r.blob || r;
     const buf = new Uint8Array(await blob.arrayBuffer());
@@ -136,7 +136,7 @@ test('copia de seguridad .zip: se crea y se restaura en un teléfono vacío', as
   assert.equal(await countStore(b.page, 'projects'), 0);
   await b.page.evaluate(async (data) => {
     const bin = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
-    const { restoreFromZip } = await import('/js/devicebackup.js');
+    const { restoreFromZip } = await import('/js/backup/devicebackup.js');
     await restoreFromZip(new File([bin], 'copia.zip', { type: 'application/zip' }));
   }, zipB64);
   for (const [s, n] of Object.entries(counts)) assert.equal(await countStore(b.page, s), n, `almacén ${s} restaurado`);
@@ -192,7 +192,7 @@ test('pantalla de inicio: solo los proyectos (sin resumen) y buscador de proyect
 
   // Varios proyectos → aparece el buscador
   await page.evaluate(async () => {
-    const { createProject } = await import('/js/db.js');
+    const { createProject } = await import('/js/core/db.js');
     for (const name of ['Hospital Norte', 'Colegio Sur', 'Nave Industrial']) await createProject({ name });
   });
   await page.reload();
@@ -262,7 +262,7 @@ test('visor: los iconos del plano se ven pequeños con el plano entero y crecen 
   const { page, context, errors } = await newPhone(browser);
   await openApp(page, server.url);
   const pid = await loadDemo(page);
-  const sid = await page.evaluate(async (p) => (await import('/js/db.js')).db.byProject('sheets', p).then((l) => l[0].id), pid);
+  const sid = await page.evaluate(async (p) => (await import('/js/core/db.js')).db.byProject('sheets', p).then((l) => l[0].id), pid);
   assert.deepEqual(await page.evaluate(async () => {
     const { pinScaleFor: f } = await import('/js/views/viewer.js');
     return [f(300), f(800), f(1600), f(5000)];
@@ -293,7 +293,7 @@ test('visor en escritorio: modo «solo el plano» oculta los menús laterales y 
   page.on('pageerror', (e) => errors.push(e.message));
   await openApp(page, server.url);
   const pid = await loadDemo(page);
-  const sid = await page.evaluate(async (p) => (await import('/js/db.js')).db.byProject('sheets', p).then((l) => l[0].id), pid);
+  const sid = await page.evaluate(async (p) => (await import('/js/core/db.js')).db.byProject('sheets', p).then((l) => l[0].id), pid);
   await page.goto(`${server.url}#/p/${pid}/plans/${sid}`);
   await page.waitForSelector('#focus-toggle');
   await settle(page);
@@ -323,7 +323,7 @@ test('panel: gráfico de avance con 4 vistas, detalle al pasar y tabla', async (
   const pid = await loadDemo(page);
   // Cálculo de la serie (lógica pura)
   const s = await page.evaluate(async () => {
-    const { progressSeries, categoryProgress } = await import('/js/progresschart.js');
+    const { progressSeries, categoryProgress } = await import('/js/project/progresschart.js');
     const d = 86400000;
     const now = Date.now();
     const tasks = [
@@ -370,7 +370,7 @@ test('visor: ocultar anotaciones por color desde la ventana de capas', async () 
   await openApp(page, server.url);
   const pid = await loadDemo(page);
   const sheetId = await page.evaluate(async (p) => {
-    const { db } = await import('/js/db.js');
+    const { db } = await import('/js/core/db.js');
     const sheet = (await db.byProject('sheets', p))[0];
     const mk = (id, color, y) => db.put('markups', { id, projectId: p, sheetId: sheet.id, type: 'rect', points: [[0.2, y], [0.4, y + 0.1]], color, width: 4, createdAt: Date.now() });
     await mk('m-rojo-1', '#e11d48', 0.1);
@@ -411,7 +411,7 @@ test('visor: selector de planos desplegable con carpetas, buscador y Atrás', as
   await openApp(page, server.url);
   const pid = await loadDemo(page);
   const first = await page.evaluate(async (p) => {
-    const { db } = await import('/js/db.js');
+    const { db } = await import('/js/core/db.js');
     const s = (await db.byProject('sheets', p))[0];
     for (let i = 1; i <= 6; i++) await db.put('sheets', { ...s, id: `pag${i}`, docId: 'D', docName: 'PLANOS-AA', docPage: i, folder: 'Aire acondicionado' });
     await db.put('sheets', { ...s, id: 'vest', name: 'Pre vestíbulo', folder: 'HVAC' });
@@ -446,7 +446,7 @@ test('barra del visor: en el teléfono se abre plegada abajo a la derecha y se d
   await page.addInitScript(() => localStorage.setItem('obraplan.railPhoneOpen', '0')); // comportamiento real del teléfono
   await openApp(page, server.url);
   const pid = await loadDemo(page);
-  const sid = await page.evaluate(async (p) => (await import('/js/db.js')).db.byProject('sheets', p).then((l) => l[0].id), pid);
+  const sid = await page.evaluate(async (p) => (await import('/js/core/db.js')).db.byProject('sheets', p).then((l) => l[0].id), pid);
   await page.goto(`${server.url}#/p/${pid}/plans/${sid}`);
   await page.waitForSelector('#view-rail.collapsed');
   await settle(page);
@@ -471,7 +471,7 @@ test('visor en horizontal: todas las herramientas de la barra y de anotar caben 
   const { page, context, errors } = await newPhone(browser);
   await openApp(page, server.url);
   const pid = await loadDemo(page);
-  const sid = await page.evaluate(async (p) => (await import('/js/db.js')).db.byProject('sheets', p).then((l) => l[0].id), pid);
+  const sid = await page.evaluate(async (p) => (await import('/js/core/db.js')).db.byProject('sheets', p).then((l) => l[0].id), pid);
   await page.setViewportSize({ width: 880, height: 400 });
   await page.goto(`${server.url}#/p/${pid}/plans/${sid}`);
   await page.waitForSelector('#stage img, #stage canvas', { timeout: 15000 });
@@ -495,7 +495,7 @@ test('visor en horizontal (teléfono): la barra se despliega hacia arriba pegada
   await page.addInitScript(() => localStorage.setItem('obraplan.railPhoneOpen', '0'));
   await openApp(page, server.url);
   const pid = await loadDemo(page);
-  const sid = await page.evaluate(async (p) => (await import('/js/db.js')).db.byProject('sheets', p).then((l) => l[0].id), pid);
+  const sid = await page.evaluate(async (p) => (await import('/js/core/db.js')).db.byProject('sheets', p).then((l) => l[0].id), pid);
   await page.setViewportSize({ width: 832, height: 384 }); // el teléfono del usuario en horizontal
   await page.goto(`${server.url}#/p/${pid}/plans/${sid}`);
   await page.waitForSelector('#view-rail.collapsed');
@@ -540,7 +540,7 @@ for (const desktop of [false, true]) test(`fotos del plano: la información y la
   await openApp(page, server.url);
   const pid = await loadDemo(page);
   const sid = await page.evaluate(async (p) => {
-    const { db, saveFile } = await import('/js/db.js');
+    const { db, saveFile } = await import('/js/core/db.js');
     const s = (await db.byProject('sheets', p))[0];
     const c = document.createElement('canvas');
     c.width = 800; c.height = 600;
@@ -586,7 +586,7 @@ for (const desktop of [false, true]) test(`fotos del plano: la información y la
   await page.click('#pv-menu-btn');
   await page.fill('#pv-caption', 'Muro norte');
   await page.locator('#pv-caption').blur();
-  await until(page, () => import('/js/db.js').then((m) => m.db.get('markups', 'ph1')).then((d) => d.caption === 'Muro norte'));
+  await until(page, () => import('/js/core/db.js').then((m) => m.db.get('markups', 'ph1')).then((d) => d.caption === 'Muro norte'));
   await expectNoErrors(page, errors);
   await context.close();
 });
@@ -596,7 +596,7 @@ for (const desktop of [false, true]) test(`fotos del plano: la tarea creada desd
   await openApp(page, server.url);
   const pid = await loadDemo(page);
   const sid = await page.evaluate(async (p) => {
-    const { db, saveFile } = await import('/js/db.js');
+    const { db, saveFile } = await import('/js/core/db.js');
     const s = (await db.byProject('sheets', p))[0];
     const c = document.createElement('canvas');
     c.width = 400; c.height = 300;
@@ -605,7 +605,7 @@ for (const desktop of [false, true]) test(`fotos del plano: la tarea creada desd
     await db.put('markups', { id: 'phA', projectId: p, sheetId: s.id, type: 'photo', points: [[0.3, 0.6]], photoIds: [f], author: 'Ana', createdAt: Date.now() });
     // Una tarea antigua creada desde una foto: misma altura y un poco a la derecha, sin vínculo guardado
     await db.put('markups', { id: 'phB', projectId: p, sheetId: s.id, type: 'photo', points: [[0.7, 0.3]], photoIds: [g], author: 'Ana', createdAt: Date.now() });
-    const { createTask } = await import('/js/db.js');
+    const { createTask } = await import('/js/core/db.js');
     const project = await db.get('projects', p);
     await createTask(project, { title: 'Antigua', sheetId: s.id, x: 0.74, y: 0.3, photoIds: [g] }, 'Ana');
     return s.id;
@@ -621,7 +621,7 @@ for (const desktop of [false, true]) test(`fotos del plano: la tarea creada desd
   await page.click('[data-pv=task]');
   await page.fill('input[name=title]', 'Fisura junto al conducto');
   await page.click('.modal [type=submit]');
-  const task = await until(page, () => import('/js/db.js').then((m) => m.db.all('tasks')).then((l) => l.find((t) => t.title === 'Fisura junto al conducto')));
+  const task = await until(page, () => import('/js/core/db.js').then((m) => m.db.all('tasks')).then((l) => l.find((t) => t.title === 'Fisura junto al conducto')));
   assert.equal(task.photoPinId, 'phA');
   await page.click('.drawer [data-act=close]');
   await page.waitForSelector('.drawer', { state: 'detached' });
@@ -634,7 +634,7 @@ for (const desktop of [false, true]) test(`fotos del plano: la tarea creada desd
   const g1 = await gap(task.id, 'phA');
   assert.ok(g1.ratio > 0.4 && g1.ratio < 1.1 && g1.right && g1.up, `pegada arriba a la derecha (${JSON.stringify(g1)})`);
   // La tarea antigua también se dibuja pegada a su foto
-  const old = (await page.evaluate(() => import('/js/db.js').then((m) => m.db.all('tasks')))).find((t) => t.title === 'Antigua');
+  const old = (await page.evaluate(() => import('/js/core/db.js').then((m) => m.db.all('tasks')))).find((t) => t.title === 'Antigua');
   assert.ok(await page.locator(`[data-pin="${old.id}"].pin-on-photo`).count());
   // Con más zoom sigue igual de pegada (la distancia es proporcional al icono)
   const ph = await page.locator('[data-photo-pin="phA"]').boundingBox();
@@ -705,15 +705,15 @@ for (const desktop of [false, true]) test(`perfil: los mismos datos que un colab
   await page.fill('#user-form [name=email]', 'fernando@ejemplo.com');
   await page.fill('#user-form [name=phone]', '+51 987 654 321');
   await page.click('#user-form .btn-primary');
-  const mine = () => page.evaluate((p) => import('/js/db.js').then((m) => m.db.byProject('members', p)).then((l) => l.filter((x) => x.selfOf)), pid);
-  await until(page, (p) => import('/js/db.js').then((m) => m.db.byProject('members', p)).then((l) => l.some((x) => x.selfOf)), pid);
+  const mine = () => page.evaluate((p) => import('/js/core/db.js').then((m) => m.db.byProject('members', p)).then((l) => l.filter((x) => x.selfOf)), pid);
+  await until(page, (p) => import('/js/core/db.js').then((m) => m.db.byProject('members', p)).then((l) => l.some((x) => x.selfOf)), pid);
   let me = await mine();
   assert.equal(me.length, 1);
   assert.deepEqual([me[0].name, me[0].role, me[0].company, me[0].email, me[0].phone], ['Fernando Prueba', 'Supervisor HVAC', 'Clima SAC', 'fernando@ejemplo.com', '+51 987 654 321']);
   // Cambiar el teléfono actualiza la misma ficha (no crea otra)
   await page.fill('#user-form [name=phone]', '+51 900 000 000');
   await page.click('#user-form .btn-primary');
-  await until(page, (p) => import('/js/db.js').then((m) => m.db.byProject('members', p)).then((l) => l.some((x) => x.selfOf && x.phone === '+51 900 000 000')), pid);
+  await until(page, (p) => import('/js/core/db.js').then((m) => m.db.byProject('members', p)).then((l) => l.some((x) => x.selfOf && x.phone === '+51 900 000 000')), pid);
   me = await mine();
   assert.equal(me.length, 1);
   // Se ve en Equipo y se guarda en las preferencias (viajan en la copia)
@@ -728,7 +728,7 @@ for (const mode of ['teléfono', 'horizontal', 'PC']) test(`visor: nombre comple
   const { page, context, errors } = await newPhone(browser, { desktop: mode === 'PC' });
   await openApp(page, server.url);
   const pid = await loadDemo(page);
-  const sid = await page.evaluate(async (p) => (await import('/js/db.js')).db.byProject('sheets', p).then((l) => l.sort((a, b) => a.name.localeCompare(b.name))[0].id), pid);
+  const sid = await page.evaluate(async (p) => (await import('/js/core/db.js')).db.byProject('sheets', p).then((l) => l.sort((a, b) => a.name.localeCompare(b.name))[0].id), pid);
   if (mode === 'horizontal') await page.setViewportSize({ width: 832, height: 384 });
   await page.goto(`${server.url}#/p/${pid}/plans/${sid}`);
   await page.waitForSelector('#sheet-title-chip');
@@ -749,7 +749,7 @@ for (const mode of ['teléfono', 'horizontal', 'PC']) test(`visor: nombre comple
   await page.click('.modal [type=submit]');
   await page.waitForFunction(() => /Ventilación/.test(document.querySelector('#stc-name').textContent));
   assert.match(await page.locator('.sheet-switch-name').innerText(), /Ventilación/);
-  await until(page, (s) => import('/js/db.js').then((m) => m.db.get('sheets', s)).then((x) => /Ventilación/.test(x.name)), sid);
+  await until(page, (s) => import('/js/core/db.js').then((m) => m.db.get('sheets', s)).then((x) => /Ventilación/.test(x.name)), sid);
   // Al ampliar la vista desaparece; al volver, reaparece
   await settle(page);
   await page.click('#focus-toggle');
@@ -771,7 +771,7 @@ test('avisos: solo los importantes; el mismo no se repite mientras se ve y uno c
   }
   assert.equal(await page.locator('.toast:not(.leaving)').count(), 1);
   await page.evaluate(async () => {
-    const { toast } = await import('/js/ui.js');
+    const { toast } = await import('/js/core/ui.js');
     toast('Uno', 'info', { key: 'k', important: true });
     toast('Dos', 'info', { key: 'k', important: true });
     toast('Foto eliminada', 'ok');
@@ -785,7 +785,7 @@ test('avisos: solo los importantes; el mismo no se repite mientras se ve y uno c
   await page.waitForFunction(() => !document.querySelector('.toast'), null, { timeout: 8000 });
   // Nº 112: las confirmaciones normales ya no salen; borrar, errores, advertencias y avisos con botón sí
   const shown = await page.evaluate(async () => {
-    const { toastAllowed } = await import('/js/ui.js');
+    const { toastAllowed } = await import('/js/core/ui.js');
     return [
       toastAllowed('Proyecto de ejemplo creado', 'ok'), toastAllowed('Guardado', 'info'),
       toastAllowed('Tarea #3 en la papelera', 'ok'), toastAllowed('Persona eliminada', 'ok'), toastAllowed('No se pudo leer', 'error'),
@@ -793,7 +793,7 @@ test('avisos: solo los importantes; el mismo no se repite mientras se ve y uno c
     ];
   });
   assert.deepEqual(shown, [false, false, true, true, true, true, true]);
-  await page.evaluate(async () => (await import('/js/ui.js')).toast('Proyecto de ejemplo creado', 'ok'));
+  await page.evaluate(async () => (await import('/js/core/ui.js')).toast('Proyecto de ejemplo creado', 'ok'));
   await page.waitForTimeout(150);
   assert.equal(await page.locator('.toast').count(), 0, 'una confirmación normal no sale');
   await page.click('#check-update');
@@ -806,7 +806,7 @@ test('anotar: no se dibuja fuera de la hoja y los trazos que salen se quedan en 
   const { page, context, errors } = await newPhone(browser);
   await openApp(page, server.url);
   const pid = await loadDemo(page);
-  const sid = await page.evaluate(async (p) => (await import('/js/db.js')).db.byProject('sheets', p).then((l) => l[0].id), pid);
+  const sid = await page.evaluate(async (p) => (await import('/js/core/db.js')).db.byProject('sheets', p).then((l) => l[0].id), pid);
   await page.goto(`${server.url}#/p/${pid}/plans/${sid}`);
   await page.waitForSelector('#stage img', { timeout: 15000 });
   await page.waitForTimeout(500);
@@ -814,7 +814,7 @@ test('anotar: no se dibuja fuera de la hoja y los trazos que salen se quedan en 
   await page.click('[data-group-btn="draw"]');
   await page.click('.flyout [data-tool="pen"]');
   const img = await page.locator('#stage img').boundingBox();
-  const mine = () => page.evaluate(async (s) => (await (await import('/js/db.js')).db.all('markups')).filter((m) => m.sheetId === s && m.type === 'pen'), sid);
+  const mine = () => page.evaluate(async (s) => (await (await import('/js/core/db.js')).db.all('markups')).filter((m) => m.sheetId === s && m.type === 'pen'), sid);
   // Empieza fuera (debajo de la hoja): no crea nada
   const below = img.y + img.height + 25;
   await page.mouse.move(img.x + 40, below);
@@ -830,7 +830,7 @@ test('anotar: no se dibuja fuera de la hoja y los trazos que salen se quedan en 
   await page.mouse.down();
   await page.mouse.move(img2.x + 90, img2.y + img2.height + 60, { steps: 8 });
   await page.mouse.up();
-  await until(page, (s) => import('/js/db.js').then((m) => m.db.all('markups')).then((l) => l.some((x) => x.sheetId === s && x.type === 'pen')), sid);
+  await until(page, (s) => import('/js/core/db.js').then((m) => m.db.all('markups')).then((l) => l.some((x) => x.sheetId === s && x.type === 'pen')), sid);
   const [m] = await mine();
   assert.ok(m.points.every(([x, y]) => x >= 0 && x <= 1 && y >= 0 && y <= 1), JSON.stringify(m.points));
   assert.ok(m.points.some(([, y]) => y === 1));
@@ -854,8 +854,8 @@ test('buscar texto dentro de los planos PDF: resultados en Planos y el visor cen
   await openApp(page, server.url);
   const pid = await loadDemo(page);
   await page.evaluate(async ({ p, b64 }) => {
-    const { db, saveFile, uid } = await import('/js/db.js');
-    const { fileToSheets } = await import('/js/media.js');
+    const { db, saveFile } = await import('/js/core/db.js');
+    const { fileToSheets } = await import('/js/media/media.js');
     const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
     const file = new File([bytes], 'climatizacion.pdf', { type: 'application/pdf' });
     const { pdf, sheets } = await fileToSheets(file, () => {});
@@ -900,8 +900,8 @@ test('buscar texto dentro de los planos PDF: resultados en Planos y el visor cen
   assert.equal(await page.locator('.find-hit').count(), 0);
   // Al desaparecer el PDF, su texto guardado se limpia
   const left = await page.evaluate(async () => {
-    const { db } = await import('/js/db.js');
-    const { pruneOrphanText } = await import('/js/plantext.js');
+    const { db } = await import('/js/core/db.js');
+    const { pruneOrphanText } = await import('/js/plans/plantext.js');
     const before = (await db.metaKeys('plantext:')).length;
     const sheet = await db.get('sheets', 'clima-1');
     await db.del('files', sheet.pdfFileId);
@@ -917,7 +917,7 @@ test('anotar: línea múltiple, cada trazo sigue desde el final del anterior has
   const { page, context, errors } = await newPhone(browser);
   await openApp(page, server.url);
   const pid = await loadDemo(page);
-  const sid = await page.evaluate(async (p) => (await import('/js/db.js')).db.byProject('sheets', p).then((l) => l[0].id), pid);
+  const sid = await page.evaluate(async (p) => (await import('/js/core/db.js')).db.byProject('sheets', p).then((l) => l[0].id), pid);
   await page.goto(`${server.url}#/p/${pid}/plans/${sid}`);
   await page.waitForSelector('#stage img', { timeout: 15000 });
   await page.waitForTimeout(500);
@@ -933,7 +933,7 @@ test('anotar: línea múltiple, cada trazo sigue desde el final del anterior has
     await page.mouse.up();
     await page.waitForTimeout(150);
   };
-  const polys = () => page.evaluate(async (s) => (await (await import('/js/db.js')).db.all('markups')).filter((m) => m.sheetId === s && m.type === 'polyline'), sid);
+  const polys = () => page.evaluate(async (s) => (await (await import('/js/core/db.js')).db.all('markups')).filter((m) => m.sheetId === s && m.type === 'polyline'), sid);
   await drag(at(0.2, 0.3), at(0.4, 0.3));
   await drag(at(0.7, 0.9), at(0.4, 0.6)); // empieza lejos: igualmente sale del final anterior
   await drag(at(0.1, 0.1), at(0.6, 0.6));
@@ -943,7 +943,7 @@ test('anotar: línea múltiple, cada trazo sigue desde el final del anterior has
   await page.click('#markup-undo');
   assert.match(await page.locator('#markup-finish').innerText(), /2 tramos/);
   await page.click('#markup-finish');
-  await until(page, (s) => import('/js/db.js').then((m) => m.db.all('markups')).then((l) => l.some((x) => x.sheetId === s && x.type === 'polyline')), sid);
+  await until(page, (s) => import('/js/core/db.js').then((m) => m.db.all('markups')).then((l) => l.some((x) => x.sheetId === s && x.type === 'polyline')), sid);
   const [m] = await polys();
   assert.equal(m.points.length, 3);
   const near = (p, x, y) => Math.abs(p[0] - x) < 0.02 && Math.abs(p[1] - y) < 0.02;
@@ -957,7 +957,7 @@ test('anotar: resaltar zona, se cierra sobre el primer punto y avisa si queda ab
   const { page, context, errors } = await newPhone(browser);
   await openApp(page, server.url);
   const pid = await loadDemo(page);
-  const sid = await page.evaluate(async (p) => (await import('/js/db.js')).db.byProject('sheets', p).then((l) => l[0].id), pid);
+  const sid = await page.evaluate(async (p) => (await import('/js/core/db.js')).db.byProject('sheets', p).then((l) => l[0].id), pid);
   await page.goto(`${server.url}#/p/${pid}/plans/${sid}`);
   await page.waitForSelector('#stage img', { timeout: 15000 });
   await page.waitForTimeout(500);
@@ -973,13 +973,13 @@ test('anotar: resaltar zona, se cierra sobre el primer punto y avisa si queda ab
     await page.mouse.up();
     await page.waitForTimeout(150);
   };
-  const zones = () => page.evaluate(async (s) => (await (await import('/js/db.js')).db.all('markups')).filter((m) => m.sheetId === s && m.type === 'zone'), sid);
+  const zones = () => page.evaluate(async (s) => (await (await import('/js/core/db.js')).db.all('markups')).filter((m) => m.sheetId === s && m.type === 'zone'), sid);
   // Triángulo cerrado: el último trazo termina sobre el primer punto
   await drag(at(0.2, 0.2), at(0.5, 0.2));
   await drag(at(0.5, 0.2), at(0.35, 0.5));
   assert.equal((await zones()).length, 0);
   await drag(at(0.35, 0.5), at(0.2 + 0.004, 0.2 + 0.004));
-  await until(page, (s) => import('/js/db.js').then((m) => m.db.all('markups')).then((l) => l.some((x) => x.sheetId === s && x.type === 'zone')), sid);
+  await until(page, (s) => import('/js/core/db.js').then((m) => m.db.all('markups')).then((l) => l.some((x) => x.sheetId === s && x.type === 'zone')), sid);
   const [z] = await zones();
   assert.equal(z.points.length, 3);
   assert.equal(await page.locator('.markups-saved [fill-opacity="0.35"]').count(), 1);
@@ -992,7 +992,7 @@ test('anotar: resaltar zona, se cierra sobre el primer punto y avisa si queda ab
   await page.waitForSelector('.toast:has-text("no está cerrada")');
   assert.equal((await zones()).length, 1);
   await page.click('.toast .toast-action');
-  await until(page, (s) => import('/js/db.js').then((m) => m.db.all('markups')).then((l) => l.filter((x) => x.sheetId === s && x.type === 'zone').length === 2), sid);
+  await until(page, (s) => import('/js/core/db.js').then((m) => m.db.all('markups')).then((l) => l.filter((x) => x.sheetId === s && x.type === 'zone').length === 2), sid);
   await expectNoErrors(page, errors);
   await context.close();
 });
@@ -1002,7 +1002,7 @@ test('anotar: copiar una anotación seleccionada (desplazada, seleccionada y se 
   await openApp(page, server.url);
   const pid = await loadDemo(page);
   const sid = await page.evaluate(async (p) => {
-    const { db } = await import('/js/db.js');
+    const { db } = await import('/js/core/db.js');
     const s = (await db.byProject('sheets', p))[0];
     await db.put('markups', { id: 'z-orig', projectId: p, sheetId: s.id, type: 'zone', points: [[0.3, 0.3], [0.5, 0.3], [0.5, 0.5], [0.3, 0.5]], color: '#e11d48', width: 0.003, createdAt: Date.now() });
     return s.id;
@@ -1019,9 +1019,9 @@ test('anotar: copiar una anotación seleccionada (desplazada, seleccionada y se 
   await page.waitForTimeout(700);
   await page.mouse.up();
   await page.waitForSelector('#sel-bar:not(.hidden)');
-  const zones = () => page.evaluate(async (s) => (await (await import('/js/db.js')).db.all('markups')).filter((m) => m.sheetId === s && m.type === 'zone'), sid);
+  const zones = () => page.evaluate(async (s) => (await (await import('/js/core/db.js')).db.all('markups')).filter((m) => m.sheetId === s && m.type === 'zone'), sid);
   await page.click('#sel-copy');
-  await until(page, (s) => import('/js/db.js').then((m) => m.db.all('markups')).then((l) => l.filter((x) => x.sheetId === s && x.type === 'zone').length === 2), sid);
+  await until(page, (s) => import('/js/core/db.js').then((m) => m.db.all('markups')).then((l) => l.filter((x) => x.sheetId === s && x.type === 'zone').length === 2), sid);
   const copy = (await zones()).find((m) => m.id !== 'z-orig');
   assert.equal(copy.points.length, 4);
   assert.equal(copy.color, '#e11d48');
@@ -1029,10 +1029,10 @@ test('anotar: copiar una anotación seleccionada (desplazada, seleccionada y se 
   assert.ok(await page.locator('#sel-bar:not(.hidden)').count(), 'la copia queda seleccionada');
   // Otra copia más y deshacer la última
   await page.click('#sel-copy');
-  await until(page, (s) => import('/js/db.js').then((m) => m.db.all('markups')).then((l) => l.filter((x) => x.sheetId === s && x.type === 'zone').length === 3), sid);
+  await until(page, (s) => import('/js/core/db.js').then((m) => m.db.all('markups')).then((l) => l.filter((x) => x.sheetId === s && x.type === 'zone').length === 3), sid);
   await page.click('#sel-done');
   await page.click('#hist-undo');
-  await until(page, (s) => import('/js/db.js').then((m) => m.db.all('markups')).then((l) => l.filter((x) => x.sheetId === s && x.type === 'zone').length === 2), sid);
+  await until(page, (s) => import('/js/core/db.js').then((m) => m.db.all('markups')).then((l) => l.filter((x) => x.sheetId === s && x.type === 'zone').length === 2), sid);
   await expectNoErrors(page, errors);
   await context.close();
 });
@@ -1044,7 +1044,7 @@ for (const desktop of [false, true]) test(`anotar: al seleccionar se ve quién l
   const created = new Date(2026, 10, 28, 9, 15).getTime();
   const sid = await page.evaluate(async ([p, at]) => {
     localStorage.setItem('obraplan.user', 'Ben Ruiz');
-    const { db } = await import('/js/db.js');
+    const { db } = await import('/js/core/db.js');
     const s = (await db.byProject('sheets', p))[0];
     await db.put('markups', { id: 'a-orig', projectId: p, sheetId: s.id, type: 'zone', points: [[0.3, 0.3], [0.5, 0.3], [0.5, 0.5], [0.3, 0.5]], color: '#e11d48', width: 0.003, author: 'Ana Torres', createdAt: at });
     return s.id;
@@ -1072,9 +1072,9 @@ for (const desktop of [false, true]) test(`anotar: al seleccionar se ve quién l
   await page.mouse.down();
   await page.mouse.move(at[0] + 30, at[1] + 20, { steps: 6 });
   await page.mouse.up();
-  await until(page, () => import('/js/db.js').then((m) => m.db.get('markups', 'a-orig')).then((d) => d?.editedBy === 'Ben Ruiz'));
+  await until(page, () => import('/js/core/db.js').then((m) => m.db.get('markups', 'a-orig')).then((d) => d?.editedBy === 'Ben Ruiz'));
   await page.waitForFunction(() => /Modificada por Ben Ruiz/.test(document.querySelector('#sel-info').innerText));
-  const doc = await page.evaluate(() => import('/js/db.js').then((m) => m.db.get('markups', 'a-orig')));
+  const doc = await page.evaluate(() => import('/js/core/db.js').then((m) => m.db.get('markups', 'a-orig')));
   assert.equal(doc.author, 'Ana Torres', 'el autor no cambia');
   assert.ok(Date.now() - doc.editedAt < 60000);
   // Cambiar el color también cuenta como modificación; la copia es de quien la copia, sin «Modificada»
@@ -1119,7 +1119,7 @@ test('visor con teclado (PC): Ctrl+D copia, Supr elimina, Intro termina la líne
   await openApp(page, server.url);
   const pid = await loadDemo(page);
   const sid = await page.evaluate(async (p) => {
-    const { db } = await import('/js/db.js');
+    const { db } = await import('/js/core/db.js');
     const s = (await db.byProject('sheets', p))[0];
     await db.put('markups', { id: 'r-orig', projectId: p, sheetId: s.id, type: 'zone', points: [[0.3, 0.3], [0.5, 0.3], [0.5, 0.5], [0.3, 0.5]], color: '#2563eb', width: 0.003, createdAt: Date.now() });
     return s.id;
@@ -1130,16 +1130,16 @@ test('visor con teclado (PC): Ctrl+D copia, Supr elimina, Intro termina la líne
   await page.waitForFunction(() => document.querySelectorAll('.markups-saved > *').length > 0);
   await page.waitForTimeout(400);
   const img = await page.locator('#stage img').boundingBox();
-  const count = (type) => page.evaluate(async ([s, t]) => (await (await import('/js/db.js')).db.all('markups')).filter((m) => m.sheetId === s && m.type === t).length, [sid, type]);
+  const count = (type) => page.evaluate(async ([s, t]) => (await (await import('/js/core/db.js')).db.all('markups')).filter((m) => m.sheetId === s && m.type === t).length, [sid, type]);
   await page.mouse.move(img.x + img.width * 0.33, img.y + img.height * 0.47);
   await page.mouse.down();
   await page.waitForTimeout(700);
   await page.mouse.up();
   await page.waitForSelector('#sel-bar:not(.hidden)');
   await page.keyboard.press('Control+d');
-  await until(page, ([s]) => import('/js/db.js').then((m) => m.db.all('markups')).then((l) => l.filter((x) => x.sheetId === s && x.type === 'zone').length === 2), [sid]);
+  await until(page, ([s]) => import('/js/core/db.js').then((m) => m.db.all('markups')).then((l) => l.filter((x) => x.sheetId === s && x.type === 'zone').length === 2), [sid]);
   await page.keyboard.press('Delete');
-  await until(page, ([s]) => import('/js/db.js').then((m) => m.db.all('markups')).then((l) => l.filter((x) => x.sheetId === s && x.type === 'zone').length === 1), [sid]);
+  await until(page, ([s]) => import('/js/core/db.js').then((m) => m.db.all('markups')).then((l) => l.filter((x) => x.sheetId === s && x.type === 'zone').length === 1), [sid]);
   // Línea múltiple: 3 tramos, Retroceso quita uno, Intro la guarda
   await page.click('#markup-mode');
   await page.click('[data-group-btn="shapes"]');
@@ -1155,7 +1155,7 @@ test('visor con teclado (PC): Ctrl+D copia, Supr elimina, Intro termina la líne
   await page.keyboard.press('Backspace');
   assert.match(await page.locator('#markup-finish').innerText(), /2 tramos/);
   await page.keyboard.press('Enter');
-  await until(page, ([s]) => import('/js/db.js').then((m) => m.db.all('markups')).then((l) => l.some((x) => x.sheetId === s && x.type === 'polyline' && x.points.length === 3)), [sid]);
+  await until(page, ([s]) => import('/js/core/db.js').then((m) => m.db.all('markups')).then((l) => l.some((x) => x.sheetId === s && x.type === 'polyline' && x.points.length === 3)), [sid]);
   assert.equal(await count('polyline'), 1);
   await expectNoErrors(page, errors);
   await context.close();
@@ -1166,7 +1166,7 @@ test('papelera: tareas y fotos del plano van a la papelera, se restauran y se el
   await openApp(page, server.url);
   const pid = await loadDemo(page);
   const { taskId, sid, fileId } = await page.evaluate(async (p) => {
-    const { db, saveFile } = await import('/js/db.js');
+    const { db, saveFile } = await import('/js/core/db.js');
     const sheet = (await db.byProject('sheets', p)).sort((a, b) => a.name.localeCompare(b.name))[0];
     const task = (await db.byProject('tasks', p)).sort((a, b) => a.number - b.number)[0];
     const c = document.createElement('canvas'); c.width = c.height = 8;
@@ -1175,7 +1175,7 @@ test('papelera: tareas y fotos del plano van a la papelera, se restauran y se el
     await db.put('markups', { id: 'foto-1', projectId: p, sheetId: sheet.id, type: 'photo', points: [[0.15, 0.85]], photoIds: [fileId], createdAt: Date.now() });
     return { taskId: task.id, sid: sheet.id, fileId };
   }, pid);
-  const get = (store, id) => page.evaluate(async ([s, i]) => (await import('/js/db.js')).db.get(s, i), [store, id]);
+  const get = (store, id) => page.evaluate(async ([s, i]) => (await import('/js/core/db.js')).db.get(s, i), [store, id]);
 
   // Tarea: Editar › 🗑 › confirmar → en la papelera (no se borra)
   await page.goto(`${server.url}#/p/${pid}/tasks?task=${taskId}`);
@@ -1184,7 +1184,7 @@ test('papelera: tareas y fotos del plano van a la papelera, se restauran y se el
   await page.click('.drawer [data-act=edit]');
   await page.click('.drawer [data-act=delete]');
   await page.click('.modal [type=submit]');
-  await until(page, (id) => import('/js/db.js').then((m) => m.db.get('tasks', id)).then((t) => !!t?.trashedAt), taskId);
+  await until(page, (id) => import('/js/core/db.js').then((m) => m.db.get('tasks', id)).then((t) => !!t?.trashedAt), taskId);
 
   // Foto del plano: pulsación larga › Eliminar › confirmar → en la papelera; ↶ la recupera; se vuelve a eliminar
   await page.goto(`${server.url}#/p/${pid}/plans/${sid}`);
@@ -1197,11 +1197,11 @@ test('papelera: tareas y fotos del plano van a la papelera, se restauran y se el
   await page.mouse.up();
   await page.click('.modal [data-act=remove]');
   await page.click('.modal [type=submit]');
-  await until(page, () => import('/js/db.js').then((m) => m.db.get('markups', 'foto-1')).then((d) => !!d?.trashedAt));
+  await until(page, () => import('/js/core/db.js').then((m) => m.db.get('markups', 'foto-1')).then((d) => !!d?.trashedAt));
   await page.click('#hist-undo');
-  await until(page, () => import('/js/db.js').then((m) => m.db.get('markups', 'foto-1')).then((d) => d && !d.trashedAt));
+  await until(page, () => import('/js/core/db.js').then((m) => m.db.get('markups', 'foto-1')).then((d) => d && !d.trashedAt));
   await page.click('#hist-redo');
-  await until(page, () => import('/js/db.js').then((m) => m.db.get('markups', 'foto-1')).then((d) => !!d?.trashedAt));
+  await until(page, () => import('/js/core/db.js').then((m) => m.db.get('markups', 'foto-1')).then((d) => !!d?.trashedAt));
 
   // Papelera: dos apartados; restaurar la tarea; eliminar la foto definitivamente (borra su archivo)
   await page.goto(`${server.url}#/p/${pid}/trash`);
@@ -1209,11 +1209,11 @@ test('papelera: tareas y fotos del plano van a la papelera, se restauran y se el
   await page.waitForSelector('.trash-item');
   assert.match(await page.locator('#view').innerText(), /tareas[\s\S]*fotos y adjuntos/i);
   await page.click(`[data-restore="task:${taskId}"]`);
-  await until(page, (id) => import('/js/db.js').then((m) => m.db.get('tasks', id)).then((t) => t && !t.trashedAt), taskId);
+  await until(page, (id) => import('/js/core/db.js').then((m) => m.db.get('tasks', id)).then((t) => t && !t.trashedAt), taskId);
   await page.waitForSelector('[data-purge="pin:foto-1"]');
   await page.click('[data-purge="pin:foto-1"]');
   await page.click('.modal [type=submit]');
-  await until(page, () => import('/js/db.js').then((m) => m.db.get('markups', 'foto-1')).then((d) => !d));
+  await until(page, () => import('/js/core/db.js').then((m) => m.db.get('markups', 'foto-1')).then((d) => !d));
   assert.equal(await get('files', fileId), undefined);
   await expectNoErrors(page, errors);
   await context.close();
@@ -1225,7 +1225,7 @@ for (const desktop of [false, true]) {
     await openApp(page, server.url);
     const pid = await loadDemo(page);
     const { taskId, sid } = await page.evaluate(async (p) => {
-      const { db, saveFile } = await import('/js/db.js');
+      const { db, saveFile } = await import('/js/core/db.js');
       const sheets = (await db.byProject('sheets', p)).sort((a, b) => a.name.localeCompare(b.name));
       const task = (await db.byProject('tasks', p)).sort((a, b) => a.number - b.number)[0];
       const c = document.createElement('canvas'); c.width = 40; c.height = 30;
@@ -1258,7 +1258,7 @@ for (const desktop of [false, true]) {
     // Eliminar definitivamente desde la vista previa (pide confirmación)
     await page.click('[data-tp=purge]');
     await page.click('.modal [type=submit]');
-    await until(page, () => import('/js/db.js').then((m) => m.db.get('markups', 'foto-tp')).then((d) => !d));
+    await until(page, () => import('/js/core/db.js').then((m) => m.db.get('markups', 'foto-tp')).then((d) => !d));
 
     // Tarea: tocar el nombre → datos y descripción; restaurar desde la vista previa
     await page.waitForSelector(`.trash-name[data-preview="task:${taskId}"]`);
@@ -1266,7 +1266,7 @@ for (const desktop of [false, true]) {
     await page.waitForSelector('.trash-preview .tp-dl');
     assert.match(await page.locator('.trash-preview').innerText(), /Revisar la rejilla/);
     await page.click('[data-tp=restore]');
-    await until(page, (id) => import('/js/db.js').then((m) => m.db.get('tasks', id)).then((t) => t && !t.trashedAt), taskId);
+    await until(page, (id) => import('/js/core/db.js').then((m) => m.db.get('tasks', id)).then((t) => t && !t.trashedAt), taskId);
     await expectNoErrors(page, errors);
     await context.close();
   });
@@ -1349,17 +1349,17 @@ for (const desktop of [false, true]) {
     const pid = await loadDemo(page);
     await page.evaluate(() => localStorage.setItem('obraplan.user', 'Fernando'));
     const taskId = await page.evaluate(async (p) => {
-      const { db } = await import('/js/db.js');
+      const { db } = await import('/js/core/db.js');
       return (await db.byProject('tasks', p)).find((t) => t.status === 'p2').id;
     }, pid);
-    const get = () => page.evaluate(async (i) => (await import('/js/db.js')).db.get('tasks', i), taskId);
+    const get = () => page.evaluate(async (i) => (await import('/js/core/db.js')).db.get('tasks', i), taskId);
     await page.goto(`${server.url}#/p/${pid}/tasks?task=${taskId}`);
     await page.reload();
     // Completar (desde Editar: quien la creó)
     await page.waitForSelector('.drawer [data-act=edit]');
     await page.click('.drawer [data-act=edit]');
     await page.click('.drawer .status-picker [data-status=done]');
-    await until(page, (i) => import('/js/db.js').then((m) => m.db.get('tasks', i)).then((t) => t.status === 'done'), taskId);
+    await until(page, (i) => import('/js/core/db.js').then((m) => m.db.get('tasks', i)).then((t) => t.status === 'done'), taskId);
     let t = await get();
     assert.equal(t.completedBy, 'Fernando');
     assert.equal(t.reopenStatus, 'p2');
@@ -1392,7 +1392,7 @@ for (const desktop of [false, true]) {
     assert.equal(t.verifiedBy, 'Fernando');
     assert.match(await page.locator('.tv-verify-ok').innerText(), /Verificada[\s\S]*Fernando/);
     // Menú lateral: acceso «Por verificar» (tareas completadas sin verificar)
-    const demoDone = await page.evaluate(async (p) => (await (await import('/js/db.js')).db.byProject('tasks', p)).filter((x) => x.status === 'done').length, pid);
+    const demoDone = await page.evaluate(async (p) => (await (await import('/js/core/db.js')).db.byProject('tasks', p)).filter((x) => x.status === 'done').length, pid);
     await page.goto(`${server.url}#/p/${pid}/tasks?status=done`);
     await page.reload();
     await page.waitForSelector('.table, .board, .empty');
@@ -1420,8 +1420,8 @@ for (const desktop of [false, true]) {
     await openApp(page, server.url);
     const pid = await loadDemo(page);
     await page.evaluate(async ({ p, b64 }) => {
-      const { db, saveFile } = await import('/js/db.js');
-      const { fileToSheets } = await import('/js/media.js');
+      const { db, saveFile } = await import('/js/core/db.js');
+      const { fileToSheets } = await import('/js/media/media.js');
       const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
       const file = new File([bytes], 'arquitectura.pdf', { type: 'application/pdf' });
       const { pdf, sheets } = await fileToSheets(file, () => {});
@@ -1513,8 +1513,8 @@ for (const desktop of [false, true]) {
     // Corregir uno y aplicar
     await page.fill('.modal input[name=name-1]', 'IM-02 PLANTA TÍPICA (PISOS 2-10)');
     await page.click('.modal [type=submit]');
-    await until(page, (p) => import('/js/db.js').then((m) => m.db.byProject('sheets', p)).then((l) => l.some((s) => s.name === 'IM-02 PLANTA TÍPICA (PISOS 2-10)')), pid);
-    const all = await page.evaluate(async (p) => (await (await import('/js/db.js')).db.byProject('sheets', p)).map((s) => s.name), pid);
+    await until(page, (p) => import('/js/core/db.js').then((m) => m.db.byProject('sheets', p)).then((l) => l.some((s) => s.name === 'IM-02 PLANTA TÍPICA (PISOS 2-10)')), pid);
+    const all = await page.evaluate(async (p) => (await (await import('/js/core/db.js')).db.byProject('sheets', p)).map((s) => s.name), pid);
     assert.ok(all.includes('IM-01 INSTALACIONES MECÁNICAS SÓTANO 1'));
     assert.ok(all.includes('climatizacion – pág. 3'), 'sin cajetín: conserva su nombre');
     await expectNoErrors(page, errors);

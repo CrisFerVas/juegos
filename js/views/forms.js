@@ -1,6 +1,6 @@
-import { db, uid } from '../db.js';
-import { esc, modal, toast, confirmDialog, fmtDate } from '../ui.js';
-import { listTemplates, createForm, checkSummary, KIND_LABEL } from '../forms.js';
+import { db, uid } from '../core/db.js';
+import { esc, modal, toast, confirmDialog, fmtDate } from '../core/ui.js';
+import { listTemplates, createForm, checkSummary, KIND_LABEL } from '../project/forms.js';
 
 const state = { tab: 'forms', q: '', template: '', status: '' };
 

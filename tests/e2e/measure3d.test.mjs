@@ -43,7 +43,7 @@ async function addHouse(page, pid) {
 async function openSample(page, pid, name) {
   await page.goto(`${server.url}#/p/${pid}/models`);
   await page.waitForSelector('.model-card');
-  const id = await page.evaluate(async ([p, n]) => (await (await import('/js/db.js')).db.byProject('models', p)).find((m) => m.name.includes(n))?.id, [pid, name]);
+  const id = await page.evaluate(async ([p, n]) => (await (await import('/js/core/db.js')).db.byProject('models', p)).find((m) => m.name.includes(n))?.id, [pid, name]);
   assert.ok(id, `existe el modelo ${name}`);
   await page.click(`[data-open="${id}"]`);
   await page.waitForFunction((v) => document.querySelector('.m3d canvas') && !document.querySelector('.m3d-loading') && eval(v), viewer, { timeout: 30000 });
@@ -150,7 +150,7 @@ test('casa de ejemplo y mediciones 3D: distancia, área, ángulo, distancia mín
   await page.click('[data-saveview]');
   await page.fill('.modal input[name=name]', 'Cotas de prueba');
   await page.click('.modal [type=submit]');
-  await until(page, (p) => import('/js/db.js').then((m) => m.db.byProject('models', p)).then((l) => l.some((x) => x.views?.[0]?.measures?.length >= 7)), pid);
+  await until(page, (p) => import('/js/core/db.js').then((m) => m.db.byProject('models', p)).then((l) => l.some((x) => x.views?.[0]?.measures?.length >= 7)), pid);
   await page.click('[data-mact=clear]');
   assert.equal(await page.evaluate((v) => eval(v).measure.count(), viewer), 0);
   await page.click('[data-pop=views]');

@@ -73,7 +73,7 @@ test('modelos 3D: subir GLB e IFC, ver propiedades, capas, corte, vistas, enlace
   const { page, context, errors } = await newPhone(browser);
   await openApp(page, server.url);
   const pid = await loadDemo(page);
-  const models = () => page.evaluate(async (p) => (await import('/js/db.js')).db.byProject('models', p), pid);
+  const models = () => page.evaluate(async (p) => (await import('/js/core/db.js')).db.byProject('models', p), pid);
 
   // Sección vacía con las instrucciones de exportación
   await page.goto(`${server.url}#/p/${pid}/models`);
@@ -99,7 +99,7 @@ test('modelos 3D: subir GLB e IFC, ver propiedades, capas, corte, vistas, enlace
   await waitViewer(page);
   assert.ok(await page.locator('.m3d-hint').isVisible(), 'pista de gestos la primera vez');
   // Se genera una miniatura
-  await until(page, ([p, id]) => import('/js/db.js').then((m) => m.db.get('models', id)).then((d) => !!d?.thumbId), [pid, m1.id]);
+  await until(page, ([p, id]) => import('/js/core/db.js').then((m) => m.db.get('models', id)).then((d) => !!d?.thumbId), [pid, m1.id]);
 
   // Vista en planta y toque en el centro → el pilar (está encima de la losa) con sus datos
   await page.click('[data-pop=views]');
@@ -148,10 +148,10 @@ test('modelos 3D: subir GLB e IFC, ver propiedades, capas, corte, vistas, enlace
   await page.click('[data-saveview]');
   await page.fill('.modal input[name=name]', 'Planta con corte');
   await page.click('.modal [type=submit]');
-  await until(page, (id) => import('/js/db.js').then((m) => m.db.get('models', id)).then((d) => d?.views?.[0]?.name === 'Planta con corte' && d.views[0].clip?.on), m1.id);
+  await until(page, (id) => import('/js/core/db.js').then((m) => m.db.get('models', id)).then((d) => d?.views?.[0]?.name === 'Planta con corte' && d.views[0].clip?.on), m1.id);
   await page.click('[data-pop=views]');
   await page.click('[data-up=z]');
-  await until(page, (id) => import('/js/db.js').then((m) => m.db.get('models', id)).then((d) => d?.upZ === true), m1.id);
+  await until(page, (id) => import('/js/core/db.js').then((m) => m.db.get('models', id)).then((d) => d?.upZ === true), m1.id);
 
   // Esc cierra el menú y luego el visor
   await page.keyboard.press('Escape');
@@ -198,12 +198,12 @@ test('modelos 3D: subir GLB e IFC, ver propiedades, capas, corte, vistas, enlace
 
   // Enlace desde un plano al modelo: el punto abre el visor
   const sid = await page.evaluate(async (p) => {
-    const { db } = await import('/js/db.js');
+    const { db } = await import('/js/core/db.js');
     const sheet = (await db.byProject('sheets', p)).sort((a, b) => a.name.localeCompare(b.name))[0];
     return sheet.id;
   }, pid);
   await page.evaluate(async ([p, s, mid]) => {
-    const { db } = await import('/js/db.js');
+    const { db } = await import('/js/core/db.js');
     await db.put('markups', { id: 'enlace-3d', projectId: p, sheetId: s, type: 'link', points: [[0.5, 0.5]], targetModelId: mid, label: 'Estructura', createdAt: Date.now() });
   }, [pid, sid, m1.id]);
   await page.goto(`${server.url}#/p/${pid}/plans/${sid}`);
@@ -222,12 +222,12 @@ test('modelos 3D: subir GLB e IFC, ver propiedades, capas, corte, vistas, enlace
   await page.click(`[data-more="${m2.id}"]`);
   await page.locator('.modal .action-item', { hasText: 'Eliminar' }).click();
   await page.click('.modal [type=submit]');
-  await until(page, (id) => import('/js/db.js').then((m) => m.db.get('models', id)).then((d) => !!d?.trashedAt), m2.id);
+  await until(page, (id) => import('/js/core/db.js').then((m) => m.db.get('models', id)).then((d) => !!d?.trashedAt), m2.id);
   await page.goto(`${server.url}#/p/${pid}/trash`);
   await page.waitForSelector(`[data-restore="model:${m2.id}"]`);
   assert.match(await page.locator('#view').innerText(), /Modelos 3D/i);
   await page.click(`[data-restore="model:${m2.id}"]`);
-  await until(page, (id) => import('/js/db.js').then((m) => m.db.get('models', id)).then((d) => d && !d.trashedAt), m2.id);
+  await until(page, (id) => import('/js/core/db.js').then((m) => m.db.get('models', id)).then((d) => d && !d.trashedAt), m2.id);
   await expectNoErrors(page, errors);
   await context.close();
 });
@@ -472,7 +472,7 @@ test('modelos 3D comprimidos: .ifc.gz y .ifczip se guardan comprimidos y se abre
     { name: 'Muro Revit.ifczip', mimeType: 'application/zip', buffer: makeZip('Muro Revit.ifc', ifc) },
   ]);
   await page.waitForFunction(() => document.querySelectorAll('.model-card').length === 2);
-  const docs = (await page.evaluate(async (p) => (await import('/js/db.js')).db.byProject('models', p), pid)).filter((m) => m.pack);
+  const docs = (await page.evaluate(async (p) => (await import('/js/core/db.js')).db.byProject('models', p), pid)).filter((m) => m.pack);
   assert.deepEqual(docs.map((m) => [m.name, m.format, m.pack]).sort(), [['Muro Revit', 'ifc', 'zip'], ['Muro', 'ifc', 'gz']]);
   for (const d of docs) assert.ok(d.size < ifc.length, 'se guarda comprimido');
   for (const d of docs) {
@@ -534,19 +534,19 @@ test('modelo de ejemplo: el edificio de oficinas se crea sin descargar nada, com
   const pid = await loadDemo(page);
   // Una casa de ejemplo de una versión anterior (v91-v96) guardada en el teléfono
   await page.evaluate(async (p) => {
-    const { db, saveFile } = await import('/js/db.js');
+    const { db, saveFile } = await import('/js/core/db.js');
     const fileId = await saveFile(p, new Blob(['x']), 'casa-ejemplo.ifc');
     await db.put('models', { id: 'casa-vieja', projectId: p, name: 'Casa de ejemplo (IFC)', format: 'ifc', fileId, size: 1, views: [], sample: true, createdAt: Date.now() });
   }, pid);
   await page.goto(`${server.url}#/p/${pid}/models`);
   await page.waitForSelector('.model-empty');
-  await until(page, () => import('/js/db.js').then((m) => m.db.get('models', 'casa-vieja')).then((d) => !d)); // la casa antigua se quitó
+  await until(page, () => import('/js/core/db.js').then((m) => m.db.get('models', 'casa-vieja')).then((d) => !d)); // la casa antigua se quitó
   assert.match(await page.locator('.model-empty').innerText(), /edificio de oficinas de 7 plantas/);
   assert.doesNotMatch(await page.locator('.model-empty').innerText(), /Snowdon/);
 
   await page.click('.model-empty [data-sample]');
   await page.waitForSelector('.model-card', { timeout: 15000 });
-  const [doc] = await page.evaluate(async (p) => (await import('/js/db.js')).db.byProject('models', p), pid);
+  const [doc] = await page.evaluate(async (p) => (await import('/js/core/db.js')).db.byProject('models', p), pid);
   assert.equal(doc.name, 'Torre Mirador (ejemplo)');
   assert.equal(doc.format, 'ifc');
   assert.equal(doc.sample, 'torre');

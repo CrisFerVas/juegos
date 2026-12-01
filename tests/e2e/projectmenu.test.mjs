@@ -15,7 +15,7 @@ after(async () => {
 });
 
 const counts = (page, pid) => page.evaluate(async (p) => {
-  const { db } = await import('/js/db.js');
+  const { db } = await import('/js/core/db.js');
   return { project: !!(await db.get('projects', p)), tasks: (await db.byProject('tasks', p)).length, files: (await db.byProject('files', p)).length };
 }, pid);
 
@@ -25,7 +25,7 @@ for (const desktop of [false, true]) {
     await openApp(page, server.url);
     const pid = await loadDemo(page);
     // Otro proyecto para comprobar que la copia solo lleva el suyo
-    await page.evaluate(async () => (await import('/js/db.js')).createProject({ name: 'Otro proyecto' }));
+    await page.evaluate(async () => (await import('/js/core/db.js')).createProject({ name: 'Otro proyecto' }));
     const before = await counts(page, pid);
     await page.goto(`${server.url}#/`);
     await page.waitForSelector('.project-card');
@@ -63,7 +63,7 @@ for (const desktop of [false, true]) {
     assert.ok(await page.locator('[data-pd=delete]').isDisabled(), 'hay que marcar «Entiendo…»');
     await page.check('[data-pd=sure]');
     await page.click('[data-pd=delete]');
-    await until(page, (p) => import('/js/db.js').then((m) => m.db.get('projects', p)).then((d) => !d), pid);
+    await until(page, (p) => import('/js/core/db.js').then((m) => m.db.get('projects', p)).then((d) => !d), pid);
     await page.waitForSelector('.toast', { hasText: /eliminado definitivamente/ });
     assert.equal(await page.locator('.project-card', { hasText: 'Oficinas Centro Norte' }).count(), 0);
     assert.deepEqual(await counts(page, pid), { project: false, tasks: 0, files: 0 });
@@ -84,7 +84,7 @@ test('el botón + no tapa el ⋮ del último proyecto: la lista se desliza por e
   await openApp(page, server.url);
   await loadDemo(page);
   await page.evaluate(async () => {
-    const { createProject } = await import('/js/db.js');
+    const { createProject } = await import('/js/core/db.js');
     for (const n of ['B', 'C', 'D']) await createProject({ name: `Proyecto ${n}` });
     localStorage.setItem('obraplan.backupNagUntil', String(Date.now() + 9e9)); // sin el aviso de copia debajo
   });

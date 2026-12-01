@@ -12,16 +12,16 @@ const pdfs = Object.fromEntries(fs.readdirSync(`${OUT}/pdf`).map((n) => [n, fs.r
 
 const server = await serveApp();
 const browser = await launch();
-const { page, context, errors } = await newPhone(browser);
+const { page, errors } = await newPhone(browser);
 page.on('console', (m) => m.type() === 'error' && console.log('consola:', m.text()));
 await openApp(page, server.url);
 
 const summary = await page.evaluate(async (pdfs) => {
-  const { db, uid, saveFile, createProject, createTask, statusOf } = await import('/js/db.js');
-  const { fileToSheets, demoFloorPlan } = await import('/js/media.js');
-  const { BUILTIN_TEMPLATES, createForm } = await import('/js/forms.js');
-  const { houseIfc, houseGlb } = await import('/js/samplehouse.js');
-  const { MEMBER_COLORS } = await import('/js/ui.js');
+  const { db, uid, saveFile, createProject, createTask, statusOf } = await import('/js/core/db.js');
+  const { fileToSheets, demoFloorPlan } = await import('/js/media/media.js');
+  const { BUILTIN_TEMPLATES, createForm } = await import('/js/project/forms.js');
+  const { houseIfc, houseGlb } = await import('/js/models3d/samplehouse.js');
+  const { MEMBER_COLORS } = await import('/js/core/ui.js');
 
   // ---------- Utilidades ----------
   let seed = 20261130;
@@ -117,7 +117,6 @@ const summary = await page.evaluate(async (pdfs) => {
     await db.put('members', m);
     members.push(m);
   }
-  const byRole = (re) => members.filter((m) => re.test(m.role));
 
   // ---------- Planos: 10 en 5 carpetas (+1 en la papelera) ----------
   const FOLDERS = ['Arquitectura', 'Estructuras', 'Climatización', 'Climatización/Detalles', 'Eléctricas', 'Sanitarias'];
@@ -200,7 +199,6 @@ const summary = await page.evaluate(async (pdfs) => {
     for (const [s, w] of STATUS_W) { if ((r -= w) <= 0) return s; }
     return 'verified';
   };
-  const taskPhotos = [];
   const tasks = [];
   let photoCount = 0, videoCount = 0;
   for (let i = 0; i < 122; i++) {
@@ -419,7 +417,7 @@ console.log(JSON.stringify(summary, null, 1));
 // deben cambiar el tema ni la configuración de quien la carga): se reescribe datos.json con prefs = null.
 const dl = page.waitForEvent('download');
 await page.evaluate(async () => {
-  const { buildBackupZip } = await import('/js/devicebackup.js');
+  const { buildBackupZip } = await import('/js/backup/devicebackup.js');
   const blob = await buildBackupZip();
   const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: 'copia.zip' });
   document.body.append(a);

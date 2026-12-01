@@ -1,12 +1,12 @@
 // Plantilla HTML del visor de planos (barra superior, ventanas de capas y menú, lienzo, barras de herramientas y de
 // anotación, comparación). Separada de viewer.js en la auditoría (nº 80); la lógica sigue en viewer.js.
 
-import { STATUSES } from '../db.js';
-import { esc } from '../ui.js';
-import { icon } from '../icons.js';
-import { MARKUP_TOOLS, MARKUP_COLORS, MARKUP_WIDTHS } from '../markup.js';
-import { normPath } from '../folders.js';
-import { ICON_LINK, ICON_ATTACH } from '../linkpins.js';
+import { STATUSES } from '../core/db.js';
+import { esc } from '../core/ui.js';
+import { icon } from '../core/icons.js';
+import { MARKUP_TOOLS, MARKUP_COLORS, MARKUP_WIDTHS } from '../plans/markup.js';
+import { normPath } from '../plans/folders.js';
+import { ICON_LINK, ICON_ATTACH } from '../plans/linkpins.js';
 import { sheetLabel } from './sheetpicker.js';
 
 export const TOOL = Object.fromEntries(MARKUP_TOOLS.map((t) => [t.id, t]));

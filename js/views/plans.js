@@ -1,17 +1,17 @@
-import { db, saveFile, deleteFile, fileUrl, uid, statusOf } from '../db.js';
-import { esc, modal, toast, progressToast, confirmDialog, pickFiles, userName, trackOverlay, throwToTrash } from '../ui.js';
-import { icon } from '../icons.js';
-import { hasText, searchSheets, fold, forgetPdfText, warmTextIndex, sheetTextIndex } from '../plantext.js';
-import { titleBlockNames } from '../titleblock.js';
-import { logError } from '../errors.js';
-import { maybeTutorial } from '../tutorials.js';
-import { canEdit } from '../sync.js';
-import { fileToSheets, pdfPageCount, isPdf } from '../media.js';
-import { openExportDialog } from '../exportplan.js';
+import { db, saveFile, deleteFile, fileUrl, uid, statusOf } from '../core/db.js';
+import { esc, modal, toast, progressToast, confirmDialog, pickFiles, userName, trackOverlay, throwToTrash } from '../core/ui.js';
+import { icon } from '../core/icons.js';
+import { hasText, searchSheets, fold, forgetPdfText, warmTextIndex, sheetTextIndex } from '../plans/plantext.js';
+import { titleBlockNames } from '../plans/titleblock.js';
+import { logError } from '../core/errors.js';
+import { maybeTutorial } from '../core/tutorials.js';
+import { canEdit } from '../core/sync.js';
+import { fileToSheets, pdfPageCount, isPdf } from '../media/media.js';
+import { openExportDialog } from '../plans/exportplan.js';
 import {
   SUGGESTED_FOLDERS, allFolders, childFolders, sheetsIn, normPath, parentOf, baseName, cleanName, isInside, prettyPath,
   folderOptions, folderPickerHTML, folderFromForm, createFolder, moveFolder, deleteFolder,
-} from '../folders.js';
+} from '../plans/folders.js';
 
 const ICON_FOLDER = '<svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h4.6l2 2.2h8.4A1.5 1.5 0 0 1 21 8.7v9.8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z"/></svg>';
 const ICON_FOLDER_OPEN = '<svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h4.6l2 2.2h8.4A1.5 1.5 0 0 1 21 8.7V10H7.2a1.5 1.5 0 0 0-1.4 1L3 18.6z"/><path d="M6.6 11.5h15a.8.8 0 0 1 .8 1.1l-2.4 6.4a1.5 1.5 0 0 1-1.4 1H3.6z"/></svg>';
@@ -249,7 +249,7 @@ export async function renderPlans(view, ctx, params = new URLSearchParams()) {
 }
 
 /** Páginas de un documento (PDF de varias páginas que se mantiene junto), en orden. */
-export const docPages = (ctx, docId) => ctx.sheets.filter((s) => s.docId === docId).sort((a, b) => (a.docPage || 0) - (b.docPage || 0));
+const docPages = (ctx, docId) => ctx.sheets.filter((s) => s.docId === docId).sort((a, b) => (a.docPage || 0) - (b.docPage || 0));
 /** Número de planos de una lista contando cada documento una sola vez. */
 const countPlans = (list) => new Set(list.map((s) => s.docId || s.id)).size;
 
@@ -649,7 +649,7 @@ export async function purgeSheet(ctx, sheet) {
  * Manda planos a la papelera (no se borra nada: se pueden restaurar durante 30 días).
  * Con `animateFrom` (tarjeta de la lista), la tarjeta se dobla como un papel y vuela a la papelera.
  */
-export async function trashSheets(ctx, sheets, { animateFrom = null, label = '' } = {}) {
+async function trashSheets(ctx, sheets, { animateFrom = null, label = '' } = {}) {
   const target = document.querySelector('#trash-btn');
   if (animateFrom) await throwToTrash(animateFrom, target);
   const now = Date.now();
