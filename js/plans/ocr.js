@@ -15,6 +15,7 @@ const BASE = new URL('../../vendor/tesseract/', import.meta.url).href;
 const TILE = 2048;
 const OVERLAP = 384; // un rótulo cortado por el borde de un trozo sale entero en el de al lado
 const MIN_CONF = 60;
+const MIN_CONF_CODE = 30;
 
 // ---------- Motor ----------
 /**
@@ -109,13 +110,18 @@ function hasInk(canvas) {
  */
 const LETTER = 'A-Za-zÁÉÍÓÚÑÜáéíóúñü';
 const WORD4 = new RegExp(`(?=[${LETTER}]*[AEIOUÁÉÍÓÚaeiouáéíóú])[${LETTER}]{4,}`);
+// Códigos de equipos sin cifras, en mayúsculas con guion: «VI-OCU», «VE-PCI» (nº 154; antes se tiraban como ruido del dibujo
+// porque no tienen cifras ni una palabra de 4 letras)
+const DASH_CODE = /(^|\s)[A-Z]{1,6}[-‐‑–—][A-Z]{2,8}(?=$|[\s./\-‐‑–—\d])/;
 function useful(text, conf) {
   const s = text.replace(/\s+/g, ' ').trim();
-  if (conf < MIN_CONF) return '';
+  // Un rótulo con forma de código («VI-PCI») casi nunca sale del ruido del dibujo: se acepta con menos confianza (nº 154; en
+  // los planos del usuario «VI—PCI» salía bien leído con 45)
+  if (conf < (DASH_CODE.test(s) ? MIN_CONF_CODE : MIN_CONF)) return '';
   const alnum = (s.match(new RegExp(`[0-9${LETTER}]`, 'g')) || []).length;
   if (alnum < 3 || alnum / s.length < 0.5) return '';
   const code = s.split(' ').some((t) => /\d/.test(t) && (t.match(new RegExp(`[0-9${LETTER}]`, 'g')) || []).length >= 2);
-  return code || WORD4.test(s) ? s : '';
+  return code || WORD4.test(s) || DASH_CODE.test(s) ? s : '';
 }
 
 const lineList = (data) => (data.blocks || []).flatMap((b) => b.paragraphs.flatMap((p) => p.lines));

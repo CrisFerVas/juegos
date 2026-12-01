@@ -68,9 +68,11 @@ for (const desktop of [false, true]) {
     assert.equal(await page.locator('.project-card', { hasText: 'Oficinas Centro Norte' }).count(), 0);
     assert.deepEqual(await counts(page, pid), { project: false, tasks: 0, files: 0 });
     // Volver a cargarlo con el botón ⤓ de Proyectos
-    const chooser = page.waitForEvent('filechooser');
-    await page.click('#import');
-    await (await chooser).setFiles({ name: file.suggestedFilename(), mimeType: 'application/zip', buffer: zip });
+    // La lista se rehace tras borrar: con la máquina cargada el primer clic podía caer en el botón que se estaba sustituyendo
+    await settle(page);
+    await page.waitForTimeout(300);
+    const [chooserEv] = await Promise.all([page.waitForEvent('filechooser', { timeout: 15000 }), page.locator('#import').click()]);
+    await chooserEv.setFiles({ name: file.suggestedFilename(), mimeType: 'application/zip', buffer: zip });
     await page.waitForSelector('.project-card >> text=Oficinas Centro Norte', { timeout: 15000 });
     assert.deepEqual(await counts(page, pid), before, 'vuelve completo');
     assert.equal(await page.locator('.project-card').count(), 2);

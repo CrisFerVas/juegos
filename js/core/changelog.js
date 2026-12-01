@@ -4,6 +4,11 @@
 
 export const CHANGES = [
   {
+    v: 160, date: '2026-12-01', items: [
+      { id: '160-ocr-codigos-sin-cifras', text: 'OCR: ya no se descartan los rótulos de equipos sin número, como «VI-OCU» o «VE-PCI» (se tiraban como si fueran rayas del dibujo). Para que salgan en Equipos, vuelve a reconocer tus planos: Equipos › «Reconocer texto (OCR)» › «Volver a reconocer todos los planos PDF».' },
+    ],
+  },
+  {
     v: 159, date: '2026-12-01', items: [
       { id: '159-ocr-codigos', text: 'Equipos: se reconocen mejor los códigos que lee el OCR, aunque tengan un espacio antes del número («VE-PCI 01»), el cero leído como letra O («VE-PCI-O2») o el número separado del código. Antes todos quedaban juntos en un solo «VE-PCI».' },
     ],

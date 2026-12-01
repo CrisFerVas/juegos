@@ -38,6 +38,7 @@ async function drawnPdf(page) {
     g.fillText('UMA-07', 200, 300);
     g.fillText('VEX-21', 1000, 300);
     g.fillText('RJ. EXT. 400x200', 200, 700);
+    g.fillText('VI-PCI', 300, 1000); // código sin cifras (nº 154: el filtro de ruido lo tiraba)
     g.save();
     g.translate(1450, 1050);
     g.rotate(-Math.PI / 2); // rótulo vertical, se lee de abajo arriba
@@ -112,7 +113,7 @@ test('OCR (teléfono): la búsqueda sin resultados ofrece reconocer el texto dib
   await page.goto(`${server.url}#/p/${pid}/equipment`);
   await page.waitForSelector('.eq-row', { timeout: 20000 });
   const codes = await page.locator('.eq-code').allInnerTexts();
-  for (const t of ['UMA-07', 'VEX-21', 'UMA-09']) assert.ok(codes.includes(t), `Equipos: falta ${t} en ${codes}`);
+  for (const t of ['UMA-07', 'VEX-21', 'UMA-09', 'VI-PCI']) assert.ok(codes.includes(t), `Equipos: falta ${t} en ${codes}`);
   // Con todo reconocido, Equipos deja repetirlo (nº 151; antes solo decía «ya está reconocido»)
   await settle(page);
   await page.click('.eq-ocr-hint [data-ocr]');

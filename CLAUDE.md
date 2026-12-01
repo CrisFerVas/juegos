@@ -1467,9 +1467,18 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     mostrado lleva el número corregido y guion («VE-PCI-02»). La expresión de solo letras ya no casa si detrás viene un número
     (con espacio u O/l). Prueba e2e con los tres casos (13 equipos). **Si el usuario sigue viendo pocos**: pedirle que busque «PCI» en
     Planos (los resultados muestran cómo leyó el OCR cada rótulo) y ajustar con esos textos.
+154. **OCR: los códigos sin cifras se tiraban como ruido** (el usuario subió dos planos reales: `ML2-CML-2L2-C-010-SBUE-IMVES-DIS-PL-7012-02`
+    y `…-7002-02`, A1 2384×1684 pt, Metro de Lima L2, AutoCAD con rótulos SHX; **no están en el repo**). Sus equipos van
+    rotulados «VE-PCI», «VI-PCI», «VI-OCU», «VE-OCU», «VE-BAS», «VE-SAN1»: el texto del PDF no los tiene (solo SP-01, cotas, locales),
+    solo el OCR. Dos causas en `useful` (`ocr.js`): (1) sin cifras ni palabra de ≥ 4 letras se descartaba → nueva regla `DASH_CODE`
+    (mayúsculas + guion + 2-8 mayúsculas); (2) Tesseract leía «VI—PCI» bien pero con confianza 45 < 60 → con forma de código basta
+    `MIN_CONF_CODE` = 30. Resultado con sus planos: de 1 equipo a 6 (VI-OCU, VE-SAN1, VE-OCU, VE-BAS / VE-PCI, VI-PCI), ~20 s por plano
+    en el contenedor. **Hay que volver a reconocer** los planos ya hechos (Equipos › OCR › «Volver a reconocer todos», nº 151).
+    Método de diagnóstico (scripts en el scratchpad, no en el repo): `pdftoppm` para ver el plano, `ocrSheet` en Playwright con el PDF
+    real y registrar temporalmente lo que `useful` descarta (texto + confianza). Prueba e2e: «VI-PCI» dibujado en el PDF del OCR.
 
 ## Estado actual (para retomar)
-- Última versión publicada: **v159** (`CACHE` en `sw.js`; códigos de equipos leídos por OCR con espacio, O por cero o número separado, nº 153), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v160** (`CACHE` en `sw.js`; OCR: rótulos de equipos sin cifras ya no se descartan, nº 154), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Antes de publicar**: recordar al usuario cambiar «Compartir proyecto» al modo cooperativo (ver ⚠️ en «Pendiente / ideas»).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
