@@ -103,6 +103,7 @@ export const TUTORIALS = [
       { title: 'Desde Planos', text: 'Escribe en el buscador (p. ej. <b>UMA-01</b>): debajo aparecen los planos que contienen esa palabra, con el texto encontrado marcado.' },
       { title: 'En el plano', text: 'Al abrir un resultado, el plano se acerca y <b>resalta la palabra</b> unos segundos. Con <b>˄ ˅</b> pasas a la siguiente coincidencia.' },
       { title: 'Desde el visor', text: 'También en <b>⋮ › Buscar texto en el plano</b> (o Ctrl+F en el PC). Solo funciona con planos PDF, no con imágenes escaneadas.' },
+      { title: 'Texto dibujado', text: 'Si un rótulo se ve pero no se encuentra, está dibujado como líneas (fuentes SHX de AutoCAD). Usa <b>⋮ › Reconocer texto dibujado (OCR)</b>: el teléfono lo lee y desde ese momento se puede buscar.' },
     ],
   },
   {

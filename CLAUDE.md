@@ -64,8 +64,8 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   búsqueda de texto en PDF, línea múltiple, resaltar zona, copiar, Panel desplegable y atajos de teclado, y modelos 3D
   (`model3d.test.mjs`, también la «Torre Mirador» de ejemplo) y las mediciones con la casa de prueba (`measure3d.test.mjs`).
   Desde la v137: verificación en dos pasos, citas a otros planos, nombres del cajetín, fecha y hora en las fotos y cámara.
-  Desde la v146: equipos (`equipment.test.mjs`).
-  Total actual: 21 pruebas del servidor + 83 e2e (~10 min; lanzar `npm test` en segundo plano).
+  Desde la v146: equipos (`equipment.test.mjs`); v147: OCR (`ocr.test.mjs`).
+  Total actual: 21 pruebas del servidor + 85 e2e (~10 min; lanzar `npm test` en segundo plano).
 - CI: `.github/workflows/ci.yml` (Node 22, `npm ci`, `playwright install --with-deps chromium`, check + servidor + e2e).
 
 ## Módulos clave
@@ -102,6 +102,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 | `js/plans/plantext.js` | Índice del texto de los PDF (posición de cada palabra) y búsqueda en los planos (nº 70) |
 | `js/plans/autolinks.js` | Citas a otros planos dentro del dibujo («VER A-501») → zonas que abren ese plano (nº 132) |
 | `js/plans/equipment.js`, `js/views/equipment.js` | Equipos sacados del texto de los planos: detección por prefijos, estado, ficha y capa del visor (nº 141) |
+| `js/plans/ocr.js` | OCR del texto dibujado como líneas (Tesseract en `vendor/tesseract`), por trozos y en 2 orientaciones (nº 142) |
 | `js/plans/titleblock.js` | Código y título de cada plano leídos del cajetín al subir PDF (nº 133) |
 | `js/media/photostamp.js` | Fecha y hora impresas abajo a la izquierda en las fotos de la cámara (nº 136) |
 | `js/core/tutorials.js` | Tutoriales en pasos de cada función: catálogo, `maybeTutorial` (la primera vez), `openTutorial` (nº 84) |
@@ -110,7 +111,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 | `js/core/changelog.js`, `js/views/feedback.js` | Novedades por versión con «Funciona / No funciona» y Enviar comentarios (nº 110) |
 | `js/models3d/samplehouse.js` | Vivienda 3D generada por código (IFC/GLB) para las pruebas de mediciones (medidas conocidas) |
 | `js/models3d/ifcgen.js`, `js/models3d/samplebuilding.js` | Generador IFC4 común y edificio de oficinas «Torre Mirador», modelo de ejemplo de la app (nº 139) |
-| `vendor/`, `scripts/vendor.mjs` | Librerías externas copiadas de `node_modules` (`npm run vendor`): pdf.js, pdf-lib, three.js, web-ifc |
+| `vendor/`, `scripts/vendor.mjs` | Librerías externas copiadas de `node_modules` (`npm run vendor`): pdf.js, pdf-lib, three.js, web-ifc, qrcode, tesseract.js |
 | `android/`, `scripts/android.mjs` | App Android de demostración: WebView con la web dentro (assets), cámara, archivos y descargas (`npm run android`, nº 118) |
 | `js/backup/shareproject.js`, `js/views/receive.js` | Compartir un proyecto (copia .zip + enlace/QR) y «Recibir un proyecto» (`#/recibir`, share target de la app instalada, nº 128) |
 | `js/core/theme.js` | Temas (nº 51): modo claro/oscuro/sistema + 4 temas con paleta clara y oscura y degradado (`THEMES`), hoja `<style id="theme-vars">` |
@@ -1340,9 +1341,28 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     `mountEquipLayer` devuelve `at(p, margen)` y `endPointer` lo comprueba antes que las citas → `openEquipByKey`. Tutorial `equipos`.
     Prueba e2e `tests/e2e/equipment.test.mjs` (teléfono y PC; PDF con UMA-01 en dos planos escrito de dos formas, «FC 3A», «TABLERO
     TG-1», palabras y códigos de planos que no cuentan).
+142. **Reconocer texto dibujado (OCR)** (captura del usuario: su plano de AutoCAD 2022 tenía los rótulos técnicos en fuentes **SHX**,
+    exportados como líneas: se ven pero no se pueden buscar; otra IA le había hecho OCR aparte). **Tesseract.js 6.0.1** con el español
+    `4.0.0_best_int` (devDependencies `tesseract.js` y `@tesseract.js-data/spa`; `npm run vendor` copia a `vendor/tesseract/`:
+    `tesseract.esm.min.js`, `worker.min.js`, `core/tesseract-core-simd-lstm.wasm.js` y `core/tesseract-core-lstm.wasm.js` —solo pide
+    el que toca, con el wasm dentro— y `lang/spa.traineddata.gz`; ~10 MB, fuera de `SHELL`, el SW lo guarda al usarlo). `js/plans/ocr.js`:
+    `ocrSheet(sheet)` dibuja la página con pdf.js **por trozos** de 2048 px (solape 384, escala `scaleFor` ≈ 250 ppp en A1 y ≤ 50 Mpx en
+    total; los trozos sin tinta se saltan) y los lee con PSM 11 (texto disperso) **en horizontal y girados 90°** (rótulos verticales que
+    se leen de abajo arriba; `setTransform(0,1,-1,0,h,0)` y vuelta px = y', py = h − x'); `useful` descarta confianza < 55 y lo que no
+    tiene al menos 2 letras/cifras (las líneas del dibujo dan «A», «>>»); si un rótulo sale entero en un trozo y cortado en el de al lado,
+    queda el más largo. Se guarda en `meta` con la clave `plantext:v1:<pdf>:<pág>:ocr` (`ocrKeyOf` en `plantext.js`: aparte del texto del
+    PDF, por dispositivo, no se sincroniza ni va en copias; `forgetPdfText`/`pruneOrphanText` la borran con el PDF) y `sheetTextIndex`
+    lo suma al índice (`ocr: 1`) → búsqueda, citas, equipos y cajetín lo usan. `forgetTextMemo` tras guardar. `runOcr(planos)`: de uno
+    en uno, `progressToast` con **Cancelar** (`progressToast` acepta ahora `{ action }`), `wakeLock`, y libera el lector al terminar.
+    `ocrDialog(ctx, plano?)`: «Solo este plano» / «Volver a reconocer» y «Todos los planos PDF sin reconocer (N)», con la explicación y el
+    consejo **PDFSHX = 1** de AutoCAD. Entradas: visor ⋮ › «Reconocer texto dibujado (OCR)» (al terminar ese plano, `ctx.rerender()`),
+    búsqueda de Planos sin resultados (botón «¿Está dibujado? Reconocer texto (OCR)», repite la búsqueda al terminar) y Equipos (pantalla
+    vacía y «¿Falta algún equipo?» al final). Medido en el contenedor: ~1,2 s por trozo; un A1 son ~24 trozos × 2 pasadas (en un teléfono,
+    varios minutos por plano). Confunde algún símbolo («Ø150» → «9150»). Solo planos PDF (no las imágenes sueltas). Prueba e2e
+    `tests/e2e/ocr.test.mjs` (PDF cuyo contenido es una imagen con rótulos y uno vertical; teléfono desde la búsqueda y PC desde ⋮).
 
 ## Estado actual (para retomar)
-- Última versión publicada: **v146** (`CACHE` en `sw.js`; equipos sacados de los planos, nº 141), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v147** (`CACHE` en `sw.js`; OCR del texto dibujado, nº 142), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Antes de publicar**: recordar al usuario cambiar «Compartir proyecto» al modo cooperativo (ver ⚠️ en «Pendiente / ideas»).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en

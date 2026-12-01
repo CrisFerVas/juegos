@@ -53,6 +53,7 @@ export function viewerHTML({ ctx, sheet, src, W, H, versions, docSiblings, pageI
           ${versions.length ? `<button class="action-item" id="compare-btn" role="menuitem">${icon('compare')}<span>Comparar versiones</span></button>` : ''}
           <button class="action-item" id="export-pdf" role="menuitem">${icon('download')}<span>Descargar PDF con anotaciones</span></button>
           ${sheet.pdfFileId ? `<button class="action-item" id="find-text" role="menuitem">${icon('search')}<span>Buscar texto en el plano</span></button>` : ''}
+          ${sheet.pdfFileId ? `<button class="action-item" id="ocr-text" role="menuitem">${icon('search')}<span>Reconocer texto dibujado (OCR)</span></button>` : ''}
           <button class="action-item" id="zoom-fit" role="menuitem">${icon('fit')}<span>Ajustar a la pantalla</span></button>
         </div>
       </div>

@@ -4,6 +4,13 @@
 
 export const CHANGES = [
   {
+    v: 147, date: '2026-12-01', items: [
+      { id: '147-ocr', text: 'Reconocer texto dibujado (OCR): si los rótulos del PDF están dibujados como líneas (fuentes SHX de AutoCAD), en el visor ⋮ › «Reconocer texto dibujado (OCR)» el teléfono los lee, también los verticales, sin conexión.' },
+      { id: '147-ocr-usos', text: 'Lo reconocido se puede buscar en Planos y en el visor, y sale en Equipos y en las citas a otros planos.' },
+      { id: '147-ocr-sugerencia', text: 'Si una búsqueda no encuentra nada, o falta algún equipo, la app ofrece reconocer el texto de todos los planos PDF de una vez (se puede cancelar).' },
+    ],
+  },
+  {
     v: 146, date: '2026-12-01', items: [
       { id: '146-equipos', text: 'Nueva sección «Equipos» en el menú del proyecto: la lista de equipos (UMA-01, VEX-02, FC-3, TG-1…) sale sola del texto de tus planos PDF, agrupada por tipo y con los planos donde aparece cada uno.' },
       { id: '146-estado', text: 'Cada equipo tiene estado (Pendiente, Instalado, Probado, En marcha), descripción, notas y fotos; arriba se ve el avance de todos y se puede filtrar, buscar y descargar en CSV (Excel).' },

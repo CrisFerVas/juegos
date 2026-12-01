@@ -14,6 +14,7 @@ import {
   equipDocs, saveEquip, parseCode, byCode,
 } from '../plans/equipment.js';
 import { sheetLabel } from './sheetpicker.js';
+import { ocrDialog } from '../plans/ocr.js';
 
 /** Equipos del proyecto: los encontrados en los planos más los añadidos a mano, cada uno con su documento (o null). */
 async function loadItems(ctx, opts = {}) {
@@ -87,9 +88,14 @@ export async function renderEquipment(view, ctx) {
           <p class="muted">${pdfs
             ? `Se buscan códigos como <strong>UMA-01</strong>, <strong>VEX-02</strong> o <strong>TG-1</strong> en el texto de ${plural(pdfs, 'plano PDF', 'planos PDF')}. Si tus equipos usan otros prefijos, añádelos en «Tipos».`
             : 'Sube los planos en PDF: la app leerá los códigos de los equipos (UMA-01, VEX-02…) y armará la lista sola. Los planos que son imágenes no tienen texto.'}</p>
-          ${editable ? `<button class="btn" data-add-empty>${icon('plus', 18)} Añadir un equipo a mano</button>` : ''}
+          <div class="row-gap eq-empty-actions">
+            ${pdfs ? `<button class="btn btn-primary" data-ocr>${icon('search', 18)} Reconocer texto dibujado (OCR)</button>` : ''}
+            ${editable ? `<button class="btn" data-add-empty>${icon('plus', 18)} Añadir un equipo a mano</button>` : ''}
+          </div>
+          ${pdfs ? '<p class="muted small">Si los rótulos de tus planos están dibujados como líneas (p. ej. fuentes SHX de AutoCAD), el OCR los lee.</p>' : ''}
         </div>`;
       body.querySelector('[data-add-empty]')?.addEventListener('click', addDialog);
+      body.querySelector('[data-ocr]')?.addEventListener('click', ocr);
       return;
     }
     const groups = new Map();
@@ -121,7 +127,9 @@ export async function renderEquipment(view, ctx) {
               </button>`;
             }).join('')}
           </section>`).join('') : '<p class="muted eq-none">Ningún equipo coincide con la búsqueda.</p>'}
-      </div>`;
+      </div>
+      ${pdfs ? `<p class="muted small eq-ocr-hint">¿Falta algún equipo? Puede estar dibujado como líneas en el PDF.
+        <button type="button" class="btn btn-sm" data-ocr>${icon('search', 16)} Reconocer texto (OCR)</button></p>` : ''}`;
     const input = body.querySelector('#eq-q');
     input.addEventListener('input', () => {
       state.q = view.dataset.eqQ = input.value;
@@ -131,6 +139,7 @@ export async function renderEquipment(view, ctx) {
       again.focus();
       again.setSelectionRange(pos, pos);
     });
+    body.querySelector('[data-ocr]')?.addEventListener('click', ocr);
     body.querySelectorAll('[data-status]').forEach((b) => b.addEventListener('click', () => {
       state.status = view.dataset.eqStatus = b.dataset.status;
       draw();
@@ -141,6 +150,11 @@ export async function renderEquipment(view, ctx) {
     }));
   };
   draw();
+
+  // Reconocer el texto dibujado de los planos (nº 142) y volver a armar la lista con lo nuevo
+  function ocr() {
+    ocrDialog(ctx, null, { onFinish: () => view.isConnected && view.dataset.eqToken === token && renderEquipment(view, ctx).catch(logError('Equipos')) });
+  }
 
   function addDialog() {
     const { el } = modal({

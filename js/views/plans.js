@@ -3,6 +3,7 @@ import { esc, modal, toast, progressToast, confirmDialog, pickFiles, userName, t
 import { icon } from '../core/icons.js';
 import { hasText, searchSheets, fold, forgetPdfText, warmTextIndex, sheetTextIndex } from '../plans/plantext.js';
 import { titleBlockNames } from '../plans/titleblock.js';
+import { ocrDialog } from '../plans/ocr.js';
 import { logError } from '../core/errors.js';
 import { maybeTutorial } from '../core/tutorials.js';
 import { canEdit } from '../core/sync.js';
@@ -809,7 +810,13 @@ function runTextSearch(view, ctx, q) {
       isCancelled: cancelled,
       onProgress: (n, total) => {
         if (n < total) status.innerHTML = `<span class="tr-spin"></span>Buscando «${esc(q)}»... ${n} de ${total} planos`;
-        else status.textContent = found ? `${found} plano(s) con «${q}»` : `«${q}» no aparece escrito en ningún plano`;
+        else if (found) status.textContent = `${found} plano(s) con «${q}»`;
+        else {
+          // Puede estar dibujado como líneas (fuentes SHX de AutoCAD): se ofrece reconocerlo con OCR (nº 142)
+          status.innerHTML = `«${esc(q)}» no aparece escrito en ningún plano.
+            <button type="button" class="btn btn-sm tr-ocr">${icon('search', 16)} ¿Está dibujado? Reconocer texto (OCR)</button>`;
+          status.querySelector('.tr-ocr').onclick = () => ocrDialog(ctx, null, { onFinish: () => box.isConnected && runTextSearch(view, ctx, q) });
+        }
       },
       onResult: ({ sheet, matches }) => {
         found++;

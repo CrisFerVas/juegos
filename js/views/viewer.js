@@ -11,6 +11,7 @@ import { openExportDialog } from '../plans/exportplan.js';
 import { createFindBar } from '../plans/findtext.js';
 import { autoLinksFor } from '../plans/autolinks.js';
 import { mountEquipLayer, openEquipByKey } from './equipment.js';
+import { ocrDialog } from '../plans/ocr.js';
 import { logError } from '../core/errors.js';
 import { bindViewerKeys } from '../plans/viewerkeys.js';
 import { maybeTutorial, tutorialSeen } from '../core/tutorials.js';
@@ -897,6 +898,12 @@ export async function renderViewer(view, ctx, sheetId, params) {
   view.querySelector('#zoom-out').onclick = () => zoomCenter(1 / 1.4);
   view.querySelector('#zoom-fit').onclick = fit;
   view.querySelector('#export-pdf').onclick = () => openExportDialog(ctx, [currentSheet()]);
+  // Texto dibujado como líneas (fuentes SHX): reconocerlo con OCR (nº 142). Al terminar este plano se vuelve a abrir para
+  // que la búsqueda, las citas y los equipos lo incluyan.
+  const ocrBtn = view.querySelector('#ocr-text');
+  if (ocrBtn) ocrBtn.onclick = () => ocrDialog(ctx, currentSheet(), {
+    onSheetDone: (s) => s.id === currentSheet().id && location.hash.includes(`/plans/${s.id}`) && ctx.rerender(),
+  });
   // Ventanas de la barra superior: capas/filtros (ojo) y menú (⋮)
   const toolbar = view.querySelector('.viewer-toolbar');
   const setPop = (cls) => {

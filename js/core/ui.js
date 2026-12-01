@@ -214,17 +214,20 @@ export async function throwToTrash(el, target) {
  * Aviso con barra de progreso para tareas largas (subir planos, preparar archivos...).
  * Devuelve { update(msg, frac), done(msg), fail(msg), close() }.
  */
-export function progressToast(title, msg = '') {
-  const t = makeToast('progress', msg, { title }).progress(undefined);
+export function progressToast(title, msg = '', { action } = {}) {
+  const t = makeToast('progress', msg, { title, action }).progress(undefined);
+  const noAction = () => t.el.querySelector('.toast-action')?.remove();
   return {
     update(m, frac) {
       if (m != null) t.el.querySelector('.toast-msg').textContent = m;
       t.progress(frac == null ? undefined : frac);
     },
     done(m, ttl = 'Listo') {
+      noAction();
       t.set('ok', m, ttl).progress(null).dismiss(3600);
     },
     fail(m, ttl) {
+      noAction();
       t.set('error', m, ttl).progress(null).dismiss(6000);
     },
     close: () => t.dismiss(0),

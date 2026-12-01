@@ -5,6 +5,7 @@
 //  - three.js: build/three.module.min.js + los complementos que usa la app y todo lo que ellos importan
 //  - web-ifc: web-ifc-api.js + web-ifc.wasm
 //  - qrcode-generator: qrcode.mjs (QR de «Compartir proyecto»)
+//  - tesseract.js (OCR de planos, nº 142): librería, worker, núcleo wasm LSTM (con y sin SIMD) y el español «best_int»
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync, rmSync, existsSync } from 'node:fs';
 import { dirname, join, posix } from 'node:path';
 import { ROOT } from './project.mjs';
@@ -28,6 +29,13 @@ copy('web-ifc/web-ifc.wasm', 'web-ifc/web-ifc.wasm');
 copy('web-ifc/LICENSE.md', 'web-ifc/LICENSE.md');
 // QR para compartir proyectos (nº 128); la licencia (MIT, Kazuhiko Arase) va en la cabecera del archivo
 copy('qrcode-generator/dist/qrcode.mjs', 'qrcode/qrcode.mjs');
+// OCR (nº 142): el núcleo con el wasm dentro (.wasm.js); el navegador elige la variante SIMD o la normal
+copy('tesseract.js/dist/tesseract.esm.min.js', 'tesseract/tesseract.esm.min.js');
+copy('tesseract.js/dist/worker.min.js', 'tesseract/worker.min.js');
+copy('tesseract.js/LICENSE.md', 'tesseract/LICENSE.md');
+for (const core of ['tesseract-core-simd-lstm.wasm.js', 'tesseract-core-lstm.wasm.js']) copy(`tesseract.js-core/${core}`, `tesseract/core/${core}`);
+copy('tesseract.js-core/LICENSE', 'tesseract/core/LICENSE');
+copy('@tesseract.js-data/spa/4.0.0_best_int/spa.traineddata.gz', 'tesseract/lang/spa.traineddata.gz');
 copy('three/build/three.module.min.js', 'three/build/three.module.min.js');
 copy('three/LICENSE', 'three/LICENSE');
 
