@@ -4,6 +4,12 @@
 
 export const CHANGES = [
   {
+    v: 163, date: '2026-12-01', items: [
+      { id: '163-quitar-lectura', text: 'Equipos: en la ficha de un equipo encontrado en los planos hay «Quitar de la lista (lectura equivocada)», para los códigos que el OCR leyó mal. Desaparece de la lista y del plano, y no vuelve aunque se reconozca el plano otra vez.' },
+      { id: '163-recuperar-lectura', text: 'Equipos: al final de la lista, «Lecturas descartadas» muestra lo que quitaste y permite recuperarlo.' },
+    ],
+  },
+  {
     v: 162, date: '2026-12-01', items: [
       { id: '162-mover-plano', text: 'Planos: el botón ⋮ de cada plano o documento abre un menú con «Mover a otra carpeta» (deja de estar en su carpeta y pasa a la nueva, con «Deshacer») y «Copiar a otra carpeta».' },
       { id: '162-copiar-plano', text: 'Planos › Copiar a otra carpeta: el original se queda donde está y aparece una copia en la carpeta elegida, con sus anotaciones y mediciones si quieres. La copia no ocupa espacio extra y borrarla no afecta al original.' },

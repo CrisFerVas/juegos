@@ -3008,3 +3008,11 @@ html[data-nav="zoom-in"] .sidebar, html[data-nav="zoom-out"] .sidebar { view-tra
 .sheet-where { display: flex; align-items: center; gap: 6px; margin: -4px 4px 8px; }
 .sheet-where svg { flex: none; }
 .mc-error { color: var(--danger, #e5484d); margin: 6px 0 0; }
+
+/* nº 158 · Equipos: quitar lecturas equivocadas y recuperarlas */
+.eq-discard { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin-top: 14px; }
+.eq-dismissed-hint { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.eq-dis-list { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+.eq-dis-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); }
+.eq-dis-row .eq-code { font-weight: 600; }
+.eq-dis-row small { flex: 1; }

@@ -242,6 +242,27 @@ for (const desktop of [false, true]) {
     await until(page, () => [...document.querySelectorAll('.modal-head h2')].pop()?.textContent === 'VI-OCU');
     await page.keyboard.press('Escape');
     await until(page, () => [...document.querySelectorAll('.eq-code')].some((e) => e.textContent === 'VI-OCU'));
+
+    // Quitar una lectura equivocada (nº 158): desaparece de la lista y del plano, sigue fuera tras recargar y se recupera
+    await page.waitForSelector('.modal', { state: 'detached' });
+    await settle(page);
+    await rowOf(page, 'VI-OCU').click();
+    await page.click('.modal [data-discard]');
+    await page.locator('.modal-backdrop:not(.closing) .modal [type=submit]', { hasText: 'Quitar' }).click();
+    await page.waitForSelector('.modal', { state: 'detached' });
+    await until(page, () => ![...document.querySelectorAll('.eq-row .eq-code')].some((e) => e.textContent === 'VI-OCU'));
+    await page.reload();
+    await page.waitForSelector('.eq-row', { timeout: 20000 });
+    await settle(page);
+    assert.ok(!(await page.locator('.eq-row .eq-code').allInnerTexts()).includes('VI-OCU'), 'sigue fuera tras recargar');
+    assert.match(await page.locator('.eq-dismissed-hint').innerText(), /1 lectura descartada/);
+    await page.click('[data-dismissed]');
+    await page.waitForSelector('.eq-dis-row');
+    assert.equal(await page.locator('.eq-dis-row .eq-code').innerText(), 'VI-OCU');
+    await page.click('[data-restore="VI-OCU"]');
+    await page.waitForSelector('.modal', { state: 'detached' });
+    await until(page, () => [...document.querySelectorAll('.eq-row .eq-code')].some((e) => e.textContent === 'VI-OCU'));
+    assert.equal(await page.locator('.eq-dismissed-hint').count(), 0);
     await expectNoErrors(page, errors);
     await context.close();
   });

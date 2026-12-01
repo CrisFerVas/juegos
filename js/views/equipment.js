@@ -25,6 +25,9 @@ async function loadItems(ctx, opts = {}) {
     const prefix = doc.key.split('-')[0];
     items.push({ key: doc.key, prefix, display: doc.display || doc.key, places: [], doc });
   }
+  // Lecturas equivocadas que el usuario descartó (nº 158): no salen en la lista ni en el plano; se pueden recuperar
+  const dismissed = items.filter((it) => it.doc?.dismissed).sort((a, b) => byCode(a.display, b.display));
+  items = items.filter((it) => !it.doc?.dismissed);
   // Nombre corregido a mano (nº 156, p. ej. cuando el OCR leyó mal): se ve con ese nombre y, si coincide con otro equipo de la
   // lista, se juntan en uno (planos de los dos; se quedan los datos del que los tenga)
   for (const it of items) {
@@ -55,8 +58,9 @@ async function loadItems(ctx, opts = {}) {
     keep.merged = [...(keep.merged || []), drop.key, ...(drop.merged || [])];
     byKey.set(k, keep);
   }
-  items = [...byKey.values()];
-  return items.sort((a, b) => byCode(a.display, b.display));
+  items = [...byKey.values()].sort((a, b) => byCode(a.display, b.display));
+  items.dismissed = dismissed;
+  return items;
 }
 
 const statusOfItem = (it) => equipStatus(it.doc?.status);
@@ -160,6 +164,8 @@ export async function renderEquipment(view, ctx) {
             }).join('')}
           </section>`).join('') : '<p class="muted eq-none">Ningún equipo coincide con la búsqueda.</p>'}
       </div>
+      ${items.dismissed?.length ? `<p class="muted small eq-dismissed-hint">${plural(items.dismissed.length, 'lectura descartada', 'lecturas descartadas')}.
+        <button type="button" class="btn btn-sm" data-dismissed>Ver y recuperar</button></p>` : ''}
       ${pdfs ? `<p class="muted small eq-ocr-hint">¿Falta algún equipo? Puede estar dibujado como líneas en el PDF.
         <button type="button" class="btn btn-sm" data-ocr>${icon('search', 16)} Reconocer texto (OCR)</button></p>` : ''}`;
     const input = body.querySelector('#eq-q');
@@ -172,13 +178,14 @@ export async function renderEquipment(view, ctx) {
       again.setSelectionRange(pos, pos);
     });
     body.querySelector('[data-ocr]')?.addEventListener('click', ocr);
+    body.querySelector('[data-dismissed]')?.addEventListener('click', dismissedDialog);
     body.querySelectorAll('[data-status]').forEach((b) => b.addEventListener('click', () => {
       state.status = view.dataset.eqStatus = b.dataset.status;
       draw();
     }));
     body.querySelectorAll('[data-eq]').forEach((b) => b.addEventListener('click', () => {
       const it = items.find((x) => x.key === b.dataset.eq);
-      if (it) openEquipDialog(ctx, it, { onChange: (doc, { renamed } = {}) => { it.doc = doc; renamed ? refresh() : draw(); }, onRemove: () => { items = items.filter((x) => x !== it); draw(); } });
+      if (it) openEquipDialog(ctx, it, { onChange: (doc, { renamed } = {}) => { it.doc = doc; renamed ? refresh() : draw(); }, onRemove: () => refresh() });
     }));
   };
   draw();
@@ -219,6 +226,29 @@ export async function renderEquipment(view, ctx) {
     refresh();
   };
   window.addEventListener('obraplan:ocr', onOcr);
+
+  // Lecturas descartadas (nº 158): lista con «Recuperar» para devolver cada una a la lista de equipos
+  function dismissedDialog() {
+    const { el, close } = modal({ title: 'Lecturas descartadas', body: '<div id="eq-dis"></div>' });
+    const box = el.querySelector('#eq-dis');
+    const paint = () => {
+      const list = items.dismissed || [];
+      if (!list.length) return close();
+      box.innerHTML = `<p class="muted small">Códigos que quitaste de la lista porque el OCR o el plano los leyó mal. Siguen sin salir aunque se vuelva a reconocer el plano.</p>
+        <div class="eq-dis-list">${list.map((it) => `<div class="eq-dis-row"><span class="eq-code">${esc(it.display)}</span>
+          <small class="muted">${it.places.length ? plural(it.places.length, 'plano', 'planos') : ''}</small>
+          ${editable ? `<button type="button" class="btn btn-sm" data-restore="${esc(it.key)}">${icon('restore', 16)} Recuperar</button>` : ''}</div>`).join('')}</div>`;
+      box.querySelectorAll('[data-restore]').forEach((b) => b.addEventListener('click', async () => {
+        const it = list.find((x) => x.key === b.dataset.restore);
+        if (!it) return;
+        b.disabled = true;
+        await saveEquip(ctx.project.id, it.key, { dismissed: null }, it.doc).catch(logError('Equipos: recuperar'));
+        await refresh();
+        paint();
+      }));
+    };
+    paint();
+  }
 
   // Reconocer el texto dibujado de los planos (nº 142); la lista se va completando con los avisos del OCR
   function ocr() {
@@ -415,7 +445,9 @@ export async function openEquipDialog(ctx, item, { onChange = () => {}, onRemove
           ${icon('plans', 18)}<span>${esc(sheetLabel(p.sheet))}</span><small class="muted">${p.count > 1 ? `${p.count} veces` : ''}</small>${icon('back', 16)}
         </a>`).join('')}</div>` : '<p class="muted small">No aparece escrito en ningún plano PDF (añadido a mano).</p>'}
       ${doc?.updatedAt ? `<p class="muted small eq-stamp">Actualizado ${esc(fmtDateTime(doc.updatedAt))}${doc.editedBy ? ` por ${esc(doc.editedBy)}` : ''}</p>` : ''}
-      ${editable && doc?.manual && !item.places.length ? `<button type="button" class="btn btn-sm btn-danger" data-remove>Eliminar este equipo</button>` : ''}`;
+      ${editable && doc?.manual && !item.places.length ? `<button type="button" class="btn btn-sm btn-danger" data-remove>${icon('trash', 16)} Eliminar este equipo</button>` : ''}
+      ${editable && item.places.length ? `<div class="eq-discard"><button type="button" class="btn btn-sm btn-danger" data-discard>${icon('trash', 16)} Quitar de la lista (lectura equivocada)</button>
+        <small class="muted">Para códigos que el OCR leyó mal o que no son un equipo. No cambia el plano; se puede recuperar.</small></div>` : ''}`;
 
     // El estado solo cambia sus botones (repintar la ficha perdería lo que se esté escribiendo)
     box.querySelectorAll('[data-set]').forEach((b) => b.addEventListener('click', async () => {
@@ -481,6 +513,14 @@ export async function openEquipDialog(ctx, item, { onChange = () => {}, onRemove
       await deleteFile(b.dataset.photoDel).catch(logError('Equipos: borrar foto'));
       paint();
     }));
+    box.querySelector('[data-discard]')?.addEventListener('click', async () => {
+      if (!(await confirmDialog(`¿Quitar «${item.display}» de la lista de equipos? Es para lecturas equivocadas: no volverá a salir aunque se reconozca el plano otra vez. Podrás recuperarlo en «Lecturas descartadas».`, { okLabel: 'Quitar' }))) return;
+      await save({ dismissed: Date.now() });
+      await queue;
+      toast(`${item.display} quitado de la lista`, 'info', { important: true });
+      onRemove();
+      close();
+    });
     box.querySelector('[data-remove]')?.addEventListener('click', async () => {
       if (!(await confirmDialog(`¿Eliminar ${item.display} de la lista de equipos?`))) return;
       await save({ trashedAt: Date.now() });
@@ -498,8 +538,8 @@ export async function openEquipDialog(ctx, item, { onChange = () => {}, onRemove
 export async function openEquipByKey(ctx, key) {
   const [found, docs] = await Promise.all([scanEquipment(ctx.sheets), equipDocs(ctx.project.id)]);
   const eq = found.get(key);
-  if (!eq) return;
   const doc = docs.get(key) || null;
+  if (!eq || doc?.dismissed) return;
   const fixed = doc?.alias && parseCode(doc.alias); // nombre corregido a mano (nº 156)
   openEquipDialog(ctx, fixed ? { ...eq, doc, readAs: eq.display, display: fixed.display, prefix: fixed.prefix } : { ...eq, doc });
 }
@@ -533,8 +573,9 @@ export function mountEquipLayer(view, ctx, sheet) {
     }
     apply();
   };
-  sheetEquipment(sheet, ctx.sheets)
-    .then((found) => {
+  Promise.all([sheetEquipment(sheet, ctx.sheets), equipDocs(ctx.project.id)])
+    .then(([all, docs]) => {
+      const found = all.filter((e) => !docs.get(e.key)?.dismissed); // sin las lecturas descartadas (nº 158)
       list = found;
       if (!found.length || !box.isConnected) return;
       box.innerHTML = found.map((e) => {

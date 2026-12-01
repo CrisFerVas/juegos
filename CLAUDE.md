@@ -1506,8 +1506,16 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     copiar se despliega la carpeta de destino (`revealFolder`). Iconos nuevos `folderMove` y `copy`. Prueba e2e
     `tests/e2e/plansmove.test.mjs` (teléfono y PC).
 
+158. **Quitar lecturas equivocadas de Equipos** (captura del usuario: «UI-1» era una mala lectura del OCR, el correcto salía más abajo,
+    y solo se podían eliminar los añadidos a mano). Ficha (`openEquipDialog`): en los equipos encontrados en los planos, botón
+    «Quitar de la lista (lectura equivocada)» (`[data-discard]`, con confirmación) → `doc.dismissed = fecha` en el almacén `equipment`
+    (no `trashedAt`: un documento en la papelera se ignora y el código volvería a salir al leer el plano). `loadItems` los aparta en
+    `items.dismissed` antes de juntar alias; el visor (`mountEquipLayer`) y `openEquipByKey` tampoco los muestran; el CSV no los lleva.
+    Al final de la lista, «N lecturas descartadas · Ver y recuperar» → `dismissedDialog` con «Recuperar» (`dismissed: null`). Los
+    añadidos a mano siguen con «Eliminar este equipo». Prueba e2e en `equipment.test.mjs` (quitar, recargar, recuperar).
+
 ## Estado actual (para retomar)
-- Última versión publicada: **v162** (`CACHE` en `sw.js`; mover y copiar planos a otra carpeta, nº 157), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v163** (`CACHE` en `sw.js`; quitar lecturas equivocadas de Equipos, nº 158), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Antes de publicar**: recordar al usuario cambiar «Compartir proyecto» al modo cooperativo (ver ⚠️ en «Pendiente / ideas»).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
