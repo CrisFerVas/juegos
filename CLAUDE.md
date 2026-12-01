@@ -55,7 +55,9 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   un teléfono vacío, migración desde una base v1, registro de errores/Diagnóstico, pantalla de rescate, aviso de copia,
   y desde la v63: filtro por color, selector de planos, visor en horizontal, avisos sin repetir, dibujo dentro de la hoja,
   búsqueda de texto en PDF, línea múltiple, resaltar zona, copiar, Panel desplegable y atajos de teclado, y modelos 3D
-  (`model3d.test.mjs`, también el modelo de ejemplo descargado) y las mediciones con la casa de prueba (`measure3d.test.mjs`).
+  (`model3d.test.mjs`, también la «Torre Mirador» de ejemplo) y las mediciones con la casa de prueba (`measure3d.test.mjs`).
+  Desde la v137: verificación en dos pasos, citas a otros planos, nombres del cajetín, fecha y hora en las fotos y cámara.
+  Total actual: 21 pruebas del servidor + 81 e2e (~10 min; lanzar `npm test` en segundo plano).
 - CI: `.github/workflows/ci.yml` (Node 22, `npm ci`, `playwright install --with-deps chromium`, check + servidor + e2e).
 
 ## Módulos clave
@@ -454,7 +456,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     `check.mjs` exige PNG 192/512, un maskable y los campos básicos; prueba e2e «instalable» (CDP
     `Page.getInstallabilityErrors`). Si vuelve a pasar: Chrome actualizado, Servicios de Google Play, o «Añadir a pantalla
     de inicio» › «Crear acceso directo» (teléfonos sin Google, p. ej. Huawei, no generan WebAPK).
-54. **Cámara: varias fotos con miniaturas y vista previa** (`camera.js`). Encima del disparador, tira `.camera-strip` con
+54. **Cámara: varias fotos con miniaturas y vista previa** (`camera.js`; la tira de encima del disparador se quitó en el nº 137). Encima del disparador, tira `.camera-strip` con
     todas las fotos hechas (56 px, la última entra con animación y la tira se desplaza al final); a la izquierda del
     disparador, la última foto con contador (`.camera-last`). Tocar una miniatura → `.camera-preview` dentro de la cámara:
     foto grande, «2 / 5», ‹ › y deslizar para pasar, 🗑 borrar (revoca la URL; sin fotos vuelve a la cámara), tira con la
@@ -1240,7 +1242,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     (el cambio de pantalla cerraba la ventana: se espera al evento `obraplan:route`), `titleBlockDialog`: lista con casilla + nombre editable (tachado el actual) y
     «Aplicar nombres»; si hay otra ventana abierta, aviso con «Revisar». Solo PDF con texto. Prueba e2e «subir planos: el código
     y el título se leen del cajetín…» (teléfono y PC; PDF de 3 hojas, una sin cajetín).
-134. **Sello en las fotos de la cámara** (fecha y hora, proyecto, autor, GPS). `js/photostamp.js`: ajustes `obraplan.photoStamp`
+134. **(Sustituido por el nº 136.) Sello en las fotos de la cámara** (fecha y hora, proyecto, autor, GPS). `js/photostamp.js`: ajustes `obraplan.photoStamp`
     (`{ on: false, gps, project, author }`, en `SYNCED` de `prefs.js`), `setStampProject` (lo llama `app.js` al cargar un
     proyecto), `warmPosition` (la cámara pide la ubicación al abrirse; `position()` espera ≤ 1,5 s y vale 5 min),
     `stampLines` y `stampPhoto` (franja con degradado oscuro abajo y texto blanco proporcional, JPEG 0,92 a la misma
@@ -1248,7 +1250,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     fotos de la cámara de la app (la galería no: su fecha no sería la de la foto) y no vídeos. ⚙ › Fotos y cámara: casilla, qué
     incluir (activar GPS pide el permiso al momento) y vista previa. Prueba e2e en `camera.test.mjs` (GPS simulado, franja
     oscura abajo, líneas exactas, misma resolución).
-135. **Sello en directo, botón y ajustes dentro de la cámara** (petición del usuario). `camera.js`: capa `.camera-stamp` sobre la imagen
+135. **(Sustituido por el nº 136: ya no hay vista previa ni panel de ajustes.) Sello en directo, botón y ajustes dentro de la cámara** (petición del usuario). `camera.js`: capa `.camera-stamp` sobre la imagen
     visible (la coloca `fitGrid` igual que la cuadrícula, con `--stamp-base` = 3,2 % del lado menor de la imagen, como en la foto,
     y `--stamp-lift` para subir por encima de los controles de abajo si los tapan), redibujada cada segundo con `liveStampInfo()`
     de `photostamp.js` («Buscando ubicación GPS…» mientras llega); oculta en modo vídeo. Botones nuevos en `.camera-side`:
@@ -1316,9 +1318,14 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   en horizontal, avisos sin repetir, dibujo solo dentro de la hoja, búsqueda de texto en PDF reales (sus planos A0 pueden
   tener miles de textos: confirmar que la 1.ª búsqueda no tarda demasiado), línea múltiple, resaltar zona, copiar, Panel
   nuevo y transparencia de los menús.
+- **Pendiente de confirmar en su teléfono (v131–v144)**: verificación en dos pasos y «Por verificar»; citas a otros planos con
+  sus PDF reales (sus nombres deben empezar por el código); que la lectura del cajetín acierte con sus planos (cada estudio lo
+  hace distinto: puede hacer falta afinar `titleblock.js`); fecha y hora en las fotos (tamaño y legibilidad en fotos reales de
+  12 Mpx); cámara con «Listo» abajo y cambiar de cámara arriba; y cuánto tarda la «Torre Mirador» en crearse y abrirse en su
+  Samsung (en el contenedor ~0,2 s y ~1,3 s).
 - **Pendiente de confirmar en su teléfono (3D, v86–v98)**: qué calidad elige «Automática» en su Samsung y si «Alto» va
-  fluido; cuánto tarda en abrir Snowdon Towers (30 MB, 2,4 M triángulos; en el contenedor ~6–8 s con CPU) y si el teléfono
-  aguanta la memoria (~0,5 GB abierto, ~1 GB de pico); la retícula con lupa al mantener pulsado para medir y si el panel de
+  fluido; si conserva Snowdon Towers (ya no se ofrece desde la v116), cuánto tarda en abrirlo (30 MB, 2,4 M triángulos) y si
+  el teléfono aguanta la memoria (~0,5 GB abierto, ~1 GB de pico); la retícula con lupa al mantener pulsado para medir y si el panel de
   medición tapa demasiado; el informe de errores que envió (v95, «reading 'subarray'») quedó resuelto en la v96.
   Datos de su teléfono (⚙ › Diagnóstico, 29/11/2026): Android 10, Chrome 158, pantalla 384×832 a 2,81×, app instalada,
   protección contra borrado activa, 2 proyectos.
@@ -1359,13 +1366,18 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   esa zona, relleno desde el trazo hasta las líneas, cerrar huecos, ignorar textos) y recortar a esa forma.
   El usuario compartió un plano real para probarlo (`1.- ANDÉN ESTACIÓN 02`, A0 girado 270°); **no está en el
   repo** (pedírselo de nuevo si hace falta).
+- **Lista de mejoras del sector dada al usuario (30/11/2026)**, lo que queda: **código QR por zona o equipo** (el usuario dijo
+  «todavía no»); **parte diario más completo** (clima automático, personal por empresa y horas, equipos, incidencias, informe
+  semanal en PDF); **exportar mediciones a Excel** (metrados de ducto, tubería y áreas); **registro de equipos** y **protocolos
+  de puesta en marcha** (climatización); RFI; notas de voz; resumen con IA. Hechos: verificación en dos pasos (nº 131), citas a
+  otros planos (nº 132), nombres del cajetín (nº 133) y fecha/hora en las fotos (nº 136).
 - RFI, presupuestos y horas por tarea; diagrama de Gantt.
 - Avisos fiables con la app cerrada: Web Push desde el servidor (VAPID) cuando se publique; envío de email (SMTP) para
   recuperar la contraseña e invitaciones; inicio de sesión con Google; verificación del email.
 - Publicar el servidor (Render/Railway/Fly.io o VPS con disco persistente) cuando el usuario quiera modo equipo real.
 - **Visor 3D, siguientes ideas**: árbol de objetos (por planta/sistema), caja de corte (varios planos), detección de
   interferencias entre capas (como Clash Detective), conversión de .nwc con Autodesk Platform Services, ver un modelo 3D y
-  un plano lado a lado, tareas ancladas en el modelo 3D. Snowdon Towers depende de un repositorio ajeno (`SAMPLE.url`).
+  un plano lado a lado, tareas ancladas en el modelo 3D.
 
 ## Preferencias del usuario
 - Responder en español, de forma directa. Usa la app sobre todo en el **móvil** (Android, Chrome; Samsung) y también en PC.
@@ -1381,6 +1393,8 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 - **Todo cambio debe valer en Android (táctil, vertical y horizontal) y en PC (ratón y teclado)**, adaptado a cada uno
   (p. ej. atajos de teclado y efectos al pasar el ratón en PC; gestos y tamaños táctiles en el móvil). Comprobar ambos.
 - Suele pedir cambios con una **captura de su teléfono** marcada en rojo; responder con lo que se cambió y la versión.
+- Prefiere interfaces **simples**: rechazó el panel de ajustes dentro de la cámara, la vista previa del sello y la tira de
+  miniaturas (nº 136-137). Ante la duda, menos botones y menús, y que las cosas pasen solas.
 
 ## Lecciones y trampas conocidas
 - **Clics fantasma en táctil**: tras un toque que abre un diálogo, el clic siguiente puede cerrarlo
