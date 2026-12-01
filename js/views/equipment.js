@@ -25,6 +25,17 @@ async function loadItems(ctx, opts = {}) {
     const prefix = doc.key.split('-')[0];
     items.push({ key: doc.key, prefix, display: doc.display || doc.key, places: [], doc });
   }
+  // Ubicados a mano en un plano (nº 161): cada `doc.pins` [{ sheetId, x, y }] es un sitio más (o marca el que ya tenía ese plano)
+  for (const it of items) {
+    for (const pin of it.doc?.pins || []) {
+      const sheet = ctx.sheets.find((s) => s.id === pin.sheetId);
+      if (!sheet) continue;
+      it.places = it.places.map((pl) => ({ ...pl }));
+      const same = it.places.find((pl) => pl.sheet.id === sheet.id);
+      if (same) same.pin = pin;
+      else it.places.push({ sheet, text: it.display, count: 1, pin, manualOnly: true });
+    }
+  }
   // Lecturas equivocadas que el usuario descartó (nº 158): no salen en la lista ni en el plano; se pueden recuperar
   const dismissed = items.filter((it) => it.doc?.dismissed).sort((a, b) => byCode(a.display, b.display));
   items = items.filter((it) => !it.doc?.dismissed);
@@ -439,14 +450,17 @@ export async function openEquipDialog(ctx, item, { onChange = () => {}, onRemove
       <div class="eq-section-head"><h4>Fotos</h4>${editable ? `<button type="button" class="btn btn-sm" data-photo-add>${icon('camera', 16)} Añadir</button>` : ''}</div>
       ${media.length ? `<div class="photos eq-photos">${media.map((m, i) => `<div class="photo${m.video ? ' is-video' : ''}">${mediaThumb(m, `data-photo="${i}"`, `Foto ${i + 1} de ${esc(item.display)}`)}
         ${editable ? `<button type="button" class="photo-del" data-photo-del="${esc(m.id)}" aria-label="Quitar esta foto">✕</button>` : ''}</div>`).join('')}</div>` : '<p class="muted small">Sin fotos.</p>'}
-      <h4>En los planos</h4>
+      <div class="eq-section-head"><h4>En los planos</h4>${editable ? `<button type="button" class="btn btn-sm" data-pin-add>${icon('pin', 16)} Ubicar en un plano</button>` : ''}</div>
       ${item.places.length ? `<div class="eq-places">${item.places.map((p) => `
-        <a class="eq-place" href="#/p/${ctx.project.id}/plans/${p.sheet.id}?find=${encodeURIComponent(p.text)}">
-          ${icon('plans', 18)}<span>${esc(sheetLabel(p.sheet))}</span><small class="muted">${p.count > 1 ? `${p.count} veces` : ''}</small>${icon('back', 16)}
-        </a>`).join('')}</div>` : '<p class="muted small">No aparece escrito en ningún plano PDF (añadido a mano).</p>'}
+        <div class="eq-place-row">
+          <a class="eq-place" href="#/p/${ctx.project.id}/plans/${p.sheet.id}?${p.manualOnly ? `equip=${encodeURIComponent(item.key)}` : `find=${encodeURIComponent(p.text)}`}">
+            ${icon(p.pin ? 'pin' : 'plans', 18)}<span>${esc(sheetLabel(p.sheet))}</span><small class="muted">${p.manualOnly ? 'ubicado a mano' : p.count > 1 ? `${p.count} veces` : ''}</small>${icon('back', 16)}
+          </a>
+          ${editable && p.pin ? `<button type="button" class="icon-btn icon-btn-sm" data-pin-del="${esc(p.sheet.id)}" aria-label="Quitar la ubicación en ${esc(sheetLabel(p.sheet))}" title="Quitar la ubicación">✕</button>` : ''}
+        </div>`).join('')}</div>` : `<p class="muted small">No aparece escrito en ningún plano PDF.${editable ? ' Pulsa «Ubicar en un plano» para marcar dónde está.' : ''}</p>`}
       ${doc?.updatedAt ? `<p class="muted small eq-stamp">Actualizado ${esc(fmtDateTime(doc.updatedAt))}${doc.editedBy ? ` por ${esc(doc.editedBy)}` : ''}</p>` : ''}
-      ${editable && doc?.manual && !item.places.length ? `<button type="button" class="btn btn-sm btn-danger" data-remove>${icon('trash', 16)} Eliminar este equipo</button>` : ''}
-      ${editable && item.places.length ? `<div class="eq-discard"><button type="button" class="btn btn-sm btn-danger" data-discard>${icon('trash', 16)} Quitar de la lista (lectura equivocada)</button>
+      ${editable && doc?.manual && !item.places.some((pl) => !pl.manualOnly) ? `<button type="button" class="btn btn-sm btn-danger" data-remove>${icon('trash', 16)} Eliminar este equipo</button>` : ''}
+      ${editable && item.places.some((pl) => !pl.manualOnly) ? `<div class="eq-discard"><button type="button" class="btn btn-sm btn-danger" data-discard>${icon('trash', 16)} Quitar de la lista (lectura equivocada)</button>
         <small class="muted">Para códigos que el OCR leyó mal o que no son un equipo. No cambia el plano; se puede recuperar.</small></div>` : ''}`;
 
     // El estado solo cambia sus botones (repintar la ficha perdería lo que se esté escribiendo)
@@ -513,6 +527,16 @@ export async function openEquipDialog(ctx, item, { onChange = () => {}, onRemove
       await deleteFile(b.dataset.photoDel).catch(logError('Equipos: borrar foto'));
       paint();
     }));
+    // Ubicar en un plano (nº 161): se elige el plano y en el visor se toca el punto (`?placeEquip=`)
+    box.querySelector('[data-pin-add]')?.addEventListener('click', () => pickSheetForEquip(ctx, item, close));
+    box.querySelectorAll('[data-pin-del]').forEach((b) => b.addEventListener('click', async () => {
+      const pins = (doc?.pins || []).filter((pin) => pin.sheetId !== b.dataset.pinDel);
+      await save({ pins });
+      await queue;
+      item.places = item.places.filter((pl) => !(pl.manualOnly && pl.sheet.id === b.dataset.pinDel)).map((pl) => (pl.sheet.id === b.dataset.pinDel ? { ...pl, pin: null } : pl));
+      onChange(doc, { renamed: true });
+      paint();
+    }));
     box.querySelector('[data-discard]')?.addEventListener('click', async () => {
       if (!(await confirmDialog(`¿Quitar «${item.display}» de la lista de equipos? Es para lecturas equivocadas: no volverá a salir aunque se reconozca el plano otra vez. Podrás recuperarlo en «Lecturas descartadas».`, { okLabel: 'Quitar' }))) return;
       await save({ dismissed: Date.now() });
@@ -536,12 +560,45 @@ export async function openEquipDialog(ctx, item, { onChange = () => {}, onRemove
 
 /** Desde el visor: abre la ficha del equipo con este código (busca en qué planos más aparece). */
 export async function openEquipByKey(ctx, key) {
-  const [found, docs] = await Promise.all([scanEquipment(ctx.sheets), equipDocs(ctx.project.id)]);
-  const eq = found.get(key);
+  const items = await loadItems(ctx);
+  const item = items.find((it) => it.key === key || it.aliasKey === key || (it.merged || []).includes(key));
+  if (item) openEquipDialog(ctx, item);
+}
+
+/** Elegir el plano donde ubicar un equipo; después, en el visor, se toca el punto. */
+function pickSheetForEquip(ctx, item, closeFicha) {
+  const byFolder = new Map();
+  for (const s of ctx.sheets) {
+    const f = s.folder || '';
+    if (!byFolder.has(f)) byFolder.set(f, []);
+    byFolder.get(f).push(s);
+  }
+  const { el, close } = modal({
+    title: `Ubicar ${item.display}`,
+    body: `<p class="muted small">Elige el plano y después toca el punto donde está el equipo.</p>
+      ${ctx.sheets.length > 8 ? '<label class="searchbar eq-pick-search"><input type="search" id="eq-pick-q" placeholder="Buscar plano" autocomplete="off" /></label>' : ''}
+      <div class="eq-pick">${[...byFolder.entries()].sort(([a], [b]) => a.localeCompare(b, 'es', { numeric: true })).map(([f, list]) => `
+        <div class="eq-pick-group">${byFolder.size > 1 ? `<p class="eq-pick-folder">${esc(f ? f.split('/').join(' › ') : 'Sin carpeta')}</p>` : ''}
+          ${list.map((s) => `<button type="button" class="eq-pick-item" data-sheet="${esc(s.id)}" data-name="${esc(sheetLabel(s).toLowerCase())}">${icon('plans', 18)}<span>${esc(sheetLabel(s))}</span></button>`).join('')}
+        </div>`).join('') || '<p class="muted">No hay planos en este proyecto.</p>'}</div>`,
+  });
+  el.querySelector('#eq-pick-q')?.addEventListener('input', (e) => {
+    const q = e.target.value.trim().toLowerCase();
+    el.querySelectorAll('.eq-pick-item').forEach((b) => b.classList.toggle('hidden', !!q && !b.dataset.name.includes(q)));
+  });
+  el.querySelectorAll('[data-sheet]').forEach((b) => b.addEventListener('click', () => {
+    close();
+    closeFicha?.();
+    location.hash = `#/p/${ctx.project.id}/plans/${b.dataset.sheet}?placeEquip=${encodeURIComponent(item.key)}&equipName=${encodeURIComponent(item.display)}`;
+  }));
+}
+
+/** Guarda el punto del plano donde está un equipo (uno por plano; nº 161). */
+export async function placeEquipPin(ctx, key, display, sheetId, p) {
+  const docs = await equipDocs(ctx.project.id);
   const doc = docs.get(key) || null;
-  if (!eq || doc?.dismissed) return;
-  const fixed = doc?.alias && parseCode(doc.alias); // nombre corregido a mano (nº 156)
-  openEquipDialog(ctx, fixed ? { ...eq, doc, readAs: eq.display, display: fixed.display, prefix: fixed.prefix } : { ...eq, doc });
+  const pins = [...(doc?.pins || []).filter((x) => x.sheetId !== sheetId), { sheetId, x: p.x, y: p.y }];
+  return saveEquip(ctx.project.id, key, { pins, ...(doc ? {} : { display }) }, doc);
 }
 
 /**
@@ -573,23 +630,33 @@ export function mountEquipLayer(view, ctx, sheet) {
     }
     apply();
   };
-  Promise.all([sheetEquipment(sheet, ctx.sheets), equipDocs(ctx.project.id)])
+  let pins = [];
+  const render = () => Promise.all([sheetEquipment(sheet, ctx.sheets), equipDocs(ctx.project.id)])
     .then(([all, docs]) => {
       const found = all.filter((e) => !docs.get(e.key)?.dismissed); // sin las lecturas descartadas (nº 158)
       list = found;
-      if (!found.length || !box.isConnected) return;
+      // Equipos ubicados a mano en este plano (nº 161)
+      pins = [...docs.values()].flatMap((d) => (d.dismissed ? [] : (d.pins || []).filter((x) => x.sheetId === sheet.id).map((x) => ({ key: d.key, text: d.alias || d.display || d.key, x: x.x, y: x.y }))));
+      if (!box.isConnected) return;
       box.innerHTML = found.map((e) => {
         const [a, b, c, d] = e.b;
         return `<span class="equip-link" title="Ver la ficha de ${esc(e.text)}" style="left:${a * 100}%;top:${b * 100}%;width:${(c - a) * 100}%;height:${(d - b) * 100}%"></span>`;
-      }).join('');
-      chip.textContent = `Equipos (${new Set(found.map((e) => e.key)).size})`;
-      chip.classList.remove('hidden');
+      }).join('') + pins.map((e) => `<span class="equip-pin" data-equip-pin="${esc(e.key)}" title="Ver la ficha de ${esc(e.text)}" style="left:${e.x * 100}%;top:${e.y * 100}%"><b>${esc(e.text)}</b></span>`).join('');
+      const n = new Set([...found.map((e) => e.key), ...pins.map((e) => e.key)]).size;
+      chip.textContent = `Equipos (${n})`;
+      chip.classList.toggle('hidden', !n);
     })
     .catch(logError('Equipos en el plano'));
+  render();
   return {
     at(p, [mx, my]) {
-      if (!on || !list.length) return null;
+      if (!on) return null;
+      // Las etiquetas de los ubicados a mano quedan encima del punto: zona de toque más amplia
+      const pin = pins.find((e) => Math.abs(p.x - e.x) <= mx * 4 && p.y <= e.y + my && p.y >= e.y - my * 5);
+      if (pin) return pin;
       return list.find((e) => p.x >= e.b[0] - mx && p.x <= e.b[2] + mx && p.y >= e.b[1] - my && p.y <= e.b[3] + my) || null;
     },
+    refresh: render,
+    pinOf: (key) => pins.find((e) => e.key === key) || null,
   };
 }

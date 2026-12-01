@@ -267,3 +267,69 @@ for (const desktop of [false, true]) {
     await context.close();
   });
 }
+
+for (const desktop of [false, true]) {
+  test(`equipos (${desktop ? 'PC' : 'teléfono'}): alta a mano con espacios en el código y ubicarlo en un plano (nº 161)`, async () => {
+    const { page, context, errors } = await newPhone(browser, { desktop });
+    await openApp(page, server.url);
+    const pid = await loadDemo(page);
+    await addPlans(page, pid);
+    await page.goto(`${server.url}#/p/${pid}/equipment`);
+    await page.reload();
+    await page.waitForSelector('.eq-row', { timeout: 20000 });
+    await settle(page);
+    // El código de la captura del usuario: con un espacio tras el punto
+    await page.click('#eq-add');
+    await page.waitForSelector('.modal [name=code]');
+    await page.fill('[name=code]', 'UI-2. 04/1');
+    await page.press('[name=code]', 'Enter');
+    await rowOf(page, 'UI-2.04/1').waitFor();
+    assert.match(await rowOf(page, 'UI-2.04/1').innerText(), /añadido a mano/);
+
+    // Ficha → Ubicar en un plano → elegir el plano → tocar el punto en el visor
+    await page.waitForSelector('.modal', { state: 'detached' });
+    await settle(page);
+    await rowOf(page, 'UI-2.04/1').click();
+    await page.click('.modal [data-pin-add]');
+    await page.locator('.modal .eq-pick-item', { hasText: 'M-02' }).click();
+    await page.waitForSelector('#stage img', { timeout: 15000 });
+    await settle(page);
+    assert.match(await page.locator('#hint').innerText(), /Toca el plano donde está UI-2\.04\/1/);
+    const box = await page.locator('#stage img').boundingBox();
+    const at = { x: box.x + box.width * 0.6, y: box.y + box.height * 0.4 };
+    if (desktop) await page.mouse.click(at.x, at.y);
+    else await page.touchscreen.tap(at.x, at.y);
+    await page.waitForSelector('[data-equip-pin="UI-2.04/1"]');
+    assert.equal(await page.locator('#hint').isVisible(), false);
+    assert.ok(!(await page.evaluate(() => location.hash)).includes('placeEquip'), 'la dirección ya no pide ubicar');
+    const doc = (await equipDocs(page, pid)).find((d) => d.key === 'UI-2.04/1');
+    assert.equal(doc.pins.length, 1);
+    assert.ok(Math.abs(doc.pins[0].x - 0.6) < 0.02 && Math.abs(doc.pins[0].y - 0.4) < 0.02, JSON.stringify(doc.pins));
+    // Tocar la etiqueta en el plano abre la ficha, con el plano en «En los planos»
+    await page.waitForSelector('.toast', { state: 'detached', timeout: 10000 }).catch(() => {});
+    const tag = await page.locator('[data-equip-pin="UI-2.04/1"] b').boundingBox();
+    if (desktop) await page.mouse.click(tag.x + tag.width / 2, tag.y + tag.height / 2);
+    else await page.touchscreen.tap(tag.x + tag.width / 2, tag.y + tag.height / 2);
+    await page.waitForSelector('.modal .eq-place');
+    assert.match(await page.locator('.modal .eq-place').innerText(), /M-02[\s\S]*ubicado a mano/);
+    // El enlace de la ficha abre el plano centrado en el equipo
+    await page.goto(`${server.url}#/p/${pid}/equipment`);
+    await page.waitForSelector('.eq-row', { timeout: 20000 });
+    await settle(page);
+    assert.match(await rowOf(page, 'UI-2.04/1').innerText(), /1 plano/);
+    await rowOf(page, 'UI-2.04/1').click();
+    await page.click('.modal .eq-place');
+    await page.waitForFunction(() => /equip=UI-2\.04%2F1|equip=UI-2.04\/1/.test(location.hash), null, { timeout: 8000 });
+    await page.waitForSelector('[data-equip-pin="UI-2.04/1"].flash', { timeout: 8000 });
+    // Quitar la ubicación desde la ficha
+    await page.goto(`${server.url}#/p/${pid}/equipment`);
+    await page.waitForSelector('.eq-row', { timeout: 20000 });
+    await settle(page);
+    await rowOf(page, 'UI-2.04/1').click();
+    await page.click('.modal [data-pin-del]');
+    await until(page, (p) => import('/js/core/db.js').then((m) => m.db.byProject('equipment', p)).then((l) => l.find((d) => d.key === 'UI-2.04/1')?.pins?.length === 0), pid);
+    await page.waitForSelector('.modal .eq-place', { state: 'detached' });
+    await expectNoErrors(page, errors);
+    await context.close();
+  });
+}

@@ -65,7 +65,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   (`model3d.test.mjs`, también la «Torre Mirador» de ejemplo) y las mediciones con la casa de prueba (`measure3d.test.mjs`).
   Desde la v137: verificación en dos pasos, citas a otros planos, nombres del cajetín, fecha y hora en las fotos y cámara.
   Desde la v146: equipos (`equipment.test.mjs`); v147: OCR (`ocr.test.mjs`); v162: mover y copiar planos (`plansmove.test.mjs`).
-  Total actual: 21 pruebas del servidor + 96 e2e. Desde la v153 los archivos e2e corren **3 a la vez**
+  Total actual: 21 pruebas del servidor + 98 e2e. Desde la v153 los archivos e2e corren **3 a la vez**
   (`--test-concurrency=3`, ~3 min en total con `npm test`; antes ~6,5 min): cada archivo tiene su propio servidor y navegador,
   así que una prueba nueva no debe depender de otro archivo. Si un archivo crece mucho, partirlo por tema (como `viewer.test.mjs`).
 - CI: `.github/workflows/ci.yml` (Node 22, `npm ci`, `playwright install --with-deps chromium`, check + servidor + e2e).
@@ -1538,8 +1538,22 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     `viewer.test.mjs` (teléfono con toques CDP y PC con teclado) y la de subir varios planos, que ahora comprueba que no sale ninguna
     ventana y conservan su nombre.
 
+161. **Equipos a mano con espacios en el código y ubicar un equipo en un plano** (captura del usuario: «UI-2. 04/1» daba «Escribe un
+    código…»; pidió poder «linkearlos» después de añadirlos). `parseCode` (`plans/equipment.js`) quita los espacios junto a `. / - _` y
+    los guiones largos antes de leer el código, y junta separadores repetidos («UI-2..4» → «UI-2.4»). **Ubicar**: `doc.pins = [{
+    sheetId, x, y }]` (uno por plano) en el almacén `equipment`. Ficha (`openEquipDialog`): «Ubicar en un plano» (`[data-pin-add]`) →
+    `pickSheetForEquip` (planos por carpeta, buscador si > 8) → `#/p/:id/plans/<plano>?placeEquip=<clave>&equipName=<nombre>`; en el
+    visor, modo `placeequip` (pista «Toca el plano donde está X» con Cancelar; al salir del modo se limpia la dirección) → toque →
+    `placeEquipPin` y aviso con «Ver ficha». `loadItems` añade los pins a `places` (`pin`, `manualOnly` si ese plano no tiene el código
+    escrito); «En los planos» muestra «ubicado a mano» con enlace `?equip=<clave>` (el visor centra y hace parpadear la etiqueta) y ✕
+    para quitarla (`[data-pin-del]`). «Eliminar» (a mano) y «Quitar de la lista» (leídos) miran solo los sitios leídos del plano.
+    Visor: `mountEquipLayer` dibuja además `.equip-pin` (etiqueta verde con el código sobre un punto, escala con `--inv`), devuelve
+    `at` (zona de toque más amplia para las etiquetas), `refresh` y `pinOf`. `openEquipByKey` usa ahora `loadItems` (encuentra también
+    los añadidos a mano, alias y juntados). Prueba e2e en `equipment.test.mjs` (teléfono y PC: alta de «UI-2. 04/1», ubicar en M-02,
+    tocar la etiqueta abre la ficha, el enlace centra, quitar la ubicación).
+
 ## Estado actual (para retomar)
-- Última versión publicada: **v165** (`CACHE` en `sw.js`; deslizar entre planos y sin renombrar por el cajetín, nº 160), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v166** (`CACHE` en `sw.js`; equipos a mano con espacios y ubicar equipos en un plano, nº 161), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Antes de publicar**: recordar al usuario cambiar «Compartir proyecto» al modo cooperativo (ver ⚠️ en «Pendiente / ideas»).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en

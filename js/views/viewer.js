@@ -13,7 +13,7 @@ import { createMarkupLayer, MARKUP_COLORS } from '../plans/markup.js';
 import { openExportDialog } from '../plans/exportplan.js';
 import { createFindBar } from '../plans/findtext.js';
 import { mountAutoLinks } from '../plans/autolinks.js';
-import { mountEquipLayer, openEquipByKey } from './equipment.js';
+import { mountEquipLayer, openEquipByKey, placeEquipPin } from './equipment.js';
 import { ocrDialog } from '../plans/ocr.js';
 import { logError } from '../core/errors.js';
 import { bindViewerKeys } from '../plans/viewerkeys.js';
@@ -48,8 +48,10 @@ export async function renderViewer(view, ctx, sheetId, params) {
 
   const state = {
     scale: 1, tx: 0, ty: 0,
-    mode: params.get('place') ? 'place' : 'view',
+    mode: params.get('place') ? 'place' : params.get('placeEquip') ? 'placeequip' : 'view',
     placeTaskId: params.get('place') || null,
+    // Equipo que se va a ubicar en el plano (nº 161, desde su ficha)
+    placeEquip: params.get('placeEquip') ? { key: params.get('placeEquip'), name: params.get('equipName') || params.get('placeEquip') } : null,
     hidden: new Set(),
     photosVisible: true,
     linksVisible: true,
@@ -167,13 +169,17 @@ export async function renderViewer(view, ctx, sheetId, params) {
     const tut = { add: 'tareas-plano', draw: 'anotar', photo: 'fotos' }[mode];
     if (tut && mode !== state.mode) maybeTutorial(tut);
     if (mode !== 'movelink' && state.moveLinkId) state.moveLinkId = null;
+    if (mode !== 'placeequip' && state.placeEquip) {
+      state.placeEquip = null;
+      history.replaceState(history.state, '', `#/p/${ctx.project.id}/plans/${sheet.id}`);
+    }
     if (mode !== 'movephoto' && state.movePhotoId) {
       state.movePhotoId = null;
       pinsEl.querySelector('.pin-moving')?.classList.remove('pin-moving');
     }
     state.mode = mode;
     if (mode !== 'draw') markupRef?.clipCancel();
-    canvas.classList.toggle('mode-add', ['add', 'place', 'photo', 'movephoto', 'link', 'attach', 'movelink'].includes(mode));
+    canvas.classList.toggle('mode-add', ['add', 'place', 'placeequip', 'photo', 'movephoto', 'link', 'attach', 'movelink'].includes(mode));
     view.querySelector('#links-btn').classList.toggle('btn-active', mode === 'link' || mode === 'attach');
     photoBtn.classList.toggle('btn-active', mode === 'photo');
     canvas.classList.toggle('mode-draw', mode === 'draw');
@@ -196,6 +202,7 @@ export async function renderViewer(view, ctx, sheetId, params) {
     else if (mode === 'link') showHint('Toca el punto del plano donde va el enlace', 'Cancelar');
     else if (mode === 'attach') showHint('Toca el punto del plano donde adjuntas el video o archivo', 'Cancelar');
     else if (mode === 'movelink') showHint('Toca el nuevo punto', 'Cancelar');
+    else if (mode === 'placeequip') showHint(`Toca el plano donde está ${state.placeEquip?.name || 'el equipo'}`, 'Cancelar');
     else if (mode === 'place') {
       const t = ctx.tasks.find((x) => x.id === state.placeTaskId);
       showHint(`Toca el plano para ubicar la tarea #${t?.number ?? ''}`);
@@ -835,6 +842,13 @@ export async function renderViewer(view, ctx, sheetId, params) {
       if (!inside(p)) return toast('Toca dentro del plano', 'error');
       setMode('view');
       await newTaskForm(ctx, { sheetId: sheet.id, x: p.x, y: p.y });
+    } else if (state.mode === 'placeequip' && state.placeEquip) {
+      if (!inside(p)) return toast('Toca dentro del plano', 'error');
+      const { key, name } = state.placeEquip;
+      await placeEquipPin(ctx, key, name, sheet.id, p);
+      setMode('view');
+      await equipLayer.refresh();
+      toast(`${name} ubicado en este plano`, 'ok', { important: true, action: { label: 'Ver ficha', run: () => openEquipByKey(ctx, key).catch(logError('Equipos: abrir ficha')) } });
     } else if (state.mode === 'place') {
       if (!inside(p)) return toast('Toca dentro del plano', 'error');
       const task = await db.get('tasks', state.placeTaskId);
@@ -1129,6 +1143,18 @@ export async function renderViewer(view, ctx, sheetId, params) {
   // Tutoriales del visor: primero cómo moverse por el plano; en el PC, la siguiente vez, los atajos de teclado
   if (!params.get('find')) maybeTutorial(tutorialSeen('visor') ? 'teclado' : 'visor', 900);
 
+  // Abierto desde la ficha de un equipo ubicado a mano (nº 161): se centra en su punto y parpadea
+  const equipKey = params.get('equip');
+  if (equipKey) {
+    await equipLayer.refresh();
+    const pin = equipLayer.pinOf(equipKey);
+    if (pin) {
+      centerOn(pin.x, pin.y, fitScale() * 2.5);
+      const el = view.querySelector(`[data-equip-pin="${CSS.escape(equipKey)}"]`);
+      el?.classList.add('flash');
+      setTimeout(() => el?.classList.remove('flash'), 2400);
+    }
+  }
   const focusId = params.get('task');
   const focus = focusId && ctx.tasks.find((t) => t.id === focusId && t.sheetId === sheet.id && t.x != null);
   if (focus) {

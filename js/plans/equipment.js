@@ -222,6 +222,8 @@ export async function saveEquip(projectId, key, patch, existing = null) {
 
 /** Código válido escrito a mano («uma 3» → { key: 'UMA-3', prefix: 'UMA', display: 'UMA-3' }; también «UI-3.11/2», «VE-SAN2») o null. */
 export function parseCode(text) {
+  // Espacios alrededor de los separadores no cuentan («UI-2. 04/1», «UI - 2 / 1» = «UI-2.04/1», «UI-2/1»)
+  text = String(text || '').trim().replace(/\s*([./_\-‐‑–—])\s*/g, '$1').replace(/[‐‑–—]/g, '-');
   const m = /^\s*([A-Za-z]{1,5})(?:[-_]([A-Za-z]{1,6})-?|[-_ ]?)(\d{1,3})([A-Za-z]?)((?:[./-]\d{1,4}[A-Za-z]?)*)\s*$/.exec(text || '');
   if (m) {
     const [prefix, sub, suffix, ext] = [m[1], m[2] || '', m[4], m[5]].map((x) => x.toUpperCase());
@@ -229,7 +231,7 @@ export function parseCode(text) {
   }
   // Sin número (nº 152): «VI-OCU», «VE SAN» o un nombre de una palabra («CHILLER»). Letras, cifras y separadores; el tipo
   // es lo que va antes del primer separador.
-  const t = String(text || '').trim().toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[\s_‐‑–—]+/g, '-');
+  const t = text.toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[\s_]+/g, '-').replace(/([-./])[-./]+/g, '$1');
   if (!/^[A-Z][A-Z0-9]*(?:[-./][A-Z0-9]+)*$/.test(t) || t.length > 24) return null;
   const prefix = t.split(/[-./]/)[0].replace(/\d.*$/, '').slice(0, 6);
   return { key: t, prefix, display: t };

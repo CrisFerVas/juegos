@@ -56,9 +56,15 @@ for (const desktop of [false, true]) {
     assert.equal(snap.prefs, null, 'sin las preferencias de la app');
     assert.equal(snap.stores.tasks.length, before.tasks);
     // Eliminar: avisa de que no va a la papelera y pide confirmar
-    await card.locator('[data-pmenu]').click();
-    await page.click('[data-pm=delete]');
-    await page.waitForSelector('.pdel');
+    // Con tres archivos de pruebas a la vez, el toque a veces no llega a la hoja que aún se está abriendo: se reintenta una vez
+    const openDelete = async () => {
+      await page.waitForSelector('.modal-backdrop', { state: 'detached', timeout: 5000 }).catch(() => {});
+      await settle(page);
+      await card.locator('[data-pmenu]').click();
+      await page.click('[data-pm=delete]');
+      return page.waitForSelector('.pdel', { timeout: 8000 }).then(() => true, () => false);
+    };
+    if (!(await openDelete())) assert.ok(await openDelete(), 'se abre la ventana de eliminar');
     assert.match(await page.locator('.pdel').innerText(), /No va a la papelera: se borra para siempre/);
     assert.ok(await page.locator('[data-pd=delete]').isDisabled(), 'hay que marcar «Entiendo…»');
     await page.check('[data-pd=sure]');

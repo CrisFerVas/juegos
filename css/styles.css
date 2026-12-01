@@ -3020,3 +3020,22 @@ html[data-nav="zoom-in"] .sidebar, html[data-nav="zoom-out"] .sidebar { view-tra
 .camera-focus.on { opacity: 1; transform: scale(1); transition: transform .28s var(--ease-spring, ease-out), opacity .12s; }
 .camera-focus.locked { transform: scale(.88); transition: transform .2s ease-out, opacity .4s .9s; opacity: .0; }
 @media (prefers-reduced-motion: reduce) { .camera-focus, .camera-focus.on, .camera-focus.locked { transition: none; } }
+
+/* nº 161 · Equipos ubicados a mano en el plano: etiqueta verde sobre el punto */
+.equip-pin { position: absolute; transform: translate(-50%, -100%) scale(var(--inv, 1)); transform-origin: 50% 100%;
+  display: flex; flex-direction: column; align-items: center; pointer-events: none; }
+.equip-pin b { display: block; padding: 3px 8px; border-radius: 8px; background: #16a34a; color: #fff; font: 700 12px/1.2 var(--font);
+  white-space: nowrap; box-shadow: 0 2px 8px rgba(0, 0, 0, .35); }
+.equip-pin::after { content: ''; width: 10px; height: 10px; margin-top: 3px; border-radius: 50%; background: #16a34a;
+  border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .4); }
+.equip-pin.flash b { animation: equip-flash .8s ease-in-out 3; }
+@keyframes equip-flash { 50% { box-shadow: 0 0 0 8px rgba(22, 163, 74, .45); transform: scale(1.12); } }
+.eq-place-row { display: flex; align-items: center; gap: 6px; }
+.eq-place-row .eq-place { flex: 1; min-width: 0; }
+.eq-pick { display: flex; flex-direction: column; gap: 10px; max-height: min(56vh, 460px); overflow: auto; margin-top: 8px; }
+.eq-pick-folder { margin: 4px 2px 2px; font-size: .78rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.eq-pick-item { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 46px; padding: 8px 12px; border: 1px solid var(--border);
+  border-radius: 12px; background: var(--surface-2); color: var(--text); font: 500 .92rem var(--font); text-align: left; cursor: pointer; margin-bottom: 6px; }
+.eq-pick-item span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.eq-pick-item:hover { border-color: var(--accent); }
+.eq-pick-search { margin-top: 8px; }
