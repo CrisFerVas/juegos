@@ -3,7 +3,7 @@
 // El lector (Tesseract) y el español van con la app: no se pide nada fuera.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { serveApp, launch, newPhone, openApp, loadDemo, expectNoErrors, until, settle } from './helpers.mjs';
+import { serveApp, launch, newPhone, openApp, loadDemo, expectNoErrors, settle } from './helpers.mjs';
 
 let server, browser;
 before(async () => {
@@ -105,6 +105,8 @@ test('OCR (teléfono): la búsqueda sin resultados ofrece reconocer el texto dib
   });
   const all = saved.join(' | ');
   for (const t of ['UMA-07', 'VEX-21', 'UMA-09']) assert.ok(all.includes(t), `falta ${t}: ${all}`);
+  // Nada de basura de las líneas del dibujo («AN», «NN»…): todo tiene al menos 3 letras o cifras
+  assert.ok(saved.every((t) => (t.match(/[0-9A-Za-zÁÉÍÓÚÑáéíóúñ]/g) || []).length >= 3), all);
 
   // Equipos: salen los del OCR, también el vertical
   await page.goto(`${server.url}#/p/${pid}/equipment`);

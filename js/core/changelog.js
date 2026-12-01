@@ -4,6 +4,12 @@
 
 export const CHANGES = [
   {
+    v: 149, date: '2026-12-01', items: [
+      { id: '149-ocr-rapido', text: 'OCR unas 2,5 veces más rápido: usa varios núcleos del procesador a la vez (hasta 4 lectores en paralelo, según el teléfono) y dibuja el plano por franjas en vez de una vez por trozo.' },
+      { id: '149-ocr-limpio', text: 'OCR más limpio: ya no guarda como texto las rayitas del dibujo que se leían como «AN», «NN» o «LAN».' },
+    ],
+  },
+  {
     v: 148, date: '2026-12-01', items: [
       { id: '148-ocr-sin-lector', text: 'OCR: si el lector de texto no se puede descargar (sin conexión la primera vez), la app lo explica en vez de mostrar «Algo ha fallado».' },
     ],

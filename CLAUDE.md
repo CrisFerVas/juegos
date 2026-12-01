@@ -102,7 +102,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 | `js/plans/plantext.js` | Índice del texto de los PDF (posición de cada palabra) y búsqueda en los planos (nº 70) |
 | `js/plans/autolinks.js` | Citas a otros planos dentro del dibujo («VER A-501») → zonas que abren ese plano (nº 132) |
 | `js/plans/equipment.js`, `js/views/equipment.js` | Equipos sacados del texto de los planos: detección por prefijos, estado, ficha y capa del visor (nº 141) |
-| `js/plans/ocr.js` | OCR del texto dibujado como líneas (Tesseract en `vendor/tesseract`), por trozos y en 2 orientaciones (nº 142) |
+| `js/plans/ocr.js` | OCR del texto dibujado como líneas (Tesseract en `vendor/tesseract`): franjas, trozos en 2 orientaciones y varios lectores en paralelo (nº 142-143) |
 | `js/plans/titleblock.js` | Código y título de cada plano leídos del cajetín al subir PDF (nº 133) |
 | `js/media/photostamp.js` | Fecha y hora impresas abajo a la izquierda en las fotos de la cámara (nº 136) |
 | `js/core/tutorials.js` | Tutoriales en pasos de cada función: catálogo, `maybeTutorial` (la primera vez), `openTutorial` (nº 84) |
@@ -1363,9 +1363,19 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     descarga antes `spa.traineddata.gz` y, si falla, lanza un error `ocrLoad` con un mensaje claro que no se registra (con
     `errorHandler` la promesa de Tesseract se quedaba colgada). Prueba e2e
     `tests/e2e/ocr.test.mjs` (PDF cuyo contenido es una imagen con rótulos y uno vertical; teléfono desde la búsqueda y PC desde ⋮).
+143. **OCR más rápido y más limpio** (el usuario: «demora mucho»; pidió aceleración por hardware). **GPU**: Tesseract solo usa el
+    procesador; los OCR con WebGPU (p. ej. ONNX Runtime Web) no sirven en su teléfono (Android 10: Chrome no ofrece WebGPU ahí).
+    Se aprovechan los **núcleos**: `ocrThreads()` = mín(4, núcleos − 1, por memoria: ≥ 6 GB → 4, ≥ 4 → 3, ≥ 2 → 2) lectores en un
+    `Tesseract.createScheduler()` (`getPool`; si alguno extra no arranca, se sigue con los que haya); la página se dibuja **por
+    franjas** (una fila de trozos, hasta 3 de ancho, ≤ ~11 Mpx por lienzo) en vez de una vez por trozo, y la franja siguiente se dibuja
+    mientras los lectores leen la actual (todos sus trozos, en horizontal y girados, a la vez). Medido en el contenedor (4 núcleos, A1
+    con 20 000 rayas y 100 rótulos): **61 s → 24,5 s**, mismos resultados. Probado y descartado: el modelo `tessdata_fast` (18 s, pero
+    lee peor: 45 rótulos en vez de 48 y junta textos). **Basura**: las rayas del dibujo daban cientos de «AN», «NN», «LAN», «7 ul»
+    (543 textos para 100 rótulos); `useful` exige ahora confianza ≥ 60, ≥ 3 letras/cifras y un bloque con cifras de ≥ 2 caracteres
+    («UMA-01», «400x200», «150») o una palabra de ≥ 4 letras con vocal. La prueba e2e comprueba que no se guarda basura.
 
 ## Estado actual (para retomar)
-- Última versión publicada: **v148** (`CACHE` en `sw.js`; OCR del texto dibujado, nº 142), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v149** (`CACHE` en `sw.js`; OCR más rápido en varios núcleos, nº 143), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Antes de publicar**: recordar al usuario cambiar «Compartir proyecto» al modo cooperativo (ver ⚠️ en «Pendiente / ideas»).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
