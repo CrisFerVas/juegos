@@ -3002,3 +3002,9 @@ html[data-nav="zoom-in"] .sidebar, html[data-nav="zoom-out"] .sidebar { view-tra
 .eq-code-hint { margin: -4px 0 8px; }
 .btn-link { border: 0; background: none; padding: 0; color: var(--accent); font: inherit; text-decoration: underline; cursor: pointer; }
 #eq-code { text-transform: uppercase; font-weight: 600; }
+
+/* nº 157 · Menú ⋮ del plano: mover y copiar a otra carpeta */
+.action-item.danger, .action-item.danger svg { color: var(--danger, #e5484d); }
+.sheet-where { display: flex; align-items: center; gap: 6px; margin: -4px 4px 8px; }
+.sheet-where svg { flex: none; }
+.mc-error { color: var(--danger, #e5484d); margin: 6px 0 0; }

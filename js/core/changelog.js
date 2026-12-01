@@ -4,6 +4,12 @@
 
 export const CHANGES = [
   {
+    v: 162, date: '2026-12-01', items: [
+      { id: '162-mover-plano', text: 'Planos: el botón ⋮ de cada plano o documento abre un menú con «Mover a otra carpeta» (deja de estar en su carpeta y pasa a la nueva, con «Deshacer») y «Copiar a otra carpeta».' },
+      { id: '162-copiar-plano', text: 'Planos › Copiar a otra carpeta: el original se queda donde está y aparece una copia en la carpeta elegida, con sus anotaciones y mediciones si quieres. La copia no ocupa espacio extra y borrarla no afecta al original.' },
+    ],
+  },
+  {
     v: 161, date: '2026-12-01', items: [
       { id: '161-equipos-en-vivo', text: 'Equipos: mientras el OCR trabaja, la lista se va completando sola con los equipos que encuentra (cada pocos segundos, sin esperar a que termine el plano). Los nuevos se marcan un momento.' },
       { id: '161-corregir-nombre', text: 'Equipos: en la ficha de cada equipo se puede corregir su nombre si el OCR lo leyó mal. Si lo cambias al nombre de otro equipo de la lista, se juntan en uno. «Volver al leído» lo deshace.' },

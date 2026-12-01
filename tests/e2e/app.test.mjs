@@ -53,7 +53,7 @@ test('papelera: mover un plano y restaurarlo con sus tareas', async () => {
   // Abrir la carpeta y el diálogo de edición del primer plano
   if (!(await page.locator('[data-edit]').first().isVisible())) await page.locator('.folder-toggle').first().click();
   await page.locator('[data-edit]').first().click();
-  await page.click('.modal #del');
+  await page.click('.modal .action-item.danger'); // menú ⋮ del plano (nº 157) › Mover a la papelera
   await until(page, (n) => import('/js/core/db.js').then((m) => m.db.all('sheets')).then((l) => l.filter((s) => !s.trashedAt).length === n - 1), total, { timeout: 10000 });
 
   await page.goto(`${server.url}#/p/${pid}/trash`);

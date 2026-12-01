@@ -64,8 +64,8 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   búsqueda de texto en PDF, línea múltiple, resaltar zona, copiar, Panel desplegable y atajos de teclado, y modelos 3D
   (`model3d.test.mjs`, también la «Torre Mirador» de ejemplo) y las mediciones con la casa de prueba (`measure3d.test.mjs`).
   Desde la v137: verificación en dos pasos, citas a otros planos, nombres del cajetín, fecha y hora en las fotos y cámara.
-  Desde la v146: equipos (`equipment.test.mjs`); v147: OCR (`ocr.test.mjs`).
-  Total actual: 21 pruebas del servidor + 90 e2e. Desde la v153 los archivos e2e corren **3 a la vez**
+  Desde la v146: equipos (`equipment.test.mjs`); v147: OCR (`ocr.test.mjs`); v162: mover y copiar planos (`plansmove.test.mjs`).
+  Total actual: 21 pruebas del servidor + 92 e2e. Desde la v153 los archivos e2e corren **3 a la vez**
   (`--test-concurrency=3`, ~3 min en total con `npm test`; antes ~6,5 min): cada archivo tiene su propio servidor y navegador,
   así que una prueba nueva no debe depender de otro archivo. Si un archivo crece mucho, partirlo por tema (como `viewer.test.mjs`).
 - CI: `.github/workflows/ci.yml` (Node 22, `npm ci`, `playwright install --with-deps chromium`, check + servidor + e2e).
@@ -1492,8 +1492,22 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     `openEquipByKey` (visor) también usa el alias. Prueba e2e en `equipment.test.mjs` (renombrar, juntar con otro del mismo plano →
     «1 plano», recargar, volver al leído).
 
+157. **Mover y copiar planos a otra carpeta** (captura del usuario: el mismo plano salía en VENTILACION y en la raíz, y pidió
+    que «mover» lo quite de la carpeta original y «copiar» deje el original y cree otro). Antes solo se podía cambiar la
+    carpeta dentro de «Editar plano» (escondido), así que lo más probable es que lo hubiera subido dos veces. Ahora el ⋮ de
+    cada plano o documento (`sheetActions` en `views/plans.js`) abre una hoja de acciones: Abrir, **Mover a otra carpeta**,
+    **Copiar a otra carpeta**, Renombrar y versiones (`editSheet`) / Renombrar, páginas y separar (`docDialog`) y Mover a la
+    papelera. `moveCopyDialog(ctx, páginas, 'move'|'copy')` usa `folderPickerHTML` (también «Nueva subcarpeta»): mover cambia
+    `folder` de todas las páginas (aviso con «Deshacer»; a la misma carpeta, error en el diálogo); copiar (`copySheets`) crea
+    planos con id nuevo (`copiedFrom`; documento → `docId` nuevo), nombre editable y, si se marca, copia las anotaciones,
+    mediciones y enlaces (no fotos ni adjuntos, cuyos archivos son del original; las tareas se quedan en el original). La copia
+    **comparte** imagen, miniatura, PDF y versiones: `fileInUse(ctx, campo, id, plano, versión)` hace que `deleteVersionFiles`
+    y `releasePdf` no borren un archivo que use otro plano (antes la imagen y la miniatura se borraban siempre). Tras mover o
+    copiar se despliega la carpeta de destino (`revealFolder`). Iconos nuevos `folderMove` y `copy`. Prueba e2e
+    `tests/e2e/plansmove.test.mjs` (teléfono y PC).
+
 ## Estado actual (para retomar)
-- Última versión publicada: **v161** (`CACHE` en `sw.js`; Equipos en tiempo real durante el OCR y corregir nombres, nº 155-156), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v162** (`CACHE` en `sw.js`; mover y copiar planos a otra carpeta, nº 157), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Antes de publicar**: recordar al usuario cambiar «Compartir proyecto» al modo cooperativo (ver ⚠️ en «Pendiente / ideas»).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en

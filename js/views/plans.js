@@ -244,8 +244,8 @@ export async function renderPlans(view, ctx, params = new URLSearchParams()) {
   };
 
   view.querySelector('#export-pdf')?.addEventListener('click', () => openExportDialog(ctx, ctx.sheets, { choose: true }));
-  view.querySelectorAll('[data-edit]').forEach((b) => b.addEventListener('click', () => editSheet(ctx, ctx.sheet(b.dataset.edit))));
-  view.querySelectorAll('[data-doc]').forEach((b) => b.addEventListener('click', () => docDialog(ctx, b.dataset.doc)));
+  view.querySelectorAll('[data-edit]').forEach((b) => b.addEventListener('click', () => sheetActions(ctx, [ctx.sheet(b.dataset.edit)])));
+  view.querySelectorAll('[data-doc]').forEach((b) => b.addEventListener('click', () => sheetActions(ctx, docPages(ctx, b.dataset.doc))));
   view.querySelectorAll('[data-folder]').forEach((b) => b.addEventListener('click', () => folderActions(ctx, b.dataset.folder, pickAndUpload)));
 }
 
@@ -309,6 +309,140 @@ function docDialog(ctx, docId) {
     await new Promise((r) => setTimeout(r, 200));
     await trashSheets(ctx, pagesOf, { animateFrom: document.querySelector(`[data-doc-card="${CSS.escape(docId)}"]`), label: first.docName });
   });
+}
+
+/**
+ * Menú ⋮ de un plano o de un documento de varias páginas (`pages` = sus páginas): abrir, mover o copiar a otra carpeta,
+ * editar (nombre, versiones) y mandar a la papelera (nº 157).
+ */
+function sheetActions(ctx, pages) {
+  pages = pages.filter(Boolean);
+  if (!pages.length) return;
+  const first = pages[0];
+  const isDoc = !!first.docId;
+  const name = isDoc ? first.docName : first.name;
+  const items = [
+    { icon: 'eye', label: isDoc ? 'Abrir el documento' : 'Abrir el plano', run: () => (location.hash = `#/p/${ctx.project.id}/plans/${first.id}`) },
+    { icon: 'folderMove', label: 'Mover a otra carpeta', run: () => moveCopyDialog(ctx, pages, 'move') },
+    { icon: 'copy', label: 'Copiar a otra carpeta', run: () => moveCopyDialog(ctx, pages, 'copy') },
+    { icon: 'edit', label: isDoc ? 'Renombrar, páginas y separar' : 'Renombrar y versiones', run: () => (isDoc ? docDialog(ctx, first.docId) : editSheet(ctx, first)) },
+    { icon: 'trash', label: 'Mover a la papelera', danger: true, run: () => trashSheets(ctx, pages, { animateFrom: document.querySelector(isDoc ? `[data-doc-card="${CSS.escape(first.docId)}"]` : `[data-sheet-card="${CSS.escape(first.id)}"]`), label: name }) },
+  ];
+  const { el, close } = modal({
+    title: name,
+    sheet: true,
+    body: `<p class="muted small sheet-where">${icon('plans', 16)} ${esc(prettyPath(normPath(first.folder)))}${isDoc ? ` · ${pages.length} págs.` : ''}</p>
+      <div class="action-list">${items.map((it, i) => `<button type="button" class="action-item ${it.danger ? 'danger' : ''}" data-i="${i}">${icon(it.icon)}<span>${esc(it.label)}</span></button>`).join('')}</div>`,
+  });
+  el.querySelectorAll('[data-i]').forEach((b) => b.addEventListener('click', async () => {
+    close();
+    await new Promise((r) => setTimeout(r, 200)); // que se cierre la hoja antes de abrir la siguiente ventana o el efecto
+    items[Number(b.dataset.i)].run();
+  }));
+}
+
+/** Deja desplegada en la lista una carpeta y sus superiores (para ver dónde quedó lo movido o copiado). */
+function revealFolder(ctx, path) {
+  const set = openSet(ctx.project.id);
+  for (let p = normPath(path); p; p = parentOf(p)) set.add(p);
+  saveOpen(ctx.project.id, set);
+}
+
+/**
+ * Mover (`mode = 'move'`: deja de estar en su carpeta) o copiar (`'copy'`: el original se queda y aparece una copia en la
+ * carpeta elegida) un plano o un documento. La copia comparte los archivos del plano (imagen, PDF, versiones) sin duplicarlos
+ * y puede llevarse las anotaciones y mediciones; las tareas y las fotos se quedan en el original.
+ */
+function moveCopyDialog(ctx, pages, mode) {
+  const first = pages[0];
+  const isDoc = !!first.docId;
+  const name = isDoc ? first.docName : first.name;
+  const from = normPath(first.folder);
+  const copying = mode === 'copy';
+  const { el } = modal({
+    title: copying ? `Copiar ${isDoc ? 'el documento' : 'el plano'}` : `Mover ${isDoc ? 'el documento' : 'el plano'}`,
+    submitLabel: copying ? 'Copiar' : 'Mover',
+    body: `
+      <p class="muted small">«${esc(name)}» está en <strong>${esc(prettyPath(from))}</strong>.
+        ${copying ? 'El original se queda donde está y la copia aparece en la carpeta que elijas.' : 'Dejará de estar en esa carpeta y pasará a la que elijas.'}</p>
+      ${folderPickerHTML(ctx, copying ? from : '')}
+      ${copying ? `
+        <label class="field"><span>Nombre de la copia</span><input name="name" required value="${esc(name)}" /></label>
+        <label class="check-label tb-check"><input type="checkbox" name="markups" checked /> Copiar también las anotaciones y mediciones</label>
+        <small class="muted">Las tareas y las fotos del plano se quedan solo en el original.</small>` : ''}
+      <p class="mc-error small hidden" role="alert"></p>`,
+    onSubmit: async (v) => {
+      const to = folderFromForm(v);
+      const err = el.querySelector('.mc-error');
+      if (!copying && to === from) {
+        err.textContent = 'Ya está en esa carpeta: elige otra.';
+        err.classList.remove('hidden');
+        return false;
+      }
+      const newName = copying ? String(v.name || '').trim() : name;
+      if (!newName) return false;
+      if (to) await createFolder(ctx, to);
+      const where = to ? `«${baseName(to)}»` : 'Planos (sin carpeta)';
+      if (copying) {
+        const copies = await copySheets(ctx, pages, to, newName, { markups: !!v.markups });
+        revealFolder(ctx, to);
+        toast(`Copia de «${name}» en ${where}`, 'ok', {
+          title: isDoc ? 'Documento copiado' : 'Plano copiado',
+          important: true,
+          action: { label: 'Abrir', run: () => (location.hash = `#/p/${ctx.project.id}/plans/${copies[0].id}`) },
+        });
+      } else {
+        const before = pages.map((p) => ({ ...p }));
+        for (const p of pages) await db.put('sheets', { ...p, folder: to });
+        revealFolder(ctx, to);
+        toast(`«${name}» ahora está en ${where}`, 'ok', {
+          title: isDoc ? 'Documento movido' : 'Plano movido',
+          important: true,
+          action: {
+            label: 'Deshacer',
+            run: async () => {
+              for (const p of before) {
+                const cur = await db.get('sheets', p.id);
+                if (cur) await db.put('sheets', { ...cur, folder: p.folder || '' });
+              }
+              revealFolder(ctx, from);
+              ctx.rerender();
+            },
+          },
+        });
+      }
+      ctx.rerender();
+    },
+  });
+}
+
+/** Crea una copia de un plano o de las páginas de un documento en `folder`. Devuelve los planos nuevos. */
+async function copySheets(ctx, pages, folder, name, { markups = true } = {}) {
+  const isDoc = !!pages[0].docId;
+  const docId = isDoc ? uid() : null;
+  const now = Date.now();
+  const all = markups ? await db.byProject('markups', ctx.project.id) : [];
+  const out = [];
+  for (const p of pages) {
+    const { trashedAt: _t, trashedBy: _b, ...rest } = p;
+    const copy = {
+      ...structuredClone(rest),
+      id: uid(),
+      folder,
+      createdAt: now,
+      copiedFrom: p.id,
+      ...(isDoc ? { docId, docName: name } : { name }),
+    };
+    await db.put('sheets', copy);
+    out.push(copy);
+    // Dibujos, mediciones y enlaces (no las fotos ni los adjuntos: sus archivos son del original)
+    for (const m of all) {
+      if (m.sheetId !== p.id || m.trashedAt || m.type === 'photo' || m.type === 'attach') continue;
+      const { photoPinId: _pp, ...mm } = m;
+      await db.put('markups', { ...structuredClone(mm), id: uid(), sheetId: copy.id });
+    }
+  }
+  return out;
 }
 
 /** Menú de acciones de una carpeta (⋮). */
@@ -710,10 +844,18 @@ export async function restoreSheet(id) {
   return rest;
 }
 
-/** Borra los archivos de una versión (el PDF sólo si nadie más lo usa). */
+/**
+ * ¿Otro plano (o otra versión del mismo) usa el archivo `id` en el campo `field`? Las copias de un plano (nº 157) y las
+ * páginas de un PDF comparten archivos; también cuentan los planos de la papelera.
+ */
+function fileInUse(ctx, field, id, sheetId, exceptVersion = null) {
+  const inVersions = (s) => (s.versions || []).some((v) => v !== exceptVersion && v[field] === id);
+  return [...ctx.sheets, ...(ctx.trash || [])].some((s) => (s.id !== sheetId ? s[field] === id || inVersions(s) : inVersions(s)));
+}
+
+/** Borra los archivos de una versión que ningún otro plano use. */
 async function deleteVersionFiles(ctx, v, sheetId) {
-  if (v.fileId) await deleteFile(v.fileId);
-  if (v.thumbId) await deleteFile(v.thumbId);
+  for (const field of ['fileId', 'thumbId']) if (v[field] && !fileInUse(ctx, field, v[field], sheetId, v)) await deleteFile(v[field]);
   await releasePdf(ctx, v.pdfFileId, sheetId, v);
 }
 
@@ -809,10 +951,7 @@ function editSheet(ctx, sheet) {
 
 /** Borra el PDF original si ningún otro plano lo usa. */
 async function releasePdf(ctx, pdfFileId, sheetId, exceptVersion = null) {
-  if (!pdfFileId) return;
-  const usedBy = (s) => s.pdfFileId === pdfFileId || (s.versions || []).some((v) => v !== exceptVersion && v.pdfFileId === pdfFileId);
-  const all = [...ctx.sheets, ...(ctx.trash || [])]; // también lo usan las páginas que están en la papelera
-  if (all.some((s) => (s.id !== sheetId ? usedBy(s) : (s.versions || []).some((v) => v !== exceptVersion && v.pdfFileId === pdfFileId)))) return;
+  if (!pdfFileId || fileInUse(ctx, 'pdfFileId', pdfFileId, sheetId, exceptVersion)) return;
   await deleteFile(pdfFileId);
   await forgetPdfText(pdfFileId).catch(logError('Texto del plano')); // su texto leído para la búsqueda
 }
