@@ -4,6 +4,12 @@
 
 export const CHANGES = [
   {
+    v: 164, date: '2026-12-01', items: [
+      { id: '164-tocar-enfocar', text: 'Cámara: toca la imagen para enfocar en ese punto (sale un cuadro amarillo). La cámara también ajusta la luz a ese punto y se queda enfocada ahí hasta que toques otro sitio. En PC, haz clic en la imagen.' },
+      { id: '164-deslizar-modo', text: 'Cámara: deslizar el dedo a izquierda o derecha sobre la imagen ya cambia entre Foto y Vídeo (antes no respondía).' },
+    ],
+  },
+  {
     v: 163, date: '2026-12-01', items: [
       { id: '163-quitar-lectura', text: 'Equipos: en la ficha de un equipo encontrado en los planos hay «Quitar de la lista (lectura equivocada)», para los códigos que el OCR leyó mal. Desaparece de la lista y del plano, y no vuelve aunque se reconozca el plano otra vez.' },
       { id: '163-recuperar-lectura', text: 'Equipos: al final de la lista, «Lecturas descartadas» muestra lo que quitaste y permite recuperarlo.' },

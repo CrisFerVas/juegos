@@ -217,3 +217,56 @@ for (const desktop of [false, true]) {
     await context.close();
   });
 }
+
+for (const desktop of [false, true]) {
+  test(`cámara: tocar la imagen enfoca en ese punto (nº 159, ${desktop ? 'PC' : 'teléfono'})`, async () => {
+    const { page, context, errors } = await phoneWithCamera({ desktop });
+    // La cámara simulada no tiene enfoque: se simula una que lo admite y se apuntan las órdenes que recibe
+    await context.addInitScript(() => {
+      window.__focus = [];
+      const caps = MediaStreamTrack.prototype.getCapabilities;
+      MediaStreamTrack.prototype.getCapabilities = function () {
+        const c = caps.call(this);
+        return this.kind === 'video' ? { ...c, focusMode: ['manual', 'single-shot', 'continuous'], exposureMode: ['continuous'] } : c;
+      };
+      const sup = navigator.mediaDevices.getSupportedConstraints.bind(navigator.mediaDevices);
+      navigator.mediaDevices.getSupportedConstraints = () => ({ ...sup(), pointsOfInterest: true });
+      const apply = MediaStreamTrack.prototype.applyConstraints;
+      MediaStreamTrack.prototype.applyConstraints = function (c) {
+        const a = c?.advanced?.[0];
+        if (a && ('focusMode' in a || 'pointsOfInterest' in a)) {
+          window.__focus.push(a);
+          return Promise.resolve();
+        }
+        return apply.call(this, c);
+      };
+    });
+    await openApp(page, server.url);
+    await page.evaluate(() => { window.__cam = import('/js/media/camera.js').then((m) => m.openCamera()); });
+    await page.waitForSelector('.camera-shutter');
+    await page.waitForFunction(() => document.querySelector('.camera-video').videoWidth > 0);
+    await page.waitForTimeout(400);
+    // Al abrir, enfoque automático continuo
+    assert.ok(await page.evaluate(() => window.__focus.some((a) => a.focusMode === 'continuous')), 'enfoque continuo al abrir');
+    const r = await page.locator('.camera-grid').boundingBox();
+    const at = { x: r.x + r.width * 0.25, y: r.y + r.height * 0.3 };
+    if (desktop) await page.mouse.click(at.x, at.y);
+    else await page.touchscreen.tap(at.x, at.y);
+    await page.waitForSelector('.camera-focus.on');
+    const last = await page.evaluate(() => window.__focus.at(-1));
+    assert.equal(last.focusMode, 'single-shot');
+    assert.ok(Math.abs(last.pointsOfInterest[0].x - 0.25) < 0.03 && Math.abs(last.pointsOfInterest[0].y - 0.3) < 0.03, JSON.stringify(last));
+    const ring = await page.locator('.camera-focus').boundingBox();
+    assert.ok(Math.abs(ring.x + ring.width / 2 - at.x) < 3 && Math.abs(ring.y + ring.height / 2 - at.y) < 3, 'el cuadro sale donde se tocó');
+    // Tocar un botón no enfoca y la cámara sigue funcionando
+    const n = await page.evaluate(() => window.__focus.length);
+    await page.click('[data-cam=grid]');
+    assert.equal(await page.evaluate(() => window.__focus.length), n);
+    await page.click('[data-cam=shot]');
+    await page.waitForFunction(countIs(1), null, { timeout: 8000 });
+    await page.click('[data-cam=done]');
+    assert.equal(await page.evaluate(() => window.__cam.then((f) => f.length)), 1);
+    await expectNoErrors(page, errors);
+    await context.close();
+  });
+}

@@ -3016,3 +3016,14 @@ html[data-nav="zoom-in"] .sidebar, html[data-nav="zoom-out"] .sidebar { view-tra
 .eq-dis-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); }
 .eq-dis-row .eq-code { font-weight: 600; }
 .eq-dis-row small { flex: 1; }
+
+/* nº 159 · Cámara: tocar para enfocar (cuadro amarillo que se cierra al enfocar) */
+.camera-focus { position: absolute; width: 76px; height: 76px; margin: -38px 0 0 -38px; border: 1.5px solid #ffd60a;
+  border-radius: 14px; pointer-events: none; opacity: 0; transform: scale(1.35); z-index: 2;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, .25), inset 0 0 0 1px rgba(0, 0, 0, .15); }
+.camera-focus::before, .camera-focus::after { content: ''; position: absolute; background: #ffd60a; }
+.camera-focus::before { left: 50%; top: -1px; width: 1.5px; height: 8px; margin-left: -.75px; }
+.camera-focus::after { top: 50%; left: -1px; height: 1.5px; width: 8px; margin-top: -.75px; }
+.camera-focus.on { opacity: 1; transform: scale(1); transition: transform .28s var(--ease-spring, ease-out), opacity .12s; }
+.camera-focus.locked { transform: scale(.88); transition: transform .2s ease-out, opacity .4s .9s; opacity: .0; }
+@media (prefers-reduced-motion: reduce) { .camera-focus, .camera-focus.on, .camera-focus.locked { transition: none; } }

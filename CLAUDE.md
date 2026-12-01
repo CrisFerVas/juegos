@@ -65,7 +65,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   (`model3d.test.mjs`, también la «Torre Mirador» de ejemplo) y las mediciones con la casa de prueba (`measure3d.test.mjs`).
   Desde la v137: verificación en dos pasos, citas a otros planos, nombres del cajetín, fecha y hora en las fotos y cámara.
   Desde la v146: equipos (`equipment.test.mjs`); v147: OCR (`ocr.test.mjs`); v162: mover y copiar planos (`plansmove.test.mjs`).
-  Total actual: 21 pruebas del servidor + 92 e2e. Desde la v153 los archivos e2e corren **3 a la vez**
+  Total actual: 21 pruebas del servidor + 94 e2e. Desde la v153 los archivos e2e corren **3 a la vez**
   (`--test-concurrency=3`, ~3 min en total con `npm test`; antes ~6,5 min): cada archivo tiene su propio servidor y navegador,
   así que una prueba nueva no debe depender de otro archivo. Si un archivo crece mucho, partirlo por tema (como `viewer.test.mjs`).
 - CI: `.github/workflows/ci.yml` (Node 22, `npm ci`, `playwright install --with-deps chromium`, check + servidor + e2e).
@@ -1514,8 +1514,19 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     Al final de la lista, «N lecturas descartadas · Ver y recuperar» → `dismissedDialog` con «Recuperar» (`dismissed: null`). Los
     añadidos a mano siguen con «Eliminar este equipo». Prueba e2e en `equipment.test.mjs` (quitar, recargar, recuperar).
 
+159. **Tocar para enfocar en la cámara** (petición del usuario: «no me permite enfocar»). `camera.js`: al abrir cada cámara se leen
+    `getCapabilities().focusMode/exposureMode` y `getSupportedConstraints().pointsOfInterest` (`focus`) y se pone `focusMode:
+    'continuous'` si existe. Un toque o clic corto sobre la imagen (`video`, < 12 px y < 600 ms, un dedo) → `focusAt`: punto 0-1
+    dentro de la imagen visible (`.camera-grid`, que `fitGrid` ajusta a la imagen con bandas) corregido con el zoom digital →
+    `applyConstraints({ advanced: [{ pointsOfInterest, focusMode: 'single-shot' | 'continuous', exposureMode }] })` (si falla, solo el
+    punto); cuadro amarillo `.camera-focus` que se cierra; sin soporte, aviso «Esta cámara enfoca sola…». Queda enfocada ahí hasta otro
+    toque o al reabrir la cámara (cambiar de cámara/modo vuelve a `continuous`). **Arreglo de paso**: deslizar Foto ↔ Vídeo nunca
+    funcionaba con un dedo (`fingers.size` aún vale 1 en el `pointerup` del vídeo, que va antes que el del contenedor) → `> 1`.
+    Prueba e2e en `camera.test.mjs` (teléfono y PC, con capacidades de enfoque simuladas). **Confirmar en su Samsung** que Chrome
+    acepta `pointsOfInterest` (en Android suele funcionar; si solo sale el aviso, el navegador no da control del enfoque).
+
 ## Estado actual (para retomar)
-- Última versión publicada: **v163** (`CACHE` en `sw.js`; quitar lecturas equivocadas de Equipos, nº 158), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v164** (`CACHE` en `sw.js`; tocar para enfocar en la cámara, nº 159), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Antes de publicar**: recordar al usuario cambiar «Compartir proyecto» al modo cooperativo (ver ⚠️ en «Pendiente / ideas»).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en

@@ -100,6 +100,7 @@ export async function openCamera({ video: allowVideo = false } = {}) {
   const zoom = { hw: false, min: 1, max: 8, value: 1 };
   // Flash: qué ofrece la cámara actual (la frontal normalmente no tiene)
   const flash = { mode: load(FLASH_KEY, 'off'), torch: false, fill: false };
+  const focus = { modes: [], exposure: [], points: false }; // enfoque de la cámara (nº 159)
 
   const start = async () => {
     stream?.getTracks().forEach((t) => t.stop());
@@ -137,6 +138,12 @@ export async function openCamera({ video: allowVideo = false } = {}) {
     else Object.assign(zoom, { hw: false, min: 1, max: 8, value: 1 });
     flash.torch = !!track.getCapabilities?.().torch;
     flash.fill = false;
+    // Enfoque (nº 159): modos que ofrece la cámara y si acepta un punto donde enfocar (Chrome en Android)
+    const fc = track.getCapabilities?.() || {};
+    focus.modes = fc.focusMode || [];
+    focus.exposure = fc.exposureMode || [];
+    focus.points = !!navigator.mediaDevices.getSupportedConstraints?.().pointsOfInterest;
+    if (focus.modes.includes('continuous')) track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {});
     if (mode === 'photo' && 'ImageCapture' in window) {
       try {
         capture = new window.ImageCapture(track);
@@ -178,6 +185,7 @@ export async function openCamera({ video: allowVideo = false } = {}) {
     el.innerHTML = `
       <video class="camera-video" autoplay playsinline muted></video>
       <div class="camera-grid" aria-hidden="true"></div>
+      <div class="camera-focus" aria-hidden="true"></div>
       <div class="camera-flash"></div>
       <div class="camera-top">
         <button type="button" class="camera-btn" data-cam="close" aria-label="Cerrar la cámara">${ICON.close}</button>
@@ -428,6 +436,56 @@ export async function openCamera({ video: allowVideo = false } = {}) {
     };
     el.addEventListener('pointerup', lift);
     el.addEventListener('pointercancel', lift);
+
+    // ---------- Tocar para enfocar (nº 159) ----------
+    // Un toque corto sobre la imagen (sin arrastrar ni pellizcar) enfoca y mide la luz en ese punto. La cámara se queda
+    // enfocada ahí hasta otro toque, cambiar de cámara o de modo (entonces vuelve a enfocar sola).
+    const ring = el.querySelector('.camera-focus');
+    let tap = null;
+    video.addEventListener('pointerdown', (e) => {
+      tap = fingers.size <= 1 ? { x: e.clientX, y: e.clientY, t: performance.now() } : null;
+    });
+    video.addEventListener('pointerup', (e) => {
+      const t = tap;
+      tap = null;
+      if (!t || pinch || fingers.size > 1 || Math.hypot(e.clientX - t.x, e.clientY - t.y) > 12 || performance.now() - t.t > 600) return;
+      focusAt(e.clientX, e.clientY);
+    });
+    async function focusAt(cx, cy) {
+      // Punto en la imagen visible (la vista previa conserva su proporción, con bandas) y, con zoom digital, en la parte ampliada
+      const r = grid.getBoundingClientRect();
+      if (cx < r.left || cx > r.right || cy < r.top || cy > r.bottom) return;
+      let x = (cx - r.left) / r.width, y = (cy - r.top) / r.height;
+      const z = !zoom.hw && mode === 'photo' && zoom.value > 1 ? zoom.value : 1;
+      x = 0.5 + (x - 0.5) / z;
+      y = 0.5 + (y - 0.5) / z;
+      const box = el.getBoundingClientRect();
+      ring.style.left = `${cx - box.left}px`;
+      ring.style.top = `${cy - box.top}px`;
+      ring.classList.remove('on', 'locked');
+      void ring.offsetWidth;
+      ring.classList.add('on');
+      const track = stream?.getVideoTracks()[0];
+      const one = focus.modes.includes('single-shot') ? 'single-shot' : focus.modes.includes('continuous') ? 'continuous' : null;
+      const c = {};
+      if (focus.points) c.pointsOfInterest = [{ x, y }];
+      if (one) c.focusMode = one;
+      if (focus.exposure.includes('single-shot')) c.exposureMode = 'single-shot';
+      else if (focus.exposure.includes('continuous') && focus.points) c.exposureMode = 'continuous';
+      let ok = false;
+      if (track && Object.keys(c).length) {
+        try {
+          await track.applyConstraints({ advanced: [c] });
+          ok = true;
+        } catch {
+          // Algunas cámaras rechazan la combinación: se prueba solo el punto
+          if (c.pointsOfInterest) ok = await track.applyConstraints({ advanced: [{ pointsOfInterest: c.pointsOfInterest }] }).then(() => true, () => false);
+        }
+      }
+      setTimeout(() => ring.classList.add('locked'), 350);
+      setTimeout(() => ring.classList.remove('on', 'locked'), 1600);
+      if (!ok) note('Esta cámara enfoca sola: el navegador no permite elegir el punto');
+    }
 
     // ---------- Flash (un botón que cambia de modo), cuadrícula y micrófono ----------
     const flashBtn = el.querySelector('[data-cam=flash]');
@@ -700,7 +758,7 @@ export async function openCamera({ video: allowVideo = false } = {}) {
       let sw = null;
       video.addEventListener('pointerdown', (e) => (sw = { x: e.clientX, y: e.clientY, t: performance.now() }));
       video.addEventListener('pointerup', (e) => {
-        if (!sw || fingers.size) return (sw = null);
+        if (!sw || fingers.size > 1) return (sw = null);
         const dx = e.clientX - sw.x, dy = e.clientY - sw.y;
         if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 2 && performance.now() - sw.t < 600) setMode(dx < 0 ? 'video' : 'photo');
         sw = null;
