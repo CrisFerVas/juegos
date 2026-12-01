@@ -4,6 +4,14 @@
 
 export const CHANGES = [
   {
+    v: 146, date: '2026-12-01', items: [
+      { id: '146-equipos', text: 'Nueva sección «Equipos» en el menú del proyecto: la lista de equipos (UMA-01, VEX-02, FC-3, TG-1…) sale sola del texto de tus planos PDF, agrupada por tipo y con los planos donde aparece cada uno.' },
+      { id: '146-estado', text: 'Cada equipo tiene estado (Pendiente, Instalado, Probado, En marcha), descripción, notas y fotos; arriba se ve el avance de todos y se puede filtrar, buscar y descargar en CSV (Excel).' },
+      { id: '146-visor', text: 'En el visor de planos los códigos de equipos salen marcados en verde: tócalos para abrir su ficha. Desde la ficha, «En los planos» te lleva a cada plano y lo marca.' },
+      { id: '146-tipos', text: 'Si tus planos usan otros prefijos para los equipos, añádelos en Equipos › Tipos.' },
+    ],
+  },
+  {
     v: 145, date: '2026-12-01', items: [
       { id: '145-orden', text: 'Mantenimiento interno: el código de la app se ordenó por áreas y se quitaron restos sin uso. No cambia nada a la vista; si notas algo distinto o que deja de funcionar, márcalo aquí.' },
     ],

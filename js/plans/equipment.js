@@ -1,0 +1,143 @@
+// Lista de equipos sacada de los planos (nº 141). Con el texto que la app ya lee de los PDF (plantext.js) se buscan los
+// códigos de equipos («UMA-01», «VEX-02», «FC-3A», «TG-1»…) por su prefijo y se agrupan: cada equipo dice en qué planos y en
+// qué punto aparece. Lo que el usuario añade (estado, descripción, notas, fotos) se guarda en el almacén `equipment`, un
+// documento por equipo identificado por su código normalizado (`key`), así que sobrevive a nuevas versiones del plano.
+
+import { db, uid } from '../core/db.js';
+import { userName } from '../core/ui.js';
+import { sheetTextIndex, hasText } from './plantext.js';
+import { sheetCodes, spanBox } from './autolinks.js';
+
+/** Prefijos que se buscan por defecto (climatización, ventilación, bombeo y tableros) y el nombre de cada tipo. */
+export const EQUIP_TYPES = {
+  UMA: 'Unidades manejadoras de aire', UMAE: 'Unidades manejadoras de aire exterior', AHU: 'Unidades manejadoras de aire',
+  FC: 'Fancoils', FCU: 'Fancoils', UE: 'Unidades exteriores', UC: 'Unidades condensadoras', CU: 'Unidades condensadoras',
+  UI: 'Unidades interiores', VRF: 'Sistemas VRF', RTU: 'Equipos de cubierta (rooftop)',
+  VEX: 'Ventiladores de extracción', VE: 'Ventiladores de extracción', EXT: 'Extractores',
+  VIN: 'Ventiladores de inyección', VI: 'Ventiladores de inyección', INY: 'Inyectores',
+  CH: 'Enfriadoras (chillers)', CHL: 'Enfriadoras (chillers)', ENF: 'Enfriadoras', TR: 'Torres de enfriamiento',
+  BAH: 'Bombas de agua helada', BAC: 'Bombas de agua de condensación', BC: 'Bombas', BOM: 'Bombas',
+  VAV: 'Cajas de caudal variable', CAV: 'Cajas de caudal constante',
+  TG: 'Tableros generales', TD: 'Tableros de distribución', TF: 'Tableros de fuerza', TC: 'Tableros de control',
+};
+
+/** Estados de un equipo en obra, en orden. */
+export const EQUIP_STATUS = [
+  { id: 'pending', label: 'Pendiente', color: '#94a3b8' },
+  { id: 'installed', label: 'Instalado', color: '#3b82f6' },
+  { id: 'tested', label: 'Probado', color: '#f59e0b' },
+  { id: 'running', label: 'En marcha', color: '#22c55e' },
+];
+export const equipStatus = (id) => EQUIP_STATUS.find((s) => s.id === id) || EQUIP_STATUS[0];
+
+// ---------- Prefijos (por usuario, se sincronizan con las preferencias) ----------
+const PREFIX_KEY = 'obraplan.equipPrefixes';
+const cleanPrefix = (p) => String(p || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 5);
+
+export function equipPrefixes() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(PREFIX_KEY));
+    if (Array.isArray(saved) && saved.length) return [...new Set(saved.map(cleanPrefix).filter(Boolean))];
+  } catch {
+    /* sin almacenamiento o valor dañado */
+  }
+  return Object.keys(EQUIP_TYPES);
+}
+export function setEquipPrefixes(list) {
+  const clean = [...new Set(list.map(cleanPrefix).filter(Boolean))];
+  try {
+    if (clean.length) localStorage.setItem(PREFIX_KEY, JSON.stringify(clean));
+    else localStorage.removeItem(PREFIX_KEY);
+  } catch {
+    /* sin almacenamiento */
+  }
+  return clean.length ? clean : Object.keys(EQUIP_TYPES);
+}
+export const typeLabel = (prefix) => EQUIP_TYPES[prefix] || `Equipos ${prefix}`;
+
+// ---------- Detección en el texto de los planos ----------
+/** Código normalizado: «UMA 01», «UMA-1» y «uma_01» son el mismo equipo («UMA-1»). */
+const keyOf = (prefix, n, suffix) => `${prefix}-${parseInt(n, 10)}${suffix || ''}`;
+
+function codeRegex(prefixes) {
+  const alt = [...prefixes].sort((a, b) => b.length - a.length).join('|');
+  // Solo en mayúsculas, como se rotulan los equipos en los planos (así no se confunden con palabras normales)
+  return new RegExp(`(^|[^A-Za-z0-9])(${alt})[-_ ]?(\\d{1,3})([A-Z]?)(?![A-Za-z0-9])`, 'g');
+}
+
+/** Códigos de equipos escritos en un plano: [{ key, prefix, text, b }] (b = caja 0-1 de la hoja). */
+export async function sheetEquipment(sheet, sheets, prefixes = equipPrefixes()) {
+  if (!hasText(sheet) || !prefixes.length) return [];
+  const planCodes = sheetCodes(sheets); // los códigos de planos («E-01») no son equipos
+  const re = codeRegex(prefixes);
+  const out = [];
+  for (const it of await sheetTextIndex(sheet)) {
+    re.lastIndex = 0;
+    let m;
+    while ((m = re.exec(it.s))) {
+      const [, lead, prefix, n, suffix] = m;
+      if (planCodes.has(`${prefix}${parseInt(n, 10)}${suffix}`)) continue;
+      const start = m.index + lead.length;
+      out.push({ key: keyOf(prefix, n, suffix), prefix, text: it.s.slice(start, re.lastIndex), b: spanBox(it, start, re.lastIndex) });
+    }
+  }
+  return out;
+}
+
+/**
+ * Equipos de todos los planos PDF: Map key → { key, prefix, display, places: [{ sheet, text, b, count }] }.
+ * `onProgress(hechos, total)` mientras se lee el texto (la primera vez de cada plano tarda; luego queda guardado).
+ */
+export async function scanEquipment(sheets, { prefixes = equipPrefixes(), onProgress = () => {}, isCancelled = () => false } = {}) {
+  const list = sheets.filter(hasText);
+  const found = new Map();
+  let done = 0;
+  onProgress(0, list.length);
+  for (const sheet of list) {
+    if (isCancelled()) break;
+    const hits = await sheetEquipment(sheet, sheets, prefixes).catch(() => []);
+    for (const h of hits) {
+      const eq = found.get(h.key) || { key: h.key, prefix: h.prefix, display: h.text, forms: new Map(), places: [] };
+      eq.forms.set(h.text, (eq.forms.get(h.text) || 0) + 1);
+      const place = eq.places.find((p) => p.sheet.id === sheet.id);
+      if (place) place.count++;
+      else eq.places.push({ sheet, text: h.text, b: h.b, count: 1 });
+      found.set(h.key, eq);
+    }
+    onProgress(++done, list.length);
+  }
+  // Se muestra la forma más escrita en los planos («UMA-01» antes que «UMA 01»)
+  for (const eq of found.values()) {
+    eq.display = [...eq.forms.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0][0].replace(/[_ ]/, '-');
+    delete eq.forms;
+  }
+  return found;
+}
+
+/** Orden natural de códigos: UMA-2 antes que UMA-10. */
+export const byCode = (a, b) => a.localeCompare(b, 'es', { numeric: true });
+
+// ---------- Datos del usuario (almacén `equipment`) ----------
+/** Documentos de equipos del proyecto, por código. */
+export async function equipDocs(projectId) {
+  const docs = await db.byProject('equipment', projectId);
+  return new Map(docs.filter((d) => !d.trashedAt).map((d) => [d.key, d]));
+}
+
+/** Guarda los cambios de un equipo (crea su documento la primera vez). */
+export async function saveEquip(projectId, key, patch, existing = null) {
+  const now = Date.now();
+  const doc = existing ? { ...existing } : { id: uid(), projectId, key, status: 'pending', name: '', notes: '', photoIds: [], createdAt: now, author: userName() };
+  Object.assign(doc, patch, { updatedAt: now, editedBy: userName() });
+  await db.put('equipment', doc);
+  return doc;
+}
+
+/** Código válido escrito a mano («uma 3» → { key: 'UMA-3', prefix: 'UMA', display: 'UMA-3' }) o null. */
+export function parseCode(text) {
+  const m = /^\s*([A-Za-z]{1,5})[-_ ]?(\d{1,3})([A-Za-z]?)\s*$/.exec(text || '');
+  if (!m) return null;
+  const prefix = m[1].toUpperCase();
+  const suffix = m[3].toUpperCase();
+  return { key: keyOf(prefix, m[2], suffix), prefix, display: `${prefix}-${m[2]}${suffix}` };
+}

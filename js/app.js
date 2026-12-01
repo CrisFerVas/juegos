@@ -15,6 +15,7 @@ import { renderTeam } from './views/team.js';
 import { renderSettings } from './views/settings.js';
 import { renderTrash } from './views/trash.js';
 import { renderModels, isOldSampleHouse, purgeModel } from './views/models.js';
+import { renderEquipment } from './views/equipment.js';
 import { renderAppSettings, appMenuHTML } from './views/appsettings.js';
 import { renderReceive } from './views/receive.js';
 import { startPrefsSync } from './core/prefs.js';
@@ -34,6 +35,7 @@ const NAV = [
   { id: 'dashboard', label: 'Panel', icon: 'dashboard' },
   { id: 'plans', label: 'Planos', icon: 'plans' },
   { id: 'tasks', label: 'Tareas', icon: 'tasks' },
+  { id: 'equipment', label: 'Equipos', icon: 'fan' },
   { id: 'models', label: 'Modelos 3D', icon: 'cube' },
   { id: 'forms', label: 'Partes e inspecciones', short: 'Partes', icon: 'forms' },
   { id: 'team', label: 'Equipo', icon: 'team' },
@@ -323,6 +325,7 @@ async function route() {
     settings: () => renderSettings(view, ctx),
     trash: () => renderTrash(view, ctx),
     models: () => renderModels(view, ctx),
+    equipment: () => renderEquipment(view, ctx),
   };
   const render = renderers[section] || renderers.plans;
   ctx.rerender = async () => {
@@ -335,7 +338,7 @@ async function route() {
   await render();
   if (token === renderToken) setTimeout(markEntered, 450);
   // Tutorial de la sección la primera vez que se abre (nº 84); el visor lanza los suyos
-  const TUT = { plans: rest[0] ? null : 'planos', tasks: 'tareas', dashboard: 'panel', forms: 'partes', trash: 'papelera', models: 'modelos3d' };
+  const TUT = { plans: rest[0] ? null : 'planos', tasks: 'tareas', dashboard: 'panel', forms: 'partes', trash: 'papelera', models: 'modelos3d', equipment: 'equipos' };
   if (token === renderToken && TUT[section]) maybeTutorial(TUT[section]);
 }
 

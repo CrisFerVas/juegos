@@ -3,6 +3,7 @@ const svg = (d, size = 22) =>
   `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 
 const PATHS = {
+  fan: '<rect x="3" y="3" width="18" height="18" rx="2.5"/><circle cx="12" cy="12" r="1.4"/><path d="M12 10.6c0-3 .6-4.6 2.4-4.6 1.6 0 2 1.7.6 3.2-.9 1-2 1.4-3 1.4M13.4 12c3 0 4.6.6 4.6 2.4 0 1.6-1.7 2-3.2.6-1-.9-1.4-2-1.4-3M12 13.4c0 3-.6 4.6-2.4 4.6-1.6 0-2-1.7-.6-3.2.9-1 2-1.4 3-1.4M10.6 12c-3 0-4.6-.6-4.6-2.4 0-1.6 1.7-2 3.2-.6 1 .9 1.4 2 1.4 3"/>',
   cube: '<path d="M12 2.8l8 4.6v9.2l-8 4.6-8-4.6V7.4z"/><path d="M4 7.4l8 4.6 8-4.6M12 12v9.2"/>',
   section: '<path d="M12 2.8l8 4.6v9.2l-8 4.6-8-4.6V7.4z" stroke-dasharray="2.5 2"/><path d="M2.5 13.5l19-3"/>',
   views: '<path d="M12 13V3M12 13l8.5 5M12 13l-8.5 5"/><path d="M9.5 5.5L12 3l2.5 2.5"/>',

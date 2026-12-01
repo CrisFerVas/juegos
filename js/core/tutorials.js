@@ -131,6 +131,14 @@ export const TUTORIALS = [
     ],
   },
   {
+    id: 'equipos', icon: 'fan', title: 'Equipos', summary: 'La lista de equipos sale sola del texto de tus planos PDF',
+    steps: [
+      { title: 'Lista automática', text: 'PlanMark lee el texto de los planos PDF y encuentra los códigos de equipos (<b>UMA-01</b>, <b>VEX-02</b>, <b>FC-3</b>, <b>TG-1</b>…). Cada equipo dice en qué planos aparece. Si usas otros prefijos, añádelos en <b>Tipos</b>.' },
+      { title: 'Estado y fotos', text: 'Toca un equipo para marcarlo como <b>Pendiente</b>, <b>Instalado</b>, <b>Probado</b> o <b>En marcha</b>, y añadir descripción, notas (marca, modelo, serie) y fotos. Arriba ves el avance de todos.' },
+      { title: 'Desde el plano', text: 'En el visor, los códigos de equipos salen marcados en verde: tócalos para abrir su ficha. Desde la ficha, <b>En los planos</b> te lleva a cada plano y lo marca.' },
+    ],
+  },
+  {
     id: 'modelos3d', icon: 'cube', title: 'Modelos 3D', summary: 'Subir el modelo de Navisworks o Revit y verlo en el teléfono',
     steps: [
       { title: 'Qué formatos', text: 'PlanMark abre <b>FBX</b> (Navisworks: Archivo › Exportar › FBX), <b>IFC</b> (Revit: Archivo › Exportar › IFC), <b>GLB</b> y <b>OBJ</b>. Los .nwd/.nwc de Navisworks son cerrados: hay que exportarlos. También valen comprimidos (<b>.ifczip</b>, <b>.zip</b>, <b>.gz</b>).' },

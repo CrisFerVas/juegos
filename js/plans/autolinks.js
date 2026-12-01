@@ -20,7 +20,7 @@ function sheetCode(sheet) {
 }
 
 /** Código → plano, solo con los códigos que no se repiten (si dos planos tienen el mismo, no se enlaza ninguno). */
-function sheetCodes(sheets) {
+export function sheetCodes(sheets) {
   const map = new Map();
   const dup = new Set();
   for (const s of sheets) {
@@ -31,6 +31,17 @@ function sheetCodes(sheets) {
   }
   for (const c of dup) map.delete(c);
   return map;
+}
+
+/**
+ * Caja (0-1 de la hoja) de los caracteres `start`–`end` de un trozo de texto del índice, estimada por su posición.
+ * Texto horizontal: se recorta a esa parte; vertical (girado): se usa todo el trozo.
+ */
+export function spanBox(it, start, end) {
+  const [x0, y0, x1, y1] = it.b;
+  const len = it.s.length || 1;
+  if (x1 - x0 < y1 - y0) return [x0, y0, x1, y1];
+  return [x0 + ((x1 - x0) * start) / len, y0, x0 + ((x1 - x0) * end) / len, y1];
 }
 
 /**
@@ -54,12 +65,7 @@ export async function autoLinksFor(sheet, sheets, { max = 400 } = {}) {
       if (!target) continue;
       const start = m.index + m[1].length;
       const end = TEXT_CODE.lastIndex;
-      const [x0, y0, x1, y1] = it.b;
-      const len = s.length || 1;
-      // Texto horizontal: se recorta a la parte del código; vertical (girado): se usa todo el trozo
-      const horizontal = x1 - x0 >= y1 - y0;
-      const b = horizontal ? [x0 + ((x1 - x0) * start) / len, y0, x0 + ((x1 - x0) * end) / len, y1] : [x0, y0, x1, y1];
-      out.push({ target, text: s.slice(start, end), b });
+      out.push({ target, text: s.slice(start, end), b: spanBox(it, start, end) });
       if (out.length >= max) return out;
     }
   }

@@ -10,6 +10,7 @@ import { createMarkupLayer, MARKUP_COLORS } from '../plans/markup.js';
 import { openExportDialog } from '../plans/exportplan.js';
 import { createFindBar } from '../plans/findtext.js';
 import { autoLinksFor } from '../plans/autolinks.js';
+import { mountEquipLayer, openEquipByKey } from './equipment.js';
 import { logError } from '../core/errors.js';
 import { bindViewerKeys } from '../plans/viewerkeys.js';
 import { maybeTutorial, tutorialSeen } from '../core/tutorials.js';
@@ -572,6 +573,7 @@ export async function renderViewer(view, ctx, sheetId, params) {
   const pointers = new Map();
   let gesture = null;
   let autoLinkAt = () => null; // citas a otros planos (nº 132), se define más abajo
+  let equipAt = () => null; // códigos de equipos (nº 141), se define más abajo
   let longPress = null;
   let pressStart = null;
 
@@ -825,7 +827,14 @@ export async function renderViewer(view, ctx, sheetId, params) {
       if (doc) openLinkTarget(ctx, doc);
       return;
     }
-    const cited = state.mode === 'view' && !g.pinId && !g.photoId && !g.linkId && !g.attachId ? autoLinkAt(p) : null;
+    const free = state.mode === 'view' && !g.pinId && !g.photoId && !g.linkId && !g.attachId;
+    const equip = free ? equipAt(p) : null;
+    if (equip) {
+      // Código de un equipo escrito en el plano (nº 141): se abre su ficha
+      openEquipByKey(ctx, equip.key).catch(logError('Equipos: abrir ficha'));
+      return;
+    }
+    const cited = free ? autoLinkAt(p) : null;
     if (cited) {
       // Cita de otro plano escrita en este (nº 132): se abre ese plano
       location.hash = `#/p/${ctx.project.id}/plans/${cited.id}`;
@@ -868,7 +877,10 @@ export async function renderViewer(view, ctx, sheetId, params) {
   // PC: el cursor cambia a «mano» al pasar por una cita a otro plano (nº 132)
   canvas.addEventListener('pointermove', (e) => {
     if (e.pointerType !== 'mouse' || pointers.size) return;
-    const over = state.mode === 'view' && !e.target.closest('[data-pin], [data-photo-pin], [data-link-pin], [data-attach-pin]') && autoLinkAt(toPlan(e.clientX, e.clientY));
+    const over = state.mode === 'view' && !e.target.closest('[data-pin], [data-photo-pin], [data-link-pin], [data-attach-pin]') && (() => {
+      const q = toPlan(e.clientX, e.clientY);
+      return autoLinkAt(q) || equipAt(q);
+    })();
     canvas.classList.toggle('over-auto-link', !!over);
   });
   canvas.addEventListener('pointerup', endPointer);
@@ -1078,6 +1090,9 @@ export async function renderViewer(view, ctx, sheetId, params) {
       autoChip.classList.remove('hidden');
     })
     .catch(logError('Citas a otros planos'));
+  // Códigos de equipos (nº 141): tocar «UMA-01» en el plano abre la ficha del equipo
+  const equipLayer = mountEquipLayer(view, ctx, sheet);
+  equipAt = (p) => equipLayer.at(p, [10 / (W * state.scale), 10 / (H * state.scale)]);
   view.querySelector('#filter-photos').onclick = (e) => {
     state.photosVisible = !state.photosVisible;
     e.currentTarget.classList.toggle('active', state.photosVisible);

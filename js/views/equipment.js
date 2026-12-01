@@ -1,0 +1,344 @@
+// Pantalla «Equipos» (nº 141): los equipos que aparecen escritos en los planos PDF, agrupados por tipo, con su estado en obra
+// (pendiente, instalado, probado, en marcha), descripción, notas y fotos. Tocar un equipo abre su ficha; desde ella se va
+// a cada plano donde aparece (la búsqueda de texto del visor lo centra y lo marca). También se pueden añadir a mano.
+
+import { esc, modal, toast, confirmDialog, choosePhotos, download, fmtDateTime, logError } from '../core/ui.js';
+import { icon } from '../core/icons.js';
+import { deleteFile } from '../core/db.js';
+import { canEdit } from '../core/sync.js';
+import { savePhotos } from '../media/media.js';
+import { mountAnnotatedPhoto, mediaList, mediaThumb } from '../media/photoannotate.js';
+import { hasText } from '../plans/plantext.js';
+import {
+  EQUIP_STATUS, EQUIP_TYPES, equipStatus, equipPrefixes, setEquipPrefixes, typeLabel, scanEquipment, sheetEquipment,
+  equipDocs, saveEquip, parseCode, byCode,
+} from '../plans/equipment.js';
+import { sheetLabel } from './sheetpicker.js';
+
+/** Equipos del proyecto: los encontrados en los planos más los añadidos a mano, cada uno con su documento (o null). */
+async function loadItems(ctx, opts = {}) {
+  const [found, docs] = await Promise.all([scanEquipment(ctx.sheets, opts), equipDocs(ctx.project.id)]);
+  const items = [...found.values()].map((eq) => ({ ...eq, doc: docs.get(eq.key) || null }));
+  for (const doc of docs.values()) {
+    if (found.has(doc.key)) continue;
+    const prefix = doc.key.split('-')[0];
+    items.push({ key: doc.key, prefix, display: doc.display || doc.key, places: [], doc });
+  }
+  return items.sort((a, b) => byCode(a.display, b.display));
+}
+
+const statusOfItem = (it) => equipStatus(it.doc?.status);
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
+export async function renderEquipment(view, ctx) {
+  ctx.onTaskChanged = null;
+  const editable = canEdit(ctx.project.id);
+  const pdfs = ctx.sheets.filter(hasText).length;
+  const token = (view.dataset.eqToken = String(Math.random()));
+  const state = { q: view.dataset.eqQ || '', status: view.dataset.eqStatus || '' };
+
+  view.innerHTML = `
+    <div class="page-head">
+      <div>
+        <h1 class="sec-title">Equipos</h1>
+        <p class="muted" id="eq-sub">Equipos escritos en los planos (UMA-01, VEX-02, FC-3…) con su estado en obra</p>
+      </div>
+      <div class="actions eq-actions">
+        <button class="btn" id="eq-types" title="Prefijos de los códigos que se buscan en los planos">${icon('settings', 18)} Tipos</button>
+        <button class="btn" id="eq-csv" title="Descargar la lista en CSV (Excel)">${icon('download', 18)} CSV</button>
+        ${editable ? `<button class="btn btn-primary" id="eq-add">${icon('plus', 18)} Añadir</button>` : ''}
+      </div>
+    </div>
+    <div class="eq-progress hidden" id="eq-progress"><span>Leyendo el texto de los planos…</span><div class="eq-bar"><i></i></div></div>
+    <div id="eq-body"></div>`;
+
+  const progress = view.querySelector('#eq-progress');
+  const showProgress = (done, total) => {
+    if (token !== view.dataset.eqToken) return;
+    progress.classList.toggle('hidden', !total || done >= total);
+    progress.querySelector('span').textContent = `Leyendo el texto de los planos… ${done} de ${total}`;
+    progress.querySelector('i').style.width = `${total ? (done / total) * 100 : 0}%`;
+  };
+  const progressTimer = setTimeout(() => progress.classList.remove('hidden'), 300); // solo si tarda
+  let items;
+  try {
+    items = await loadItems(ctx, { onProgress: showProgress, isCancelled: () => token !== view.dataset.eqToken });
+  } finally {
+    clearTimeout(progressTimer);
+  }
+  if (token !== view.dataset.eqToken || !view.isConnected) return;
+  progress.classList.add('hidden');
+  const body = view.querySelector('#eq-body');
+
+  const draw = () => {
+    const q = state.q.trim().toUpperCase();
+    const shown = items.filter((it) => (!state.status || statusOfItem(it).id === state.status)
+      && (!q || it.display.toUpperCase().includes(q) || (it.doc?.name || '').toUpperCase().includes(q) || typeLabel(it.prefix).toUpperCase().includes(q)));
+    const counts = Object.fromEntries(EQUIP_STATUS.map((s) => [s.id, items.filter((it) => statusOfItem(it).id === s.id).length]));
+    const running = counts.running || 0;
+    view.querySelector('#eq-sub').textContent = items.length
+      ? `${plural(items.length, 'equipo', 'equipos')} · ${running} en marcha (${Math.round((running / items.length) * 100)} %)`
+      : 'Equipos escritos en los planos (UMA-01, VEX-02, FC-3…) con su estado en obra';
+    if (!items.length) {
+      body.innerHTML = `
+        <div class="empty eq-empty">
+          <div class="trash-empty-ico">${icon('fan', 44)}</div>
+          <h2>${pdfs ? 'No se encontraron equipos en los planos' : 'Aún no hay planos PDF'}</h2>
+          <p class="muted">${pdfs
+            ? `Se buscan códigos como <strong>UMA-01</strong>, <strong>VEX-02</strong> o <strong>TG-1</strong> en el texto de ${plural(pdfs, 'plano PDF', 'planos PDF')}. Si tus equipos usan otros prefijos, añádelos en «Tipos».`
+            : 'Sube los planos en PDF: la app leerá los códigos de los equipos (UMA-01, VEX-02…) y armará la lista sola. Los planos que son imágenes no tienen texto.'}</p>
+          ${editable ? `<button class="btn" data-add-empty>${icon('plus', 18)} Añadir un equipo a mano</button>` : ''}
+        </div>`;
+      body.querySelector('[data-add-empty]')?.addEventListener('click', addDialog);
+      return;
+    }
+    const groups = new Map();
+    for (const it of shown) {
+      const label = typeLabel(it.prefix);
+      if (!groups.has(label)) groups.set(label, []);
+      groups.get(label).push(it);
+    }
+    body.innerHTML = `
+      <div class="eq-summary" role="group" aria-label="Estado de los equipos">
+        <div class="eq-stack" aria-hidden="true">${EQUIP_STATUS.map((s) => counts[s.id] ? `<i style="--c:${s.color};flex:${counts[s.id]}"></i>` : '').join('')}</div>
+        <div class="eq-filters">
+          <button type="button" class="eq-filter ${state.status ? '' : 'active'}" data-status="">Todos <b>${items.length}</b></button>
+          ${EQUIP_STATUS.map((s) => `<button type="button" class="eq-filter ${state.status === s.id ? 'active' : ''}" data-status="${s.id}" style="--c:${s.color}"><span class="eq-dot"></span>${s.label} <b>${counts[s.id]}</b></button>`).join('')}
+        </div>
+      </div>
+      <label class="searchbar eq-search">${icon('search', 20)}<input type="search" id="eq-q" placeholder="Buscar equipo, tipo o descripción" value="${esc(state.q)}" /></label>
+      <div class="eq-list">
+        ${shown.length ? [...groups.entries()].sort((a, b) => a[0].localeCompare(b[0], 'es')).map(([label, list]) => `
+          <section class="eq-group">
+            <h3>${esc(label)} <span class="muted">${list.length}</span></h3>
+            ${list.map((it, i) => {
+              const st = statusOfItem(it);
+              const bits = [it.doc?.name, it.places.length ? plural(it.places.length, 'plano', 'planos') : 'añadido a mano', it.doc?.photoIds?.length ? plural(it.doc.photoIds.length, 'foto', 'fotos') : ''].filter(Boolean);
+              return `<button type="button" class="eq-row" data-eq="${esc(it.key)}" style="--i:${i};--c:${st.color}">
+                <span class="eq-code">${esc(it.display)}</span>
+                <span class="eq-info">${esc(bits.join(' · '))}</span>
+                <span class="eq-pill">${st.label}</span>
+              </button>`;
+            }).join('')}
+          </section>`).join('') : '<p class="muted eq-none">Ningún equipo coincide con la búsqueda.</p>'}
+      </div>`;
+    const input = body.querySelector('#eq-q');
+    input.addEventListener('input', () => {
+      state.q = view.dataset.eqQ = input.value;
+      const pos = input.selectionStart;
+      draw();
+      const again = body.querySelector('#eq-q');
+      again.focus();
+      again.setSelectionRange(pos, pos);
+    });
+    body.querySelectorAll('[data-status]').forEach((b) => b.addEventListener('click', () => {
+      state.status = view.dataset.eqStatus = b.dataset.status;
+      draw();
+    }));
+    body.querySelectorAll('[data-eq]').forEach((b) => b.addEventListener('click', () => {
+      const it = items.find((x) => x.key === b.dataset.eq);
+      if (it) openEquipDialog(ctx, it, { onChange: (doc) => { it.doc = doc; draw(); } , onRemove: () => { items = items.filter((x) => x !== it); draw(); } });
+    }));
+  };
+  draw();
+
+  function addDialog() {
+    const { el } = modal({
+      title: 'Añadir equipo',
+      body: `
+        <label>Código <input name="code" required placeholder="p. ej. UMA-05" autocomplete="off" /></label>
+        <label>Descripción <input name="name" placeholder="p. ej. UMA de oficinas, 5.000 m³/h" /></label>
+        <p class="muted small">Úsalo para equipos que no están escritos en ningún plano PDF.</p>`,
+      submitLabel: 'Añadir',
+      onSubmit: async (v, form) => {
+        const code = parseCode(v.code);
+        if (!code) {
+          const input = form.querySelector('[name=code]');
+          input.classList.add('invalid');
+          toast('Escribe un código con letras y número, como UMA-05', 'warn');
+          return false;
+        }
+        const existing = items.find((it) => it.key === code.key);
+        if (existing) {
+          setTimeout(() => openEquipDialog(ctx, existing, { onChange: (doc) => { existing.doc = doc; draw(); } }), 220);
+          return;
+        }
+        const doc = await saveEquip(ctx.project.id, code.key, { name: v.name.trim(), display: code.display, manual: true });
+        const it = { key: code.key, prefix: code.prefix, display: code.display, places: [], doc };
+        items = [...items, it].sort((a, b) => byCode(a.display, b.display));
+        draw();
+      },
+    });
+    el.querySelector('[name=code]').addEventListener('input', (e) => e.target.classList.remove('invalid'));
+  }
+  view.querySelector('#eq-add')?.addEventListener('click', addDialog);
+
+  view.querySelector('#eq-types').addEventListener('click', () => {
+    const current = equipPrefixes();
+    modal({
+      title: 'Tipos de equipos que se buscan',
+      body: `
+        <p class="muted small">Prefijos de los códigos escritos en los planos, separados por comas. Se busca el prefijo seguido de un número
+          (con o sin guion): <strong>UMA-01</strong>, <strong>VEX 2</strong>, <strong>FC-3A</strong>.</p>
+        <label>Prefijos <textarea name="prefixes" rows="5">${esc(current.join(', '))}</textarea></label>
+        <button type="button" class="btn btn-sm" data-reset>Volver a los de siempre</button>`,
+      onOpen: (el) => el.querySelector('[data-reset]').addEventListener('click', () => {
+        el.querySelector('[name=prefixes]').value = Object.keys(EQUIP_TYPES).join(', ');
+      }),
+      onSubmit: (v) => {
+        setEquipPrefixes(v.prefixes.split(/[\s,;]+/));
+        renderEquipment(view, ctx).catch(logError('Equipos'));
+      },
+    });
+  });
+
+  view.querySelector('#eq-csv').addEventListener('click', () => {
+    const cell = (s) => `"${String(s ?? '').replace(/"/g, '""')}"`;
+    const rows = [['Código', 'Tipo', 'Estado', 'Descripción', 'Planos', 'Notas', 'Fotos', 'Actualizado']];
+    for (const it of items) rows.push([it.display, typeLabel(it.prefix), statusOfItem(it).label, it.doc?.name || '',
+      it.places.map((p) => sheetLabel(p.sheet)).join(' | '), it.doc?.notes || '', it.doc?.photoIds?.length || 0, it.doc?.updatedAt ? fmtDateTime(it.doc.updatedAt) : '']);
+    const code = (ctx.project.code || ctx.project.name || 'proyecto').normalize('NFD').replace(/[^\w-]+/g, '-').replace(/-+/g, '-');
+    download(`Equipos-${code}.csv`, `﻿${rows.map((r) => r.map(cell).join(';')).join('\r\n')}`, 'text/csv;charset=utf-8');
+  });
+}
+
+/**
+ * Ficha de un equipo: estado, descripción, notas, fotos y los planos donde aparece.
+ * `item` = { key, prefix, display, places: [{ sheet, text, count }], doc }.
+ */
+export async function openEquipDialog(ctx, item, { onChange = () => {}, onRemove = () => {} } = {}) {
+  const editable = canEdit(ctx.project.id);
+  let doc = item.doc;
+  // En cola: dos cambios seguidos (estado y descripción) no deben crear dos documentos del mismo equipo
+  let queue = Promise.resolve();
+  const save = (patch) => (queue = queue.then(async () => {
+    doc = await saveEquip(ctx.project.id, item.key, { display: item.display, ...patch }, doc);
+    item.doc = doc;
+    onChange(doc);
+  }).catch(logError('Equipos: guardar')));
+  const { el, close } = modal({ title: item.display, body: '<div class="eq-detail" id="eq-detail"></div>' });
+  const box = el.querySelector('#eq-detail');
+
+  const paint = async () => {
+    const st = equipStatus(doc?.status);
+    const media = await mediaList(doc?.photoIds || []);
+    box.innerHTML = `
+      <p class="muted eq-type">${esc(typeLabel(item.prefix))}</p>
+      <div class="eq-status" role="radiogroup" aria-label="Estado del equipo">
+        ${EQUIP_STATUS.map((s) => `<button type="button" role="radio" aria-checked="${s.id === st.id}" class="${s.id === st.id ? 'active' : ''}" data-set="${s.id}" style="--c:${s.color}" ${editable ? '' : 'disabled'}>${s.label}</button>`).join('')}
+      </div>
+      <label>Descripción <input id="eq-name" value="${esc(doc?.name || '')}" placeholder="p. ej. UMA de oficinas, 5.000 m³/h" ${editable ? '' : 'readonly'} /></label>
+      <label>Notas <textarea id="eq-notes" rows="3" placeholder="Marca, modelo, serie, observaciones…" ${editable ? '' : 'readonly'}>${esc(doc?.notes || '')}</textarea></label>
+      <div class="eq-section-head"><h4>Fotos</h4>${editable ? `<button type="button" class="btn btn-sm" data-photo-add>${icon('camera', 16)} Añadir</button>` : ''}</div>
+      ${media.length ? `<div class="photos eq-photos">${media.map((m, i) => `<div class="photo${m.video ? ' is-video' : ''}">${mediaThumb(m, `data-photo="${i}"`, `Foto ${i + 1} de ${esc(item.display)}`)}
+        ${editable ? `<button type="button" class="photo-del" data-photo-del="${esc(m.id)}" aria-label="Quitar esta foto">✕</button>` : ''}</div>`).join('')}</div>` : '<p class="muted small">Sin fotos.</p>'}
+      <h4>En los planos</h4>
+      ${item.places.length ? `<div class="eq-places">${item.places.map((p) => `
+        <a class="eq-place" href="#/p/${ctx.project.id}/plans/${p.sheet.id}?find=${encodeURIComponent(p.text)}">
+          ${icon('plans', 18)}<span>${esc(sheetLabel(p.sheet))}</span><small class="muted">${p.count > 1 ? `${p.count} veces` : ''}</small>${icon('back', 16)}
+        </a>`).join('')}</div>` : '<p class="muted small">No aparece escrito en ningún plano PDF (añadido a mano).</p>'}
+      ${doc?.updatedAt ? `<p class="muted small eq-stamp">Actualizado ${esc(fmtDateTime(doc.updatedAt))}${doc.editedBy ? ` por ${esc(doc.editedBy)}` : ''}</p>` : ''}
+      ${editable && doc?.manual && !item.places.length ? `<button type="button" class="btn btn-sm btn-danger" data-remove>Eliminar este equipo</button>` : ''}`;
+
+    // El estado solo cambia sus botones (repintar la ficha perdería lo que se esté escribiendo)
+    box.querySelectorAll('[data-set]').forEach((b) => b.addEventListener('click', async () => {
+      box.querySelectorAll('[data-set]').forEach((x) => {
+        x.classList.toggle('active', x === b);
+        x.setAttribute('aria-checked', String(x === b));
+      });
+      await save({ status: b.dataset.set });
+    }));
+    const name = box.querySelector('#eq-name');
+    const notes = box.querySelector('#eq-notes');
+    name.addEventListener('change', () => save({ name: name.value.trim() }));
+    notes.addEventListener('change', () => save({ notes: notes.value.trim() }));
+    box.querySelector('[data-photo-add]')?.addEventListener('click', async () => {
+      const files = await choosePhotos({ title: `Fotos de ${item.display}`, video: true });
+      if (!files.length) return;
+      const ids = await savePhotos(ctx.project.id, files);
+      if (ids.length < files.length) toast(`${files.length - ids.length} archivo(s) no se pudieron leer`, 'error');
+      if (!ids.length) return;
+      await save({ photoIds: [...(doc?.photoIds || []), ...ids] });
+      paint();
+    });
+    box.querySelectorAll('[data-photo]').forEach((img) => img.addEventListener('click', () => {
+      const fileId = doc.photoIds[Number(img.dataset.photo)];
+      const { el: pv } = modal({ title: `${item.display} · foto ${Number(img.dataset.photo) + 1}`, full: true,
+        body: '<div class="pv"><div class="pv-stage"><div class="pv-photo" id="eq-pv"></div></div></div>' });
+      mountAnnotatedPhoto(pv.querySelector('#eq-pv'), ctx, fileId, { zoomable: true });
+    }));
+    box.querySelectorAll('[data-photo-del]').forEach((b) => b.addEventListener('click', async () => {
+      if (!(await confirmDialog('¿Quitar esta foto del equipo? Se eliminará del dispositivo.'))) return;
+      await save({ photoIds: doc.photoIds.filter((id) => id !== b.dataset.photoDel) });
+      await deleteFile(b.dataset.photoDel).catch(logError('Equipos: borrar foto'));
+      paint();
+    }));
+    box.querySelector('[data-remove]')?.addEventListener('click', async () => {
+      if (!(await confirmDialog(`¿Eliminar ${item.display} de la lista de equipos?`))) return;
+      await save({ trashedAt: Date.now() });
+      toast(`${item.display} eliminado`, 'info');
+      onRemove();
+      close();
+    });
+  };
+  await paint();
+  // En el teléfono no se abre el teclado solo al ver la ficha (las ventanas ponen el cursor en el primer campo)
+  if (matchMedia('(pointer: coarse)').matches) setTimeout(() => box.contains(document.activeElement) && document.activeElement.blur(), 60);
+}
+
+/** Desde el visor: abre la ficha del equipo con este código (busca en qué planos más aparece). */
+export async function openEquipByKey(ctx, key) {
+  const [found, docs] = await Promise.all([scanEquipment(ctx.sheets), equipDocs(ctx.project.id)]);
+  const eq = found.get(key);
+  if (!eq) return;
+  openEquipDialog(ctx, { ...eq, doc: docs.get(key) || null });
+}
+
+/**
+ * Capa del visor con los códigos de equipos del plano (recuadros verdes). Devuelve `at(p, pad)`: el equipo bajo el punto
+ * `p` (0-1) con un margen `pad = [mx, my]` para el dedo, o null. Se recuerda por dispositivo si se ve o no.
+ */
+export function mountEquipLayer(view, ctx, sheet) {
+  const box = view.querySelector('#equip-links');
+  const chip = view.querySelector('#filter-equip');
+  const KEY = 'obraplan.equipLinks';
+  let on = true;
+  try {
+    on = localStorage.getItem(KEY) !== '0';
+  } catch {
+    /* sin almacenamiento */
+  }
+  let list = [];
+  const apply = () => {
+    box.classList.toggle('hidden', !on);
+    chip.classList.toggle('active', on);
+  };
+  apply();
+  chip.onclick = () => {
+    on = !on;
+    try {
+      localStorage.setItem(KEY, on ? '1' : '0');
+    } catch {
+      /* sin almacenamiento */
+    }
+    apply();
+  };
+  sheetEquipment(sheet, ctx.sheets)
+    .then((found) => {
+      list = found;
+      if (!found.length || !box.isConnected) return;
+      box.innerHTML = found.map((e) => {
+        const [a, b, c, d] = e.b;
+        return `<span class="equip-link" title="Ver la ficha de ${esc(e.text)}" style="left:${a * 100}%;top:${b * 100}%;width:${(c - a) * 100}%;height:${(d - b) * 100}%"></span>`;
+      }).join('');
+      chip.textContent = `Equipos (${new Set(found.map((e) => e.key)).size})`;
+      chip.classList.remove('hidden');
+    })
+    .catch(logError('Equipos en el plano'));
+  return {
+    at(p, [mx, my]) {
+      if (!on || !list.length) return null;
+      return list.find((e) => p.x >= e.b[0] - mx && p.x <= e.b[2] + mx && p.y >= e.b[1] - my && p.y <= e.b[3] + my) || null;
+    },
+  };
+}

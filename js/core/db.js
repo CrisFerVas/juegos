@@ -5,8 +5,8 @@
 import { currentUserId } from './sync.js'; // solo se usa al crear tareas (importación circular segura)
 
 let dbName = 'obraplan';
-const VERSION = 6;
-export const STORES = ['projects', 'members', 'sheets', 'tasks', 'files', 'markups', 'forms', 'templates', 'folders', 'models'];
+const VERSION = 7;
+export const STORES = ['projects', 'members', 'sheets', 'tasks', 'files', 'markups', 'forms', 'templates', 'folders', 'models', 'equipment'];
 
 let dbPromise;
 
@@ -71,6 +71,7 @@ const outboxEntry = (store, id, projectId, op) => ({ key: `${store}:${id}`, stor
 const ARRAY_FIELDS = {
   projects: ['categories'],
   tasks: ['tags', 'checklist', 'photoIds', 'comments', 'activity'],
+  equipment: ['photoIds'],
 };
 const TEXT_FIELDS = { tasks: ['title', 'status', 'category', 'assigneeId', 'location', 'description', 'sheetId', 'dueDate', 'startDate'], members: ['name'], sheets: ['name', 'folder'] };
 const DEFAULTS = { projects: { categories: () => [...DEFAULT_CATEGORIES] }, tasks: { status: () => 'p2', activity: () => [] } };
@@ -357,7 +358,7 @@ function blobToDataURL(blob) {
 export async function exportProject(projectId) {
   const out = { format: 'obraplan-backup', version: 1, exportedAt: new Date().toISOString() };
   out.project = await db.get('projects', projectId);
-  for (const store of ['members', 'sheets', 'tasks', 'markups', 'forms', 'templates', 'folders', 'models']) out[store] = await db.byProject(store, projectId);
+  for (const store of ['members', 'sheets', 'tasks', 'markups', 'forms', 'templates', 'folders', 'models', 'equipment']) out[store] = await db.byProject(store, projectId);
   const files = await db.byProject('files', projectId);
   out.files = [];
   for (const f of files) {
@@ -401,6 +402,7 @@ export async function importProject(backup) {
   }
   for (const f of backup.folders || []) await db.put('folders', { ...f, id: remap(f.id), projectId: pid });
   for (const m of backup.models || []) await db.put('models', { ...m, id: remap(m.id), projectId: pid, fileId: remap(m.fileId) });
+  for (const e of backup.equipment || []) await db.put('equipment', { ...e, id: remap(e.id), projectId: pid, photoIds: (e.photoIds || []).map(remap) });
   for (const t of backup.templates || []) await db.put('templates', { ...t, id: remap(t.id), projectId: pid });
   for (const fm of backup.forms || []) {
     // Las plantillas incluidas ('tpl-...') conservan su identificador

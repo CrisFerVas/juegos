@@ -34,8 +34,8 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 - **Servidor** (`server/`): Node ≥ 22.5, sin dependencias, SQLite integrado (`node:sqlite`).
   `npm start` (PORT, HOST, DATA_DIR=./data), `npm run test:server` (21 tests de la API: `api.test.js`, `account.test.js`),
   `npm run admin -- reset-password <email>` / `users` (`server/admin.js`). `Dockerfile` incluido (no probado).
-- **Datos** (`js/core/db.js`, IndexedDB versión 6). Almacenes sincronizados:
-  `projects, members, sheets, tasks, files, markups, forms, templates, folders, models`. Internos: `outbox`, `meta`.
+- **Datos** (`js/core/db.js`, IndexedDB versión 7). Almacenes sincronizados:
+  `projects, members, sheets, tasks, files, markups, forms, templates, folders, models, equipment`. Internos: `outbox`, `meta`.
   Al añadir un almacén: subir `VERSION` en `js/core/db.js`, añadirlo a `STORES`, a `SYNCED_STORES`
   en `server/store.js`, a exportar/importar en `db.js` y, si hace falta, a `sw.js`.
 - **Sincronización**: local primero. Cada `db.put/del` crea una entrada en `outbox`; `syncNow()` envía a
@@ -64,7 +64,8 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   búsqueda de texto en PDF, línea múltiple, resaltar zona, copiar, Panel desplegable y atajos de teclado, y modelos 3D
   (`model3d.test.mjs`, también la «Torre Mirador» de ejemplo) y las mediciones con la casa de prueba (`measure3d.test.mjs`).
   Desde la v137: verificación en dos pasos, citas a otros planos, nombres del cajetín, fecha y hora en las fotos y cámara.
-  Total actual: 21 pruebas del servidor + 81 e2e (~10 min; lanzar `npm test` en segundo plano).
+  Desde la v146: equipos (`equipment.test.mjs`).
+  Total actual: 21 pruebas del servidor + 83 e2e (~10 min; lanzar `npm test` en segundo plano).
 - CI: `.github/workflows/ci.yml` (Node 22, `npm ci`, `playwright install --with-deps chromium`, check + servidor + e2e).
 
 ## Módulos clave
@@ -100,6 +101,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 | `js/core/fx.js` | Efectos de escritorio: inclinación 3D de tarjetas con reflejo que sigue al ratón |
 | `js/plans/plantext.js` | Índice del texto de los PDF (posición de cada palabra) y búsqueda en los planos (nº 70) |
 | `js/plans/autolinks.js` | Citas a otros planos dentro del dibujo («VER A-501») → zonas que abren ese plano (nº 132) |
+| `js/plans/equipment.js`, `js/views/equipment.js` | Equipos sacados del texto de los planos: detección por prefijos, estado, ficha y capa del visor (nº 141) |
 | `js/plans/titleblock.js` | Código y título de cada plano leídos del cajetín al subir PDF (nº 133) |
 | `js/media/photostamp.js` | Fecha y hora impresas abajo a la izquierda en las fotos de la cámara (nº 136) |
 | `js/core/tutorials.js` | Tutoriales en pasos de cada función: catálogo, `maybeTutorial` (la primera vez), `openTutorial` (nº 84) |
@@ -1319,9 +1321,28 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     `js/models3d/viewsettings.js` (calidad de imagen y vistas estándar, sin estado). `viewer.js` y `model3d.js` siguen siendo un
     único cierre con estado compartido: partirlos más sería arriesgado. `check.mjs` comprueba ahora las importaciones sin usar.
     Comentarios antiguos que hablaban de jsDelivr corregidos (todo va en `vendor/`).
+141. **Equipos sacados de los planos** (idea nº 1 de la lista dada al usuario el 01/12/2026). `js/plans/equipment.js`: prefijos por
+    defecto `EQUIP_TYPES` (UMA, UMAE, AHU, FC, FCU, UE, UC, CU, UI, VRF, RTU, VEX, VE, EXT, VIN, VI, INY, CH, CHL, ENF, TR, BAH, BAC, BC,
+    BOM, VAV, CAV, TG, TD, TF, TC, cada uno con el nombre del tipo), editables en Equipos › Tipos (`obraplan.equipPrefixes`, en `SYNCED`).
+    `sheetEquipment(sheet, sheets)` busca en el índice de texto (`sheetTextIndex`, nº 70) el prefijo en **mayúsculas** + número (con o
+    sin guion/espacio) + letra opcional, descarta los códigos de planos (`sheetCodes`, nº 132) y estima la caja con `spanBox` (sacada de
+    `autolinks.js` y compartida); código normalizado `key` = «UMA-1» («UMA 01» y «UMA-01» son el mismo). `scanEquipment` agrupa todos
+    los planos PDF (con avance) y muestra la forma más escrita. Almacén nuevo **`equipment`** (IndexedDB **versión 7**,
+    `SYNCED_STORES`, exportar/importar con `photoIds` reasignados): `{ id, projectId, key, display, status, name, notes, photoIds,
+    manual?, trashedAt? }`, se crea al tocar algo (`saveEquip`); estados `EQUIP_STATUS` pending/installed/tested/running con color.
+    Pantalla **Equipos** (`#/p/:id/equipment`, `js/views/equipment.js`, icono `fan`, entre Tareas y Modelos 3D): barra apilada por
+    estado, filtros por estado con números, buscador, grupos por tipo, «Añadir» a mano (`parseCode`; solo esos se pueden eliminar),
+    CSV con «;» y BOM (Excel). Un equipo con datos sigue en la lista aunque se quite su prefijo. Ficha (`openEquipDialog`): estado
+    (solo cambia sus botones, sin repintar: si no, se perdía lo que se escribía), descripción y notas (se guardan al salir del campo),
+    fotos y vídeos, «En los planos» → `#/p/:id/plans/<plano>?find=<código>` (la búsqueda del visor lo centra). Los guardados van **en
+    cola** (estado + descripción seguidos creaban dos documentos del mismo equipo). En el teléfono no se abre el teclado al abrir la
+    ficha. **Visor**: capa `#equip-links` (recuadros verdes) y chip «Equipos (N)» en 👁 (`obraplan.equipLinks`, por dispositivo);
+    `mountEquipLayer` devuelve `at(p, margen)` y `endPointer` lo comprueba antes que las citas → `openEquipByKey`. Tutorial `equipos`.
+    Prueba e2e `tests/e2e/equipment.test.mjs` (teléfono y PC; PDF con UMA-01 en dos planos escrito de dos formas, «FC 3A», «TABLERO
+    TG-1», palabras y códigos de planos que no cuentan).
 
 ## Estado actual (para retomar)
-- Última versión publicada: **v145** (`CACHE` en `sw.js`; código ordenado por carpetas, nº 140), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v146** (`CACHE` en `sw.js`; equipos sacados de los planos, nº 141), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Antes de publicar**: recordar al usuario cambiar «Compartir proyecto» al modo cooperativo (ver ⚠️ en «Pendiente / ideas»).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
@@ -1383,6 +1404,9 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   esa zona, relleno desde el trazo hasta las líneas, cerrar huecos, ignorar textos) y recortar a esa forma.
   El usuario compartió un plano real para probarlo (`1.- ANDÉN ESTACIÓN 02`, A0 girado 270°); **no está en el
   repo** (pedírselo de nuevo si hace falta).
+- **Ideas nuevas dadas al usuario (01/12/2026)**, por hacer: (2) escala automática leída del cajetín («ESC. 1:50»); (3) avance por
+  zonas pintado en el plano con % por estado; (4) informe fotográfico en PDF; (5) qué cambió entre versiones de un plano (texto
+  añadido/quitado); (6) fotos antes/después en una tarea. Hecha: (1) equipos (nº 141).
 - **Lista de mejoras del sector dada al usuario (30/11/2026)**, lo que queda: **código QR por zona o equipo** (el usuario dijo
   «todavía no»); **parte diario más completo** (clima automático, personal por empresa y horas, equipos, incidencias, informe
   semanal en PDF); **exportar mediciones a Excel** (metrados de ducto, tubería y áreas); **registro de equipos** y **protocolos
