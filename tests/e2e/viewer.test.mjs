@@ -826,3 +826,77 @@ for (const desktop of [false, true]) {
     await context.close();
   });
 }
+
+for (const desktop of [false, true]) {
+  test(`visor: deslizar (o ← → en PC) pasa por los planos de la misma carpeta (nº 160, ${desktop ? 'PC' : 'teléfono'})`, async () => {
+    const { page, context, errors } = await newPhone(browser, { desktop });
+    await openApp(page, server.url);
+    const pid = await loadDemo(page);
+    // Tres planos en la misma carpeta, más uno en otra que no debe aparecer
+    const seq = await page.evaluate(async (p) => {
+      const { db } = await import('/js/core/db.js');
+      const all = (await db.byProject('sheets', p)).filter((s) => !s.docId);
+      const base = all[0];
+      const names = ['Z-01 Planta', 'Z-02 Planta', 'Z-03 Planta'];
+      const ids = [];
+      for (const name of names) {
+        const id = 'swp-' + name.slice(2, 4);
+        await db.put('sheets', { ...base, id, name, folder: 'Deslizar' });
+        ids.push(id);
+      }
+      await db.put('sheets', { ...base, id: 'swp-otra', name: 'Z-00 Otra', folder: 'Otra' });
+      return ids;
+    }, pid);
+    await page.goto(`${server.url}#/p/${pid}/plans`);
+    await settle(page);
+    await page.goto(`${server.url}#/p/${pid}/plans/${seq[0]}`);
+    await page.waitForSelector('#stage img', { timeout: 15000 });
+    await settle(page);
+    const lenBefore = await page.evaluate(() => history.length);
+    const current = () => page.evaluate(() => location.hash.split('/').pop());
+    const cdp = desktop ? null : await context.newCDPSession(page);
+    const go = async (dir) => {
+      if (desktop) return page.keyboard.press(dir > 0 ? 'ArrowRight' : 'ArrowLeft');
+      const box = await page.locator('.viewer-canvas').boundingBox();
+      const y = box.y + box.height / 2, x0 = box.x + box.width / 2 + (dir > 0 ? 120 : -120);
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x0, y }] });
+      for (let i = 1; i <= 6; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x0 - dir * i * 40, y: y + 3 }] });
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    };
+    // Espera a que el visor del plano nuevo esté pintado (el cambio de dirección llega antes que la pantalla)
+    const waitAt = async (id) => {
+      const name = `Z-${id.slice(-2)}`;
+      await page.waitForFunction((n) => (document.querySelector('#stc-name')?.textContent || '').includes(n) && document.querySelectorAll('#canvas').length === 1, name, { timeout: 8000 });
+      assert.equal(await current(), id);
+      await page.waitForSelector('#stage img');
+      await settle(page);
+    };
+    await go(1);
+    await waitAt(seq[1]);
+    await go(1);
+    await waitAt(seq[2]);
+    // Al final: avisa y no sale de la carpeta
+    await go(1);
+    await page.waitForSelector('.toast', { timeout: 5000 });
+    assert.match(await page.locator('.toast').last().innerText(), /último plano de esta carpeta/);
+    assert.equal(await current(), seq[2]);
+    await go(-1);
+    await waitAt(seq[1]);
+    // No se acumulan en el historial: Atrás vuelve a la lista de Planos
+    assert.equal(await page.evaluate(() => history.length), lenBefore);
+    if (!desktop) {
+      // Con el plano ampliado, arrastrar mueve el plano y no cambia de plano
+      await page.evaluate(() => document.querySelector('#zoom-in, [data-zoom=in]')?.click());
+      const box = await page.locator('.viewer-canvas').boundingBox();
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: box.x + box.width / 2 - 60, y: box.y + box.height / 2 - 60 }, { x: box.x + box.width / 2 + 60, y: box.y + box.height / 2 + 60 }] });
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: box.x + box.width / 2 - 140, y: box.y + box.height / 2 - 140 }, { x: box.x + box.width / 2 + 140, y: box.y + box.height / 2 + 140 }] });
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await page.waitForTimeout(300);
+      await go(1);
+      await page.waitForTimeout(1200);
+      assert.equal(await current(), seq[1], 'con zoom no cambia de plano');
+    }
+    await expectNoErrors(page, errors);
+    await context.close();
+  });
+}

@@ -65,7 +65,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   (`model3d.test.mjs`, también la «Torre Mirador» de ejemplo) y las mediciones con la casa de prueba (`measure3d.test.mjs`).
   Desde la v137: verificación en dos pasos, citas a otros planos, nombres del cajetín, fecha y hora en las fotos y cámara.
   Desde la v146: equipos (`equipment.test.mjs`); v147: OCR (`ocr.test.mjs`); v162: mover y copiar planos (`plansmove.test.mjs`).
-  Total actual: 21 pruebas del servidor + 94 e2e. Desde la v153 los archivos e2e corren **3 a la vez**
+  Total actual: 21 pruebas del servidor + 96 e2e. Desde la v153 los archivos e2e corren **3 a la vez**
   (`--test-concurrency=3`, ~3 min en total con `npm test`; antes ~6,5 min): cada archivo tiene su propio servidor y navegador,
   así que una prueba nueva no debe depender de otro archivo. Si un archivo crece mucho, partirlo por tema (como `viewer.test.mjs`).
 - CI: `.github/workflows/ci.yml` (Node 22, `npm ci`, `playwright install --with-deps chromium`, check + servidor + e2e).
@@ -105,7 +105,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 | `js/plans/autolinks.js` | Citas a otros planos dentro del dibujo («VER A-501») → zonas que abren ese plano (nº 132) |
 | `js/plans/equipment.js`, `js/views/equipment.js` | Equipos sacados del texto de los planos: detección por prefijos, estado, ficha y capa del visor (nº 141) |
 | `js/plans/ocr.js` | OCR del texto dibujado como líneas (Tesseract en `vendor/tesseract`): franjas, trozos en 2 orientaciones y varios lectores en paralelo (nº 142-143) |
-| `js/plans/titleblock.js` | Código y título de cada plano leídos del cajetín al subir PDF (nº 133) |
+| `js/plans/sheetnav.js` | Plano siguiente/anterior de la misma carpeta al deslizar o con ← → (nº 160) |
 | `js/media/photostamp.js` | Fecha y hora impresas abajo a la izquierda en las fotos de la cámara (nº 136) |
 | `js/core/tutorials.js` | Tutoriales en pasos de cada función: catálogo, `maybeTutorial` (la primera vez), `openTutorial` (nº 84) |
 | `js/models3d/model3d.js`, `js/models3d/modelload.js`, `js/views/models.js` | Visor 3D (`model3d.js`), carga de formatos/comprimidos/IFC con three.js + web-ifc bajo demanda (`modelload.js`, nº 109) y sección «Modelos 3D» (nº 86) |
@@ -1244,7 +1244,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     `.pins` va encima y se quedaba con los toques) con margen de 10 px de pantalla; en PC el cursor pasa a mano
     (`.over-auto-link`). Ocultas al anotar y al comparar. Solo PDF (sin OCR). Prueba e2e «visor: los códigos de otros planos…»
     (teléfono y PC).
-133. **Nombre de cada plano leído del cajetín** (al subir PDF). `js/plans/titleblock.js` → `titleBlockNames(pages)` (índices de texto
+133. **(Quitado en la v165, nº 160: al usuario no le gustó; se borró `titleblock.js`.) Nombre de cada plano leído del cajetín** (al subir PDF). `js/plans/titleblock.js` → `titleBlockNames(pages)` (índices de texto
     de `sheetTextIndex`): zona del cajetín = abajo a la derecha (x > .55 e y > .55), franja derecha (x > .8) o inferior (y > .88);
     **código** = el que sigue a una etiqueta «LÁMINA / PLANO N° / HOJA / CÓDIGO» (a la derecha o debajo, `valueAfter`) o, si no, el
     código de letra más grande del cajetín (se descartan formatos A0-A4 y «R-1/REV»); **título** = el que sigue a «TÍTULO /
@@ -1525,8 +1525,21 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     Prueba e2e en `camera.test.mjs` (teléfono y PC, con capacidades de enfoque simuladas). **Confirmar en su Samsung** que Chrome
     acepta `pointsOfInterest` (en Android suele funcionar; si solo sale el aviso, el navegador no da control del enfoque).
 
+160. **Deslizar entre los planos de una carpeta y sin renombrar por el cajetín** (petición del usuario). `js/plans/sheetnav.js`:
+    `folderSequence(ctx, plano)` = planos de su carpeta en el orden de la lista (`ctx.sheets`, por nombre; las páginas de un
+    documento seguidas) y `goToNeighbor(ctx, plano, dir)` → `location.replace` (Atrás vuelve a Planos, no recorre lo visto) con
+    `html[data-nav-next]` = `push`/`pop`, que `navigate.transition` de `app.js` usa una vez como tipo de transición. Visor
+    (`viewer.js`): en `endPointer`, un arrastre **táctil** de un dedo (`g.touch`, `g.t0`; no tras un pellizco) con el plano sin ampliar
+    (`state.scale ≤ fitScale·1,08`), en modo `view`, > 70 px en horizontal, < 700 ms → `swipeSheet(±1)`; en los extremos, aviso
+    «Es el último/primer plano de esta carpeta» y `fit()`. PC: ← → y Re Pág/Av Pág (`sheetKeys`, sin diálogos, selección ni anotar).
+    **Trampa**: `#view` no se sustituye entre pantallas, así que `view.isConnected` no sirve para soltar un `keydown` de un plano
+    anterior (se acumulaban y navegaban desde el plano viejo): se usa `canvas.isConnected`. **Cajetín**: fuera la casilla de Subir
+    planos, `titleBlockProposals/titleBlockDialog` y `js/plans/titleblock.js` (nº 133). Pruebas e2e «visor: deslizar…» en
+    `viewer.test.mjs` (teléfono con toques CDP y PC con teclado) y la de subir varios planos, que ahora comprueba que no sale ninguna
+    ventana y conservan su nombre.
+
 ## Estado actual (para retomar)
-- Última versión publicada: **v164** (`CACHE` en `sw.js`; tocar para enfocar en la cámara, nº 159), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v165** (`CACHE` en `sw.js`; deslizar entre planos y sin renombrar por el cajetín, nº 160), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Antes de publicar**: recordar al usuario cambiar «Compartir proyecto» al modo cooperativo (ver ⚠️ en «Pendiente / ideas»).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en

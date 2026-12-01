@@ -388,11 +388,15 @@ navigate.transition = (render) => {
   const to = location.hash || '#/';
   lastHash = to;
   const run = () => Promise.resolve(render()).catch((err) => self.ObraErrors?.log('Navegación', err));
+  if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches || document.hidden) delete document.documentElement.dataset.navNext;
   if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches || document.hidden) return run();
   const a = navDepth(from);
   const b = navDepth(to);
-  const kind = a === 0 && b > 0 ? 'zoom-in' : b === 0 && a > 0 ? 'zoom-out' : b > a ? 'push' : b < a ? 'pop' : 'fade';
   const root = document.documentElement;
+  // Una pantalla puede pedir la dirección de la siguiente transición (p. ej. deslizar entre planos, nº 160)
+  const forced = root.dataset.navNext;
+  delete root.dataset.navNext;
+  const kind = forced || (a === 0 && b > 0 ? 'zoom-in' : b === 0 && a > 0 ? 'zoom-out' : b > a ? 'push' : b < a ? 'pop' : 'fade');
   root.dataset.nav = kind;
   // La captura de la pantalla nueva se toma cuando está pintada o, como mucho, a los 350 ms (no bloquea si tarda)
   const t = document.startViewTransition(() => Promise.race([run(), new Promise((r) => setTimeout(r, 350))]));

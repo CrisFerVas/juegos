@@ -1,8 +1,7 @@
 import { db, saveFile, deleteFile, fileUrl, uid, statusOf } from '../core/db.js';
 import { esc, modal, toast, progressToast, confirmDialog, pickFiles, userName, trackOverlay, throwToTrash } from '../core/ui.js';
 import { icon } from '../core/icons.js';
-import { hasText, searchSheets, fold, forgetPdfText, warmTextIndex, sheetTextIndex } from '../plans/plantext.js';
-import { titleBlockNames } from '../plans/titleblock.js';
+import { hasText, searchSheets, fold, forgetPdfText, warmTextIndex } from '../plans/plantext.js';
 import { ocrDialog, needsOcr, queueOcr } from '../plans/ocr.js';
 import { logError } from '../core/errors.js';
 import { maybeTutorial } from '../core/tutorials.js';
@@ -566,7 +565,6 @@ async function uploadInBackground(ctx, files, v, folder) {
   let docs = 0;
   let failed = 0;
   const fromPdf = []; // planos de PDF subidos: para leer su cajetín al terminar (nº 133)
-  let reviewNames = null;
   if (folder) await createFolder(ctx, folder);
   for (const [fi, file] of files.entries()) {
     const head = n > 1 ? `${fi + 1}/${n} · ` : '';
@@ -605,37 +603,15 @@ async function uploadInBackground(ctx, files, v, folder) {
       toast(err.message || `No se pudo leer ${file.name}`, 'error', { title: file.name });
     }
   }
-  if (v.titleblock && fromPdf.length) {
-    try {
-      localStorage.setItem(TB_KEY, '1');
-    } catch {
-      /* sin almacenamiento */
-    }
-    reviewNames = await titleBlockProposals(fromPdf, (msg) => pt.update(msg, 0.99)).catch((err) => (logError('Nombres del cajetín')(err), null));
-  } else if (fromPdf.length) {
-    try {
-      localStorage.setItem(TB_KEY, '0');
-    } catch {
-      /* sin almacenamiento */
-    }
-  }
   if (count) pt.done(docs ? `${count} página(s) · ${docs} documento(s) de varias páginas` : `${count} plano(s) añadido(s)${folder ? ` en «${folder.split('/').pop()}»` : ''}`, 'Planos subidos');
   else pt.fail(failed ? 'Ningún archivo se pudo procesar' : 'No se añadió ningún plano');
   // Se actualiza la lista si se sigue en los planos de este proyecto (aunque se haya salido y vuelto entretanto)
   const [path] = location.hash.split('?');
-  let routed = Promise.resolve();
   if (path === `#/p/${ctx.project.id}/plans` || path === `#/p/${ctx.project.id}`) {
     const y = window.scrollY;
-    // Al refrescar se cierran las ventanas abiertas: la de los nombres se abre cuando ya ha pasado (con las transiciones
-    // animadas puede tardar, sobre todo en un teléfono cargado)
-    routed = new Promise((resolve) => {
-      window.addEventListener('obraplan:route', resolve, { once: true });
-      setTimeout(resolve, 5000);
-    });
     window.dispatchEvent(new HashChangeEvent('hashchange'));
     setTimeout(() => window.scrollTo(0, y), 300);
   }
-  if (reviewNames?.length) routed.then(() => setTimeout(() => offerTitleBlockNames(ctx, reviewNames), 350));
   // OCR automático (nº 144): solo los planos cuyo PDF no trae el texto (rótulos SHX dibujados como líneas, escaneados)
   if (fromPdf.length) {
     setAutoOcr(!!v.ocr);
@@ -666,72 +642,12 @@ async function ocrIfNeeded(sheets) {
   if (list.length) await queueOcr(list);
 }
 
-// ---------- Nombre de cada plano leído del cajetín (nº 133) ----------
-const TB_KEY = 'obraplan.readTitleBlock';
-const tbDefault = () => {
-  try {
-    return localStorage.getItem(TB_KEY) !== '0';
-  } catch {
-    return true;
-  }
-};
-
-/** Lee el cajetín de los planos recién subidos: [{ sheet, name }] con los nombres propuestos distintos del actual. */
-async function titleBlockProposals(sheets, progress) {
-  progress('Leyendo el cajetín de los planos...');
-  const indexes = [];
-  for (const s of sheets) indexes.push(await sheetTextIndex(s).catch(() => []));
-  const names = titleBlockNames(indexes);
-  return sheets.map((s, i) => ({ sheet: s, name: names[i]?.name })).filter((r) => r.name && r.name !== r.sheet.name);
-}
-
-/** Abre la revisión de nombres; si hay otra ventana abierta, un aviso con botón para no taparla. */
-function offerTitleBlockNames(ctx, rows) {
-  const open = () => titleBlockDialog(ctx, rows);
-  if (document.querySelector('#modal-root > *:not(.closing)')) toast(`Se leyeron ${rows.length} nombre(s) del cajetín`, 'info', { title: 'Planos subidos', action: { label: 'Revisar', run: open }, duration: 15000 });
-  else open();
-}
-
-function titleBlockDialog(ctx, rows) {
-  modal({
-    title: 'Nombres leídos del cajetín',
-    wide: true,
-    submitLabel: 'Aplicar nombres',
-    body: `
-      <p class="muted small">Revisa el código y el título que se leyeron de cada plano. Corrige lo que haga falta o desmarca los que quieras dejar como están.</p>
-      <ul class="tb-list">${rows.map((r, i) => `
-        <li class="tb-row">
-          <input type="checkbox" name="use-${i}" checked aria-label="Usar este nombre" />
-          <div class="tb-fields">
-            <span class="muted small tb-old">${esc(r.sheet.name)}</span>
-            <input type="text" name="name-${i}" value="${esc(r.name)}" aria-label="Nombre nuevo de ${esc(r.sheet.name)}" />
-          </div>
-        </li>`).join('')}</ul>`,
-    onSubmit: async (v) => {
-      let n = 0;
-      for (const [i, r] of rows.entries()) {
-        const name = (v[`name-${i}`] || '').trim();
-        if (!v[`use-${i}`] || !name) continue;
-        const sheet = (await db.get('sheets', r.sheet.id)) || r.sheet;
-        sheet.name = name;
-        await db.put('sheets', sheet);
-        n++;
-      }
-      if (!n) return;
-      const [path] = location.hash.split('?');
-      if (path.startsWith(`#/p/${ctx.project.id}/plans`)) window.dispatchEvent(new HashChangeEvent('hashchange'));
-    },
-  });
-}
-
 function uploadDialog(ctx, files, current = '') {
   const { el } = modal({
     title: 'Subir planos',
     body: `
       <ul class="upload-files">${files.map((f, i) => `<li data-file="${i}"><strong>${esc(f.name)}</strong> <span class="muted small" data-pages></span><div data-choice></div></li>`).join('')}</ul>
       ${folderPickerHTML(ctx, current)}
-      ${files.some(isPdf) ? `<label class="check-label tb-check"><input type="checkbox" name="titleblock" ${tbDefault() ? 'checked' : ''} />
-        <span>Leer el código y el nombre de cada plano del cajetín <small class="muted">(podrás revisarlos antes de aplicarlos)</small></span></label>` : ''}
       ${files.some(isPdf) ? `<label class="check-label tb-check"><input type="checkbox" name="ocr" ${autoOcr() ? 'checked' : ''} />
         <span>Reconocer el texto dibujado (OCR) si el PDF no lo trae como texto <small class="muted">(se hace después de subir;
           si cierras la app, continúa al volver a abrirla)</small></span></label>` : ''}

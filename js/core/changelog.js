@@ -4,6 +4,12 @@
 
 export const CHANGES = [
   {
+    v: 165, date: '2026-12-01', items: [
+      { id: '165-deslizar-planos', text: 'Visor de planos: desliza el dedo a izquierda o derecha (con el plano sin ampliar) para pasar al plano siguiente o anterior de la misma carpeta. En PC, con las flechas ← → del teclado. Atrás te devuelve a la lista de planos.' },
+      { id: '165-sin-cajetin', text: 'Subir planos: ya no aparece la ventana para renombrar los planos con lo leído del cajetín. Cada plano se queda con su nombre.' },
+    ],
+  },
+  {
     v: 164, date: '2026-12-01', items: [
       { id: '164-tocar-enfocar', text: 'Cámara: toca la imagen para enfocar en ese punto (sale un cuadro amarillo). La cámara también ajusta la luz a ese punto y se queda enfocada ahí hasta que toques otro sitio. En PC, haz clic en la imagen.' },
       { id: '164-deslizar-modo', text: 'Cámara: deslizar el dedo a izquierda o derecha sobre la imagen ya cambia entre Foto y Vídeo (antes no respondía).' },

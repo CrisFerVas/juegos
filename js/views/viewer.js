@@ -6,6 +6,7 @@ import { createViewport } from '../plans/viewport.js';
 import { createViewerHistory } from '../plans/viewerhistory.js';
 import { bindViewerRail, bindViewerFocus } from '../plans/viewerfocus.js';
 import { createPdfLayer, pdfPageWidthMm } from '../plans/hires.js';
+import { goToNeighbor } from '../plans/sheetnav.js';
 import { bindViewerCompare } from '../plans/viewercompare.js';
 import { loadPhotoPins, photoPinsHTML, addPhotoPin, openPhotoViewer, photoPinMenu, deletePhotoPin } from '../plans/photopins.js';
 import { createMarkupLayer, MARKUP_COLORS } from '../plans/markup.js';
@@ -618,7 +619,7 @@ export async function renderViewer(view, ctx, sheetId, params) {
     if (pointers.size === 2 && gesture?.type === 'draw') markup.cancel();
     if (pointers.size === 1) {
       const pin = e.target.closest('[data-pin], [data-photo-pin]');
-      gesture = { type: 'pan', startX: e.clientX, startY: e.clientY, lastX: e.clientX, lastY: e.clientY, moved: false, pinId: pin?.dataset.pin, photoId: pin?.dataset.photoPin, pinEl: pin, t0: Date.now(),
+      gesture = { type: 'pan', startX: e.clientX, startY: e.clientY, lastX: e.clientX, lastY: e.clientY, moved: false, pinId: pin?.dataset.pin, photoId: pin?.dataset.photoPin, pinEl: pin, t0: Date.now(), touch: e.pointerType === 'touch',
         linkId: e.target.closest('[data-link-pin]')?.dataset.linkPin, attachId: e.target.closest('[data-attach-pin]')?.dataset.attachPin };
     } else if (pointers.size === 2) {
       const [a, b] = [...pointers.values()];
@@ -677,6 +678,23 @@ export async function renderViewer(view, ctx, sheetId, params) {
     }
   });
 
+  // Plano siguiente o anterior de la misma carpeta (nº 160): deslizando (abajo, en endPointer) o con el teclado en PC
+  const swipeSheet = (dir) => {
+    if (goToNeighbor(ctx, sheet, dir)) return;
+    fit(); // el deslizamiento movió el plano: vuelve a su sitio
+    toast(dir > 0 ? 'Es el último plano de esta carpeta' : 'Es el primer plano de esta carpeta', 'info', { important: true, key: 'sheet-edge', duration: 1800 });
+  };
+  const sheetKeys = (e) => {
+    if (!canvas.isConnected) return document.removeEventListener('keydown', sheetKeys); // #view sigue en la página: se mira el lienzo de este plano
+    if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('input, textarea, select, [contenteditable]')) return;
+    if (document.querySelector('#modal-root > *, .drawer, .sheet-picker-wrap, .camera, .tut-wrap') || state.mode !== 'view' || markup.selected()) return;
+    const dir = { ArrowRight: 1, PageDown: 1, ArrowLeft: -1, PageUp: -1 }[e.key];
+    if (!dir) return;
+    e.preventDefault();
+    swipeSheet(dir);
+  };
+  document.addEventListener('keydown', sheetKeys);
+
   const endPointer = async (e) => {
     if (!pointers.has(e.pointerId)) return;
     pointers.delete(e.pointerId);
@@ -724,6 +742,11 @@ export async function renderViewer(view, ctx, sheetId, params) {
       toast(`Tarea #${task.number} reubicada`);
       drawPins();
       return;
+    }
+    // Deslizar con un dedo, con el plano sin ampliar: plano siguiente o anterior de la carpeta (nº 160)
+    if (g.moved && g.type === 'pan' && g.t0 && g.touch && state.mode === 'view' && state.scale <= fitScale() * 1.08) {
+      const dx = e.clientX - g.startX, dy = e.clientY - g.startY;
+      if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.8 && Date.now() - g.t0 < 700) return swipeSheet(dx < 0 ? 1 : -1);
     }
     if (g.moved) return;
 

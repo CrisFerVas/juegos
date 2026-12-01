@@ -648,7 +648,7 @@ for (const desktop of [false, true]) {
 }
 
 for (const desktop of [false, true]) {
-  test(`subir planos: el código y el título se leen del cajetín y se revisan antes de aplicarlos (nº 133, ${desktop ? 'PC' : 'teléfono'})`, async () => {
+  test(`subir planos: sin ventana para renombrar con el cajetín; cada plano conserva su nombre (nº 160, ${desktop ? 'PC' : 'teléfono'})`, async () => {
     const { PDFDocument, StandardFonts } = await import('pdf-lib');
     const pdf = await PDFDocument.create();
     const font = await pdf.embedFont(StandardFonts.Helvetica);
@@ -690,21 +690,15 @@ for (const desktop of [false, true]) {
     await (await chooser).setFiles({ name: 'climatizacion.pdf', mimeType: 'application/pdf', buffer: bytes });
     // Se espera al recuento de páginas (la pregunta se vuelve a dibujar con el número) antes de elegir
     await page.waitForFunction(() => /3 páginas/.test(document.querySelector('.modal [data-pages]')?.textContent || ''), null, { timeout: 20000 });
-    assert.equal(await page.isChecked('.modal input[name=titleblock]'), true, 'activado por defecto');
+    assert.equal(await page.locator('.modal input[name=titleblock]').count(), 0, 'ya no se ofrece leer el cajetín');
     await page.click('.modal .pdf-choice label:has(input[value=split])');
     assert.equal(await page.isChecked('.modal .pdf-choice input[value=split]'), true);
     await page.click('.modal [type=submit]');
-    // Ventana de revisión con las propuestas (la página sin cajetín no aparece)
-    await page.waitForSelector('.modal .tb-row', { timeout: 30000 });
-    const names = await page.locator('.modal .tb-row input[type=text]').evaluateAll((l) => l.map((i) => i.value));
-    assert.deepEqual(names, ['IM-01 INSTALACIONES MECÁNICAS SÓTANO 1', 'IM-02 PLANTA TÍPICA']);
-    // Corregir uno y aplicar
-    await page.fill('.modal input[name=name-1]', 'IM-02 PLANTA TÍPICA (PISOS 2-10)');
-    await page.click('.modal [type=submit]');
-    await until(page, (p) => import('/js/core/db.js').then((m) => m.db.byProject('sheets', p)).then((l) => l.some((s) => s.name === 'IM-02 PLANTA TÍPICA (PISOS 2-10)')), pid);
+    await until(page, (p) => import('/js/core/db.js').then((m) => m.db.byProject('sheets', p)).then((l) => l.filter((s) => /^climatizacion/.test(s.name)).length === 3), pid, { timeout: 30000 });
+    await page.waitForTimeout(1500);
+    assert.equal(await page.locator('.modal').count(), 0, 'no se abre ninguna ventana para renombrar');
     const all = await page.evaluate(async (p) => (await (await import('/js/core/db.js')).db.byProject('sheets', p)).map((s) => s.name), pid);
-    assert.ok(all.includes('IM-01 INSTALACIONES MECÁNICAS SÓTANO 1'));
-    assert.ok(all.includes('climatizacion – pág. 3'), 'sin cajetín: conserva su nombre');
+    for (const n of [1, 2, 3]) assert.ok(all.includes(`climatizacion – pág. ${n}`), `pág. ${n} conserva su nombre`);
     await expectNoErrors(page, errors);
     await context.close();
   });
