@@ -4,6 +4,11 @@
 
 export const CHANGES = [
   {
+    v: 168, date: '2026-12-02', items: [
+      { id: '168-boton-dos-lineas', text: 'Ventanas: los botones con texto largo, como «Eliminar definitivamente», ya no se salen de su borde; el texto pasa a dos líneas. Además, los botones de borrar de las confirmaciones vuelven a ser rojos.' },
+    ],
+  },
+  {
     v: 167, date: '2026-12-01', items: [
       { id: '167-volver-ficha-equipo', text: 'Equipos: si desde la ficha de un equipo abres uno de sus planos, al volver atrás (con el botón del teléfono o la flecha ← del plano) regresas a la misma ficha, no a la lista de planos.' },
     ],

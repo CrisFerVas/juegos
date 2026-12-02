@@ -3039,3 +3039,10 @@ html[data-nav="zoom-in"] .sidebar, html[data-nav="zoom-out"] .sidebar { view-tra
 .eq-pick-item span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .eq-pick-item:hover { border-color: var(--accent); }
 .eq-pick-search { margin-top: 8px; }
+
+/* nº 163 · Botones del pie de las ventanas: el texto largo pasa a 2 líneas en vez de salirse, y los de peligro son rojos
+   (el degradado de .btn-primary pisaba a .btn-danger en las confirmaciones como «Eliminar definitivamente») */
+.modal-foot .btn { white-space: normal; text-align: center; line-height: 1.2; min-width: 0; overflow-wrap: anywhere; hyphens: auto; }
+.btn-primary.btn-danger, #modal-root .btn-primary.btn-danger { background: var(--danger); border-color: var(--danger); color: #fff;
+  box-shadow: 0 2px 10px color-mix(in srgb, var(--danger) 40%, transparent); filter: none; }
+.btn-primary.btn-danger:hover, #modal-root .btn-primary.btn-danger:hover { background: #b91c1c; }

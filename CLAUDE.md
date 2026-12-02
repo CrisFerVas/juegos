@@ -65,7 +65,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   (`model3d.test.mjs`, también la «Torre Mirador» de ejemplo) y las mediciones con la casa de prueba (`measure3d.test.mjs`).
   Desde la v137: verificación en dos pasos, citas a otros planos, nombres del cajetín, fecha y hora en las fotos y cámara.
   Desde la v146: equipos (`equipment.test.mjs`); v147: OCR (`ocr.test.mjs`); v162: mover y copiar planos (`plansmove.test.mjs`).
-  Total actual: 21 pruebas del servidor + 100 e2e. Desde la v153 los archivos e2e corren **3 a la vez**
+  Total actual: 21 pruebas del servidor + 102 e2e. Desde la v153 los archivos e2e corren **3 a la vez**
   (`--test-concurrency=3`, ~3 min en total con `npm test`; antes ~6,5 min): cada archivo tiene su propio servidor y navegador,
   así que una prueba nueva no debe depender de otro archivo. Si un archivo crece mucho, partirlo por tema (como `viewer.test.mjs`).
 - CI: `.github/workflows/ci.yml` (Node 22, `npm ci`, `playwright install --with-deps chromium`, check + servidor + e2e).
@@ -1562,8 +1562,14 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     para que `trackOverlay` no tome esa entrada por la de una capa cerrada y la salte. Prueba e2e en `equipment.test.mjs` (teléfono
     con `goBack` y PC con la ←).
 
+163. **Botones del pie de las ventanas con texto largo** (captura del usuario: «Eliminar definitivamente» se salía del botón en la
+    Papelera). `.modal-foot .btn` (bloque final de `styles.css`): `white-space: normal`, centrado y `min-width: 0` → el texto pasa a
+    dos líneas. Además, `confirmDialog` pone `btn-danger` al botón de aceptar, pero el degradado de `.btn-primary` (y en el inicio las
+    reglas `html[data-theme] body.home-screen .btn-primary`) lo pintaba del color del tema → `#modal-root .btn-primary.btn-danger`
+    rojo. Prueba e2e en `app.test.mjs` (teléfono y PC: cabe dentro de la ventana y es rojo).
+
 ## Estado actual (para retomar)
-- Última versión publicada: **v167** (`CACHE` en `sw.js`; volver a la ficha del equipo al salir del plano, nº 162), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v168** (`CACHE` en `sw.js`; botones de las ventanas en dos líneas y rojos al borrar, nº 163), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Antes de publicar**: recordar al usuario cambiar «Compartir proyecto» al modo cooperativo (ver ⚠️ en «Pendiente / ideas»).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en

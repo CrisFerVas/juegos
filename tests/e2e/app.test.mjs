@@ -727,3 +727,24 @@ test('ventanas: una que se abre mientras llega el «atrás» de la que se cerró
   await expectNoErrors(page, errors);
   await context.close();
 });
+
+for (const desktop of [false, true]) {
+  test(`ventanas: un botón con texto largo no se sale y el de borrar es rojo (nº 163, ${desktop ? 'PC' : 'teléfono'})`, async () => {
+    const { page, context, errors } = await newPhone(browser, { desktop });
+    await openApp(page, server.url);
+    await loadDemo(page); // dentro de un proyecto (con el tema del proyecto) y no en el inicio
+    await settle(page);
+    await page.evaluate(() => import('/js/core/ui.js').then((m) => { m.confirmDialog('¿Eliminar definitivamente «ML2-CML-2L2-C-010-SJUA-IMVES-DIS-PL-7061-02»? No se puede deshacer.', { okLabel: 'Eliminar definitivamente' }); }));
+    await page.waitForSelector('.modal [type=submit]');
+    await page.waitForTimeout(500);
+    const r = await page.evaluate(() => {
+      const b = document.querySelector('.modal [type=submit]');
+      const box = b.getBoundingClientRect(), modal = b.closest('.modal').getBoundingClientRect();
+      return { fits: b.scrollWidth <= b.clientWidth + 1, inside: box.right <= modal.right && box.left >= modal.left, bg: getComputedStyle(b).backgroundColor };
+    });
+    assert.ok(r.fits && r.inside, JSON.stringify(r));
+    assert.equal(r.bg, 'rgb(220, 38, 38)', 'rojo de peligro, no el color del tema');
+    await expectNoErrors(page, errors);
+    await context.close();
+  });
+}
