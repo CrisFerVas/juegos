@@ -4,6 +4,11 @@
 
 export const CHANGES = [
   {
+    v: 172, date: '2026-12-02', items: [
+      { id: '172-pasar-plano-rapido', text: 'Visor de planos: pasar de un plano a otro deslizando es más rápido. La animación es más corta y frena antes, el plano nuevo se abre sin volver a leer todo el proyecto y sus tareas aparecen a la vez que el plano.' },
+    ],
+  },
+  {
     v: 171, date: '2026-12-02', items: [
       { id: '171-sin-destello-planos', text: 'Visor de planos: al pasar de un plano a otro deslizando ya no hay un destello blanco. El plano nuevo sale ajustado a la pantalla desde el primer momento (antes se veía un instante a tamaño real mientras cargaba).' },
     ],

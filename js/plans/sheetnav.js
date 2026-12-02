@@ -98,15 +98,15 @@ export function createSheetSwipe({ ctx, sheet, canvas, stage, dots, onEdge }) {
     stage.style.translate = `${x}px 0`;
     if (peek) peek.style.translate = `${x + dir * (cw() + GAP)}px 0`;
   };
-  const animate = (x, dir, ms, ease) =>
+  // `upTo` = fracción del tiempo tras la que se resuelve: al pasar de plano se abre el siguiente un poco antes del final, cuando
+  // con la curva de frenada ya está prácticamente en su sitio (se ahorra la espera sin que se note el salto)
+  const animate = (x, dir, ms, ease, upTo = 1) =>
     new Promise((res) => {
       const t = `translate ${ms}ms ${ease}`;
       stage.style.transition = t;
       if (peek) peek.style.transition = t;
-      requestAnimationFrame(() => {
-        place(x, dir);
-        setTimeout(res, ms + 20);
-      });
+      place(x, dir);
+      setTimeout(res, ms * upTo + (upTo < 1 ? 0 : 20));
     });
   const reset = () => {
     stage.style.transition = stage.style.translate = '';
@@ -120,7 +120,7 @@ export function createSheetSwipe({ ctx, sheet, canvas, stage, dots, onEdge }) {
   const commit = async (idx, dir, ms) => {
     busy = committing = true;
     markDot(idx);
-    await animate(-dir * (cw() + GAP), dir, ms, 'cubic-bezier(.2,.8,.25,1)');
+    await animate(-dir * (cw() + GAP), dir, ms, 'cubic-bezier(.1,.75,.2,1)', 0.8);
     // El vecino ya está donde lo pondrá el visor: se abre sin transición de pantalla
     goToSheet(ctx, list[idx]);
   };
@@ -171,7 +171,7 @@ export function createSheetSwipe({ ctx, sheet, canvas, stage, dots, onEdge }) {
       const flick = Math.abs(v) > 0.35 && Math.sign(v) === Math.sign(dx) && Math.abs(dx) > 24;
       if (list[idx] && (Math.abs(dx) > w * 0.28 || flick)) {
         const remaining = w + GAP - Math.abs(dx);
-        const ms = Math.round(Math.min(320, Math.max(170, remaining / Math.max(Math.abs(v), 1.4))));
+        const ms = Math.round(Math.min(260, Math.max(140, remaining / Math.max(Math.abs(v), 1.6))));
         return commit(idx, dir, ms);
       }
       busy = true;
@@ -211,7 +211,7 @@ export function createSheetSwipe({ ctx, sheet, canvas, stage, dots, onEdge }) {
       showPeek(idx);
       place(0, d);
       await new Promise((r) => requestAnimationFrame(r)); // que la imagen del vecino empiece a pintarse en su sitio
-      commit(idx, d, 300);
+      commit(idx, d, 260);
     },
   };
 }

@@ -1163,6 +1163,7 @@ export async function renderViewer(view, ctx, sheetId, params) {
   compareRef = compare;
 
   // ---------- Estado inicial ----------
+  drawPins(); // las tareas ya están cargadas: se ven a la vez que el plano (las fotos y enlaces llegan justo después)
   await reloadPhotos();
   drawPins();
   applyVisible();

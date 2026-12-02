@@ -241,7 +241,10 @@ async function route() {
   }
 
   const [, projectId, section = 'plans', ...rest] = parts;
-  const ctx = await loadContext(projectId);
+  // Deslizando entre planos (nº 167) se reutilizan los datos ya cargados del proyecto: no han cambiado y leerlos otra vez de
+  // IndexedDB (todos los planos, tareas y anotaciones) era la mayor parte de la espera
+  const reuse = document.documentElement.dataset.nav === 'sheet' && current?.ctx?.project.id === projectId;
+  const ctx = reuse ? current.ctx : await loadContext(projectId);
   if (token !== renderToken) return;
   if (!ctx) {
     navigate('#/');

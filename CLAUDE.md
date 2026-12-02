@@ -1607,8 +1607,16 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     frente a ~100); con planos pequeños y sin ralentizar no se ve. Prueba e2e en «visor: deslizar…» (transformación del `#stage` nuevo
     en cuanto aparece; falla sin el arreglo).
 
+167. **Pasar de plano con menos espera** (el usuario, v171: «aún veo un poco de retardo»). Medido con el proyecto de prueba
+    (`scripts/proyecto-prueba/out/…zip` restaurado con `restoreFromZip`) y la CPU ×4: de soltar a plano nuevo ~305 ms → ~170-190 ms.
+    (1) `route()` reutiliza `current.ctx` si `data-nav="sheet"` y es el mismo proyecto (no relee planos, tareas y anotaciones de
+    IndexedDB); (2) la animación de pasada dura 140-260 ms (antes 170-320) con curva de frenada `cubic-bezier(.1,.75,.2,1)` y
+    `animate(..., upTo = 0.8)` abre el plano siguiente al 80 % del tiempo, cuando ya está prácticamente en su sitio (sin salto en
+    la grabación); `animate` ya no espera un `requestAnimationFrame` antes de mover; (3) el visor dibuja los pines de tareas antes
+    de cargar fotos y anotaciones (`drawPins()` al empezar «Estado inicial»). Lo que queda es el propio deslizamiento.
+
 ## Estado actual (para retomar)
-- Última versión publicada: **v171** (`CACHE` en `sw.js`; sin destello al deslizar entre planos, nº 166), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v172** (`CACHE` en `sw.js`; pasar de plano con menos espera, nº 167), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Antes de publicar**: recordar al usuario cambiar «Compartir proyecto» al modo cooperativo (ver ⚠️ en «Pendiente / ideas»).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
