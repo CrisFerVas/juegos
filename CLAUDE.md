@@ -1740,12 +1740,14 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 - CI de GitHub Actions desde la v47 (la primera ejecución pasó en verde).
 
 ## Respaldos (puntos a los que volver)
-- **v179 = commit `d6a8ce4c35ddde1976713d97fb7f2b5e4aae5d0b`** (02/12/2026; **sustituye al respaldo de la v168** —commit
-  `8e4112c`— por petición del usuario: «reemplaza la copia de seguridad antigua por la versión actual»). Es la versión estable de
-  referencia: si un experimento sale mal y el usuario pide volver, restaurar el código de ese commit (`git checkout d6a8ce4 -- .`
-  y quitar los archivos añadidos después, luego `npm run release`, novedades y publicar como versión nueva; **no** reescribir el
-  historial de la rama). Se le envió también un zip del código (`PlanMark-v179-codigo.zip`, `git archive`; en el contenedor en
-  `respaldos/`, carpeta ignorada por git). Las etiquetas de git no se pueden subir desde aquí (el proxy solo deja subir a la rama).
+- **v180 = commit `809b20079edd772026dc541df25fe6d2343d799f`** (02/12/2026; **sustituye a los respaldos anteriores** —v179
+  `d6a8ce4` y v168 `8e4112c`— por petición del usuario: «reemplaza la copia de seguridad por esta última versión»). Es la versión
+  estable de referencia: si un experimento sale mal y el usuario pide volver, restaurar el código de ese commit
+  (`git checkout 809b200 -- .` y quitar los archivos añadidos después, luego `npm run release`, novedades y publicar como versión
+  nueva; **no** reescribir el historial de la rama). Se le envió también un zip del código (`PlanMark-v180-codigo.zip`,
+  `git archive`; en el contenedor en `respaldos/`, carpeta ignorada por git). Las etiquetas de git no se pueden subir desde aquí
+  (el proxy solo deja subir a la rama). Cuando pida «reemplazar la copia de seguridad»: nuevo zip del último commit, borrar el
+  anterior y actualizar este apartado.
 - Los datos del usuario (proyectos, planos…) no están en el repo: viven en su teléfono; para eso está ⚙ › Copia de seguridad.
 
 ## Pendiente / ideas
