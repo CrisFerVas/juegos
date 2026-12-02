@@ -888,8 +888,21 @@ for (const desktop of [false, true]) {
       await page.waitForFunction(() => !document.querySelector('.sheet-peek') && !document.querySelector('#stage').style.translate);
       assert.equal(await current(), seq[0]);
     }
+    // El plano nuevo está ajustado a la pantalla desde su primer fotograma (nº 166: antes se pintaba a tamaño real → destello)
+    await page.evaluate(() => {
+      window.__firstPaint = null;
+      document.querySelector('#stage').dataset.seen = '1'; // el del plano actual no cuenta
+      new MutationObserver((list, obs) => {
+        const st = document.querySelector('#stage');
+        if (!st || st.dataset.seen) return;
+        st.dataset.seen = '1';
+        obs.disconnect();
+        window.__firstPaint = st.style.transform || 'sin ajustar'; // antes de cualquier espera del visor
+      }).observe(document.getElementById('app'), { childList: true, subtree: true });
+    });
     await go(1);
     await waitAt(seq[1]);
+    assert.match(await page.evaluate(() => window.__firstPaint), /scale\(/, 'primer fotograma sin ajustar');
     assert.deepEqual(await dotsAt(), [3, 1]);
     await go(1);
     await waitAt(seq[2]);

@@ -1599,8 +1599,16 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     él): `dotsHTML(n, i)`, máximo 9 (ventana que se desplaza, los de los bordes más pequeños `.md/.sm`), el actual es una pastilla;
     cambian al soltar; tocar uno abre ese plano. Prueba e2e «visor: deslizar…» ampliada (puntitos, asomar y volver, tocar puntito).
 
+166. **Sin destello al deslizar entre planos** (el usuario, v170: «el parpadeo no, incluso ha empeorado»). Causa: `renderViewer` hacía
+    el primer `fit()` al final, tras cargar fotos y anotaciones y un `requestAnimationFrame`; entretanto se pintaba la `.stage` a
+    escala 1 (un plano de 6000 px llenaba la pantalla de blanco con trazos). Con la View Transition de antes quedaba tapado; sin ella
+    (nº 165) se veía. Ahora `fit()` se llama justo al crear el viewport (antes de cualquier `await`). Para reproducirlo: plano grande
+    (6000×4200), tema oscuro y `Emulation.setCPUThrottlingRate 4` + `Page.startScreencast` (un fotograma con luminancia de ~214
+    frente a ~100); con planos pequeños y sin ralentizar no se ve. Prueba e2e en «visor: deslizar…» (transformación del `#stage` nuevo
+    en cuanto aparece; falla sin el arreglo).
+
 ## Estado actual (para retomar)
-- Última versión publicada: **v170** (`CACHE` en `sw.js`; puntitos y deslizamiento fluido entre planos, nº 165), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v171** (`CACHE` en `sw.js`; sin destello al deslizar entre planos, nº 166), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Antes de publicar**: recordar al usuario cambiar «Compartir proyecto» al modo cooperativo (ver ⚠️ en «Pendiente / ideas»).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en

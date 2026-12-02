@@ -4,6 +4,11 @@
 
 export const CHANGES = [
   {
+    v: 171, date: '2026-12-02', items: [
+      { id: '171-sin-destello-planos', text: 'Visor de planos: al pasar de un plano a otro deslizando ya no hay un destello blanco. El plano nuevo sale ajustado a la pantalla desde el primer momento (antes se veía un instante a tamaño real mientras cargaba).' },
+    ],
+  },
+  {
     v: 170, date: '2026-12-02', items: [
       { id: '170-puntitos-planos', text: 'Visor de planos: encima del nombre del plano salen unos puntitos, uno por cada plano de la carpeta, con el actual marcado. Cambian al pasar de plano y, al tocar uno, se abre ese plano.' },
       { id: '170-deslizar-fluido', text: 'Deslizar entre planos es ahora fluido: el plano sigue al dedo y el siguiente asoma al lado; al soltar termina de pasar (o vuelve a su sitio si el gesto fue corto), sin parpadeos.' },

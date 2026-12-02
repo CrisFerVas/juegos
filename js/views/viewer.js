@@ -102,6 +102,9 @@ export async function renderViewer(view, ctx, sheetId, params) {
       compareRef?.update();
     },
   });
+  // Ajustado a la pantalla desde el primer fotograma (nº 166): si no, mientras se cargaban fotos y anotaciones el plano se
+  // pintaba a tamaño real (enorme) y, al deslizar entre planos, se veía un destello blanco
+  fit();
   const inside = (p) => p.x >= 0 && p.x <= 1 && p.y >= 0 && p.y <= 1;
 
   // ---------- Pines y lista ----------
