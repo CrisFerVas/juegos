@@ -2962,7 +2962,6 @@ html[data-nav="zoom-in"] .sidebar, html[data-nav="zoom-out"] .sidebar { view-tra
 .ocr-option span { display: flex; flex-direction: column; gap: 2px; }
 .tr-ocr { margin-top: 8px; display: inline-flex; }
 .tr-status:has(.tr-ocr) { display: flex; flex-direction: column; align-items: flex-start; }
-.eq-ocr-hint { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
 .eq-empty-actions { justify-content: center; flex-wrap: wrap; }
 
 /* Equipos › Tipos (nº 148): etiquetas de prefijos que se quitan con ✕ y campo para añadir; se guardan al momento */

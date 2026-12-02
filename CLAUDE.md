@@ -65,7 +65,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   (`model3d.test.mjs`, también la «Torre Mirador» de ejemplo) y las mediciones con la casa de prueba (`measure3d.test.mjs`).
   Desde la v137: verificación en dos pasos, citas a otros planos, nombres del cajetín, fecha y hora en las fotos y cámara.
   Desde la v146: equipos (`equipment.test.mjs`); v147: OCR (`ocr.test.mjs`); v162: mover y copiar planos (`plansmove.test.mjs`).
-  Total actual: 21 pruebas del servidor + 106 e2e. Desde la v153 los archivos e2e corren **3 a la vez**
+  Total actual: 21 pruebas del servidor + 110 e2e. Desde la v153 los archivos e2e corren **3 a la vez**
   (`--test-concurrency=3`, ~3 min en total con `npm test`; antes ~6,5 min): cada archivo tiene su propio servidor y navegador,
   así que una prueba nueva no debe depender de otro archivo. Si un archivo crece mucho, partirlo por tema (como `viewer.test.mjs`).
 - CI: `.github/workflows/ci.yml` (Node 22, `npm ci`, `playwright install --with-deps chromium`, check + servidor + e2e).
@@ -1641,8 +1641,27 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     llega a ese nivel). La hoja «Por carpeta» usa las mismas columnas (con las carpetas superiores repetidas para poder filtrar).
     Ojo en las pruebas: `buildXlsx` no escribe las celdas vacías; leer las celdas por su referencia `r="D2"`.
 
+172. **Equipos por carpeta, OCR arriba y sin recargas en plena subida** (captura del usuario, proyecto del Metro con
+    «Estación 03/Ventilación»…). (a) **Cada carpeta tiene sus propios equipos**: el mismo código escrito en planos de carpetas
+    distintas (ruta completa de `sheet.folder`; `scopeOf(sheet)` en `plans/equipment.js`, '/' = sin carpeta) son equipos
+    distintos. Documentos del almacén `equipment` con `scope`; `equipDocs` los indexa por `equipId(key, scope)` («UMA-1@Estación
+    03/Ventilación»; `splitEquipId`). `loadItems` parte cada código encontrado por carpeta (`item.scope`, `item.id`, `scopes`);
+    un documento antiguo sin `scope` vale para todas (`shared`) hasta el primer cambio: `saveItem` lo **reparte** (copia con
+    los datos de antes para cada otra carpeta, filtrando `pins` por carpeta, y el original pasa a esta carpeta). Si un código
+    solo está en una carpeta, el documento antiguo se adopta poniéndole `scope`. Documentos de una carpeta donde ya no está el
+    código (plano movido) pasan a un equipo del mismo código sin datos. Una foto solo se borra del dispositivo si ningún otro
+    documento la usa (las copias comparten archivos). Alias y juntar (nº 156) solo dentro de la misma carpeta. Filas con la
+    ruta de su carpeta en la lista general (o si el código se repite dentro de la carpeta elegida); la ficha la muestra junto
+    al tipo. Ids en `data-eq`, `?open=`, `?equip=`, `placeEquip=` y `data-restore`; `openEquipByKey(ctx, clave, plano)` prefiere
+    el de la carpeta de ese plano. (b) Botón **OCR** (`#eq-ocr`) en la barra de arriba de Equipos (antes al final de la lista).
+    (c) **Recarga por versión nueva**: al volver del selector de archivos (`visibilitychange` → `reg.update()`) se instalaba la
+    versión nueva y `controllerchange` recargaba la app en plena subida (se veía un momento la versión anterior y la subida se
+    cortaba). `progressToast` lleva la cuenta de trabajos (`appBusy()` en `ui.js`) y `reloadIfIdle` (`app.js`) espera a que
+    terminen (máx. 15 min). Pruebas e2e en `equipment.test.mjs` y `offline.test.mjs` (teléfono y PC; la de la recarga falla sin
+    el arreglo). Ojo: la causa del punto (c) es una deducción (no se reprodujo en el emulador sin versión nueva).
+
 ## Estado actual (para retomar)
-- Última versión publicada: **v176** (`CACHE` en `sw.js`; pasar de plano en 250 ms, nº 168), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v177** (`CACHE` en `sw.js`; equipos por carpeta, OCR arriba y sin recargas al subir planos, nº 172), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Antes de publicar**: recordar al usuario cambiar «Compartir proyecto» al modo cooperativo (ver ⚠️ en «Pendiente / ideas»).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en

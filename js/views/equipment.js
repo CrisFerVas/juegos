@@ -11,27 +11,58 @@ import { mountAnnotatedPhoto, mediaList, mediaThumb } from '../media/photoannota
 import { hasText } from '../plans/plantext.js';
 import {
   EQUIP_STATUS, EQUIP_TYPES, equipStatus, equipPrefixes, setEquipPrefixes, cleanPrefix, typeLabel, scanEquipment, sheetEquipment,
-  equipDocs, saveEquip, parseCode, byCode,
+  equipDocs, saveEquip, parseCode, byCode, scopeOf, equipId, splitEquipId,
 } from '../plans/equipment.js';
 import { sheetLabel } from './sheetpicker.js';
 import { normPath } from '../plans/folders.js';
 import { buildXlsx } from '../core/xlsx.js';
 import { ocrDialog } from '../plans/ocr.js';
 
-/** Equipos del proyecto: los encontrados en los planos más los añadidos a mano, cada uno con su documento (o null). */
+/** Equipos del proyecto: los encontrados en los planos más los añadidos a mano, cada uno con su documento (o null).
+ *  Cada carpeta tiene los suyos (nº 172): un código escrito en planos de dos carpetas da dos equipos (`scope`, `id`). */
 async function loadItems(ctx, opts = {}) {
   const [found, docs] = await Promise.all([scanEquipment(ctx.sheets, opts), equipDocs(ctx.project.id)]);
-  let items = [...found.values()].map((eq) => ({ ...eq, doc: docs.get(eq.key) || null }));
-  for (const doc of docs.values()) {
-    if (found.has(doc.key)) continue;
-    const prefix = doc.key.split('-')[0];
-    items.push({ key: doc.key, prefix, display: doc.display || doc.key, places: [], doc });
+  const used = new Set();
+  let items = [];
+  for (const eq of found.values()) {
+    const byScope = new Map();
+    for (const pl of eq.places) {
+      const sc = scopeOf(pl.sheet);
+      if (!byScope.has(sc)) byScope.set(sc, []);
+      byScope.get(sc).push(pl);
+    }
+    const legacy = docs.get(eq.key) || null; // documento antiguo, sin carpeta: vale para todas hasta que se cambie en una
+    for (const [scope, places] of [...byScope.entries()].sort((a, b) => a[0].localeCompare(b[0], 'es', { numeric: true }))) {
+      const own = docs.get(equipId(eq.key, scope)) || null;
+      if (own) used.add(own);
+      else if (legacy) used.add(legacy);
+      items.push({ ...eq, places, scope, id: equipId(eq.key, scope), doc: own || legacy, shared: !own && !!legacy && byScope.size > 1, scopes: [...byScope.keys()] });
+    }
   }
-  // Ubicados a mano en un plano (nº 161): cada `doc.pins` [{ sheetId, x, y }] es un sitio más (o marca el que ya tenía ese plano)
+  // Documentos de una carpeta donde ya no está el código (p. ej. se movió el plano): pasan a un equipo del mismo código sin datos
+  for (const doc of docs.values()) {
+    if (used.has(doc) || !found.has(doc.key)) continue;
+    const free = items.find((it) => it.key === doc.key && !it.doc);
+    if (free) {
+      free.doc = doc;
+      used.add(doc);
+    }
+  }
+  for (const doc of docs.values()) {
+    if (used.has(doc) || (found.has(doc.key) && !doc.scope)) continue;
+    const prefix = doc.key.split('-')[0];
+    items.push({ key: doc.key, prefix, display: doc.display || doc.key, places: [], doc, scope: doc.scope || null, id: equipId(doc.key, doc.scope) });
+  }
+  // Ubicados a mano en un plano (nº 161): cada `doc.pins` [{ sheetId, x, y }] es un sitio más (o marca el que ya tenía ese plano).
+  // Un documento antiguo compartido por varias carpetas pone cada punto solo en el equipo de la carpeta de ese plano.
   for (const it of items) {
     for (const pin of it.doc?.pins || []) {
       const sheet = ctx.sheets.find((s) => s.id === pin.sheetId);
       if (!sheet) continue;
+      if (it.scope && !it.doc.scope && scopeOf(sheet) !== it.scope) {
+        const home = items.find((x) => x.key === it.key && x.scope === scopeOf(sheet));
+        if (home || items.find((x) => x.key === it.key && x.doc === it.doc) !== it) continue;
+      }
       it.places = it.places.map((pl) => ({ ...pl }));
       const same = it.places.find((pl) => pl.sheet.id === sheet.id);
       if (same) same.pin = pin;
@@ -54,9 +85,9 @@ async function loadItems(ctx, opts = {}) {
   const byKey = new Map();
   for (const it of items) {
     const k = it.aliasKey || it.key;
-    const prev = byKey.get(k);
+    const prev = byKey.get(equipId(k, it.scope));
     if (!prev) {
-      byKey.set(k, it);
+      byKey.set(equipId(k, it.scope), it);
       continue;
     }
     // Se queda el que tiene datos (o el que ya se llamaba así); el otro aporta sus planos
@@ -68,8 +99,8 @@ async function loadItems(ctx, opts = {}) {
       if (same) same.count += pl.count;
       else keep.places.push(pl);
     }
-    keep.merged = [...(keep.merged || []), drop.key, ...(drop.merged || [])];
-    byKey.set(k, keep);
+    keep.merged = [...(keep.merged || []), drop.key, drop.id, ...(drop.merged || [])];
+    byKey.set(equipId(k, it.scope), keep);
   }
   items = [...byKey.values()].sort((a, b) => byCode(a.display, b.display));
   items.dismissed = dismissed;
@@ -77,6 +108,30 @@ async function loadItems(ctx, opts = {}) {
 }
 
 const statusOfItem = (it) => equipStatus(it.doc?.status);
+const ident = (it) => equipId(it.aliasKey || it.key, it.scope);
+
+/**
+ * Guarda un cambio del equipo de una carpeta (nº 172). Si aún usaba el documento antiguo compartido por varias carpetas, este
+ * se reparte: cada una de las demás carpetas recibe una copia con los datos de antes y el original pasa a ser el de esta
+ * carpeta, que es la única que cambia.
+ */
+async function saveItem(ctx, item, patch, doc = item.doc) {
+  const extra = {};
+  if (item.scope && doc && !doc.scope && item.shared) {
+    const { id: _id, scope: _scope, pins = [], createdAt: _c, updatedAt: _u, editedBy: _e, ...rest } = doc;
+    const pinsIn = (scope) => pins.filter((pin) => scopeOf(ctx.sheets.find((s) => s.id === pin.sheetId)) === scope);
+    const docs = await equipDocs(ctx.project.id);
+    for (const scope of item.scopes || []) {
+      if (scope === item.scope || docs.has(equipId(item.key, scope))) continue;
+      await saveEquip(ctx.project.id, item.key, { ...rest, pins: pinsIn(scope), scope });
+    }
+    extra.pins = pinsIn(item.scope);
+  }
+  const saved = await saveEquip(ctx.project.id, item.key, { ...extra, ...(item.scope ? { scope: item.scope } : {}), ...patch }, doc);
+  item.shared = false;
+  item.doc = saved;
+  return saved;
+}
 // Carpetas (nº 169-170): la carpeta de cada plano (ruta completa); los planos sueltos van en «Sin carpeta» (ROOT). Elegir una
 // carpeta incluye sus subcarpetas.
 const ROOT = '/';
@@ -135,6 +190,7 @@ export async function renderEquipment(view, ctx, params = new URLSearchParams())
         <p class="muted" id="eq-sub">Equipos escritos en los planos (UMA-01, VEX-02, FC-3…) con su estado en obra</p>
       </div>
       <div class="actions eq-actions">
+        ${pdfs ? `<button class="btn" id="eq-ocr" data-ocr title="Leer los códigos dibujados como líneas en los planos PDF (p. ej. fuentes SHX de AutoCAD)">${icon('search', 18)} OCR</button>` : ''}
         <button class="btn" id="eq-types" title="Prefijos de los códigos que se buscan en los planos">${icon('settings', 18)} Tipos</button>
         <button class="btn" id="eq-xlsx" title="Descargar la lista en Excel (.xlsx)">${icon('download', 18)} Excel</button>
         ${editable ? `<button class="btn btn-primary" id="eq-add">${icon('plus', 18)} Añadir</button>` : ''}
@@ -224,9 +280,11 @@ export async function renderEquipment(view, ctx, params = new URLSearchParams())
             <h3>${esc(label)} <span class="muted">${list.length}</span></h3>
             ${list.map((it, i) => {
               const st = statusOfItem(it);
-              const where = showTabs && !state.folder && it.places.length ? topsOf(it).map(folderName).join(', ') : '';
+              // Su carpeta: en la lista general y, dentro de una carpeta, si el mismo código sale también en otra subcarpeta (nº 172)
+              const twin = it.scope && shown.some((x) => x !== it && x.key === it.key);
+              const where = (showTabs && !state.folder) || twin ? (it.scope ? folderName(it.scope) : it.places.length ? topsOf(it).map(folderName).join(', ') : '') : '';
               const bits = [it.doc?.name, where, it.places.length ? plural(it.places.length, 'plano', 'planos') : 'añadido a mano', it.doc?.photoIds?.length ? plural(it.doc.photoIds.length, 'foto', 'fotos') : ''].filter(Boolean);
-              return `<button type="button" class="eq-row${fresh.has(it.aliasKey || it.key) ? ' eq-new' : ''}" data-eq="${esc(it.key)}" style="--i:${i};--c:${st.color}">
+              return `<button type="button" class="eq-row${fresh.has(ident(it)) ? ' eq-new' : ''}" data-eq="${esc(it.id)}" style="--i:${i};--c:${st.color}">
                 <span class="eq-code">${esc(it.display)}</span>
                 <span class="eq-info">${esc(bits.join(' · '))}</span>
                 <span class="eq-pill">${st.label}</span>
@@ -236,8 +294,7 @@ export async function renderEquipment(view, ctx, params = new URLSearchParams())
       </div>
       ${items.dismissed?.length ? `<p class="muted small eq-dismissed-hint">${plural(items.dismissed.length, 'lectura descartada', 'lecturas descartadas')}.
         <button type="button" class="btn btn-sm" data-dismissed>Ver y recuperar</button></p>` : ''}
-      ${pdfs ? `<p class="muted small eq-ocr-hint">¿Falta algún equipo? Puede estar dibujado como líneas en el PDF.
-        <button type="button" class="btn btn-sm" data-ocr>${icon('search', 16)} Reconocer texto (OCR)</button></p>` : ''}`;
+`;
     const input = body.querySelector('#eq-q');
     input.addEventListener('input', () => {
       state.q = view.dataset.eqQ = input.value;
@@ -247,7 +304,6 @@ export async function renderEquipment(view, ctx, params = new URLSearchParams())
       again.focus();
       again.setSelectionRange(pos, pos);
     });
-    body.querySelector('[data-ocr]')?.addEventListener('click', ocr);
     body.querySelector('[data-dismissed]')?.addEventListener('click', dismissedDialog);
     body.querySelector('[data-folder-menu]')?.addEventListener('click', (e) => folderMenu(e.currentTarget));
     body.querySelectorAll('[data-status]').forEach((b) => b.addEventListener('click', () => {
@@ -255,7 +311,7 @@ export async function renderEquipment(view, ctx, params = new URLSearchParams())
       draw();
     }));
     body.querySelectorAll('[data-eq]').forEach((b) => b.addEventListener('click', () => {
-      const it = items.find((x) => x.key === b.dataset.eq);
+      const it = items.find((x) => x.id === b.dataset.eq);
       if (it) openEquipDialog(ctx, it, { onChange: (doc, { renamed } = {}) => { it.doc = doc; renamed ? refresh() : draw(); }, onRemove: () => refresh() });
     }));
   };
@@ -265,9 +321,9 @@ export async function renderEquipment(view, ctx, params = new URLSearchParams())
   const reopen = params.get('open');
   if (reopen) {
     history.replaceState(null, '', `#/p/${ctx.project.id}/equipment`);
-    const it = items.find((x) => x.key === reopen || x.aliasKey === reopen || (x.merged || []).includes(reopen));
+    const it = items.find((x) => x.id === reopen) || items.find((x) => x.key === reopen || x.aliasKey === reopen || (x.merged || []).includes(reopen));
     if (it) {
-      body.querySelector(`[data-eq="${CSS.escape(it.key)}"]`)?.scrollIntoView({ block: 'center' });
+      body.querySelector(`[data-eq="${CSS.escape(it.id)}"]`)?.scrollIntoView({ block: 'center' });
       openEquipDialog(ctx, it, { onChange: (doc, { renamed } = {}) => { it.doc = doc; renamed ? refresh() : draw(); }, onRemove: () => refresh() });
     }
   }
@@ -344,11 +400,11 @@ export async function renderEquipment(view, ctx, params = new URLSearchParams())
     if (busy) return void (again = true);
     busy = true;
     try {
-      const before = new Set(items.map((it) => it.aliasKey || it.key));
+      const before = new Set(items.map(ident));
       const next = await loadItems(ctx);
       if (token !== view.dataset.eqToken || !view.isConnected) return;
       items = next;
-      fresh = new Set(next.map((it) => it.aliasKey || it.key).filter((k) => !before.has(k)));
+      fresh = new Set(next.map(ident).filter((k) => !before.has(k)));
       const q = document.activeElement?.id === 'eq-q' ? document.activeElement : null;
       const pos = q?.selectionStart;
       body.classList.add('eq-live');
@@ -384,12 +440,12 @@ export async function renderEquipment(view, ctx, params = new URLSearchParams())
       box.innerHTML = `<p class="muted small">Códigos que quitaste de la lista porque el OCR o el plano los leyó mal. Siguen sin salir aunque se vuelva a reconocer el plano.</p>
         <div class="eq-dis-list">${list.map((it) => `<div class="eq-dis-row"><span class="eq-code">${esc(it.display)}</span>
           <small class="muted">${it.places.length ? plural(it.places.length, 'plano', 'planos') : ''}</small>
-          ${editable ? `<button type="button" class="btn btn-sm" data-restore="${esc(it.key)}">${icon('restore', 16)} Recuperar</button>` : ''}</div>`).join('')}</div>`;
+          ${editable ? `<button type="button" class="btn btn-sm" data-restore="${esc(it.id)}">${icon('restore', 16)} Recuperar</button>` : ''}</div>`).join('')}</div>`;
       box.querySelectorAll('[data-restore]').forEach((b) => b.addEventListener('click', async () => {
-        const it = list.find((x) => x.key === b.dataset.restore);
+        const it = list.find((x) => x.id === b.dataset.restore);
         if (!it) return;
         b.disabled = true;
-        await saveEquip(ctx.project.id, it.key, { dismissed: null }, it.doc).catch(logError('Equipos: recuperar'));
+        await saveItem(ctx, it, { dismissed: null }).catch(logError('Equipos: recuperar'));
         await refresh();
         paint();
       }));
@@ -424,7 +480,7 @@ export async function renderEquipment(view, ctx, params = new URLSearchParams())
           return;
         }
         const doc = await saveEquip(ctx.project.id, code.key, { name: v.name.trim(), display: code.display, manual: true });
-        const it = { key: code.key, prefix: code.prefix, display: code.display, places: [], doc };
+        const it = { key: code.key, prefix: code.prefix, display: code.display, places: [], doc, scope: null, id: code.key };
         items = [...items, it].sort((a, b) => byCode(a.display, b.display));
         draw();
       },
@@ -432,6 +488,7 @@ export async function renderEquipment(view, ctx, params = new URLSearchParams())
     el.querySelector('[name=code]').addEventListener('input', (e) => e.target.classList.remove('invalid'));
   }
   view.querySelector('#eq-add')?.addEventListener('click', addDialog);
+  view.querySelector('#eq-ocr')?.addEventListener('click', ocr);
 
   // Tipos que se buscan (nº 148): cada prefijo es una etiqueta que se quita con ✕ y se añade con el campo de abajo; todo se guarda
   // al momento (antes había que pulsar «Guardar» con el teclado abierto y en el teléfono ese toque se podía perder).
@@ -623,13 +680,15 @@ export async function openEquipDialog(ctx, item, { onChange = () => {}, onRemove
   let doc = item.doc;
   // Abierta desde la pantalla Equipos (no desde el visor): al ir a un plano, Atrás vuelve a esta ficha
   const fromList = location.hash.split('?')[0] === `#/p/${ctx.project.id}/equipment`;
-  const backHash = `#/p/${ctx.project.id}/equipment?open=${encodeURIComponent(item.key)}`;
+  const backHash = `#/p/${ctx.project.id}/equipment?open=${encodeURIComponent(item.id || item.key)}`;
   // En cola: dos cambios seguidos (estado y descripción) no deben crear dos documentos del mismo equipo
   let queue = Promise.resolve();
   const save = (patch) => (queue = queue.then(async () => {
-    doc = await saveEquip(ctx.project.id, item.key, { display: item.readAs || item.display, ...patch }, doc);
+    const split = (item.source || item).shared;
+    doc = await saveItem(ctx, item.source || item, { display: item.readAs || item.display, ...patch }, doc);
     item.doc = doc;
-    onChange(doc);
+    item.shared = false;
+    onChange(doc, split ? { renamed: true } : undefined); // repartido entre carpetas: se rehace la lista
   }).catch(logError('Equipos: guardar')));
   const { el, close } = modal({ title: item.display, body: '<div class="eq-detail" id="eq-detail"></div>' });
   const box = el.querySelector('#eq-detail');
@@ -638,7 +697,7 @@ export async function openEquipDialog(ctx, item, { onChange = () => {}, onRemove
     const st = equipStatus(doc?.status);
     const media = await mediaList(doc?.photoIds || []);
     box.innerHTML = `
-      <p class="muted eq-type">${esc(typeLabel(item.prefix))}</p>
+      <p class="muted eq-type">${esc(typeLabel(item.prefix))}${item.scope && item.scope !== ROOT ? ` · ${icon('folder', 14)} ${esc(folderName(item.scope))}` : ''}</p>
       ${editable ? `<label>Nombre del equipo <input id="eq-code" value="${esc(item.display)}" autocomplete="off" autocapitalize="characters" spellcheck="false" /></label>
       <p class="muted small eq-code-hint">${item.readAs
         ? `Corregido a mano. En el plano se leyó «${esc(item.readAs)}». <button type="button" class="btn-link" data-code-reset>Volver al leído</button>`
@@ -654,7 +713,7 @@ export async function openEquipDialog(ctx, item, { onChange = () => {}, onRemove
       <div class="eq-section-head"><h4>En los planos</h4>${editable ? `<button type="button" class="btn btn-sm" data-pin-add>${icon('pin', 16)} Ubicar en un plano</button>` : ''}</div>
       ${item.places.length ? `<div class="eq-places">${item.places.map((p) => `
         <div class="eq-place-row">
-          <a class="eq-place" data-go-plan href="#/p/${ctx.project.id}/plans/${p.sheet.id}?${p.manualOnly ? `equip=${encodeURIComponent(item.key)}` : `find=${encodeURIComponent(p.text)}`}${fromList ? `&back=${encodeURIComponent(backHash)}` : ''}">
+          <a class="eq-place" data-go-plan href="#/p/${ctx.project.id}/plans/${p.sheet.id}?${p.manualOnly ? `equip=${encodeURIComponent(item.id || item.key)}` : `find=${encodeURIComponent(p.text)}`}${fromList ? `&back=${encodeURIComponent(backHash)}` : ''}">
             ${icon(p.pin ? 'pin' : 'plans', 18)}<span>${esc(sheetLabel(p.sheet))}</span><small class="muted">${p.manualOnly ? 'ubicado a mano' : p.count > 1 ? `${p.count} veces` : ''}</small>${icon('back', 16)}
           </a>
           ${editable && p.pin ? `<button type="button" class="icon-btn icon-btn-sm" data-pin-del="${esc(p.sheet.id)}" aria-label="Quitar la ubicación en ${esc(sheetLabel(p.sheet))}" title="Quitar la ubicación">✕</button>` : ''}
@@ -686,8 +745,9 @@ export async function openEquipDialog(ctx, item, { onChange = () => {}, onRemove
       const alias = !fixed || fixed.key === (parseCode(original)?.key ?? item.key) ? '' : fixed.display;
       if ((doc?.alias || '') === alias) return;
       queue = queue.then(async () => {
-        doc = await saveEquip(ctx.project.id, item.key, { display: original, alias }, doc);
+        doc = await saveItem(ctx, item.source || item, { display: original, alias }, doc);
         item.doc = doc;
+        item.shared = false;
         if (alias) item.readAs = original;
         else delete item.readAs;
         item.display = alias || original;
@@ -725,7 +785,10 @@ export async function openEquipDialog(ctx, item, { onChange = () => {}, onRemove
     box.querySelectorAll('[data-photo-del]').forEach((b) => b.addEventListener('click', async () => {
       if (!(await confirmDialog('¿Quitar esta foto del equipo? Se eliminará del dispositivo.'))) return;
       await save({ photoIds: doc.photoIds.filter((id) => id !== b.dataset.photoDel) });
-      await deleteFile(b.dataset.photoDel).catch(logError('Equipos: borrar foto'));
+      await queue;
+      // La foto puede seguir en el equipo del mismo código de otra carpeta (copiado de un documento compartido, nº 172)
+      const others = [...(await equipDocs(ctx.project.id)).values()].some((d) => d.id !== doc.id && (d.photoIds || []).includes(b.dataset.photoDel));
+      if (!others) await deleteFile(b.dataset.photoDel).catch(logError('Equipos: borrar foto'));
       paint();
     }));
     // Ubicar en un plano (nº 161): se elige el plano y en el visor se toca el punto (`?placeEquip=`)
@@ -767,9 +830,11 @@ export async function openEquipDialog(ctx, item, { onChange = () => {}, onRemove
 }
 
 /** Desde el visor: abre la ficha del equipo con este código (busca en qué planos más aparece). */
-export async function openEquipByKey(ctx, key) {
+export async function openEquipByKey(ctx, key, sheet = null) {
   const items = await loadItems(ctx);
-  const item = items.find((it) => it.key === key || it.aliasKey === key || (it.merged || []).includes(key));
+  const match = (it) => it.id === key || it.key === key || it.aliasKey === key || (it.merged || []).includes(key);
+  // El de la carpeta de ese plano (nº 172) antes que el del mismo código en otra carpeta
+  const item = items.find((it) => it.id === key) || (sheet && items.find((it) => match(it) && it.scope === scopeOf(sheet))) || items.find(match);
   if (item) openEquipDialog(ctx, item);
 }
 
@@ -797,16 +862,20 @@ function pickSheetForEquip(ctx, item, closeFicha) {
   el.querySelectorAll('[data-sheet]').forEach((b) => b.addEventListener('click', () => {
     close();
     closeFicha?.();
-    location.hash = `#/p/${ctx.project.id}/plans/${b.dataset.sheet}?placeEquip=${encodeURIComponent(item.key)}&equipName=${encodeURIComponent(item.display)}`;
+    location.hash = `#/p/${ctx.project.id}/plans/${b.dataset.sheet}?placeEquip=${encodeURIComponent(item.id || item.key)}&equipName=${encodeURIComponent(item.display)}`;
   }));
 }
 
 /** Guarda el punto del plano donde está un equipo (uno por plano; nº 161). */
-export async function placeEquipPin(ctx, key, display, sheetId, p) {
-  const docs = await equipDocs(ctx.project.id);
-  const doc = docs.get(key) || null;
-  const pins = [...(doc?.pins || []).filter((x) => x.sheetId !== sheetId), { sheetId, x: p.x, y: p.y }];
-  return saveEquip(ctx.project.id, key, { pins, ...(doc ? {} : { display }) }, doc);
+export async function placeEquipPin(ctx, id, display, sheetId, p) {
+  const items = await loadItems(ctx);
+  const { key, scope } = splitEquipId(id);
+  const item = items.find((it) => it.id === id) || items.find((it) => it.key === key && (it.scope || null) === scope)
+    || { key, scope, id, display, places: [], doc: null };
+  const doc = item.doc;
+  const mine = (x) => !item.shared || scopeOf(ctx.sheets.find((s) => s.id === x.sheetId)) === item.scope;
+  const pins = [...(doc?.pins || []).filter((x) => x.sheetId !== sheetId && mine(x)), { sheetId, x: p.x, y: p.y }];
+  return saveItem(ctx, item, { pins, ...(item.doc ? {} : { display }) });
 }
 
 /**
@@ -841,15 +910,17 @@ export function mountEquipLayer(view, ctx, sheet) {
   let pins = [];
   const render = () => Promise.all([sheetEquipment(sheet, ctx.sheets), equipDocs(ctx.project.id)])
     .then(([all, docs]) => {
-      const found = all.filter((e) => !docs.get(e.key)?.dismissed); // sin las lecturas descartadas (nº 158)
+      const here = scopeOf(sheet);
+      const docOf = (key) => docs.get(equipId(key, here)) || docs.get(key);
+      const found = all.filter((e) => !docOf(e.key)?.dismissed); // sin las lecturas descartadas (nº 158)
       list = found;
       // Equipos ubicados a mano en este plano (nº 161)
-      pins = [...docs.values()].flatMap((d) => (d.dismissed ? [] : (d.pins || []).filter((x) => x.sheetId === sheet.id).map((x) => ({ key: d.key, text: d.alias || d.display || d.key, x: x.x, y: x.y }))));
+      pins = [...docs.values()].flatMap((d) => (d.dismissed ? [] : (d.pins || []).filter((x) => x.sheetId === sheet.id).map((x) => ({ key: d.key, id: equipId(d.key, d.scope), text: d.alias || d.display || d.key, x: x.x, y: x.y }))));
       if (!box.isConnected) return;
       box.innerHTML = found.map((e) => {
         const [a, b, c, d] = e.b;
         return `<span class="equip-link" title="Ver la ficha de ${esc(e.text)}" style="left:${a * 100}%;top:${b * 100}%;width:${(c - a) * 100}%;height:${(d - b) * 100}%"></span>`;
-      }).join('') + pins.map((e) => `<span class="equip-pin" data-equip-pin="${esc(e.key)}" title="Ver la ficha de ${esc(e.text)}" style="left:${e.x * 100}%;top:${e.y * 100}%"><b>${esc(e.text)}</b></span>`).join('');
+      }).join('') + pins.map((e) => `<span class="equip-pin" data-equip-pin="${esc(e.id)}" title="Ver la ficha de ${esc(e.text)}" style="left:${e.x * 100}%;top:${e.y * 100}%"><b>${esc(e.text)}</b></span>`).join('');
       const n = new Set([...found.map((e) => e.key), ...pins.map((e) => e.key)]).size;
       chip.textContent = `Equipos (${n})`;
       chip.classList.toggle('hidden', !n);
@@ -865,6 +936,6 @@ export function mountEquipLayer(view, ctx, sheet) {
       return list.find((e) => p.x >= e.b[0] - mx && p.x <= e.b[2] + mx && p.y >= e.b[1] - my && p.y <= e.b[3] + my) || null;
     },
     refresh: render,
-    pinOf: (key) => pins.find((e) => e.key === key) || null,
+    pinOf: (key) => pins.find((e) => e.id === key) || pins.find((e) => e.key === key) || null,
   };
 }

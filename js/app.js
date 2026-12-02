@@ -1,5 +1,5 @@
 import { db } from './core/db.js';
-import { esc, toast, initials, trackOverlay, logError } from './core/ui.js';
+import { esc, toast, initials, trackOverlay, logError, appBusy } from './core/ui.js';
 import { icon } from './core/icons.js';
 import { applyTheme } from './core/theme.js';
 import { statusOf, isOverdue } from './core/db.js';
@@ -543,14 +543,17 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   // anterior controlando la página y no hay nada abierto encima: cámara, diálogos, editor, ficha...).
   const hadController = !!navigator.serviceWorker.controller;
   let reloadPending = false;
+  let waitingSince = 0;
   const reloadIfIdle = () => {
-    const busy = document.querySelector('#modal-root > *, .camera, .photo-editor, .drawer') || document.activeElement?.matches('input, textarea, select');
+    // También espera a lo que trabaja en segundo plano (subir planos, OCR, copias): recargar lo cortaría a medias (nº 172)
+    const busy = (appBusy() && Date.now() - waitingSince < 15 * 60e3) || document.querySelector('#modal-root > *, .camera, .photo-editor, .drawer') || document.activeElement?.matches('input, textarea, select');
     if (busy) return setTimeout(reloadIfIdle, 3000);
     location.reload();
   };
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     if (!hadController || reloadPending) return;
     reloadPending = true;
+    waitingSince = Date.now();
     reloadIfIdle();
   });
 }

@@ -7,6 +7,7 @@ import { db, uid } from '../core/db.js';
 import { userName } from '../core/ui.js';
 import { sheetTextIndex, hasText } from './plantext.js';
 import { sheetCodes, spanBox } from './autolinks.js';
+import { normPath } from './folders.js';
 
 /** Prefijos que se buscan por defecto (climatización, ventilación, bombeo y tableros) y el nombre de cada tipo. */
 export const EQUIP_TYPES = {
@@ -208,8 +209,20 @@ export const byCode = (a, b) => a.localeCompare(b, 'es', { numeric: true });
 /** Documentos de equipos del proyecto, por código. */
 export async function equipDocs(projectId) {
   const docs = await db.byProject('equipment', projectId);
-  return new Map(docs.filter((d) => !d.trashedAt).map((d) => [d.key, d]));
+  return new Map(docs.filter((d) => !d.trashedAt).map((d) => [equipId(d.key, d.scope), d]));
 }
+
+/**
+ * Cada carpeta tiene sus propios equipos (nº 172): «VE-SAN1» en «Estación 02/Ventilación» y en «Estación 03/Ventilación» son dos
+ * equipos con estado, notas y fotos aparte. `scope` = ruta completa de la carpeta del plano ('/' = sin carpeta). Los documentos
+ * antiguos no tienen `scope` y valen para todas las carpetas hasta que se cambia el equipo en una de ellas.
+ */
+export const scopeOf = (sheet) => normPath(sheet?.folder) || '/';
+export const equipId = (key, scope) => (scope ? `${key}@${scope}` : key);
+export const splitEquipId = (id) => {
+  const i = String(id).indexOf('@');
+  return i < 0 ? { key: id, scope: null } : { key: id.slice(0, i), scope: id.slice(i + 1) };
+};
 
 /** Guarda los cambios de un equipo (crea su documento la primera vez). */
 export async function saveEquip(projectId, key, patch, existing = null) {

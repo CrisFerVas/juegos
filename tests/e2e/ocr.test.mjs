@@ -116,7 +116,7 @@ test('OCR (teléfono): la búsqueda sin resultados ofrece reconocer el texto dib
   for (const t of ['UMA-07', 'VEX-21', 'UMA-09', 'VI-PCI']) assert.ok(codes.includes(t), `Equipos: falta ${t} en ${codes}`);
   // Con todo reconocido, Equipos deja repetirlo (nº 151; antes solo decía «ya está reconocido»)
   await settle(page);
-  await page.click('.eq-ocr-hint [data-ocr]');
+  await page.click('#eq-ocr');
   await page.waitForSelector('.ocr-option');
   assert.match(await page.locator('.ocr-option').innerText(), /Volver a reconocer todos los planos PDF \(1\)/);
   await page.click('.modal [data-close]');

@@ -214,23 +214,40 @@ export async function throwToTrash(el, target) {
  * Aviso con barra de progreso para tareas largas (subir planos, preparar archivos...).
  * Devuelve { update(msg, frac), done(msg), fail(msg), close() }.
  */
+// Trabajos en segundo plano con barra de avance (subir planos, OCR, copias…): mientras haya alguno, la app no se recarga sola
+// para estrenar una versión nueva (nº 172; antes la recarga cortaba la subida de planos)
+let busyJobs = 0;
+export const appBusy = () => busyJobs > 0;
+
 export function progressToast(title, msg = '', { action } = {}) {
   const t = makeToast('progress', msg, { title, action }).progress(undefined);
   const noAction = () => t.el.querySelector('.toast-action')?.remove();
+  busyJobs++;
+  let ended = false;
+  const end = () => {
+    if (ended) return;
+    ended = true;
+    busyJobs--;
+  };
   return {
     update(m, frac) {
       if (m != null) t.el.querySelector('.toast-msg').textContent = m;
       t.progress(frac == null ? undefined : frac);
     },
     done(m, ttl = 'Listo') {
+      end();
       noAction();
       t.set('ok', m, ttl).progress(null).dismiss(3600);
     },
     fail(m, ttl) {
+      end();
       noAction();
       t.set('error', m, ttl).progress(null).dismiss(6000);
     },
-    close: () => t.dismiss(0),
+    close: () => {
+      end();
+      t.dismiss(0);
+    },
   };
 }
 

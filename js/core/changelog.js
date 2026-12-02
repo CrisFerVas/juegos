@@ -4,6 +4,13 @@
 
 export const CHANGES = [
   {
+    v: 177, date: '2026-12-02', items: [
+      { id: '177-equipos-por-carpeta', text: 'Equipos: un mismo código en planos de carpetas distintas (p. ej. VE-SAN1 en la Estación 02 y en la Estación 03) son ahora equipos distintos, cada uno con su estado, notas y fotos. Cada fila y cada ficha dicen su carpeta. Los que ya tenían un estado lo conservan; al cambiar uno, los de las otras carpetas ya no cambian.' },
+      { id: '177-equipos-ocr-arriba', text: 'Equipos: el botón «OCR» (reconocer el texto dibujado de los planos) está arriba, junto a Tipos, Excel y Añadir.' },
+      { id: '177-actualizar-sin-cortar', text: 'Al subir planos ya no aparece un momento la versión anterior de la app ni se corta la subida: si llega una versión nueva, la app espera a que terminen las subidas, el OCR o las copias para actualizarse.' },
+    ],
+  },
+  {
     v: 176, date: '2026-12-02', items: [
       { id: '176-excel-subcarpetas', text: 'Excel de Equipos: la carpeta y las subcarpetas van en columnas separadas («Carpeta», «Subcarpeta», «Subcarpeta 2»…), así se puede filtrar y ordenar por cada una. La hoja «Por carpeta» también.' },
     ],

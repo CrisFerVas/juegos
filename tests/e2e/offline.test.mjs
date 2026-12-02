@@ -40,3 +40,30 @@ test('con la red colgada la app arranca con la copia guardada (no se queda en el
   await expectNoErrors(page, errors);
   await context.close();
 });
+
+// Al volver del selector de archivos la app busca actualizaciones; si había una versión nueva se recargaba en plena subida de
+// planos (se veía un momento la versión anterior y la subida se cortaba). Ahora espera a que termine (nº 172).
+for (const desktop of [false, true]) {
+  test(`versión nueva (${desktop ? 'PC' : 'teléfono'}): no se recarga la app mientras sube planos; sí al terminar`, async () => {
+    const { page, context, errors } = await newPhone(browser, { serviceWorkers: 'allow', desktop });
+    await openApp(page, server.url);
+    await page.waitForFunction(() => navigator.serviceWorker.controller, null, { timeout: 20000 });
+    await page.reload();
+    await page.waitForFunction(() => window.__obraplanBooted && navigator.serviceWorker.controller, null, { timeout: 15000 });
+    await page.evaluate(async () => {
+      const { progressToast } = await import('/js/core/ui.js');
+      window.__job = progressToast('Subiendo 3 archivos', 'a.pdf');
+      window.__mark = 1;
+      navigator.serviceWorker.dispatchEvent(new Event('controllerchange')); // llega la versión nueva
+    });
+    await page.waitForTimeout(4000);
+    assert.equal(await page.evaluate(() => window.__mark), 1, 'no se recarga en plena subida');
+    const reloaded = page.waitForEvent('load', { timeout: 10000 }); // al terminar, sí
+    await page.evaluate(() => window.__job.done('3 planos añadidos', 'Planos subidos'));
+    await reloaded;
+    assert.equal(await page.evaluate(() => window.__mark), undefined);
+    await page.waitForFunction(() => window.__obraplanBooted, null, { timeout: 15000 });
+    await expectNoErrors(page, errors);
+    await context.close();
+  });
+}

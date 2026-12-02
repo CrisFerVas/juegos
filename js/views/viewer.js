@@ -849,7 +849,7 @@ export async function renderViewer(view, ctx, sheetId, params) {
     const equip = free ? equipAt(p) : null;
     if (equip) {
       // Código de un equipo escrito en el plano (nº 141): se abre su ficha
-      openEquipByKey(ctx, equip.key).catch(logError('Equipos: abrir ficha'));
+      openEquipByKey(ctx, equip.id || equip.key, sheet).catch(logError('Equipos: abrir ficha'));
       return;
     }
     const cited = free ? autoLinkAt(p) : null;
@@ -878,7 +878,7 @@ export async function renderViewer(view, ctx, sheetId, params) {
       await placeEquipPin(ctx, key, name, sheet.id, p);
       setMode('view');
       await equipLayer.refresh();
-      toast(`${name} ubicado en este plano`, 'ok', { important: true, action: { label: 'Ver ficha', run: () => openEquipByKey(ctx, key).catch(logError('Equipos: abrir ficha')) } });
+      toast(`${name} ubicado en este plano`, 'ok', { important: true, action: { label: 'Ver ficha', run: () => openEquipByKey(ctx, key, sheet).catch(logError('Equipos: abrir ficha')) } });
     } else if (state.mode === 'place') {
       if (!inside(p)) return toast('Toca dentro del plano', 'error');
       const task = await db.get('tasks', state.placeTaskId);
@@ -1187,7 +1187,7 @@ export async function renderViewer(view, ctx, sheetId, params) {
     const pin = equipLayer.pinOf(equipKey);
     if (pin) {
       centerOn(pin.x, pin.y, fitScale() * 2.5);
-      const el = view.querySelector(`[data-equip-pin="${CSS.escape(equipKey)}"]`);
+      const el = view.querySelector(`[data-equip-pin="${CSS.escape(pin.id)}"]`);
       el?.classList.add('flash');
       setTimeout(() => el?.classList.remove('flash'), 2400);
     }
