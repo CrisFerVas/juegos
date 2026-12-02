@@ -139,8 +139,9 @@ for (const desktop of [false, true]) {
     // En el visor: los códigos están marcados y tocar uno abre su ficha
     await page.goto(`${server.url}#/p/${pid}/plans/eq-1`);
     await page.waitForSelector('.equip-link', { timeout: 15000 });
-    assert.equal(await page.locator('.equip-link').count(), 6);
     await settle(page);
+    // La capa se puede repintar al terminar de cargar el plano: se espera a que estén las 6
+    await page.waitForFunction(() => document.querySelectorAll('.equip-link').length === 6, null, { timeout: 10000 });
     await page.click('#filters-toggle');
     assert.equal(await page.locator('#filter-equip').innerText(), 'Equipos (6)');
     await page.click('#filters-toggle');
