@@ -8,7 +8,7 @@
 // ZIP sin compresión (las fotos, videos y PDF ya van comprimidos): se monta con trozos de Blob, sin cargar todo
 // en memoria, y se calcula el CRC32 leyendo cada archivo por partes.
 
-import { CRC_TABLE, dosTime } from '../core/zip.js';
+import { blobZip } from '../core/zip.js';
 import { db, STORES } from '../core/db.js';
 import { exportPrefs, importPrefs } from '../core/prefs.js';
 import { logError } from '../core/errors.js';
@@ -58,20 +58,7 @@ export async function estimateDeviceBackup() {
   return { bytes: data + files.reduce((a, f) => a + (f.blob.size || 0) + 100, 0), files: files.length };
 }
 
-// ---------- ZIP (método «store») ----------
-async function crc32(blob, onChunk) {
-  let crc = 0xffffffff;
-  const reader = blob.stream().getReader();
-  for (;;) {
-    const { value, done } = await reader.read();
-    if (done) break;
-    for (let i = 0; i < value.length; i++) crc = CRC_TABLE[(crc ^ value[i]) & 0xff] ^ (crc >>> 8);
-    onChunk?.(value.length);
-  }
-  return (crc ^ 0xffffffff) >>> 0;
-}
-const enc = new TextEncoder();
-
+// ---------- ZIP (método «store», `blobZip` de core/zip.js) ----------
 /** Monta el .zip. `onProgress(texto, fracción)`. */
 export async function buildBackupZip(onProgress = () => {}, { projectId = null } = {}) {
   onProgress('Preparando los datos...', 0);
@@ -80,52 +67,8 @@ export async function buildBackupZip(onProgress = () => {}, { projectId = null }
   const entries = [{ name: 'datos.json', blob: data }, ...files.map((f) => ({ name: `archivos/${f.id}`, blob: f.blob }))];
   const total = entries.reduce((a, e) => a + e.blob.size, 0) || 1;
   if (total > 3.9 * 1024 ** 3) throw new Error('La copia supera 4 GB: usa Google Drive o el servidor');
-  const { time, date } = dosTime(new Date());
-  const parts = [];
-  const central = [];
-  let offset = 0;
-  let done = 0;
-  for (const [i, e] of entries.entries()) {
-    onProgress(`Preparando ${i + 1} de ${entries.length}...`, done / total);
-    const crc = await crc32(e.blob, (n) => (done += n));
-    const name = enc.encode(e.name);
-    const size = e.blob.size;
-    const local = new DataView(new ArrayBuffer(30));
-    local.setUint32(0, 0x04034b50, true);
-    local.setUint16(4, 20, true);
-    local.setUint16(6, 0x0800, true); // nombres en UTF-8
-    local.setUint16(8, 0, true); // sin compresión
-    local.setUint16(10, time, true);
-    local.setUint16(12, date, true);
-    local.setUint32(14, crc, true);
-    local.setUint32(18, size, true);
-    local.setUint32(22, size, true);
-    local.setUint16(26, name.length, true);
-    parts.push(local.buffer, name, e.blob);
-    const cd = new DataView(new ArrayBuffer(46));
-    cd.setUint32(0, 0x02014b50, true);
-    cd.setUint16(4, 20, true);
-    cd.setUint16(6, 20, true);
-    cd.setUint16(8, 0x0800, true);
-    cd.setUint16(12, time, true);
-    cd.setUint16(14, date, true);
-    cd.setUint32(16, crc, true);
-    cd.setUint32(20, size, true);
-    cd.setUint32(24, size, true);
-    cd.setUint16(28, name.length, true);
-    cd.setUint32(42, offset, true);
-    central.push(cd.buffer, name);
-    offset += 30 + name.length + size;
-  }
-  const cdSize = central.reduce((a, p) => a + p.byteLength, 0);
-  const end = new DataView(new ArrayBuffer(22));
-  end.setUint32(0, 0x06054b50, true);
-  end.setUint16(8, entries.length, true);
-  end.setUint16(10, entries.length, true);
-  end.setUint32(12, cdSize, true);
-  end.setUint32(16, offset, true);
-  onProgress('Guardando...', 1);
-  return new Blob([...parts, ...central, end.buffer], { type: 'application/zip' });
+  const zip = await blobZip(entries, (i, n, frac) => onProgress(i < n ? `Preparando ${i + 1} de ${n}...` : 'Guardando...', frac));
+  return zip;
 }
 
 /** Lee las entradas de un .zip creado por la app: Map nombre → Blob (trozo del archivo, sin copiarlo). */

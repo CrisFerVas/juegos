@@ -2,9 +2,9 @@
 // (pendiente, instalado, probado, en marcha), descripción, notas y fotos. Tocar un equipo abre su ficha; desde ella se va
 // a cada plano donde aparece (la búsqueda de texto del visor lo centra y lo marca). También se pueden añadir a mano.
 
-import { esc, modal, toast, confirmDialog, choosePhotos, download, fmtDateTime, logError, trackOverlay } from '../core/ui.js';
+import { esc, modal, toast, confirmDialog, choosePhotos, download, progressToast, fmtDateTime, logError, trackOverlay } from '../core/ui.js';
 import { icon } from '../core/icons.js';
-import { db, deleteFile } from '../core/db.js';
+import { db, deleteFile, fileBlob } from '../core/db.js';
 import { canEdit } from '../core/sync.js';
 import { savePhotos } from '../media/media.js';
 import { mountAnnotatedPhoto, mediaList, mediaThumb } from '../media/photoannotate.js';
@@ -16,6 +16,7 @@ import {
 import { sheetLabel } from './sheetpicker.js';
 import { normPath } from '../plans/folders.js';
 import { buildXlsx } from '../core/xlsx.js';
+import { blobZip } from '../core/zip.js';
 import { ocrDialog } from '../plans/ocr.js';
 
 const sheetTime = (s) => s.uploadedAt || s.createdAt || 0;
@@ -190,6 +191,37 @@ function folderTree(items) {
 }
 const fileSafe = (t) => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w-]+/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '');
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+// Nombre de carpeta o archivo válido en Windows, Android y Mac (se conservan tildes y espacios)
+const pathSafe = (t) => String(t).replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '-').replace(/\s+/g, ' ').replace(/^[\s.]+|[\s.]+$/g, '') || 'sin nombre';
+const MEDIA_EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/heic': 'heic', 'image/gif': 'gif', 'video/mp4': 'mp4', 'video/webm': 'webm', 'video/quicktime': 'mov' };
+
+/**
+ * Archivos del .zip de fotos de los equipos (nº 174): «Carpeta/Subcarpeta/<equipo>/<equipo>_01.jpg». La carpeta es la del
+ * equipo (`scope`); los añadidos a mano sin plano van en «Sin carpeta». Fotos y vídeos, en el orden de la ficha.
+ */
+async function equipmentPhotoEntries(items) {
+  const entries = [];
+  const usedDirs = new Map(); // carpeta del equipo → equipo (dos equipos con el mismo nombre no se mezclan)
+  for (const it of items) {
+    const scope = it.scope && it.scope !== ROOT ? it.scope : ROOT;
+    const folders = scope === ROOT ? ['Sin carpeta'] : scope.split('/').map(pathSafe);
+    const name = pathSafe(it.display);
+    let dir = [...folders, name].join('/');
+    for (let k = 2; usedDirs.has(dir) && usedDirs.get(dir) !== it; k++) dir = [...folders, `${name} (${k})`].join('/');
+    usedDirs.set(dir, it);
+    let n = 0;
+    for (const id of it.doc.photoIds) {
+      const blob = await fileBlob(id).catch(() => null);
+      if (!blob) continue;
+      const meta = await db.get('files', id).catch(() => null);
+      const fromName = /\.([a-z0-9]{2,5})$/i.exec(meta?.name || '')?.[1];
+      const ext = (MEDIA_EXT[blob.type] || fromName || 'jpg').toLowerCase();
+      n++;
+      entries.push({ name: `${dir}/${name}_${String(n).padStart(2, '0')}.${ext}`, blob, equip: dir });
+    }
+  }
+  return entries;
+}
 
 export async function renderEquipment(view, ctx, params = new URLSearchParams()) {
   ctx.onTaskChanged = null;
@@ -211,6 +243,7 @@ export async function renderEquipment(view, ctx, params = new URLSearchParams())
         ${pdfs ? `<button class="btn" id="eq-ocr" data-ocr title="Leer los códigos dibujados como líneas en los planos PDF (p. ej. fuentes SHX de AutoCAD)">${icon('search', 18)} OCR</button>` : ''}
         <button class="btn" id="eq-types" title="Prefijos de los códigos que se buscan en los planos">${icon('settings', 18)} Tipos</button>
         <button class="btn" id="eq-xlsx" title="Descargar la lista en Excel (.xlsx)">${icon('download', 18)} Excel</button>
+        <button class="btn" id="eq-photos" title="Descargar las fotos de los equipos en un .zip, en carpetas por carpeta, subcarpeta y equipo">${icon('camera', 18)} Fotos</button>
         ${editable ? `<button class="btn btn-primary" id="eq-add">${icon('plus', 18)} Añadir</button>` : ''}
       </div>
     </div>
@@ -615,6 +648,31 @@ export async function renderEquipment(view, ctx, params = new URLSearchParams())
         if (equipPrefixes().join(',') !== before) renderEquipment(view, ctx).catch(logError('Equipos'));
       },
     });
+  });
+
+  // Fotos (nº 174): un .zip con una carpeta por carpeta/subcarpeta de los planos y, dentro, una por equipo con sus fotos
+  view.querySelector('#eq-photos').addEventListener('click', async () => {
+    const list = current().filter((it) => it.doc?.photoIds?.length);
+    if (!list.length) {
+      toast(state.folder ? 'Ningún equipo de esta carpeta tiene fotos' : 'Ningún equipo tiene fotos todavía', 'warn');
+      return;
+    }
+    const code = fileSafe(ctx.project.code || ctx.project.name || 'proyecto');
+    const part = state.folder ? `-${fileSafe(folderName(state.folder))}` : '';
+    const prog = progressToast('Fotos de los equipos', 'Preparando…');
+    try {
+      const entries = await equipmentPhotoEntries(list);
+      if (!entries.length) {
+        prog.fail('No se encontraron los archivos de las fotos en este dispositivo');
+        return;
+      }
+      const zip = await blobZip(entries, (i, n, frac) => prog.update(i < n ? `Foto ${i + 1} de ${n}` : 'Guardando…', frac));
+      download(`Fotos-equipos-${code}${part}-${new Date().toISOString().slice(0, 10)}.zip`, zip);
+      prog.done(`${plural(entries.length, 'foto', 'fotos')} de ${plural(new Set(entries.map((e) => e.equip)).size, 'equipo', 'equipos')}`, 'Fotos descargadas');
+    } catch (err) {
+      logError('Equipos: fotos')(err);
+      prog.fail('No se pudo crear el archivo con las fotos');
+    }
   });
 
   // Excel (nº 164): hoja «Equipos» con todos los datos y hoja «Resumen» por tipo y estado (antes era un CSV)

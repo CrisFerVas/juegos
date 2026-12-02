@@ -4,6 +4,11 @@
 
 export const CHANGES = [
   {
+    v: 179, date: '2026-12-02', items: [
+      { id: '179-fotos-equipos-zip', text: 'Equipos: botón «Fotos» para descargar en un .zip las fotos y vídeos de los equipos, ordenados en carpetas: carpeta › subcarpeta › equipo (p. ej. «Estación 03/Ventilación/UMA-01/UMA-01_01.jpg»). Con una carpeta elegida, solo las de esa carpeta. Los equipos añadidos a mano sin plano van en «Sin carpeta».' },
+    ],
+  },
+  {
     v: 178, date: '2026-12-02', items: [
       { id: '178-equipos-estado-por-carpeta', text: 'Equipos: el estado, las notas y las fotos que marcaste antes de la versión 177 ya no se repiten en otras carpetas con los mismos nombres (p. ej. la Estación 02 ya no sale «Instalado» por lo marcado en la Estación 03). Cada dato queda solo en la carpeta donde lo marcaste: la del plano donde ubicaste el equipo o, si no, la que ya estaba subida entonces. En las demás carpetas el equipo empieza en «Pendiente».' },
     ],

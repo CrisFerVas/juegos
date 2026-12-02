@@ -65,7 +65,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   (`model3d.test.mjs`, también la «Torre Mirador» de ejemplo) y las mediciones con la casa de prueba (`measure3d.test.mjs`).
   Desde la v137: verificación en dos pasos, citas a otros planos, nombres del cajetín, fecha y hora en las fotos y cámara.
   Desde la v146: equipos (`equipment.test.mjs`); v147: OCR (`ocr.test.mjs`); v162: mover y copiar planos (`plansmove.test.mjs`).
-  Total actual: 21 pruebas del servidor + 110 e2e. Desde la v153 los archivos e2e corren **3 a la vez**
+  Total actual: 21 pruebas del servidor + 112 e2e. Desde la v153 los archivos e2e corren **3 a la vez**
   (`--test-concurrency=3`, ~3 min en total con `npm test`; antes ~6,5 min): cada archivo tiene su propio servidor y navegador,
   así que una prueba nueva no debe depender de otro archivo. Si un archivo crece mucho, partirlo por tema (como `viewer.test.mjs`).
 - CI: `.github/workflows/ci.yml` (Node 22, `npm ci`, `playwright install --with-deps chromium`, check + servidor + e2e).
@@ -105,7 +105,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 | `js/plans/autolinks.js` | Citas a otros planos dentro del dibujo («VER A-501») → zonas que abren ese plano (nº 132) |
 | `js/plans/equipment.js`, `js/views/equipment.js` | Equipos sacados del texto de los planos: detección por prefijos, estado, ficha y capa del visor (nº 141) |
 | `js/plans/ocr.js` | OCR del texto dibujado como líneas (Tesseract en `vendor/tesseract`): franjas, trozos en 2 orientaciones y varios lectores en paralelo (nº 142-143) |
-| `js/core/zip.js`, `js/core/xlsx.js` | Zip «store» común (copias y Excel) y libros de Excel .xlsx sin librerías: `buildXlsx(hojas)` (nº 164) |
+| `js/core/zip.js`, `js/core/xlsx.js` | Zip «store» común (copias, fotos de equipos y Excel; `blobZip` para archivos grandes) y libros de Excel .xlsx sin librerías: `buildXlsx(hojas)` (nº 164) |
 | `js/plans/sheetnav.js` | Plano siguiente/anterior de la misma carpeta: carrusel al deslizar, ← → y puntitos (`createSheetSwipe`, `dotsHTML`, `goToSheet`; nº 160, 165) |
 | `js/media/photostamp.js` | Fecha y hora impresas abajo a la izquierda en las fotos de la cámara (nº 136) |
 | `js/core/tutorials.js` | Tutoriales en pasos de cada función: catálogo, `maybeTutorial` (la primera vez), `openTutorial` (nº 84) |
@@ -1670,8 +1670,18 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     cambio del original) se ignoran y se borran. Prueba e2e en `equipment.test.mjs` (teléfono y PC). Si alguna carpeta quedó mal
     elegida (p. ej. las dos estaciones subidas antes de marcar), se corrige cambiando el estado a mano.
 
+174. **Descargar las fotos de los equipos en carpetas** (petición del usuario). Botón **«Fotos»** (`#eq-photos`, icono `camera`) en la
+    barra de Equipos → `.zip` `Fotos-equipos-<código>[-<carpeta>]-AAAA-MM-DD.zip` con lo que se ve (todo el proyecto o la carpeta
+    elegida): `equipmentPhotoEntries(items)` = `<Carpeta>/<Subcarpeta>/<equipo>/<equipo>_01.jpg` (ruta de `it.scope`; sin carpeta o
+    añadido a mano sin plano → «Sin carpeta»), fotos y vídeos en el orden de la ficha, extensión por tipo (`MEDIA_EXT`) o por el
+    nombre del archivo; `pathSafe` cambia `\ / : * ? " < > |` por «-» y conserva tildes y espacios («UI-3.11/2» → «UI-3.11-2»);
+    dos equipos con el mismo nombre en la misma carpeta → «(2)». Avance con `progressToast`. El zip se monta con trozos de Blob
+    sin cargar las fotos en memoria: **`blobZip(entries, onProgress)`** en `js/core/zip.js` (sacado de `devicebackup.js`, que ahora
+    lo usa para la copia). Nombres en UTF-8 (bit 11). Prueba e2e en `equipment.test.mjs` (teléfono y PC: rutas, contenido, CRC y
+    filtro por carpeta).
+
 ## Estado actual (para retomar)
-- Última versión publicada: **v178** (`CACHE` en `sw.js`; el estado antiguo de un equipo queda solo en su carpeta, nº 173), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v179** (`CACHE` en `sw.js`; fotos de los equipos en un .zip por carpeta y equipo, nº 174), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Antes de publicar**: recordar al usuario cambiar «Compartir proyecto» al modo cooperativo (ver ⚠️ en «Pendiente / ideas»).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en

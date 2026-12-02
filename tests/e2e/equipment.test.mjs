@@ -609,3 +609,81 @@ for (const desktop of [false, true]) {
     await context.close();
   });
 }
+
+// Lee un .zip «store» con los bytes de cada archivo (las fotos no son texto)
+function zipBytes(buf) {
+  const out = new Map();
+  let eocd = buf.length - 22;
+  while (eocd >= 0 && buf.readUInt32LE(eocd) !== 0x06054b50) eocd--;
+  const count = buf.readUInt16LE(eocd + 10);
+  let p = buf.readUInt32LE(eocd + 16);
+  for (let i = 0; i < count; i++) {
+    const crc = buf.readUInt32LE(p + 16), size = buf.readUInt32LE(p + 20), nameLen = buf.readUInt16LE(p + 28), off = buf.readUInt32LE(p + 42);
+    const name = buf.toString('utf8', p + 46, p + 46 + nameLen);
+    const start = off + 30 + buf.readUInt16LE(off + 26) + buf.readUInt16LE(off + 28);
+    out.set(name, { data: buf.subarray(start, start + size), crc });
+    p += 46 + nameLen + buf.readUInt16LE(p + 30) + buf.readUInt16LE(p + 32);
+  }
+  return out;
+}
+
+for (const desktop of [false, true]) {
+  test(`equipos (${desktop ? 'PC' : 'teléfono'}): descargar las fotos en carpetas por carpeta, subcarpeta y equipo (nº 174)`, async () => {
+    const { crc32 } = await import('node:zlib');
+    const { page, context, errors } = await newPhone(browser, { desktop });
+    await openApp(page, server.url);
+    const pid = await loadDemo(page);
+    await addPlans(page, pid);
+    // UMA-01 en la Estación 02 y en la Estación 03 (dos equipos); uno añadido a mano con «/» en el código y sin plano
+    await page.evaluate(async (p) => {
+      const { db, saveFile } = await import('/js/core/db.js');
+      const { saveEquip } = await import('/js/plans/equipment.js');
+      await db.put('sheets', { ...(await db.get('sheets', 'eq-1')), folder: 'Estación 02/Ventilación' });
+      await db.put('sheets', { ...(await db.get('sheets', 'eq-2')), folder: 'Estación 03/Ventilación' });
+      const img = (t) => new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0xe0, ...new TextEncoder().encode(t)])], { type: 'image/jpeg' });
+      const a = await saveFile(p, img('foto A'), 'a.jpg');
+      const b = await saveFile(p, img('foto B'), 'b.jpg');
+      const v = await saveFile(p, new Blob([new Uint8Array([0x1a, 0x45, 0xdf, 0xa3, 7])], { type: 'video/webm' }), 'v.webm');
+      const c = await saveFile(p, img('foto C'), 'c.jpg');
+      const d = await saveFile(p, img('foto D'), 'd.jpg');
+      await saveEquip(p, 'UMA-1', { display: 'UMA-01', scope: 'Estación 02/Ventilación', photoIds: [a.id ?? a, b.id ?? b, v.id ?? v] });
+      await saveEquip(p, 'UMA-1', { display: 'UMA-01', scope: 'Estación 03/Ventilación', photoIds: [c.id ?? c] });
+      await saveEquip(p, 'CHL-9/A', { display: 'CHL-9/A', manual: true, photoIds: [d.id ?? d] });
+    }, pid);
+    await page.goto(`${server.url}#/p/${pid}/equipment`);
+    await page.reload();
+    await page.waitForSelector('.eq-row', { timeout: 20000 });
+    await settle(page);
+    // El botón cabe en la pantalla
+    const box = await page.locator('#eq-photos').boundingBox();
+    const vw = page.viewportSize().width;
+    assert.ok(box && box.x >= 0 && box.x + box.width <= vw, 'botón Fotos visible');
+    const dl = page.waitForEvent('download');
+    await page.click('#eq-photos');
+    const file = await dl;
+    assert.match(file.suggestedFilename(), /^Fotos-equipos-.+-\d{4}-\d\d-\d\d\.zip$/);
+    const zip = zipBytes(await readFile(await file.path()));
+    assert.deepEqual([...zip.keys()].sort(), [
+      'Estación 02/Ventilación/UMA-01/UMA-01_01.jpg',
+      'Estación 02/Ventilación/UMA-01/UMA-01_02.jpg',
+      'Estación 02/Ventilación/UMA-01/UMA-01_03.webm',
+      'Estación 03/Ventilación/UMA-01/UMA-01_01.jpg',
+      'Sin carpeta/CHL-9-A/CHL-9-A_01.jpg',
+    ]);
+    const c = zip.get('Estación 03/Ventilación/UMA-01/UMA-01_01.jpg');
+    assert.equal(c.data.subarray(4).toString(), 'foto C', 'cada equipo con sus fotos');
+    for (const [name, e] of zip) assert.equal(crc32(e.data), e.crc, `CRC de ${name}`);
+    // Con una carpeta elegida, solo las de esa carpeta
+    await page.click('[data-folder-menu]');
+    await page.waitForSelector('.eqf-menu');
+    await page.locator('.eqf-item', { has: page.locator('.eqf-name', { hasText: /^Estación 03$/ }) }).click();
+    await page.waitForSelector('.eqf-wrap', { state: 'detached' });
+    const dl2 = page.waitForEvent('download');
+    await page.click('#eq-photos');
+    const file2 = await dl2;
+    assert.match(file2.suggestedFilename(), /^Fotos-equipos-.+-Estacion-03-\d{4}-\d\d-\d\d\.zip$/);
+    assert.deepEqual([...zipBytes(await readFile(await file2.path())).keys()], ['Estación 03/Ventilación/UMA-01/UMA-01_01.jpg']);
+    await expectNoErrors(page, errors);
+    await context.close();
+  });
+}
