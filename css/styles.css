@@ -3080,3 +3080,18 @@ html[data-nav="zoom-in"] .sidebar, html[data-nav="zoom-out"] .sidebar { view-tra
 .viewer-canvas:has(.sheet-peek) .stage { will-change: translate; }
 #view.entered .sheet-title-chip, html[data-nav] .sheet-title-chip { animation: none; }
 #view-rail.intro-off .rail-tools { animation: none; }
+
+/* nº 169 · Equipos por carpeta principal: pestañas «Todo el proyecto» + una por carpeta (en el teléfono se deslizan) */
+.eq-folders { display: flex; gap: 6px; margin: 0 0 14px; overflow-x: auto; scrollbar-width: none; padding: 2px 0;
+  -webkit-overflow-scrolling: touch; scroll-snap-type: x proximity; }
+.eq-folders::-webkit-scrollbar { display: none; }
+.eq-folder { display: inline-flex; align-items: center; gap: 7px; flex: none; min-height: 40px; padding: 0 14px; border-radius: 12px;
+  border: 1px solid var(--border); background: var(--surface); color: var(--text); font: 600 .88rem var(--font); cursor: pointer;
+  scroll-snap-align: start; white-space: nowrap; transition: background .18s, border-color .18s, transform .12s; }
+.eq-folder svg { color: var(--muted); flex: none; }
+.eq-folder b { color: var(--muted); font-weight: 600; font-size: .8rem; }
+.eq-folder:active { transform: scale(.97); }
+.eq-folder.active { background: var(--accent); border-color: var(--accent); color: var(--on-accent, #fff); }
+.eq-folder.active svg, .eq-folder.active b { color: inherit; opacity: .9; }
+@media (hover: hover) and (pointer: fine) { .eq-folder:not(.active):hover { border-color: var(--accent); } }
+@media (min-width: 901px) { .eq-folders { flex-wrap: wrap; overflow: visible; } }

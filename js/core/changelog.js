@@ -4,6 +4,12 @@
 
 export const CHANGES = [
   {
+    v: 174, date: '2026-12-02', items: [
+      { id: '174-equipos-carpetas', text: 'Equipos: arriba hay pestañas «Todo el proyecto» y una por cada carpeta principal de Planos (las subcarpetas cuentan en su carpeta principal). Cada pestaña muestra solo sus equipos, con sus estados y su búsqueda; la app recuerda la elegida.' },
+      { id: '174-equipos-excel-carpeta', text: 'Equipos › Excel descarga lo que se ve: la carpeta elegida o todo el proyecto. La lista general trae una columna «Carpeta» y una hoja «Por carpeta» con los estados de cada una.' },
+    ],
+  },
+  {
     v: 173, date: '2026-12-02', items: [
       { id: '173-pasar-plano-250', text: 'Visor de planos: la animación al pasar de un plano a otro dura siempre 0,25 s, deslices rápido o despacio (también con las flechas del teclado y los puntitos).' },
     ],

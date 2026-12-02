@@ -14,6 +14,7 @@ import {
   equipDocs, saveEquip, parseCode, byCode,
 } from '../plans/equipment.js';
 import { sheetLabel } from './sheetpicker.js';
+import { normPath } from '../plans/folders.js';
 import { buildXlsx } from '../core/xlsx.js';
 import { ocrDialog } from '../plans/ocr.js';
 
@@ -76,6 +77,25 @@ async function loadItems(ctx, opts = {}) {
 }
 
 const statusOfItem = (it) => equipStatus(it.doc?.status);
+// Carpetas principales (nº 169): la primera carpeta de la ruta del plano; los planos sueltos van en «Sin carpeta» (ROOT)
+const ROOT = '/';
+const topFolder = (sheet) => normPath(sheet.folder).split('/')[0] || ROOT;
+const folderName = (f) => (f === ROOT ? 'Sin carpeta' : f);
+const foldersOf = (it) => [...new Set(it.places.map((p) => topFolder(p.sheet)))];
+/** Los equipos de una carpeta principal, con solo los planos de esa carpeta (`all` = todo el proyecto). */
+function inFolder(items, folder) {
+  if (!folder) return items;
+  return items.filter((it) => it.places.some((p) => topFolder(p.sheet) === folder))
+    .map((it) => ({ ...it, places: it.places.filter((p) => topFolder(p.sheet) === folder), source: it }));
+}
+/** Carpetas principales con equipos, en orden alfabético y «Sin carpeta» al final: [{ id, name, count }]. */
+function folderTabs(items) {
+  const counts = new Map();
+  for (const it of items) for (const f of foldersOf(it)) counts.set(f, (counts.get(f) || 0) + 1);
+  return [...counts.entries()].map(([id, count]) => ({ id, name: folderName(id), count }))
+    .sort((a, b) => (a.id === ROOT) - (b.id === ROOT) || a.name.localeCompare(b.name, 'es', { numeric: true }));
+}
+const fileSafe = (t) => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w-]+/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '');
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 export async function renderEquipment(view, ctx, params = new URLSearchParams()) {
@@ -83,7 +103,10 @@ export async function renderEquipment(view, ctx, params = new URLSearchParams())
   const editable = canEdit(ctx.project.id);
   const pdfs = ctx.sheets.filter(hasText).length;
   const token = (view.dataset.eqToken = String(Math.random()));
-  const state = { q: view.dataset.eqQ || '', status: view.dataset.eqStatus || '' };
+  const folderKey = `obraplan.equipFolder.${ctx.project.id}`;
+  let savedFolder = '';
+  try { savedFolder = sessionStorage.getItem(folderKey) || ''; } catch { /* sin almacenamiento */ }
+  const state = { q: view.dataset.eqQ || '', status: view.dataset.eqStatus || '', folder: savedFolder };
 
   view.innerHTML = `
     <div class="page-head">
@@ -119,14 +142,23 @@ export async function renderEquipment(view, ctx, params = new URLSearchParams())
   const body = view.querySelector('#eq-body');
   let fresh = new Set(); // equipos que acaban de aparecer (se marcan un momento)
 
+  // Lista general del proyecto o la de una carpeta principal (nº 169)
+  const tabsOf = () => folderTabs(items);
+  const current = () => {
+    if (state.folder && !tabsOf().some((t) => t.id === state.folder)) state.folder = ''; // la carpeta ya no tiene equipos
+    return inFolder(items, state.folder);
+  };
   const draw = () => {
     const q = state.q.trim().toUpperCase();
-    const shown = items.filter((it) => (!state.status || statusOfItem(it).id === state.status)
+    const tabs = tabsOf();
+    const showTabs = tabs.length > 1 || (tabs.length === 1 && tabs[0].id !== ROOT);
+    const all = current();
+    const shown = all.filter((it) => (!state.status || statusOfItem(it).id === state.status)
       && (!q || it.display.toUpperCase().includes(q) || (it.doc?.name || '').toUpperCase().includes(q) || typeLabel(it.prefix).toUpperCase().includes(q)));
-    const counts = Object.fromEntries(EQUIP_STATUS.map((s) => [s.id, items.filter((it) => statusOfItem(it).id === s.id).length]));
+    const counts = Object.fromEntries(EQUIP_STATUS.map((s) => [s.id, all.filter((it) => statusOfItem(it).id === s.id).length]));
     const running = counts.running || 0;
     view.querySelector('#eq-sub').textContent = items.length
-      ? `${plural(items.length, 'equipo', 'equipos')} · ${running} en marcha (${Math.round((running / items.length) * 100)} %)`
+      ? `${state.folder ? `${folderName(state.folder)} · ` : ''}${plural(all.length, 'equipo', 'equipos')} · ${running} en marcha (${all.length ? Math.round((running / all.length) * 100) : 0} %)`
       : 'Equipos escritos en los planos (UMA-01, VEX-02, FC-3…) con su estado en obra';
     if (!items.length) {
       body.innerHTML = `
@@ -153,10 +185,14 @@ export async function renderEquipment(view, ctx, params = new URLSearchParams())
       groups.get(label).push(it);
     }
     body.innerHTML = `
+      ${showTabs ? `<div class="eq-folders" role="tablist" aria-label="Carpetas del proyecto">
+        <button type="button" role="tab" class="eq-folder ${state.folder ? '' : 'active'}" aria-selected="${!state.folder}" data-folder="">${icon('layers', 16)} Todo el proyecto <b>${items.length}</b></button>
+        ${tabs.map((t) => `<button type="button" role="tab" class="eq-folder ${state.folder === t.id ? 'active' : ''}" aria-selected="${state.folder === t.id}" data-folder="${esc(t.id)}">${icon('folder', 16)} ${esc(t.name)} <b>${t.count}</b></button>`).join('')}
+      </div>` : ''}
       <div class="eq-summary" role="group" aria-label="Estado de los equipos">
         <div class="eq-stack" aria-hidden="true">${EQUIP_STATUS.map((s) => counts[s.id] ? `<i style="--c:${s.color};flex:${counts[s.id]}"></i>` : '').join('')}</div>
         <div class="eq-filters">
-          <button type="button" class="eq-filter ${state.status ? '' : 'active'}" data-status="">Todos <b>${items.length}</b></button>
+          <button type="button" class="eq-filter ${state.status ? '' : 'active'}" data-status="">Todos <b>${all.length}</b></button>
           ${EQUIP_STATUS.map((s) => `<button type="button" class="eq-filter ${state.status === s.id ? 'active' : ''}" data-status="${s.id}" style="--c:${s.color}"><span class="eq-dot"></span>${s.label} <b>${counts[s.id]}</b></button>`).join('')}
         </div>
       </div>
@@ -167,14 +203,15 @@ export async function renderEquipment(view, ctx, params = new URLSearchParams())
             <h3>${esc(label)} <span class="muted">${list.length}</span></h3>
             ${list.map((it, i) => {
               const st = statusOfItem(it);
-              const bits = [it.doc?.name, it.places.length ? plural(it.places.length, 'plano', 'planos') : 'añadido a mano', it.doc?.photoIds?.length ? plural(it.doc.photoIds.length, 'foto', 'fotos') : ''].filter(Boolean);
+              const where = showTabs && !state.folder && it.places.length ? foldersOf(it).map(folderName).join(', ') : '';
+              const bits = [it.doc?.name, where, it.places.length ? plural(it.places.length, 'plano', 'planos') : 'añadido a mano', it.doc?.photoIds?.length ? plural(it.doc.photoIds.length, 'foto', 'fotos') : ''].filter(Boolean);
               return `<button type="button" class="eq-row${fresh.has(it.aliasKey || it.key) ? ' eq-new' : ''}" data-eq="${esc(it.key)}" style="--i:${i};--c:${st.color}">
                 <span class="eq-code">${esc(it.display)}</span>
                 <span class="eq-info">${esc(bits.join(' · '))}</span>
                 <span class="eq-pill">${st.label}</span>
               </button>`;
             }).join('')}
-          </section>`).join('') : '<p class="muted eq-none">Ningún equipo coincide con la búsqueda.</p>'}
+          </section>`).join('') : `<p class="muted eq-none">${all.length ? 'Ningún equipo coincide con la búsqueda.' : 'No hay equipos en esta carpeta.'}</p>`}
       </div>
       ${items.dismissed?.length ? `<p class="muted small eq-dismissed-hint">${plural(items.dismissed.length, 'lectura descartada', 'lecturas descartadas')}.
         <button type="button" class="btn btn-sm" data-dismissed>Ver y recuperar</button></p>` : ''}
@@ -191,6 +228,12 @@ export async function renderEquipment(view, ctx, params = new URLSearchParams())
     });
     body.querySelector('[data-ocr]')?.addEventListener('click', ocr);
     body.querySelector('[data-dismissed]')?.addEventListener('click', dismissedDialog);
+    body.querySelectorAll('[data-folder]').forEach((b) => b.addEventListener('click', () => {
+      state.folder = b.dataset.folder;
+      try { sessionStorage.setItem(folderKey, state.folder); } catch { /* sin almacenamiento */ }
+      draw();
+      body.querySelector('.eq-folder.active')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }));
     body.querySelectorAll('[data-status]').forEach((b) => b.addEventListener('click', () => {
       state.status = view.dataset.eqStatus = b.dataset.status;
       draw();
@@ -421,9 +464,12 @@ export async function renderEquipment(view, ctx, params = new URLSearchParams())
   // Excel (nº 164): hoja «Equipos» con todos los datos y hoja «Resumen» por tipo y estado (antes era un CSV)
   view.querySelector('#eq-xlsx').addEventListener('click', () => {
     try {
-      const blob = equipmentWorkbook(ctx, items);
-      const code = (ctx.project.code || ctx.project.name || 'proyecto').normalize('NFD').replace(/[^\w-]+/g, '-').replace(/-+/g, '-');
-      download(`Equipos-${code}-${new Date().toISOString().slice(0, 10)}.xlsx`, blob);
+      // Se descarga lo que se ve: todo el proyecto o solo la carpeta elegida
+      const list = current();
+      const blob = equipmentWorkbook(ctx, list, { folder: state.folder ? folderName(state.folder) : '' });
+      const code = fileSafe(ctx.project.code || ctx.project.name || 'proyecto');
+      const part = state.folder ? `-${fileSafe(folderName(state.folder))}` : '';
+      download(`Equipos-${code}${part}-${new Date().toISOString().slice(0, 10)}.xlsx`, blob);
     } catch (err) {
       logError('Equipos: Excel')(err);
       toast('No se pudo crear el archivo de Excel', 'error');
@@ -432,13 +478,13 @@ export async function renderEquipment(view, ctx, params = new URLSearchParams())
 }
 
 /** Libro de Excel de los equipos (nº 164): hoja «Equipos» (una fila por equipo) y hoja «Resumen» (tipos × estados). */
-export function equipmentWorkbook(ctx, items) {
+export function equipmentWorkbook(ctx, items, { folder = '' } = {}) {
   const when = (t) => (t ? new Date(t) : null);
   const equipos = {
     name: 'Equipos',
     columns: [
       { header: 'Código', width: 16 }, { header: 'Tipo', width: 26 }, { header: 'Estado', width: 12 },
-      { header: 'Descripción', width: 32, wrap: true }, { header: 'Notas', width: 40, wrap: true },
+      { header: 'Carpeta', width: 20, wrap: true }, { header: 'Descripción', width: 32, wrap: true }, { header: 'Notas', width: 40, wrap: true },
       { header: 'Nº de planos', width: 12 }, { header: 'Planos', width: 48, wrap: true }, { header: 'Ubicado a mano', width: 15 },
       { header: 'Fotos y vídeos', width: 14 }, { header: 'Origen', width: 14 }, { header: 'Leído en el plano como', width: 22 },
       { header: 'Actualizado', width: 17 }, { header: 'Actualizado por', width: 20 },
@@ -446,7 +492,7 @@ export function equipmentWorkbook(ctx, items) {
     rows: items.map((it) => {
       const sheets = it.places.map((p) => sheetLabel(p.sheet) + (p.manualOnly ? ' (ubicado a mano)' : ''));
       return [
-        it.display, typeLabel(it.prefix), statusOfItem(it).label, it.doc?.name || '', it.doc?.notes || '',
+        it.display, typeLabel(it.prefix), statusOfItem(it).label, foldersOf(it).map(folderName).join('\n'), it.doc?.name || '', it.doc?.notes || '',
         it.places.length, sheets.join('\n'), it.places.some((p) => p.pin), it.doc?.photoIds?.length || 0,
         it.places.some((p) => !p.manualOnly) ? 'Planos' : 'Añadido a mano', it.readAs || '',
         when(it.doc?.updatedAt), it.doc?.editedBy || '',
@@ -464,7 +510,18 @@ export function equipmentWorkbook(ctx, items) {
       ['TOTAL', ...EQUIP_STATUS.map((s) => items.filter((it) => statusOfItem(it).id === s.id).length), items.length],
     ],
   };
-  return buildXlsx([equipos, resumen], { title: `Equipos · ${ctx.project.name || ''}` });
+  // Resumen por carpeta principal (solo en la lista de todo el proyecto y si hay más de una)
+  const tabs = folderTabs(items);
+  const sheetsOut = [equipos, resumen];
+  if (!folder && tabs.length > 1) {
+    const sub = (f) => inFolder(items, f.id);
+    sheetsOut.push({
+      name: 'Por carpeta',
+      columns: [{ header: 'Carpeta', width: 30 }, ...EQUIP_STATUS.map((s) => ({ header: s.label, width: 13 })), { header: 'Total', width: 10 }],
+      rows: tabs.map((f) => [f.name, ...EQUIP_STATUS.map((s) => sub(f).filter((it) => statusOfItem(it).id === s.id).length), f.count]),
+    });
+  }
+  return buildXlsx(sheetsOut, { title: `Equipos · ${ctx.project.name || ''}${folder ? ` · ${folder}` : ''}` });
 }
 
 /**

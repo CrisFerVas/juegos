@@ -65,7 +65,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   (`model3d.test.mjs`, también la «Torre Mirador» de ejemplo) y las mediciones con la casa de prueba (`measure3d.test.mjs`).
   Desde la v137: verificación en dos pasos, citas a otros planos, nombres del cajetín, fecha y hora en las fotos y cámara.
   Desde la v146: equipos (`equipment.test.mjs`); v147: OCR (`ocr.test.mjs`); v162: mover y copiar planos (`plansmove.test.mjs`).
-  Total actual: 21 pruebas del servidor + 104 e2e. Desde la v153 los archivos e2e corren **3 a la vez**
+  Total actual: 21 pruebas del servidor + 106 e2e. Desde la v153 los archivos e2e corren **3 a la vez**
   (`--test-concurrency=3`, ~3 min en total con `npm test`; antes ~6,5 min): cada archivo tiene su propio servidor y navegador,
   así que una prueba nueva no debe depender de otro archivo. Si un archivo crece mucho, partirlo por tema (como `viewer.test.mjs`).
 - CI: `.github/workflows/ci.yml` (Node 22, `npm ci`, `playwright install --with-deps chromium`, check + servidor + e2e).
@@ -1618,8 +1618,18 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 168. **Animación de pasar de plano fija en 250 ms** (pedido del usuario tras el nº 167): `PASS_MS` en `sheetnav.js` para el
     deslizamiento, el teclado y los puntitos (ya no depende de la velocidad del dedo); se sigue abriendo el plano al 80 % del tiempo.
 
+169. **Equipos por carpeta principal y lista general** (petición del usuario). `views/equipment.js`: pestañas `.eq-folders` arriba
+    («Todo el proyecto» + una por carpeta principal con equipos, `folderTabs`; carpeta principal = primer tramo de
+    `normPath(sheet.folder)`, planos sueltos → «Sin carpeta» `ROOT = '/'`, al final). Solo salen si hay alguna carpeta. Un equipo
+    está en una carpeta si alguno de sus sitios (`places`, también los ubicados a mano) es de un plano de esa carpeta; los añadidos a
+    mano sin plano solo están en la general. `inFolder(items, f)` da copias con solo los planos de esa carpeta (filas «1 plano»); la
+    ficha recibe el equipo completo. Estados, barra, búsqueda y subtítulo («Ventilación · N equipos…») sobre la carpeta elegida; en
+    la general cada fila dice sus carpetas. Se recuerda por proyecto en `sessionStorage obraplan.equipFolder.<pid>`. Excel: lo que
+    se ve (archivo `Equipos-<código>-<carpeta>-fecha.xlsx`), columna «Carpeta» y, en la general con > 1 carpeta, hoja «Por carpeta».
+    Icono `folder` nuevo. Prueba e2e en `equipment.test.mjs` (teléfono y PC).
+
 ## Estado actual (para retomar)
-- Última versión publicada: **v173** (`CACHE` en `sw.js`; pasar de plano en 250 ms, nº 168), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v174** (`CACHE` en `sw.js`; pasar de plano en 250 ms, nº 168), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Antes de publicar**: recordar al usuario cambiar «Compartir proyecto» al modo cooperativo (ver ⚠️ en «Pendiente / ideas»).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
@@ -1708,7 +1718,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 - **Lista de mejoras del sector dada al usuario (30/11/2026)**, lo que queda: **código QR por zona o equipo** (el usuario dijo
   «todavía no»); **parte diario más completo** (clima automático, personal por empresa y horas, equipos, incidencias, informe
   semanal en PDF); **exportar mediciones a Excel** (metrados de ducto, tubería y áreas; reutilizar `buildXlsx` de `js/core/xlsx.js`); **protocolos
-  de puesta en marcha** (climatización); RFI; notas de voz; resumen con IA. Hechos: registro de equipos con OCR, ubicación en planos y exportación a Excel (nº 141-164), verificación en dos pasos (nº 131), citas a
+  de puesta en marcha** (climatización); RFI; notas de voz; resumen con IA. Hechos: registro de equipos con OCR, ubicación en planos, exportación a Excel y lista por carpeta (nº 141-169), verificación en dos pasos (nº 131), citas a
   otros planos (nº 132), nombres del cajetín (nº 133) y fecha/hora en las fotos (nº 136).
 - RFI, presupuestos y horas por tarea; diagrama de Gantt.
 - Avisos fiables con la app cerrada: Web Push desde el servidor (VAPID) cuando se publique; envío de email (SMTP) para

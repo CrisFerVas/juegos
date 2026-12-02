@@ -416,3 +416,70 @@ for (const desktop of [false, true]) {
     await context.close();
   });
 }
+
+for (const desktop of [false, true]) {
+  test(`equipos (${desktop ? 'PC' : 'teléfono'}): lista por carpeta principal y lista general del proyecto (nº 169)`, async () => {
+    const { page, context, errors } = await newPhone(browser, { desktop });
+    await openApp(page, server.url);
+    const pid = await loadDemo(page);
+    await addPlans(page, pid);
+    // M-01 en una subcarpeta de «Mecánicas» (cuenta como Mecánicas) y M-02 en «Ventilación»; un equipo añadido a mano sin plano
+    await page.evaluate(async (p) => {
+      const { db } = await import('/js/core/db.js');
+      const { saveEquip } = await import('/js/plans/equipment.js');
+      await db.put('sheets', { ...(await db.get('sheets', 'eq-1')), folder: 'Mecánicas/Planta 1' });
+      await db.put('sheets', { ...(await db.get('sheets', 'eq-2')), folder: 'Ventilación' });
+      await saveEquip(p, 'CHL-9', { display: 'CHL-9', manual: true });
+    }, pid);
+    await page.goto(`${server.url}#/p/${pid}/equipment`);
+    await page.reload();
+    await page.waitForSelector('.eq-row', { timeout: 20000 });
+    await settle(page);
+    const tabs = await page.locator('.eq-folder').allInnerTexts();
+    assert.deepEqual(tabs.map((t) => t.replace(/\s+\d+$/, '').trim()), ['Todo el proyecto', 'Mecánicas', 'Ventilación']);
+    const total = await page.locator('.eq-row').count();
+    assert.ok(await rowOf(page, 'CHL-9').count(), 'el añadido a mano está en la lista general');
+    assert.match(await rowOf(page, 'UMA-01').innerText(), /Mecánicas, Ventilación/);
+    // Ventilación: solo lo de M-02
+    await page.click('.eq-folder:has-text("Ventilación")');
+    await until(page, () => document.querySelector('.eq-folder.active')?.textContent.includes('Ventilación'));
+    assert.ok(await rowOf(page, 'VEX-12').count() && await rowOf(page, 'UMA-01').count());
+    assert.equal(await rowOf(page, 'VEX-02').count(), 0);
+    assert.equal(await rowOf(page, 'CHL-9').count(), 0);
+    assert.match(await rowOf(page, 'UMA-01').innerText(), /1 plano/);
+    const vent = await page.locator('.eq-row').count();
+    assert.ok(vent < total);
+    assert.match(await page.locator('#eq-sub').innerText(), /^Ventilación · /);
+    // Se recuerda al volver a la pantalla
+    await page.reload();
+    await page.waitForSelector('.eq-row', { timeout: 20000 });
+    assert.match(await page.locator('.eq-folder.active').innerText(), /Ventilación/);
+    // Excel de la carpeta: solo sus equipos y su nombre en el archivo
+    const dl = page.waitForEvent('download');
+    await page.click('#eq-xlsx');
+    const file = await dl;
+    assert.match(file.suggestedFilename(), /^Equipos-.+-Ventilacion-\d{4}-\d\d-\d\d\.xlsx$/);
+    const zip = readStoreZip(await readFile(await file.path()));
+    assert.equal((zip.get('xl/worksheets/sheet1.xml').match(/<row /g) || []).length, vent + 1);
+    // Mecánicas: lo de M-01 (en su subcarpeta)
+    await page.click('.eq-folder:has-text("Mecánicas")');
+    await until(page, () => document.querySelector('.eq-folder.active')?.textContent.includes('Mecánicas'));
+    assert.ok(await rowOf(page, 'VEX-02').count());
+    assert.equal(await rowOf(page, 'VEX-12').count(), 0);
+    // La ficha sigue mostrando todos sus planos
+    await rowOf(page, 'UMA-01').click();
+    await page.waitForSelector('.eq-places');
+    assert.equal(await page.locator('.eq-places [data-go-plan]').count(), 2);
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('.eq-places', { state: 'detached' });
+    // Vuelta a la lista general: el Excel trae la hoja «Por carpeta»
+    await page.click('.eq-folder[data-folder=""]');
+    assert.equal(await page.locator('.eq-row').count(), total);
+    const dl2 = page.waitForEvent('download');
+    await page.click('#eq-xlsx');
+    const zip2 = readStoreZip(await readFile(await (await dl2).path()));
+    assert.match(zip2.get('xl/workbook.xml'), /name="Por carpeta"/);
+    await expectNoErrors(page, errors);
+    await context.close();
+  });
+}
