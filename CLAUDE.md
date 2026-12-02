@@ -1337,7 +1337,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     manual?, trashedAt? }`, se crea al tocar algo (`saveEquip`); estados `EQUIP_STATUS` pending/installed/tested/running con color.
     Pantalla **Equipos** (`#/p/:id/equipment`, `js/views/equipment.js`, icono `fan`, entre Tareas y Modelos 3D): barra apilada por
     estado, filtros por estado con números, buscador, grupos por tipo, «Añadir» a mano (`parseCode`; solo esos se pueden eliminar),
-    CSV con «;» y BOM (Excel). Un equipo con datos sigue en la lista aunque se quite su prefijo. Ficha (`openEquipDialog`): estado
+    CSV con «;» y BOM (desde la v169, Excel .xlsx: nº 164). Un equipo con datos sigue en la lista aunque se quite su prefijo. Ficha (`openEquipDialog`): estado
     (solo cambia sus botones, sin repintar: si no, se perdía lo que se escribía), descripción y notas (se guardan al salir del campo),
     fotos y vídeos, «En los planos» → `#/p/:id/plans/<plano>?find=<código>` (la búsqueda del visor lo centra). Los guardados van **en
     cola** (estado + descripción seguidos creaban dos documentos del mismo equipo). En el teléfono no se abre el teclado al abrir la
@@ -1598,8 +1598,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   tener miles de textos: confirmar que la 1.ª búsqueda no tarda demasiado), línea múltiple, resaltar zona, copiar, Panel
   nuevo y transparencia de los menús.
 - **Pendiente de confirmar en su teléfono (v131–v144)**: verificación en dos pasos y «Por verificar»; citas a otros planos con
-  sus PDF reales (sus nombres deben empezar por el código); que la lectura del cajetín acierte con sus planos (cada estudio lo
-  hace distinto: puede hacer falta afinar `titleblock.js`); fecha y hora en las fotos (tamaño y legibilidad en fotos reales de
+  sus PDF reales (sus nombres deben empezar por el código); fecha y hora en las fotos (tamaño y legibilidad en fotos reales de
   12 Mpx); cámara con «Listo» abajo y cambiar de cámara arriba; y cuánto tarda la «Torre Mirador» en crearse y abrirse en su
   Samsung (en el contenedor ~0,2 s y ~1,3 s).
 - **Pendiente de confirmar en su teléfono (v146–v152)**: Equipos con sus planos reales (que salgan todos sus códigos: «UI-3.11/2»,
@@ -1608,6 +1607,9 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   queda sin memoria con 3-4 lectores; que el **OCR automático** al subir acierte qué planos lo necesitan (`needsOcr`) y que la cola
   continúe al volver a abrir la app; la notificación al terminar con la app en segundo plano. Le pedimos que repitiera el OCR del plano
   «PLANOS-E03-AA» (ya subido) para ver los códigos completos; «VE-SAN2» sale sin repetirlo.
+- **Pendiente de confirmar en su teléfono (v162–v169)**: mover/copiar planos; tocar para enfocar en la cámara (si Chrome de su
+  Samsung acepta `pointsOfInterest`; si solo sale el aviso, el navegador no da control); deslizar entre planos de una carpeta;
+  ubicar equipos en planos y volver a la ficha con Atrás; abrir el .xlsx de Equipos en Excel/Google Sheets del teléfono.
 - **Pendiente de confirmar en su teléfono (3D, v86–v98)**: qué calidad elige «Automática» en su Samsung y si «Alto» va
   fluido; si conserva Snowdon Towers (ya no se ofrece desde la v116), cuánto tarda en abrirlo (30 MB, 2,4 M triángulos) y si
   el teléfono aguanta la memoria (~0,5 GB abierto, ~1 GB de pico); la retícula con lupa al mantener pulsado para medir y si el panel de
@@ -1669,8 +1671,8 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   Imágenes sueltas (planos subidos como foto) aún no se pueden reconocer: `hasText` exige PDF.
 - **Lista de mejoras del sector dada al usuario (30/11/2026)**, lo que queda: **código QR por zona o equipo** (el usuario dijo
   «todavía no»); **parte diario más completo** (clima automático, personal por empresa y horas, equipos, incidencias, informe
-  semanal en PDF); **exportar mediciones a Excel** (metrados de ducto, tubería y áreas); **registro de equipos** y **protocolos
-  de puesta en marcha** (climatización); RFI; notas de voz; resumen con IA. Hechos: verificación en dos pasos (nº 131), citas a
+  semanal en PDF); **exportar mediciones a Excel** (metrados de ducto, tubería y áreas; reutilizar `buildXlsx` de `js/core/xlsx.js`); **protocolos
+  de puesta en marcha** (climatización); RFI; notas de voz; resumen con IA. Hechos: registro de equipos con OCR, ubicación en planos y exportación a Excel (nº 141-164), verificación en dos pasos (nº 131), citas a
   otros planos (nº 132), nombres del cajetín (nº 133) y fecha/hora en las fotos (nº 136).
 - RFI, presupuestos y horas por tarea; diagrama de Gantt.
 - Avisos fiables con la app cerrada: Web Push desde el servidor (VAPID) cuando se publique; envío de email (SMTP) para
@@ -1739,5 +1741,13 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 - **Abrir una ventana justo después de navegar**: `route()` vacía `#modal-root` al empezar, pero con View Transitions eso ocurre
   algo después del `hashchange` (más tarde con el teléfono cargado). Esperar al evento `obraplan:route` (lo emite `route()` tras
   cerrarlas) en vez de un tiempo fijo (nº 133).
+- `#view` no se sustituye entre pantallas: para soltar escuchas globales (`keydown`…) de una pantalla, comprobar `isConnected`
+  de un elemento propio de ese render (p. ej. el lienzo), no de `#view` (nº 160).
+- En `pointerup`, la escucha del hijo (p. ej. `<video>`) corre antes que la del contenedor: un contador de dedos que se actualiza
+  en el contenedor aún incluye el dedo que se levanta (usar `> 1`, nº 159).
+- Desde este contenedor **no se pueden subir etiquetas de git** (el proxy corta el push): para marcar un punto de vuelta, anotar
+  el hash del commit aquí (sección «Respaldos»).
+- Vista previa publicada: si el Artifact rechaza publicar porque hay archivos cambiados fuera de esta sesión, leerlos con `read`
+  + `path`, comparar su sha256 con versiones del repo y volver a publicar desde el archivo local.
 - `node --check` no detecta importaciones de nombres que no existen: por eso `scripts/check.mjs` las revisa aparte
   (análisis con expresiones regulares: `export const/function/class`, `export { }` y `export const { a, b } = obj`).
