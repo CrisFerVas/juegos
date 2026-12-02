@@ -4,6 +4,11 @@
 
 export const CHANGES = [
   {
+    v: 173, date: '2026-12-02', items: [
+      { id: '173-pasar-plano-250', text: 'Visor de planos: la animación al pasar de un plano a otro dura siempre 0,25 s, deslices rápido o despacio (también con las flechas del teclado y los puntitos).' },
+    ],
+  },
+  {
     v: 172, date: '2026-12-02', items: [
       { id: '172-pasar-plano-rapido', text: 'Visor de planos: pasar de un plano a otro deslizando es más rápido. La animación es más corta y frena antes, el plano nuevo se abre sin volver a leer todo el proyecto y sus tareas aparecen a la vez que el plano.' },
     ],

@@ -26,6 +26,7 @@ export function folderSequence(ctx, sheet) {
 
 const GAP = 28; // separación entre un plano y el siguiente mientras se desliza
 const MAX_DOTS = 9;
+const PASS_MS = 250; // duración de la animación al pasar de plano (elegida por el usuario, nº 168)
 
 /** Puntitos: uno por plano de la carpeta (con muchos, una ventana de 9 que se encoge en los bordes, como iOS). */
 export function dotsHTML(n, i) {
@@ -170,9 +171,7 @@ export function createSheetSwipe({ ctx, sheet, canvas, stage, dots, onEdge }) {
       const w = cw();
       const flick = Math.abs(v) > 0.35 && Math.sign(v) === Math.sign(dx) && Math.abs(dx) > 24;
       if (list[idx] && (Math.abs(dx) > w * 0.28 || flick)) {
-        const remaining = w + GAP - Math.abs(dx);
-        const ms = Math.round(Math.min(260, Math.max(140, remaining / Math.max(Math.abs(v), 1.6))));
-        return commit(idx, dir, ms);
+        return commit(idx, dir, PASS_MS);
       }
       busy = true;
       if (!list[idx] && Math.abs(dx) > 50) onEdge?.(dir);
@@ -211,7 +210,7 @@ export function createSheetSwipe({ ctx, sheet, canvas, stage, dots, onEdge }) {
       showPeek(idx);
       place(0, d);
       await new Promise((r) => requestAnimationFrame(r)); // que la imagen del vecino empiece a pintarse en su sitio
-      commit(idx, d, 260);
+      commit(idx, d, PASS_MS);
     },
   };
 }

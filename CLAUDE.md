@@ -1615,8 +1615,11 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     la grabación); `animate` ya no espera un `requestAnimationFrame` antes de mover; (3) el visor dibuja los pines de tareas antes
     de cargar fotos y anotaciones (`drawPins()` al empezar «Estado inicial»). Lo que queda es el propio deslizamiento.
 
+168. **Animación de pasar de plano fija en 250 ms** (pedido del usuario tras el nº 167): `PASS_MS` en `sheetnav.js` para el
+    deslizamiento, el teclado y los puntitos (ya no depende de la velocidad del dedo); se sigue abriendo el plano al 80 % del tiempo.
+
 ## Estado actual (para retomar)
-- Última versión publicada: **v172** (`CACHE` en `sw.js`; pasar de plano con menos espera, nº 167), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v173** (`CACHE` en `sw.js`; pasar de plano en 250 ms, nº 168), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Antes de publicar**: recordar al usuario cambiar «Compartir proyecto» al modo cooperativo (ver ⚠️ en «Pendiente / ideas»).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
