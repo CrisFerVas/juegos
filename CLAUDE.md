@@ -1660,8 +1660,18 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     terminen (máx. 15 min). Pruebas e2e en `equipment.test.mjs` y `offline.test.mjs` (teléfono y PC; la de la recarga falla sin
     el arreglo). Ojo: la causa del punto (c) es una deducción (no se reprodujo en el emulador sin versión nueva).
 
+173. **El estado antiguo de un equipo ya no pasa a otras carpetas** (captura del usuario: Estación 02 › Aire acondicionado salía con
+    13 «Instalado» que nunca marcó, por lo marcado en la Estación 03 con los mismos códigos). En la v177 un documento sin `scope`
+    (anterior al nº 172) valía para todas las carpetas hasta tocarlo. Ahora es de **una sola** (`ownerScope` en
+    `views/equipment.js`): la del plano donde se ubicó a mano (`pins`); si no, la única cuyos planos con ese código ya estaban
+    subidos (`uploadedAt || createdAt`) cuando se creó el documento; si no, la subida primero. En las demás el equipo empieza sin
+    datos (Pendiente); al guardar, el documento toma su `scope`. Ya no se reparten copias (`saveItem` simplificado, sin `shared`).
+    Las copias que hizo la v177 al repartir (`splitCopies`: con `scope`, sin tocar desde que se crearon y guardadas < 3 s antes del
+    cambio del original) se ignoran y se borran. Prueba e2e en `equipment.test.mjs` (teléfono y PC). Si alguna carpeta quedó mal
+    elegida (p. ej. las dos estaciones subidas antes de marcar), se corrige cambiando el estado a mano.
+
 ## Estado actual (para retomar)
-- Última versión publicada: **v177** (`CACHE` en `sw.js`; equipos por carpeta, OCR arriba y sin recargas al subir planos, nº 172), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v178** (`CACHE` en `sw.js`; el estado antiguo de un equipo queda solo en su carpeta, nº 173), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Antes de publicar**: recordar al usuario cambiar «Compartir proyecto» al modo cooperativo (ver ⚠️ en «Pendiente / ideas»).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en

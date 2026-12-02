@@ -4,7 +4,7 @@
 
 import { esc, modal, toast, confirmDialog, choosePhotos, download, fmtDateTime, logError, trackOverlay } from '../core/ui.js';
 import { icon } from '../core/icons.js';
-import { deleteFile } from '../core/db.js';
+import { db, deleteFile } from '../core/db.js';
 import { canEdit } from '../core/sync.js';
 import { savePhotos } from '../media/media.js';
 import { mountAnnotatedPhoto, mediaList, mediaThumb } from '../media/photoannotate.js';
@@ -18,10 +18,47 @@ import { normPath } from '../plans/folders.js';
 import { buildXlsx } from '../core/xlsx.js';
 import { ocrDialog } from '../plans/ocr.js';
 
+const sheetTime = (s) => s.uploadedAt || s.createdAt || 0;
+/**
+ * Carpeta a la que pertenece un documento antiguo sin carpeta (anterior al nº 172) cuyo código está en varias (nº 173): la del
+ * plano donde se ubicó a mano; si no, la única cuyos planos ya estaban subidos cuando se guardó el equipo; si no, la que se subió
+ * primero. Así el estado marcado en una estación no aparece en otra con los mismos nombres.
+ */
+function ownerScope(doc, byScope, sheets) {
+  const scopes = [...byScope.keys()];
+  if (scopes.length === 1) return scopes[0];
+  const pinned = new Set((doc.pins || []).map((p) => sheets.find((s) => s.id === p.sheetId)).filter(Boolean).map(scopeOf)
+    .filter((sc) => byScope.has(sc)));
+  if (pinned.size) return [...pinned].sort()[0];
+  const first = (sc) => Math.min(...byScope.get(sc).map((pl) => sheetTime(pl.sheet)));
+  const before = scopes.filter((sc) => first(sc) <= (doc.createdAt || 0));
+  return (before.length === 1 ? before : scopes).sort((a, b) => first(a) - first(b) || a.localeCompare(b))[0];
+}
+/**
+ * Copias que hizo la v177 al repartir un documento antiguo entre carpetas (con el estado de la otra carpeta): se guardaron justo
+ * antes del cambio del original y no se han tocado después. Se descartan (y se borran) para que cada carpeta tenga solo lo suyo.
+ */
+function splitCopies(all) {
+  const out = new Set();
+  for (const x of all) {
+    if (!x.scope || x.dismissed || (x.updatedAt || 0) - (x.createdAt || 0) > 1000) continue;
+    const src = all.find((y) => y !== x && y.key === x.key && y.scope && y.scope !== x.scope && (y.createdAt || 0) < x.createdAt
+      && y.updatedAt >= x.createdAt && y.updatedAt - x.createdAt < 3000);
+    if (src) out.add(x);
+  }
+  return out;
+}
+
 /** Equipos del proyecto: los encontrados en los planos más los añadidos a mano, cada uno con su documento (o null).
  *  Cada carpeta tiene los suyos (nº 172): un código escrito en planos de dos carpetas da dos equipos (`scope`, `id`). */
 async function loadItems(ctx, opts = {}) {
   const [found, docs] = await Promise.all([scanEquipment(ctx.sheets, opts), equipDocs(ctx.project.id)]);
+  const copies = splitCopies([...docs.values()]);
+  for (const [k, d] of docs) {
+    if (!copies.has(d)) continue;
+    docs.delete(k);
+    db.del('equipment', d.id).catch(logError('Equipos: limpiar copias'));
+  }
   const used = new Set();
   let items = [];
   for (const eq of found.values()) {
@@ -31,12 +68,13 @@ async function loadItems(ctx, opts = {}) {
       if (!byScope.has(sc)) byScope.set(sc, []);
       byScope.get(sc).push(pl);
     }
-    const legacy = docs.get(eq.key) || null; // documento antiguo, sin carpeta: vale para todas hasta que se cambie en una
+    // Documento antiguo, sin carpeta: es solo de UNA carpeta (la suya, `ownerScope`); en las demás el equipo empieza sin datos
+    const legacy = docs.get(eq.key) || null;
+    const owner = legacy && ownerScope(legacy, byScope, ctx.sheets);
     for (const [scope, places] of [...byScope.entries()].sort((a, b) => a[0].localeCompare(b[0], 'es', { numeric: true }))) {
-      const own = docs.get(equipId(eq.key, scope)) || null;
+      const own = docs.get(equipId(eq.key, scope)) || (scope === owner ? legacy : null);
       if (own) used.add(own);
-      else if (legacy) used.add(legacy);
-      items.push({ ...eq, places, scope, id: equipId(eq.key, scope), doc: own || legacy, shared: !own && !!legacy && byScope.size > 1, scopes: [...byScope.keys()] });
+      items.push({ ...eq, places, scope, id: equipId(eq.key, scope), doc: own, scopes: [...byScope.keys()] });
     }
   }
   // Documentos de una carpeta donde ya no está el código (p. ej. se movió el plano): pasan a un equipo del mismo código sin datos
@@ -59,10 +97,6 @@ async function loadItems(ctx, opts = {}) {
     for (const pin of it.doc?.pins || []) {
       const sheet = ctx.sheets.find((s) => s.id === pin.sheetId);
       if (!sheet) continue;
-      if (it.scope && !it.doc.scope && scopeOf(sheet) !== it.scope) {
-        const home = items.find((x) => x.key === it.key && x.scope === scopeOf(sheet));
-        if (home || items.find((x) => x.key === it.key && x.doc === it.doc) !== it) continue;
-      }
       it.places = it.places.map((pl) => ({ ...pl }));
       const same = it.places.find((pl) => pl.sheet.id === sheet.id);
       if (same) same.pin = pin;
@@ -110,25 +144,9 @@ async function loadItems(ctx, opts = {}) {
 const statusOfItem = (it) => equipStatus(it.doc?.status);
 const ident = (it) => equipId(it.aliasKey || it.key, it.scope);
 
-/**
- * Guarda un cambio del equipo de una carpeta (nº 172). Si aún usaba el documento antiguo compartido por varias carpetas, este
- * se reparte: cada una de las demás carpetas recibe una copia con los datos de antes y el original pasa a ser el de esta
- * carpeta, que es la única que cambia.
- */
+/** Guarda un cambio del equipo de su carpeta (nº 172); un documento antiguo sin carpeta pasa a ser de esta (nº 173). */
 async function saveItem(ctx, item, patch, doc = item.doc) {
-  const extra = {};
-  if (item.scope && doc && !doc.scope && item.shared) {
-    const { id: _id, scope: _scope, pins = [], createdAt: _c, updatedAt: _u, editedBy: _e, ...rest } = doc;
-    const pinsIn = (scope) => pins.filter((pin) => scopeOf(ctx.sheets.find((s) => s.id === pin.sheetId)) === scope);
-    const docs = await equipDocs(ctx.project.id);
-    for (const scope of item.scopes || []) {
-      if (scope === item.scope || docs.has(equipId(item.key, scope))) continue;
-      await saveEquip(ctx.project.id, item.key, { ...rest, pins: pinsIn(scope), scope });
-    }
-    extra.pins = pinsIn(item.scope);
-  }
-  const saved = await saveEquip(ctx.project.id, item.key, { ...extra, ...(item.scope ? { scope: item.scope } : {}), ...patch }, doc);
-  item.shared = false;
+  const saved = await saveEquip(ctx.project.id, item.key, { ...(item.scope ? { scope: item.scope } : {}), ...patch }, doc);
   item.doc = saved;
   return saved;
 }
@@ -684,11 +702,9 @@ export async function openEquipDialog(ctx, item, { onChange = () => {}, onRemove
   // En cola: dos cambios seguidos (estado y descripción) no deben crear dos documentos del mismo equipo
   let queue = Promise.resolve();
   const save = (patch) => (queue = queue.then(async () => {
-    const split = (item.source || item).shared;
     doc = await saveItem(ctx, item.source || item, { display: item.readAs || item.display, ...patch }, doc);
     item.doc = doc;
-    item.shared = false;
-    onChange(doc, split ? { renamed: true } : undefined); // repartido entre carpetas: se rehace la lista
+    onChange(doc);
   }).catch(logError('Equipos: guardar')));
   const { el, close } = modal({ title: item.display, body: '<div class="eq-detail" id="eq-detail"></div>' });
   const box = el.querySelector('#eq-detail');
@@ -747,7 +763,6 @@ export async function openEquipDialog(ctx, item, { onChange = () => {}, onRemove
       queue = queue.then(async () => {
         doc = await saveItem(ctx, item.source || item, { display: original, alias }, doc);
         item.doc = doc;
-        item.shared = false;
         if (alias) item.readAs = original;
         else delete item.readAs;
         item.display = alias || original;
@@ -873,8 +888,7 @@ export async function placeEquipPin(ctx, id, display, sheetId, p) {
   const item = items.find((it) => it.id === id) || items.find((it) => it.key === key && (it.scope || null) === scope)
     || { key, scope, id, display, places: [], doc: null };
   const doc = item.doc;
-  const mine = (x) => !item.shared || scopeOf(ctx.sheets.find((s) => s.id === x.sheetId)) === item.scope;
-  const pins = [...(doc?.pins || []).filter((x) => x.sheetId !== sheetId && mine(x)), { sheetId, x: p.x, y: p.y }];
+  const pins = [...(doc?.pins || []).filter((x) => x.sheetId !== sheetId), { sheetId, x: p.x, y: p.y }];
   return saveItem(ctx, item, { pins, ...(item.doc ? {} : { display }) });
 }
 

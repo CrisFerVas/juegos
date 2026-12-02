@@ -214,8 +214,8 @@ export async function equipDocs(projectId) {
 
 /**
  * Cada carpeta tiene sus propios equipos (nº 172): «VE-SAN1» en «Estación 02/Ventilación» y en «Estación 03/Ventilación» son dos
- * equipos con estado, notas y fotos aparte. `scope` = ruta completa de la carpeta del plano ('/' = sin carpeta). Los documentos
- * antiguos no tienen `scope` y valen para todas las carpetas hasta que se cambia el equipo en una de ellas.
+ * equipos con estado, notas y fotos aparte. `scope` = ruta completa de la carpeta del plano ('/' = sin carpeta). Un documento
+ * antiguo sin `scope` es solo de una carpeta (`ownerScope` en views/equipment.js, nº 173).
  */
 export const scopeOf = (sheet) => normPath(sheet?.folder) || '/';
 export const equipId = (key, scope) => (scope ? `${key}@${scope}` : key);

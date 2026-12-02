@@ -4,6 +4,11 @@
 
 export const CHANGES = [
   {
+    v: 178, date: '2026-12-02', items: [
+      { id: '178-equipos-estado-por-carpeta', text: 'Equipos: el estado, las notas y las fotos que marcaste antes de la versión 177 ya no se repiten en otras carpetas con los mismos nombres (p. ej. la Estación 02 ya no sale «Instalado» por lo marcado en la Estación 03). Cada dato queda solo en la carpeta donde lo marcaste: la del plano donde ubicaste el equipo o, si no, la que ya estaba subida entonces. En las demás carpetas el equipo empieza en «Pendiente».' },
+    ],
+  },
+  {
     v: 177, date: '2026-12-02', items: [
       { id: '177-equipos-por-carpeta', text: 'Equipos: un mismo código en planos de carpetas distintas (p. ej. VE-SAN1 en la Estación 02 y en la Estación 03) son ahora equipos distintos, cada uno con su estado, notas y fotos. Cada fila y cada ficha dicen su carpeta. Los que ya tenían un estado lo conservan; al cambiar uno, los de las otras carpetas ya no cambian.' },
       { id: '177-equipos-ocr-arriba', text: 'Equipos: el botón «OCR» (reconocer el texto dibujado de los planos) está arriba, junto a Tipos, Excel y Añadir.' },
