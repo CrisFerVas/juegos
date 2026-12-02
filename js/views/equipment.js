@@ -2,7 +2,7 @@
 // (pendiente, instalado, probado, en marcha), descripción, notas y fotos. Tocar un equipo abre su ficha; desde ella se va
 // a cada plano donde aparece (la búsqueda de texto del visor lo centra y lo marca). También se pueden añadir a mano.
 
-import { esc, modal, toast, confirmDialog, choosePhotos, download, fmtDateTime, logError } from '../core/ui.js';
+import { esc, modal, toast, confirmDialog, choosePhotos, download, fmtDateTime, logError, trackOverlay } from '../core/ui.js';
 import { icon } from '../core/icons.js';
 import { deleteFile } from '../core/db.js';
 import { canEdit } from '../core/sync.js';
@@ -77,23 +77,43 @@ async function loadItems(ctx, opts = {}) {
 }
 
 const statusOfItem = (it) => equipStatus(it.doc?.status);
-// Carpetas principales (nº 169): la primera carpeta de la ruta del plano; los planos sueltos van en «Sin carpeta» (ROOT)
+// Carpetas (nº 169-170): la carpeta de cada plano (ruta completa); los planos sueltos van en «Sin carpeta» (ROOT). Elegir una
+// carpeta incluye sus subcarpetas.
 const ROOT = '/';
-const topFolder = (sheet) => normPath(sheet.folder).split('/')[0] || ROOT;
-const folderName = (f) => (f === ROOT ? 'Sin carpeta' : f);
-const foldersOf = (it) => [...new Set(it.places.map((p) => topFolder(p.sheet)))];
-/** Los equipos de una carpeta principal, con solo los planos de esa carpeta (`all` = todo el proyecto). */
+const pathOf = (sheet) => normPath(sheet.folder) || ROOT;
+const inside = (path, f) => (f === ROOT ? path === ROOT : path === f || path.startsWith(`${f}/`));
+const folderName = (f) => (f === ROOT ? 'Sin carpeta' : f.split('/').join(' › '));
+const foldersOf = (it) => [...new Set(it.places.map((p) => pathOf(p.sheet)))].sort((a, b) => a.localeCompare(b, 'es', { numeric: true }));
+const topsOf = (it) => [...new Set(foldersOf(it).map((f) => f.split('/')[0]))];
+/** Los equipos de una carpeta (y sus subcarpetas), con solo los planos de ahí (`''` = todo el proyecto). */
 function inFolder(items, folder) {
   if (!folder) return items;
-  return items.filter((it) => it.places.some((p) => topFolder(p.sheet) === folder))
-    .map((it) => ({ ...it, places: it.places.filter((p) => topFolder(p.sheet) === folder), source: it }));
+  return items.filter((it) => it.places.some((p) => inside(pathOf(p.sheet), folder)))
+    .map((it) => ({ ...it, places: it.places.filter((p) => inside(pathOf(p.sheet), folder)), source: it }));
 }
-/** Carpetas principales con equipos, en orden alfabético y «Sin carpeta» al final: [{ id, name, count }]. */
-function folderTabs(items) {
-  const counts = new Map();
-  for (const it of items) for (const f of foldersOf(it)) counts.set(f, (counts.get(f) || 0) + 1);
-  return [...counts.entries()].map(([id, count]) => ({ id, name: folderName(id), count }))
-    .sort((a, b) => (a.id === ROOT) - (b.id === ROOT) || a.name.localeCompare(b.name, 'es', { numeric: true }));
+/** Árbol de carpetas con equipos, en orden (cada carpeta seguida de sus subcarpetas; «Sin carpeta» al final):
+ *  [{ id, name, depth, count }], `count` = equipos de esa carpeta y sus subcarpetas. */
+function folderTree(items) {
+  const sets = new Map();
+  for (const it of items) {
+    for (const f of foldersOf(it)) {
+      const parts = f === ROOT ? [ROOT] : f.split('/').map((_, i, all) => all.slice(0, i + 1).join('/'));
+      for (const id of parts) {
+        if (!sets.has(id)) sets.set(id, new Set());
+        sets.get(id).add(it);
+      }
+    }
+  }
+  const key = (id) => (id === ROOT ? ['\uffff'] : id.split('/'));
+  return [...sets.entries()].map(([id, set]) => ({ id, name: id === ROOT ? 'Sin carpeta' : id.split('/').at(-1), depth: id === ROOT ? 0 : id.split('/').length - 1, count: set.size }))
+    .sort((a, b) => {
+      const ka = key(a.id), kb = key(b.id);
+      for (let i = 0; i < Math.min(ka.length, kb.length); i++) {
+        const c = ka[i].localeCompare(kb[i], 'es', { numeric: true });
+        if (c) return c;
+      }
+      return ka.length - kb.length;
+    });
 }
 const fileSafe = (t) => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w-]+/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '');
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
@@ -143,15 +163,15 @@ export async function renderEquipment(view, ctx, params = new URLSearchParams())
   let fresh = new Set(); // equipos que acaban de aparecer (se marcan un momento)
 
   // Lista general del proyecto o la de una carpeta principal (nº 169)
-  const tabsOf = () => folderTabs(items);
+  const treeOf = () => folderTree(items);
   const current = () => {
-    if (state.folder && !tabsOf().some((t) => t.id === state.folder)) state.folder = ''; // la carpeta ya no tiene equipos
+    if (state.folder && !treeOf().some((t) => t.id === state.folder)) state.folder = ''; // la carpeta ya no tiene equipos
     return inFolder(items, state.folder);
   };
   const draw = () => {
     const q = state.q.trim().toUpperCase();
-    const tabs = tabsOf();
-    const showTabs = tabs.length > 1 || (tabs.length === 1 && tabs[0].id !== ROOT);
+    const tree = treeOf();
+    const showTabs = tree.some((t) => t.id !== ROOT);
     const all = current();
     const shown = all.filter((it) => (!state.status || statusOfItem(it).id === state.status)
       && (!q || it.display.toUpperCase().includes(q) || (it.doc?.name || '').toUpperCase().includes(q) || typeLabel(it.prefix).toUpperCase().includes(q)));
@@ -185,10 +205,11 @@ export async function renderEquipment(view, ctx, params = new URLSearchParams())
       groups.get(label).push(it);
     }
     body.innerHTML = `
-      ${showTabs ? `<div class="eq-folders" role="tablist" aria-label="Carpetas del proyecto">
-        <button type="button" role="tab" class="eq-folder ${state.folder ? '' : 'active'}" aria-selected="${!state.folder}" data-folder="">${icon('layers', 16)} Todo el proyecto <b>${items.length}</b></button>
-        ${tabs.map((t) => `<button type="button" role="tab" class="eq-folder ${state.folder === t.id ? 'active' : ''}" aria-selected="${state.folder === t.id}" data-folder="${esc(t.id)}">${icon('folder', 16)} ${esc(t.name)} <b>${t.count}</b></button>`).join('')}
-      </div>` : ''}
+      ${showTabs ? `<button type="button" class="eq-folder-btn${state.folder ? ' picked' : ''}" data-folder-menu aria-haspopup="listbox" aria-expanded="false">
+        <span class="eqf-ico">${icon(state.folder ? 'folder' : 'layers', 18)}</span>
+        <span class="eqf-label"><small>Carpeta</small><span>${esc(state.folder ? folderName(state.folder) : 'Todo el proyecto')}</span></span>
+        <b>${all.length}</b><span class="eqf-chev">${icon('chevronDown', 18)}</span>
+      </button>` : ''}
       <div class="eq-summary" role="group" aria-label="Estado de los equipos">
         <div class="eq-stack" aria-hidden="true">${EQUIP_STATUS.map((s) => counts[s.id] ? `<i style="--c:${s.color};flex:${counts[s.id]}"></i>` : '').join('')}</div>
         <div class="eq-filters">
@@ -203,7 +224,7 @@ export async function renderEquipment(view, ctx, params = new URLSearchParams())
             <h3>${esc(label)} <span class="muted">${list.length}</span></h3>
             ${list.map((it, i) => {
               const st = statusOfItem(it);
-              const where = showTabs && !state.folder && it.places.length ? foldersOf(it).map(folderName).join(', ') : '';
+              const where = showTabs && !state.folder && it.places.length ? topsOf(it).map(folderName).join(', ') : '';
               const bits = [it.doc?.name, where, it.places.length ? plural(it.places.length, 'plano', 'planos') : 'añadido a mano', it.doc?.photoIds?.length ? plural(it.doc.photoIds.length, 'foto', 'fotos') : ''].filter(Boolean);
               return `<button type="button" class="eq-row${fresh.has(it.aliasKey || it.key) ? ' eq-new' : ''}" data-eq="${esc(it.key)}" style="--i:${i};--c:${st.color}">
                 <span class="eq-code">${esc(it.display)}</span>
@@ -228,12 +249,7 @@ export async function renderEquipment(view, ctx, params = new URLSearchParams())
     });
     body.querySelector('[data-ocr]')?.addEventListener('click', ocr);
     body.querySelector('[data-dismissed]')?.addEventListener('click', dismissedDialog);
-    body.querySelectorAll('[data-folder]').forEach((b) => b.addEventListener('click', () => {
-      state.folder = b.dataset.folder;
-      try { sessionStorage.setItem(folderKey, state.folder); } catch { /* sin almacenamiento */ }
-      draw();
-      body.querySelector('.eq-folder.active')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-    }));
+    body.querySelector('[data-folder-menu]')?.addEventListener('click', (e) => folderMenu(e.currentTarget));
     body.querySelectorAll('[data-status]').forEach((b) => b.addEventListener('click', () => {
       state.status = view.dataset.eqStatus = b.dataset.status;
       draw();
@@ -253,6 +269,71 @@ export async function renderEquipment(view, ctx, params = new URLSearchParams())
     if (it) {
       body.querySelector(`[data-eq="${CSS.escape(it.key)}"]`)?.scrollIntoView({ block: 'center' });
       openEquipDialog(ctx, it, { onChange: (doc, { renamed } = {}) => { it.doc = doc; renamed ? refresh() : draw(); }, onRemove: () => refresh() });
+    }
+  }
+
+  // Desplegable de carpetas y subcarpetas (nº 170): «Todo el proyecto» y el árbol de carpetas con equipos, con buscador si son muchas
+  function folderMenu(btn) {
+    const tree = treeOf();
+    const row = (id, name, depth, count, ico) => `<button type="button" class="eqf-item${state.folder === id ? ' current' : ''}" role="option"
+        aria-selected="${state.folder === id}" data-folder="${esc(id)}" data-name="${esc(folderName(id || ROOT).toLowerCase())}" style="--d:${depth}">
+        <span class="eqf-ico">${icon(ico, 18)}</span><span class="eqf-name">${esc(name)}</span><b>${count}</b>
+        ${state.folder === id ? `<span class="sp-check">${icon('check', 16)}</span>` : ''}</button>`;
+    const wrap = document.createElement('div');
+    wrap.className = 'sheet-picker-wrap eqf-wrap';
+    wrap.innerHTML = `<div class="sheet-picker eqf-menu" role="listbox" aria-label="Carpetas">
+        ${tree.length > 8 ? `<label class="sp-search">${icon('search', 16)}<input type="search" placeholder="Buscar carpeta" aria-label="Buscar carpeta" /></label>` : ''}
+        <div class="sp-list">${row('', 'Todo el proyecto', 0, items.length, 'layers')}
+          ${tree.map((t) => row(t.id, t.name, t.depth, t.count, 'folder')).join('')}<p class="sp-empty hidden">Ninguna carpeta coincide</p></div>
+      </div>`;
+    const panel = wrap.firstElementChild;
+    const r = btn.getBoundingClientRect();
+    const w = Math.min(380, window.innerWidth - 16);
+    panel.style.top = `${r.bottom + 6}px`;
+    panel.style.left = `${Math.max(8, Math.min(r.left, window.innerWidth - w - 8))}px`;
+    panel.style.maxHeight = `${Math.max(220, Math.min(560, window.innerHeight - r.bottom - 20))}px`;
+    document.body.append(wrap);
+    btn.setAttribute('aria-expanded', 'true');
+    let closed = false;
+    const close = () => {
+      if (closed) return;
+      closed = true;
+      btn.setAttribute('aria-expanded', 'false');
+      wrap.classList.add('closing');
+      setTimeout(() => wrap.remove(), 200);
+    };
+    wrap.addEventListener('click', (e) => {
+      const item = e.target.closest('[data-folder]');
+      if (item) {
+        state.folder = item.dataset.folder;
+        try { sessionStorage.setItem(folderKey, state.folder); } catch { /* sin almacenamiento */ }
+        draw();
+      }
+      if (item || e.target === wrap) close();
+    });
+    trackOverlay(wrap, close);
+    const onKey = (e) => {
+      if (!wrap.isConnected) return document.removeEventListener('keydown', onKey);
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        close();
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    panel.querySelector('.eqf-item.current')?.scrollIntoView({ block: 'center' });
+    const search = panel.querySelector('.sp-search input');
+    if (search) {
+      if (matchMedia('(pointer: fine)').matches) setTimeout(() => search.focus(), 60);
+      search.oninput = () => {
+        const q = search.value.trim().toLowerCase();
+        let any = false;
+        panel.querySelectorAll('.eqf-item').forEach((b) => {
+          const on = !q || !b.dataset.folder || b.dataset.name.includes(q);
+          b.classList.toggle('hidden', !on);
+          any ||= on && !!b.dataset.folder;
+        });
+        panel.querySelector('.sp-empty').classList.toggle('hidden', any);
+      };
     }
   }
 
@@ -510,15 +591,15 @@ export function equipmentWorkbook(ctx, items, { folder = '' } = {}) {
       ['TOTAL', ...EQUIP_STATUS.map((s) => items.filter((it) => statusOfItem(it).id === s.id).length), items.length],
     ],
   };
-  // Resumen por carpeta principal (solo en la lista de todo el proyecto y si hay más de una)
-  const tabs = folderTabs(items);
+  // Resumen por carpeta y subcarpeta (solo en la lista de todo el proyecto y si hay más de una)
+  const tree = folderTree(items);
   const sheetsOut = [equipos, resumen];
-  if (!folder && tabs.length > 1) {
+  if (!folder && tree.length > 1) {
     const sub = (f) => inFolder(items, f.id);
     sheetsOut.push({
       name: 'Por carpeta',
-      columns: [{ header: 'Carpeta', width: 30 }, ...EQUIP_STATUS.map((s) => ({ header: s.label, width: 13 })), { header: 'Total', width: 10 }],
-      rows: tabs.map((f) => [f.name, ...EQUIP_STATUS.map((s) => sub(f).filter((it) => statusOfItem(it).id === s.id).length), f.count]),
+      columns: [{ header: 'Carpeta', width: 40 }, ...EQUIP_STATUS.map((s) => ({ header: s.label, width: 13 })), { header: 'Total', width: 10 }],
+      rows: tree.map((f) => [`${'    '.repeat(f.depth)}${f.name}`, ...EQUIP_STATUS.map((s) => sub(f).filter((it) => statusOfItem(it).id === s.id).length), f.count]),
     });
   }
   return buildXlsx(sheetsOut, { title: `Equipos · ${ctx.project.name || ''}${folder ? ` · ${folder}` : ''}` });

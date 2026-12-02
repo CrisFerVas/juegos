@@ -3081,17 +3081,32 @@ html[data-nav="zoom-in"] .sidebar, html[data-nav="zoom-out"] .sidebar { view-tra
 #view.entered .sheet-title-chip, html[data-nav] .sheet-title-chip { animation: none; }
 #view-rail.intro-off .rail-tools { animation: none; }
 
-/* nº 169 · Equipos por carpeta principal: pestañas «Todo el proyecto» + una por carpeta (en el teléfono se deslizan) */
-.eq-folders { display: flex; gap: 6px; margin: 0 0 14px; overflow-x: auto; scrollbar-width: none; padding: 2px 0;
-  -webkit-overflow-scrolling: touch; scroll-snap-type: x proximity; }
-.eq-folders::-webkit-scrollbar { display: none; }
-.eq-folder { display: inline-flex; align-items: center; gap: 7px; flex: none; min-height: 40px; padding: 0 14px; border-radius: 12px;
-  border: 1px solid var(--border); background: var(--surface); color: var(--text); font: 600 .88rem var(--font); cursor: pointer;
-  scroll-snap-align: start; white-space: nowrap; transition: background .18s, border-color .18s, transform .12s; }
-.eq-folder svg { color: var(--muted); flex: none; }
-.eq-folder b { color: var(--muted); font-weight: 600; font-size: .8rem; }
-.eq-folder:active { transform: scale(.97); }
-.eq-folder.active { background: var(--accent); border-color: var(--accent); color: var(--on-accent, #fff); }
-.eq-folder.active svg, .eq-folder.active b { color: inherit; opacity: .9; }
-@media (hover: hover) and (pointer: fine) { .eq-folder:not(.active):hover { border-color: var(--accent); } }
-@media (min-width: 901px) { .eq-folders { flex-wrap: wrap; overflow: visible; } }
+/* nº 169-170 · Equipos por carpeta: botón desplegable con la carpeta elegida y menú con el árbol de carpetas y subcarpetas
+   (el panel reutiliza el cristal del selector de planos, .sheet-picker) */
+.eq-folder-btn { display: flex; align-items: center; gap: 10px; width: 100%; max-width: 520px; min-height: 52px; margin: 0 0 14px; padding: 6px 12px;
+  border-radius: 14px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; text-align: left; cursor: pointer;
+  transition: border-color .18s, transform .12s; }
+.eq-folder-btn:active { transform: scale(.985); }
+.eq-folder-btn.picked { border-color: color-mix(in srgb, var(--accent) 60%, var(--border)); background: color-mix(in srgb, var(--accent) 10%, var(--surface)); }
+.eq-folder-btn .eqf-ico { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; flex: none;
+  color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.eqf-label { display: flex; flex-direction: column; min-width: 0; flex: 1; line-height: 1.2; }
+.eqf-label small { color: var(--muted); font-size: .72rem; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+.eqf-label span { font-weight: 700; font-size: .95rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.eq-folder-btn > b { color: var(--muted); font-weight: 600; font-size: .85rem; }
+.eqf-chev { color: var(--muted); display: grid; transition: transform .25s var(--ease-out, ease); }
+.eq-folder-btn[aria-expanded="true"] .eqf-chev { transform: rotate(180deg); }
+.eqf-menu .sp-list { overflow-y: auto; overscroll-behavior: contain; }
+.eqf-item { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 46px; padding: 6px 10px 6px calc(10px + var(--d, 0) * 20px);
+  border: 0; border-radius: 12px; background: none; color: var(--text); font: 500 .92rem var(--font); text-align: left; cursor: pointer; }
+.eqf-item .eqf-ico { color: var(--muted); display: grid; flex: none; }
+.eqf-item[style*="--d:0"] .eqf-ico { color: var(--accent); }
+.eqf-item[style*="--d:0"] { font-weight: 650; }
+.eqf-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.eqf-item b { color: var(--muted); font-weight: 600; font-size: .8rem; }
+.eqf-item.current { background: color-mix(in srgb, var(--accent) 16%, transparent); }
+.eqf-item:active { background: color-mix(in srgb, var(--text) 8%, transparent); }
+@media (hover: hover) and (pointer: fine) {
+  .eqf-item:hover:not(.current) { background: color-mix(in srgb, var(--text) 7%, transparent); }
+  .eq-folder-btn:hover { border-color: var(--accent); }
+}

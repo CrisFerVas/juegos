@@ -4,6 +4,11 @@
 
 export const CHANGES = [
   {
+    v: 175, date: '2026-12-02', items: [
+      { id: '175-equipos-desplegable-carpetas', text: 'Equipos: las pestañas de carpetas se cambian por un desplegable «Carpeta» con todas las carpetas y subcarpetas del proyecto (con sangría y el número de equipos de cada una). Elegir una carpeta muestra también los equipos de sus subcarpetas; «Todo el proyecto» vuelve a la lista general.' },
+    ],
+  },
+  {
     v: 174, date: '2026-12-02', items: [
       { id: '174-equipos-carpetas', text: 'Equipos: arriba hay pestañas «Todo el proyecto» y una por cada carpeta principal de Planos (las subcarpetas cuentan en su carpeta principal). Cada pestaña muestra solo sus equipos, con sus estados y su búsqueda; la app recuerda la elegida.' },
       { id: '174-equipos-excel-carpeta', text: 'Equipos › Excel descarga lo que se ve: la carpeta elegida o todo el proyecto. La lista general trae una columna «Carpeta» y una hoja «Por carpeta» con los estados de cada una.' },

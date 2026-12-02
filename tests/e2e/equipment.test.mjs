@@ -418,7 +418,7 @@ for (const desktop of [false, true]) {
 }
 
 for (const desktop of [false, true]) {
-  test(`equipos (${desktop ? 'PC' : 'teléfono'}): lista por carpeta principal y lista general del proyecto (nº 169)`, async () => {
+  test(`equipos (${desktop ? 'PC' : 'teléfono'}): desplegable de carpetas y subcarpetas y lista general del proyecto (nº 169-170)`, async () => {
     const { page, context, errors } = await newPhone(browser, { desktop });
     await openApp(page, server.url);
     const pid = await loadDemo(page);
@@ -435,14 +435,27 @@ for (const desktop of [false, true]) {
     await page.reload();
     await page.waitForSelector('.eq-row', { timeout: 20000 });
     await settle(page);
-    const tabs = await page.locator('.eq-folder').allInnerTexts();
-    assert.deepEqual(tabs.map((t) => t.replace(/\s+\d+$/, '').trim()), ['Todo el proyecto', 'Mecánicas', 'Ventilación']);
+    const pick = async (name) => {
+      await page.click('[data-folder-menu]');
+      await page.waitForSelector('.eqf-menu');
+      await page.locator('.eqf-item', { has: page.locator('.eqf-name', { hasText: new RegExp(`^${name}$`) }) }).click();
+      await page.waitForSelector('.eqf-wrap', { state: 'detached' });
+    };
+    assert.match(await page.locator('[data-folder-menu]').innerText(), /Todo el proyecto/);
+    await page.click('[data-folder-menu]');
+    await page.waitForSelector('.eqf-menu');
+    const names = await page.locator('.eqf-item .eqf-name').allInnerTexts();
+    assert.deepEqual(names, ['Todo el proyecto', 'Mecánicas', 'Planta 1', 'Ventilación'], 'carpetas y subcarpetas en orden');
+    const depth = await page.locator('.eqf-item').evaluateAll((els) => els.map((e) => e.style.getPropertyValue('--d')));
+    assert.deepEqual(depth, ['0', '0', '1', '0']);
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('.eqf-wrap', { state: 'detached' });
     const total = await page.locator('.eq-row').count();
     assert.ok(await rowOf(page, 'CHL-9').count(), 'el añadido a mano está en la lista general');
     assert.match(await rowOf(page, 'UMA-01').innerText(), /Mecánicas, Ventilación/);
     // Ventilación: solo lo de M-02
-    await page.click('.eq-folder:has-text("Ventilación")');
-    await until(page, () => document.querySelector('.eq-folder.active')?.textContent.includes('Ventilación'));
+    await pick('Ventilación');
+    assert.match(await page.locator('[data-folder-menu]').innerText(), /Ventilación/);
     assert.ok(await rowOf(page, 'VEX-12').count() && await rowOf(page, 'UMA-01').count());
     assert.equal(await rowOf(page, 'VEX-02').count(), 0);
     assert.equal(await rowOf(page, 'CHL-9').count(), 0);
@@ -453,7 +466,7 @@ for (const desktop of [false, true]) {
     // Se recuerda al volver a la pantalla
     await page.reload();
     await page.waitForSelector('.eq-row', { timeout: 20000 });
-    assert.match(await page.locator('.eq-folder.active').innerText(), /Ventilación/);
+    assert.match(await page.locator('[data-folder-menu]').innerText(), /Ventilación/);
     // Excel de la carpeta: solo sus equipos y su nombre en el archivo
     const dl = page.waitForEvent('download');
     await page.click('#eq-xlsx');
@@ -461,11 +474,14 @@ for (const desktop of [false, true]) {
     assert.match(file.suggestedFilename(), /^Equipos-.+-Ventilacion-\d{4}-\d\d-\d\d\.xlsx$/);
     const zip = readStoreZip(await readFile(await file.path()));
     assert.equal((zip.get('xl/worksheets/sheet1.xml').match(/<row /g) || []).length, vent + 1);
-    // Mecánicas: lo de M-01 (en su subcarpeta)
-    await page.click('.eq-folder:has-text("Mecánicas")');
-    await until(page, () => document.querySelector('.eq-folder.active')?.textContent.includes('Mecánicas'));
+    // La subcarpeta «Planta 1» y su carpeta «Mecánicas» (que la incluye) muestran lo de M-01
+    await pick('Planta 1');
+    assert.match(await page.locator('#eq-sub').innerText(), /^Mecánicas › Planta 1 · /);
     assert.ok(await rowOf(page, 'VEX-02').count());
     assert.equal(await rowOf(page, 'VEX-12').count(), 0);
+    const planta = await page.locator('.eq-row').count();
+    await pick('Mecánicas');
+    assert.equal(await page.locator('.eq-row').count(), planta);
     // La ficha sigue mostrando todos sus planos
     await rowOf(page, 'UMA-01').click();
     await page.waitForSelector('.eq-places');
@@ -473,7 +489,7 @@ for (const desktop of [false, true]) {
     await page.keyboard.press('Escape');
     await page.waitForSelector('.eq-places', { state: 'detached' });
     // Vuelta a la lista general: el Excel trae la hoja «Por carpeta»
-    await page.click('.eq-folder[data-folder=""]');
+    await pick('Todo el proyecto');
     assert.equal(await page.locator('.eq-row').count(), total);
     const dl2 = page.waitForEvent('download');
     await page.click('#eq-xlsx');

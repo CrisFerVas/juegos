@@ -1628,8 +1628,15 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     se ve (archivo `Equipos-<código>-<carpeta>-fecha.xlsx`), columna «Carpeta» y, en la general con > 1 carpeta, hoja «Por carpeta».
     Icono `folder` nuevo. Prueba e2e en `equipment.test.mjs` (teléfono y PC).
 
+170. **Desplegable de carpetas y subcarpetas en Equipos** (captura del usuario: prefería un menú a las pestañas del nº 169).
+    `.eq-folder-btn` («CARPETA» + la elegida con su ruta «Estación 03 › Ventilación», nº de equipos y ▾) abre `folderMenu`: panel con el
+    cristal del selector de planos (`.sheet-picker-wrap.eqf-wrap` > `.sheet-picker.eqf-menu`, `trackOverlay`, Esc), «Todo el proyecto»
+    y el árbol `folderTree(items)` (cada carpeta con equipos y todas sus superiores, en orden y con sangría `--d`; «Sin carpeta» al
+    final; buscador si > 8). `state.folder` = ruta completa; elegir una carpeta incluye sus subcarpetas (`inside`). En la lista
+    general cada fila dice sus carpetas principales; el Excel pone la ruta completa en «Carpeta» y la hoja «Por carpeta» es el árbol.
+
 ## Estado actual (para retomar)
-- Última versión publicada: **v174** (`CACHE` en `sw.js`; pasar de plano en 250 ms, nº 168), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v175** (`CACHE` en `sw.js`; pasar de plano en 250 ms, nº 168), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Antes de publicar**: recordar al usuario cambiar «Compartir proyecto» al modo cooperativo (ver ⚠️ en «Pendiente / ideas»).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
