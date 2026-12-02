@@ -871,9 +871,33 @@ for (const desktop of [false, true]) {
       await page.waitForSelector('#stage img');
       await settle(page);
     };
+    // Puntitos: uno por plano de la carpeta, el actual marcado (nº 165)
+    const dotsAt = () => page.evaluate(() => [document.querySelectorAll('#sheet-dots .sd-dot').length, +document.querySelector('#sheet-dots .sd-dot.on')?.dataset.dot]);
+    assert.deepEqual(await dotsAt(), [3, 0]);
+    assert.equal(await page.locator('#sheet-dots').isVisible(), true);
+    if (!desktop) {
+      // A medio deslizar asoma el plano vecino; si se suelta pronto, vuelve a su sitio sin cambiar de plano
+      const box = await page.locator('.viewer-canvas').boundingBox();
+      const y = box.y + box.height / 2, x0 = box.x + box.width / 2;
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x0, y }] });
+      for (let i = 1; i <= 3; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x0 - i * 15, y }] });
+      assert.equal(await page.locator('.sheet-peek').count(), 1);
+      assert.match(await page.locator('#stage').evaluate((el) => el.style.translate), /^-\d+px/);
+      await page.waitForTimeout(250); // despacio: no es un gesto rápido
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await page.waitForFunction(() => !document.querySelector('.sheet-peek') && !document.querySelector('#stage').style.translate);
+      assert.equal(await current(), seq[0]);
+    }
     await go(1);
     await waitAt(seq[1]);
+    assert.deepEqual(await dotsAt(), [3, 1]);
     await go(1);
+    await waitAt(seq[2]);
+    assert.deepEqual(await dotsAt(), [3, 2]);
+    // Tocar un puntito abre ese plano
+    await page.click('#sheet-dots [data-dot="0"]');
+    await waitAt(seq[0]);
+    await page.click('#sheet-dots [data-dot="2"]');
     await waitAt(seq[2]);
     // Al final: avisa y no sale de la carpeta
     await go(1);

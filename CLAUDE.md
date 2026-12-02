@@ -106,7 +106,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 | `js/plans/equipment.js`, `js/views/equipment.js` | Equipos sacados del texto de los planos: detección por prefijos, estado, ficha y capa del visor (nº 141) |
 | `js/plans/ocr.js` | OCR del texto dibujado como líneas (Tesseract en `vendor/tesseract`): franjas, trozos en 2 orientaciones y varios lectores en paralelo (nº 142-143) |
 | `js/core/zip.js`, `js/core/xlsx.js` | Zip «store» común (copias y Excel) y libros de Excel .xlsx sin librerías: `buildXlsx(hojas)` (nº 164) |
-| `js/plans/sheetnav.js` | Plano siguiente/anterior de la misma carpeta al deslizar o con ← → (nº 160) |
+| `js/plans/sheetnav.js` | Plano siguiente/anterior de la misma carpeta: carrusel al deslizar, ← → y puntitos (`createSheetSwipe`, `dotsHTML`, `goToSheet`; nº 160, 165) |
 | `js/media/photostamp.js` | Fecha y hora impresas abajo a la izquierda en las fotos de la cámara (nº 136) |
 | `js/core/tutorials.js` | Tutoriales en pasos de cada función: catálogo, `maybeTutorial` (la primera vez), `openTutorial` (nº 84) |
 | `js/models3d/model3d.js`, `js/models3d/modelload.js`, `js/views/models.js` | Visor 3D (`model3d.js`), carga de formatos/comprimidos/IFC con three.js + web-ifc bajo demanda (`modelload.js`, nº 109) y sección «Modelos 3D» (nº 86) |
@@ -1582,8 +1582,25 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     línea, fechas, cabecera fija y filtros). Prueba e2e en `equipment.test.mjs` (teléfono y PC; lee el zip y comprueba las hojas).
     `buildXlsx` sirve para exportar otras listas (tareas, mediciones…) si se pide.
 
+165. **Puntitos de los planos y deslizamiento fluido** (captura del usuario: puntitos encima del nombre, uno por plano, y «la animación
+    está un poco rara»). `sheetnav.js` → `createSheetSwipe({ ctx, sheet, canvas, stage, dots, onEdge })` sustituye a `goToNeighbor`:
+    **carrusel** — en `pointermove` del visor, el primer movimiento de un dedo con el plano sin ampliar, en modo `view`, sin pin de
+    tarea, con > 1 plano en la carpeta y más horizontal que vertical pasa a `gesture.type = 'swipe'` (`begin/move/end` con
+    `e.timeStamp`): la `.stage` se mueve con la propiedad CSS **`translate`** (no toca `transform` ni `state`) y el vecino asoma en
+    `.sheet-peek` (div con la miniatura de fondo + `<img>` del plano entero, ajustado como `fit()`: 95 %, centrado) a `ancho + 28 px`.
+    Al soltar: pasa si |dx| > 28 % del ancho o gesto rápido (> 0,35 px/ms y > 24 px); la duración sale de la velocidad (170-320 ms);
+    si no, vuelve con muelle. En el primero/último, efecto goma y el aviso de antes. Un segundo dedo cancela (`swipe.cancel()` en
+    `pointerdown`); volver a coger el plano mientras regresa sigue desde donde está (`epoch`). Al terminar, `goToSheet` pone
+    `html[data-nav-next="sheet"]` y `navigate.transition` (`app.js`) cambia **sin View Transition** con `data-nav="sheet"` durante el
+    pintado y `markEntered` antes de quitarlo: el plano nuevo aparece justo donde estaba el vecino (sin parpadeo; comprobado con
+    `Page.startScreencast`). La barra del visor no repite su entrada (`#view-rail.intro-off`, se quita al plegarla/desplegarla) ni
+    el chip del nombre (`#view.entered .sheet-title-chip`). Teclado (← → Re Pág/Av Pág) y puntitos usan `swipe.go({ dir | index })`
+    con la misma animación. **Puntitos** `#sheet-dots` dentro de `#sheet-title-chip` (encima, `bottom: 100% + 10px`; se ocultan con
+    él): `dotsHTML(n, i)`, máximo 9 (ventana que se desplaza, los de los bordes más pequeños `.md/.sm`), el actual es una pastilla;
+    cambian al soltar; tocar uno abre ese plano. Prueba e2e «visor: deslizar…» ampliada (puntitos, asomar y volver, tocar puntito).
+
 ## Estado actual (para retomar)
-- Última versión publicada: **v169** (`CACHE` en `sw.js`; equipos a Excel .xlsx, nº 164), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v170** (`CACHE` en `sw.js`; puntitos y deslizamiento fluido entre planos, nº 165), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Antes de publicar**: recordar al usuario cambiar «Compartir proyecto» al modo cooperativo (ver ⚠️ en «Pendiente / ideas»).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
@@ -1607,7 +1624,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   queda sin memoria con 3-4 lectores; que el **OCR automático** al subir acierte qué planos lo necesitan (`needsOcr`) y que la cola
   continúe al volver a abrir la app; la notificación al terminar con la app en segundo plano. Le pedimos que repitiera el OCR del plano
   «PLANOS-E03-AA» (ya subido) para ver los códigos completos; «VE-SAN2» sale sin repetirlo.
-- **Pendiente de confirmar en su teléfono (v162–v169)**: mover/copiar planos; tocar para enfocar en la cámara (si Chrome de su
+- **Pendiente de confirmar en su teléfono (v162–v170)**: deslizamiento tipo carrusel y puntitos (v170; con planos A0 grandes el vecino puede tardar en verse nítido); mover/copiar planos; tocar para enfocar en la cámara (si Chrome de su
   Samsung acepta `pointsOfInterest`; si solo sale el aviso, el navegador no da control); deslizar entre planos de una carpeta;
   ubicar equipos en planos y volver a la ficha con Atrás; abrir el .xlsx de Equipos en Excel/Google Sheets del teléfono.
 - **Pendiente de confirmar en su teléfono (3D, v86–v98)**: qué calidad elige «Automática» en su Samsung y si «Alto» va

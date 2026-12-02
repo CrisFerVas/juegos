@@ -388,11 +388,20 @@ navigate.transition = (render) => {
   const to = location.hash || '#/';
   lastHash = to;
   const run = () => Promise.resolve(render()).catch((err) => self.ObraErrors?.log('Navegación', err));
+  const root = document.documentElement;
+  // Deslizar entre planos (nº 165): el plano nuevo ya está en su sitio, se cambia sin transición ni animaciones de entrada
+  if (root.dataset.navNext === 'sheet') {
+    delete root.dataset.navNext;
+    root.dataset.nav = 'sheet';
+    return run().finally(() => {
+      markEntered();
+      if (root.dataset.nav === 'sheet') delete root.dataset.nav;
+    });
+  }
   if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches || document.hidden) delete document.documentElement.dataset.navNext;
   if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches || document.hidden) return run();
   const a = navDepth(from);
   const b = navDepth(to);
-  const root = document.documentElement;
   // Una pantalla puede pedir la dirección de la siguiente transición (p. ej. deslizar entre planos, nº 160)
   const forced = root.dataset.navNext;
   delete root.dataset.navNext;

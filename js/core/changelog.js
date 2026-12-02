@@ -4,6 +4,12 @@
 
 export const CHANGES = [
   {
+    v: 170, date: '2026-12-02', items: [
+      { id: '170-puntitos-planos', text: 'Visor de planos: encima del nombre del plano salen unos puntitos, uno por cada plano de la carpeta, con el actual marcado. Cambian al pasar de plano y, al tocar uno, se abre ese plano.' },
+      { id: '170-deslizar-fluido', text: 'Deslizar entre planos es ahora fluido: el plano sigue al dedo y el siguiente asoma al lado; al soltar termina de pasar (o vuelve a su sitio si el gesto fue corto), sin parpadeos.' },
+    ],
+  },
+  {
     v: 169, date: '2026-12-02', items: [
       { id: '169-equipos-excel', text: 'Equipos: el botón «Excel» descarga la lista en un archivo .xlsx (antes CSV) con dos hojas: «Equipos» (código, tipo, estado, descripción, notas, planos, fotos, fecha y quién lo actualizó) y «Resumen» (cuántos equipos de cada tipo hay en cada estado). Abre directamente en Excel, Google Sheets o WPS, con la cabecera fija y filtros.' },
     ],

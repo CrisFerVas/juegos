@@ -6,7 +6,7 @@ import { createViewport } from '../plans/viewport.js';
 import { createViewerHistory } from '../plans/viewerhistory.js';
 import { bindViewerRail, bindViewerFocus } from '../plans/viewerfocus.js';
 import { createPdfLayer, pdfPageWidthMm } from '../plans/hires.js';
-import { goToNeighbor } from '../plans/sheetnav.js';
+import { createSheetSwipe } from '../plans/sheetnav.js';
 import { bindViewerCompare } from '../plans/viewercompare.js';
 import { loadPhotoPins, photoPinsHTML, addPhotoPin, openPhotoViewer, photoPinMenu, deletePhotoPin } from '../plans/photopins.js';
 import { createMarkupLayer, MARKUP_COLORS } from '../plans/markup.js';
@@ -560,6 +560,7 @@ export async function renderViewer(view, ctx, sheetId, params) {
     if (pointers.size > 1) loupe.hide();
     clearTimeout(longPress);
     if (pointers.size === 2 && gesture?.type === 'edit') markup.endEdit();
+    if (pointers.size === 2 && gesture?.type === 'swipe') swipe.cancel(); // segundo dedo: se pasa a pellizcar
 
     // Con una anotación seleccionada: arrastrar un tirador la redimensiona, arrastrarla la mueve
     if (pointers.size === 1 && markup.selected()) {
@@ -635,7 +636,7 @@ export async function renderViewer(view, ctx, sheetId, params) {
     if (pointers.size === 2 && gesture?.type === 'draw') markup.cancel();
     if (pointers.size === 1) {
       const pin = e.target.closest('[data-pin], [data-photo-pin]');
-      gesture = { type: 'pan', startX: e.clientX, startY: e.clientY, lastX: e.clientX, lastY: e.clientY, moved: false, pinId: pin?.dataset.pin, photoId: pin?.dataset.photoPin, pinEl: pin, t0: Date.now(), touch: e.pointerType === 'touch',
+      gesture = { type: 'pan', startX: e.clientX, startY: e.clientY, lastX: e.clientX, lastY: e.clientY, moved: false, pinId: pin?.dataset.pin, photoId: pin?.dataset.photoPin, pinEl: pin, touch: e.pointerType === 'touch',
         linkId: e.target.closest('[data-link-pin]')?.dataset.linkPin, attachId: e.target.closest('[data-attach-pin]')?.dataset.attachPin };
     } else if (pointers.size === 2) {
       const [a, b] = [...pointers.values()];
@@ -660,8 +661,20 @@ export async function renderViewer(view, ctx, sheetId, params) {
       return markup.move(toPlan(e.clientX, e.clientY));
     }
     if (gesture.type === 'erase') return void markup.eraseAt(toPlan(e.clientX, e.clientY)).then(syncMarkupBar);
+    if (gesture.type === 'swipe') return swipe.move(e.clientX, e.timeStamp);
     if (gesture.type === 'pan') {
-      if (!gesture.moved && Math.hypot(e.clientX - gesture.startX, e.clientY - gesture.startY) > TAP_TOLERANCE) gesture.moved = true;
+      if (!gesture.moved && Math.hypot(e.clientX - gesture.startX, e.clientY - gesture.startY) > TAP_TOLERANCE) {
+        gesture.moved = true;
+        // Deslizar en horizontal con un dedo y el plano sin ampliar: carrusel de planos de la carpeta (nº 160, 165)
+        const dx = e.clientX - gesture.startX, dy = e.clientY - gesture.startY;
+        if (gesture.touch && pointers.size === 1 && state.mode === 'view' && !gesture.pinId && swipe.available && !swipe.isBusy() &&
+          state.scale <= fitScale() * 1.08 && Math.abs(dx) > Math.abs(dy)) {
+          clearTimeout(longPress);
+          gesture = { type: 'swipe' };
+          swipe.begin(e.clientX - dx, e.timeStamp - 16);
+          return swipe.move(e.clientX, e.timeStamp);
+        }
+      }
       if (!gesture.moved) return;
       // Pines de tareas: se arrastran directamente. Fotos: solo la que se está moviendo (desde su menú)
       // Un pin de tarea solo lo puede mover quien creó la tarea
@@ -695,11 +708,15 @@ export async function renderViewer(view, ctx, sheetId, params) {
   });
 
   // Plano siguiente o anterior de la misma carpeta (nº 160): deslizando (abajo, en endPointer) o con el teclado en PC
-  const swipeSheet = (dir) => {
-    if (goToNeighbor(ctx, sheet, dir)) return;
-    fit(); // el deslizamiento movió el plano: vuelve a su sitio
-    toast(dir > 0 ? 'Es el último plano de esta carpeta' : 'Es el primer plano de esta carpeta', 'info', { important: true, key: 'sheet-edge', duration: 1800 });
-  };
+  const swipe = createSheetSwipe({
+    ctx, sheet, canvas, stage, dots: view.querySelector('#sheet-dots'),
+    onEdge: (dir) => toast(dir > 0 ? 'Es el último plano de esta carpeta' : 'Es el primer plano de esta carpeta', 'info', { important: true, key: 'sheet-edge', duration: 1800 }),
+  });
+  const swipeSheet = (dir) => swipe.go({ dir });
+  view.querySelector('#sheet-dots')?.addEventListener('click', (e) => {
+    const d = e.target.closest('[data-dot]');
+    if (d && state.mode === 'view') swipe.go({ index: +d.dataset.dot });
+  });
   const sheetKeys = (e) => {
     if (!canvas.isConnected) return document.removeEventListener('keydown', sheetKeys); // #view sigue en la página: se mira el lienzo de este plano
     if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('input, textarea, select, [contenteditable]')) return;
@@ -727,6 +744,11 @@ export async function renderViewer(view, ctx, sheetId, params) {
       gesture = pointers.size ? { type: 'pan', startX: 0, startY: 0, lastX: [...pointers.values()][0].x, lastY: [...pointers.values()][0].y, moved: true } : null;
       await markup.endEdit();
       return syncMarkupBar();
+    }
+    if (g?.type === 'swipe') {
+      gesture = null;
+      if (e.type === 'pointercancel') return swipe.cancel();
+      return swipe.end(e.clientX, e.timeStamp);
     }
     if (pointers.size > 0) {
       // Al levantar un dedo del pellizco, continuar paneando con el otro
@@ -760,10 +782,6 @@ export async function renderViewer(view, ctx, sheetId, params) {
       return;
     }
     // Deslizar con un dedo, con el plano sin ampliar: plano siguiente o anterior de la carpeta (nº 160)
-    if (g.moved && g.type === 'pan' && g.t0 && g.touch && state.mode === 'view' && state.scale <= fitScale() * 1.08) {
-      const dx = e.clientX - g.startX, dy = e.clientY - g.startY;
-      if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.8 && Date.now() - g.t0 < 700) return swipeSheet(dx < 0 ? 1 : -1);
-    }
     if (g.moved) return;
 
     // Toque (tap)
@@ -932,6 +950,12 @@ export async function renderViewer(view, ctx, sheetId, params) {
   }, true);
   // Barra plegable y «ver solo el plano» (viewerfocus.js)
   bindViewerRail(view);
+  // Llegado deslizando desde otro plano (nº 165): la barra ya estaba a la vista, no repite su entrada
+  if (document.documentElement.dataset.nav === 'sheet') {
+    const rail = view.querySelector('#view-rail');
+    rail?.classList.add('intro-off');
+    view.querySelector('#rail-toggle')?.addEventListener('click', () => rail.classList.remove('intro-off'), { once: true });
+  }
   bindViewerFocus({ view, state, drawPins, fit });
 
   view.querySelector('#toggle-list').onclick = () => {
