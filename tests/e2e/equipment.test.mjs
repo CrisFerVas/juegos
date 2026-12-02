@@ -496,6 +496,28 @@ for (const desktop of [false, true]) {
     await page.click('#eq-xlsx');
     const zip2 = readStoreZip(await readFile(await (await dl2).path()));
     assert.match(zip2.get('xl/workbook.xml'), /name="Por carpeta"/);
+    // Carpeta y subcarpeta en columnas separadas (nº 171)
+    const colNum = (ref) => [...ref.replace(/\d+/g, '')].reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0) - 1;
+    const cells = (xml) => [...xml.matchAll(/<row [^>]*>([\s\S]*?)<\/row>/g)].map((r) => {
+      const out = [];
+      for (const c of r[1].matchAll(/<c r="([A-Z]+\d+)"[^>]*?(?:\/>|>([\s\S]*?)<\/c>)/g)) {
+        out[colNum(c[1])] = c[2]?.match(/<t[^>]*>([\s\S]*?)<\/t>/)?.[1] ?? c[2]?.match(/<v>([\s\S]*?)<\/v>/)?.[1] ?? '';
+      }
+      return Array.from(out, (v) => v ?? '');
+    });
+    const eq = cells(zip2.get('xl/worksheets/sheet1.xml'));
+    const col = (name) => eq[0].indexOf(name);
+    assert.ok(col('Carpeta') > 0 && col('Subcarpeta') === col('Carpeta') + 1, 'columnas Carpeta y Subcarpeta');
+    const vex02 = eq.find((r) => r[0] === 'VEX-02');
+    assert.equal(vex02[col('Carpeta')], 'Mecánicas');
+    assert.equal(vex02[col('Subcarpeta')], 'Planta 1');
+    const vex12 = eq.find((r) => r[0] === 'VEX-12');
+    assert.deepEqual([vex12[col('Carpeta')], vex12[col('Subcarpeta')]], ['Ventilación', '']);
+    const uma = eq.find((r) => r[0] === 'UMA-01');
+    assert.deepEqual([uma[col('Carpeta')], uma[col('Subcarpeta')]], ['Mecánicas\nVentilación', 'Planta 1\n'], 'una línea por carpeta, alineadas');
+    const pc = cells(zip2.get(`xl/worksheets/sheet3.xml`));
+    assert.deepEqual(pc[0].slice(0, 2), ['Carpeta', 'Subcarpeta']);
+    assert.ok(pc.some((r) => r[0] === 'Mecánicas' && r[1] === 'Planta 1'));
     await expectNoErrors(page, errors);
     await context.close();
   });

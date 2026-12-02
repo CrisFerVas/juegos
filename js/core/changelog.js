@@ -4,6 +4,11 @@
 
 export const CHANGES = [
   {
+    v: 176, date: '2026-12-02', items: [
+      { id: '176-excel-subcarpetas', text: 'Excel de Equipos: la carpeta y las subcarpetas van en columnas separadas («Carpeta», «Subcarpeta», «Subcarpeta 2»…), así se puede filtrar y ordenar por cada una. La hoja «Por carpeta» también.' },
+    ],
+  },
+  {
     v: 175, date: '2026-12-02', items: [
       { id: '175-equipos-desplegable-carpetas', text: 'Equipos: las pestañas de carpetas se cambian por un desplegable «Carpeta» con todas las carpetas y subcarpetas del proyecto (con sangría y el número de equipos de cada una). Elegir una carpeta muestra también los equipos de sus subcarpetas; «Todo el proyecto» vuelve a la lista general.' },
     ],

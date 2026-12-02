@@ -1635,8 +1635,14 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     final; buscador si > 8). `state.folder` = ruta completa; elegir una carpeta incluye sus subcarpetas (`inside`). En la lista
     general cada fila dice sus carpetas principales; el Excel pone la ruta completa en «Carpeta» y la hoja «Por carpeta» es el árbol.
 
+171. **Excel de Equipos con carpeta y subcarpetas en columnas separadas** (captura del usuario: «Estación 03 › Ventilación» en una
+    celda). `equipmentWorkbook`: tantas columnas como niveles haya en los equipos exportados (`levels`; «Carpeta», «Subcarpeta»,
+    «Subcarpeta 2»…); un equipo en varias carpetas lleva una línea por carpeta en cada columna, alineadas (vacía si esa ruta no
+    llega a ese nivel). La hoja «Por carpeta» usa las mismas columnas (con las carpetas superiores repetidas para poder filtrar).
+    Ojo en las pruebas: `buildXlsx` no escribe las celdas vacías; leer las celdas por su referencia `r="D2"`.
+
 ## Estado actual (para retomar)
-- Última versión publicada: **v175** (`CACHE` en `sw.js`; pasar de plano en 250 ms, nº 168), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v176** (`CACHE` en `sw.js`; pasar de plano en 250 ms, nº 168), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Antes de publicar**: recordar al usuario cambiar «Compartir proyecto» al modo cooperativo (ver ⚠️ en «Pendiente / ideas»).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en

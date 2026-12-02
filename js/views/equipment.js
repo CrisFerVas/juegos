@@ -561,11 +561,20 @@ export async function renderEquipment(view, ctx, params = new URLSearchParams())
 /** Libro de Excel de los equipos (nº 164): hoja «Equipos» (una fila por equipo) y hoja «Resumen» (tipos × estados). */
 export function equipmentWorkbook(ctx, items, { folder = '' } = {}) {
   const when = (t) => (t ? new Date(t) : null);
+  // Carpeta y subcarpetas en columnas separadas (nº 171): «Carpeta», «Subcarpeta», «Subcarpeta 2»… tantas como niveles haya.
+  // Un equipo que está en planos de varias carpetas lleva una línea por carpeta en cada columna (alineadas).
+  const levels = Math.max(1, ...items.flatMap((it) => foldersOf(it).map((f) => (f === ROOT ? 1 : f.split('/').length))));
+  const levelHeaders = Array.from({ length: levels }, (_, i) => (i === 0 ? 'Carpeta' : i === 1 ? 'Subcarpeta' : `Subcarpeta ${i}`));
+  const partsOf = (f) => (f === ROOT ? ['Sin carpeta'] : f.split('/'));
+  const folderCells = (it) => {
+    const fs = foldersOf(it).map(partsOf);
+    return levelHeaders.map((_, i) => (fs.some((p) => p[i]) ? fs.map((p) => p[i] || '').join('\n') : ''));
+  };
   const equipos = {
     name: 'Equipos',
     columns: [
       { header: 'Código', width: 16 }, { header: 'Tipo', width: 26 }, { header: 'Estado', width: 12 },
-      { header: 'Carpeta', width: 20, wrap: true }, { header: 'Descripción', width: 32, wrap: true }, { header: 'Notas', width: 40, wrap: true },
+      ...levelHeaders.map((header) => ({ header, width: 20, wrap: true })), { header: 'Descripción', width: 32, wrap: true }, { header: 'Notas', width: 40, wrap: true },
       { header: 'Nº de planos', width: 12 }, { header: 'Planos', width: 48, wrap: true }, { header: 'Ubicado a mano', width: 15 },
       { header: 'Fotos y vídeos', width: 14 }, { header: 'Origen', width: 14 }, { header: 'Leído en el plano como', width: 22 },
       { header: 'Actualizado', width: 17 }, { header: 'Actualizado por', width: 20 },
@@ -573,7 +582,7 @@ export function equipmentWorkbook(ctx, items, { folder = '' } = {}) {
     rows: items.map((it) => {
       const sheets = it.places.map((p) => sheetLabel(p.sheet) + (p.manualOnly ? ' (ubicado a mano)' : ''));
       return [
-        it.display, typeLabel(it.prefix), statusOfItem(it).label, foldersOf(it).map(folderName).join('\n'), it.doc?.name || '', it.doc?.notes || '',
+        it.display, typeLabel(it.prefix), statusOfItem(it).label, ...folderCells(it), it.doc?.name || '', it.doc?.notes || '',
         it.places.length, sheets.join('\n'), it.places.some((p) => p.pin), it.doc?.photoIds?.length || 0,
         it.places.some((p) => !p.manualOnly) ? 'Planos' : 'Añadido a mano', it.readAs || '',
         when(it.doc?.updatedAt), it.doc?.editedBy || '',
@@ -598,8 +607,8 @@ export function equipmentWorkbook(ctx, items, { folder = '' } = {}) {
     const sub = (f) => inFolder(items, f.id);
     sheetsOut.push({
       name: 'Por carpeta',
-      columns: [{ header: 'Carpeta', width: 40 }, ...EQUIP_STATUS.map((s) => ({ header: s.label, width: 13 })), { header: 'Total', width: 10 }],
-      rows: tree.map((f) => [`${'    '.repeat(f.depth)}${f.name}`, ...EQUIP_STATUS.map((s) => sub(f).filter((it) => statusOfItem(it).id === s.id).length), f.count]),
+      columns: [...levelHeaders.map((header) => ({ header, width: 22 })), ...EQUIP_STATUS.map((s) => ({ header: s.label, width: 13 })), { header: 'Total', width: 10 }],
+      rows: tree.map((f) => [...levelHeaders.map((_, i) => (i === f.depth ? f.name : i < f.depth ? partsOf(f.id)[i] : '')), ...EQUIP_STATUS.map((s) => sub(f).filter((it) => statusOfItem(it).id === s.id).length), f.count]),
     });
   }
   return buildXlsx(sheetsOut, { title: `Equipos · ${ctx.project.name || ''}${folder ? ` · ${folder}` : ''}` });
