@@ -1622,6 +1622,15 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   de equipo con `PORT=8124 DATA_DIR=<tmp> node server/index.js`.
 - CI de GitHub Actions desde la v47 (la primera ejecución pasó en verde).
 
+## Respaldos (puntos a los que volver)
+- **v168 = commit `8e4112ca119fbbf6dc856ee58b6a87121db473b2`** (02/12/2026, pedido por el usuario antes de «experimentar con
+  algunas cosas»). Es la versión estable de referencia: si un experimento sale mal y el usuario pide volver, restaurar el código
+  de ese commit (`git checkout 8e4112c -- .` y quitar los archivos añadidos después, luego `npm run release`, novedades y
+  publicar como versión nueva; **no** reescribir el historial de la rama). Se le envió también un zip del código
+  (`PlanMark-v168-codigo.zip`, `git archive`). Una etiqueta de git no se pudo subir: el proxy de esta sesión solo deja subir a la
+  rama de trabajo (el `git push` de etiquetas se corta); la etiqueta `respaldo-v168` solo existía en el contenedor.
+- Los datos del usuario (proyectos, planos…) no están en el repo: viven en su teléfono; para eso está ⚙ › Copia de seguridad.
+
 ## Pendiente / ideas
 - ⚠️ **RECORDATORIO PEDIDO POR EL USUARIO (30/11/2026): antes de publicar la app, recordarle que hay que cambiar el enlace de
   «Compartir proyecto» (nº 128, hoy solo envía una copia .zip) al modo cooperativo**: publicar el servidor de equipo y que el

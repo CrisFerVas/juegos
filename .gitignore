@@ -11,3 +11,4 @@ android/.gradle/
 android/*.apk
 android/app/demo.keystore
 android/local.properties
+respaldos/
