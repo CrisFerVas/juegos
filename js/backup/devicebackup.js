@@ -8,6 +8,7 @@
 // ZIP sin compresión (las fotos, videos y PDF ya van comprimidos): se monta con trozos de Blob, sin cargar todo
 // en memoria, y se calcula el CRC32 leyendo cada archivo por partes.
 
+import { CRC_TABLE, dosTime } from '../core/zip.js';
 import { db, STORES } from '../core/db.js';
 import { exportPrefs, importPrefs } from '../core/prefs.js';
 import { logError } from '../core/errors.js';
@@ -58,15 +59,6 @@ export async function estimateDeviceBackup() {
 }
 
 // ---------- ZIP (método «store») ----------
-const CRC_TABLE = (() => {
-  const t = new Uint32Array(256);
-  for (let n = 0; n < 256; n++) {
-    let c = n;
-    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
-    t[n] = c >>> 0;
-  }
-  return t;
-})();
 async function crc32(blob, onChunk) {
   let crc = 0xffffffff;
   const reader = blob.stream().getReader();
@@ -79,12 +71,6 @@ async function crc32(blob, onChunk) {
   return (crc ^ 0xffffffff) >>> 0;
 }
 const enc = new TextEncoder();
-function dosTime(d) {
-  return {
-    time: (d.getHours() << 11) | (d.getMinutes() << 5) | Math.floor(d.getSeconds() / 2),
-    date: ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate(),
-  };
-}
 
 /** Monta el .zip. `onProgress(texto, fracción)`. */
 export async function buildBackupZip(onProgress = () => {}, { projectId = null } = {}) {

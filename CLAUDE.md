@@ -65,7 +65,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   (`model3d.test.mjs`, también la «Torre Mirador» de ejemplo) y las mediciones con la casa de prueba (`measure3d.test.mjs`).
   Desde la v137: verificación en dos pasos, citas a otros planos, nombres del cajetín, fecha y hora en las fotos y cámara.
   Desde la v146: equipos (`equipment.test.mjs`); v147: OCR (`ocr.test.mjs`); v162: mover y copiar planos (`plansmove.test.mjs`).
-  Total actual: 21 pruebas del servidor + 102 e2e. Desde la v153 los archivos e2e corren **3 a la vez**
+  Total actual: 21 pruebas del servidor + 104 e2e. Desde la v153 los archivos e2e corren **3 a la vez**
   (`--test-concurrency=3`, ~3 min en total con `npm test`; antes ~6,5 min): cada archivo tiene su propio servidor y navegador,
   así que una prueba nueva no debe depender de otro archivo. Si un archivo crece mucho, partirlo por tema (como `viewer.test.mjs`).
 - CI: `.github/workflows/ci.yml` (Node 22, `npm ci`, `playwright install --with-deps chromium`, check + servidor + e2e).
@@ -105,6 +105,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 | `js/plans/autolinks.js` | Citas a otros planos dentro del dibujo («VER A-501») → zonas que abren ese plano (nº 132) |
 | `js/plans/equipment.js`, `js/views/equipment.js` | Equipos sacados del texto de los planos: detección por prefijos, estado, ficha y capa del visor (nº 141) |
 | `js/plans/ocr.js` | OCR del texto dibujado como líneas (Tesseract en `vendor/tesseract`): franjas, trozos en 2 orientaciones y varios lectores en paralelo (nº 142-143) |
+| `js/core/zip.js`, `js/core/xlsx.js` | Zip «store» común (copias y Excel) y libros de Excel .xlsx sin librerías: `buildXlsx(hojas)` (nº 164) |
 | `js/plans/sheetnav.js` | Plano siguiente/anterior de la misma carpeta al deslizar o con ← → (nº 160) |
 | `js/media/photostamp.js` | Fecha y hora impresas abajo a la izquierda en las fotos de la cámara (nº 136) |
 | `js/core/tutorials.js` | Tutoriales en pasos de cada función: catálogo, `maybeTutorial` (la primera vez), `openTutorial` (nº 84) |
@@ -1568,8 +1569,21 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     reglas `html[data-theme] body.home-screen .btn-primary`) lo pintaba del color del tema → `#modal-root .btn-primary.btn-danger`
     rojo. Prueba e2e en `app.test.mjs` (teléfono y PC: cabe dentro de la ventana y es rojo).
 
+164. **Equipos a Excel (.xlsx)** (petición del usuario: «exportar los datos de los equipos en .XLSX para una rápida compatibilidad»;
+    primera de las pruebas tras el respaldo de la v168). `js/core/xlsx.js` → `buildXlsx([{ name, columns: [{ header, width, wrap }],
+    rows }], { title })`: Office Open XML mínimo (content types, rels, docProps, workbook con `_xlnm._FilterDatabase`, estilos:
+    cabecera blanca en negrita sobre azul `#1F4E79`, fecha `dd/mm/yyyy hh:mm`, texto con saltos, enteros centrados), textos en línea
+    (`inlineStr`, escapados y sin caracteres de control), fechas como número de serie, fila 1 fija, filtro y anchos; hojas de ≤ 31
+    caracteres sin repetir. `js/core/zip.js` (`storeZip`, `crc32Bytes`, `CRC_TABLE`, `dosTime`) lo comparte con la copia de seguridad
+    (`devicebackup.js` ya no tiene su propia tabla CRC). Equipos: el botón «CSV» pasa a **«Excel»** (`#eq-xlsx`) →
+    `equipmentWorkbook(ctx, items)`: hoja «Equipos» (13 columnas: código, tipo, estado, descripción, notas, nº de planos, planos con
+    «(ubicado a mano)», ubicado a mano Sí/No, fotos, origen, leído como, actualizado, por) y «Resumen» (tipo × estado + TOTAL);
+    archivo `Equipos-<código>-AAAA-MM-DD.xlsx`. Comprobado abriéndolo con openpyxl y LibreOffice (acentos, «&», comillas, saltos de
+    línea, fechas, cabecera fija y filtros). Prueba e2e en `equipment.test.mjs` (teléfono y PC; lee el zip y comprueba las hojas).
+    `buildXlsx` sirve para exportar otras listas (tareas, mediciones…) si se pide.
+
 ## Estado actual (para retomar)
-- Última versión publicada: **v168** (`CACHE` en `sw.js`; botones de las ventanas en dos líneas y rojos al borrar, nº 163), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v169** (`CACHE` en `sw.js`; equipos a Excel .xlsx, nº 164), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Antes de publicar**: recordar al usuario cambiar «Compartir proyecto» al modo cooperativo (ver ⚠️ en «Pendiente / ideas»).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en

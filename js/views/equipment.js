@@ -14,6 +14,7 @@ import {
   equipDocs, saveEquip, parseCode, byCode,
 } from '../plans/equipment.js';
 import { sheetLabel } from './sheetpicker.js';
+import { buildXlsx } from '../core/xlsx.js';
 import { ocrDialog } from '../plans/ocr.js';
 
 /** Equipos del proyecto: los encontrados en los planos más los añadidos a mano, cada uno con su documento (o null). */
@@ -92,7 +93,7 @@ export async function renderEquipment(view, ctx, params = new URLSearchParams())
       </div>
       <div class="actions eq-actions">
         <button class="btn" id="eq-types" title="Prefijos de los códigos que se buscan en los planos">${icon('settings', 18)} Tipos</button>
-        <button class="btn" id="eq-csv" title="Descargar la lista en CSV (Excel)">${icon('download', 18)} CSV</button>
+        <button class="btn" id="eq-xlsx" title="Descargar la lista en Excel (.xlsx)">${icon('download', 18)} Excel</button>
         ${editable ? `<button class="btn btn-primary" id="eq-add">${icon('plus', 18)} Añadir</button>` : ''}
       </div>
     </div>
@@ -417,14 +418,53 @@ export async function renderEquipment(view, ctx, params = new URLSearchParams())
     });
   });
 
-  view.querySelector('#eq-csv').addEventListener('click', () => {
-    const cell = (s) => `"${String(s ?? '').replace(/"/g, '""')}"`;
-    const rows = [['Código', 'Tipo', 'Estado', 'Descripción', 'Planos', 'Notas', 'Fotos', 'Actualizado']];
-    for (const it of items) rows.push([it.display, typeLabel(it.prefix), statusOfItem(it).label, it.doc?.name || '',
-      it.places.map((p) => sheetLabel(p.sheet)).join(' | '), it.doc?.notes || '', it.doc?.photoIds?.length || 0, it.doc?.updatedAt ? fmtDateTime(it.doc.updatedAt) : '']);
-    const code = (ctx.project.code || ctx.project.name || 'proyecto').normalize('NFD').replace(/[^\w-]+/g, '-').replace(/-+/g, '-');
-    download(`Equipos-${code}.csv`, `﻿${rows.map((r) => r.map(cell).join(';')).join('\r\n')}`, 'text/csv;charset=utf-8');
+  // Excel (nº 164): hoja «Equipos» con todos los datos y hoja «Resumen» por tipo y estado (antes era un CSV)
+  view.querySelector('#eq-xlsx').addEventListener('click', () => {
+    try {
+      const blob = equipmentWorkbook(ctx, items);
+      const code = (ctx.project.code || ctx.project.name || 'proyecto').normalize('NFD').replace(/[^\w-]+/g, '-').replace(/-+/g, '-');
+      download(`Equipos-${code}-${new Date().toISOString().slice(0, 10)}.xlsx`, blob);
+    } catch (err) {
+      logError('Equipos: Excel')(err);
+      toast('No se pudo crear el archivo de Excel', 'error');
+    }
   });
+}
+
+/** Libro de Excel de los equipos (nº 164): hoja «Equipos» (una fila por equipo) y hoja «Resumen» (tipos × estados). */
+export function equipmentWorkbook(ctx, items) {
+  const when = (t) => (t ? new Date(t) : null);
+  const equipos = {
+    name: 'Equipos',
+    columns: [
+      { header: 'Código', width: 16 }, { header: 'Tipo', width: 26 }, { header: 'Estado', width: 12 },
+      { header: 'Descripción', width: 32, wrap: true }, { header: 'Notas', width: 40, wrap: true },
+      { header: 'Nº de planos', width: 12 }, { header: 'Planos', width: 48, wrap: true }, { header: 'Ubicado a mano', width: 15 },
+      { header: 'Fotos y vídeos', width: 14 }, { header: 'Origen', width: 14 }, { header: 'Leído en el plano como', width: 22 },
+      { header: 'Actualizado', width: 17 }, { header: 'Actualizado por', width: 20 },
+    ],
+    rows: items.map((it) => {
+      const sheets = it.places.map((p) => sheetLabel(p.sheet) + (p.manualOnly ? ' (ubicado a mano)' : ''));
+      return [
+        it.display, typeLabel(it.prefix), statusOfItem(it).label, it.doc?.name || '', it.doc?.notes || '',
+        it.places.length, sheets.join('\n'), it.places.some((p) => p.pin), it.doc?.photoIds?.length || 0,
+        it.places.some((p) => !p.manualOnly) ? 'Planos' : 'Añadido a mano', it.readAs || '',
+        when(it.doc?.updatedAt), it.doc?.editedBy || '',
+      ];
+    }),
+  };
+  // Resumen: cuántos equipos de cada tipo hay en cada estado
+  const types = [...new Set(items.map((it) => typeLabel(it.prefix)))].sort((a, b) => a.localeCompare(b, 'es'));
+  const count = (type, st) => items.filter((it) => typeLabel(it.prefix) === type && (!st || statusOfItem(it).id === st)).length;
+  const resumen = {
+    name: 'Resumen',
+    columns: [{ header: 'Tipo', width: 30 }, ...EQUIP_STATUS.map((s) => ({ header: s.label, width: 13 })), { header: 'Total', width: 10 }],
+    rows: [
+      ...types.map((t) => [t, ...EQUIP_STATUS.map((s) => count(t, s.id)), count(t)]),
+      ['TOTAL', ...EQUIP_STATUS.map((s) => items.filter((it) => statusOfItem(it).id === s.id).length), items.length],
+    ],
+  };
+  return buildXlsx([equipos, resumen], { title: `Equipos · ${ctx.project.name || ''}` });
 }
 
 /**

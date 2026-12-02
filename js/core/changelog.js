@@ -4,6 +4,11 @@
 
 export const CHANGES = [
   {
+    v: 169, date: '2026-12-02', items: [
+      { id: '169-equipos-excel', text: 'Equipos: el botón «Excel» descarga la lista en un archivo .xlsx (antes CSV) con dos hojas: «Equipos» (código, tipo, estado, descripción, notas, planos, fotos, fecha y quién lo actualizó) y «Resumen» (cuántos equipos de cada tipo hay en cada estado). Abre directamente en Excel, Google Sheets o WPS, con la cabecera fija y filtros.' },
+    ],
+  },
+  {
     v: 168, date: '2026-12-02', items: [
       { id: '168-boton-dos-lineas', text: 'Ventanas: los botones con texto largo, como «Eliminar definitivamente», ya no se salen de su borde; el texto pasa a dos líneas. Además, los botones de borrar de las confirmaciones vuelven a ser rojos.' },
     ],

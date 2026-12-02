@@ -2,6 +2,7 @@
 // equipo añadido a mano, ir al plano desde la ficha, tocar el código en el visor y cambiar los prefijos que se buscan.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { serveApp, launch, newPhone, openApp, loadDemo, expectNoErrors, until, settle } from './helpers.mjs';
 
 let server, browser, b64;
@@ -361,6 +362,56 @@ for (const desktop of [false, true]) {
     await page.keyboard.press('Escape');
     await page.waitForSelector('.modal', { state: 'detached' });
     await rowOf(page, 'UMA-01').waitFor();
+    await expectNoErrors(page, errors);
+    await context.close();
+  });
+}
+
+/** Lee un .xlsx sin comprimir (los que genera la app): Map ruta → texto. */
+function readStoreZip(buf) {
+  const out = new Map();
+  let eocd = buf.length - 22;
+  while (eocd >= 0 && buf.readUInt32LE(eocd) !== 0x06054b50) eocd--;
+  const count = buf.readUInt16LE(eocd + 10);
+  let p = buf.readUInt32LE(eocd + 16);
+  for (let i = 0; i < count; i++) {
+    const size = buf.readUInt32LE(p + 20), nameLen = buf.readUInt16LE(p + 28), off = buf.readUInt32LE(p + 42);
+    const name = buf.toString('utf8', p + 46, p + 46 + nameLen);
+    const start = off + 30 + buf.readUInt16LE(off + 26) + buf.readUInt16LE(off + 28);
+    out.set(name, buf.toString('utf8', start, start + size));
+    p += 46 + nameLen + buf.readUInt16LE(p + 30) + buf.readUInt16LE(p + 32);
+  }
+  return out;
+}
+
+for (const desktop of [false, true]) {
+  test(`equipos (${desktop ? 'PC' : 'teléfono'}): exportar a Excel (.xlsx) con hoja de equipos y resumen (nº 164)`, async () => {
+    const { page, context, errors } = await newPhone(browser, { desktop });
+    await openApp(page, server.url);
+    const pid = await loadDemo(page);
+    await addPlans(page, pid);
+    await page.evaluate(async (p) => {
+      const { saveEquip } = await import('/js/plans/equipment.js');
+      await saveEquip(p, 'UMA-1', { display: 'UMA-01', status: 'installed', name: 'UMA oficinas & sala <1>', notes: 'Línea 1\nLínea 2 "ñ"' });
+    }, pid);
+    await page.goto(`${server.url}#/p/${pid}/equipment`);
+    await page.reload();
+    await page.waitForSelector('.eq-row', { timeout: 20000 });
+    await settle(page);
+    const n = await page.locator('.eq-row').count();
+    const dl = page.waitForEvent('download');
+    await page.click('#eq-xlsx');
+    const file = await dl;
+    assert.match(file.suggestedFilename(), /^Equipos-.+-\d{4}-\d\d-\d\d\.xlsx$/);
+    const zip = readStoreZip(await readFile(await file.path()));
+    for (const part of ['[Content_Types].xml', 'xl/workbook.xml', 'xl/styles.xml', 'xl/worksheets/sheet1.xml', 'xl/worksheets/sheet2.xml']) assert.ok(zip.has(part), part);
+    assert.match(zip.get('xl/workbook.xml'), /name="Equipos"[\s\S]*name="Resumen"/);
+    const s1 = zip.get('xl/worksheets/sheet1.xml');
+    assert.equal((s1.match(/<row /g) || []).length, n + 1, 'una fila por equipo más la cabecera');
+    assert.ok(s1.includes('UMA oficinas &amp; sala &lt;1&gt;') && s1.includes('Línea 1\nLínea 2 &quot;ñ&quot;'), 'textos escapados');
+    assert.ok(s1.includes('Instalado') && s1.includes('VEX-02') && s1.includes('M-01 Climatización'));
+    assert.match(s1, /<pane ySplit="1"[^>]*state="frozen"/);
+    assert.match(zip.get('xl/worksheets/sheet2.xml'), /TOTAL[\s\S]*<v>1<\/v>/);
     await expectNoErrors(page, errors);
     await context.close();
   });
