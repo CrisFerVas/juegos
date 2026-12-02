@@ -240,10 +240,10 @@ export async function renderEquipment(view, ctx, params = new URLSearchParams())
         <p class="muted" id="eq-sub">Equipos escritos en los planos (UMA-01, VEX-02, FC-3…) con su estado en obra</p>
       </div>
       <div class="actions eq-actions">
-        ${pdfs ? `<button class="btn" id="eq-ocr" data-ocr title="Leer los códigos dibujados como líneas en los planos PDF (p. ej. fuentes SHX de AutoCAD)">${icon('search', 18)} OCR</button>` : ''}
+        ${pdfs ? `<button class="btn" id="eq-ocr" data-ocr title="Leer los códigos dibujados como líneas en los planos PDF (p. ej. fuentes SHX de AutoCAD)">${icon('search', 18)} Buscar con OCR</button>` : ''}
         <button class="btn" id="eq-types" title="Prefijos de los códigos que se buscan en los planos">${icon('settings', 18)} Tipos</button>
         <button class="btn" id="eq-xlsx" title="Descargar la lista en Excel (.xlsx)">${icon('download', 18)} Excel</button>
-        <button class="btn" id="eq-photos" title="Descargar las fotos de los equipos en un .zip, en carpetas por carpeta, subcarpeta y equipo">${icon('camera', 18)} Fotos</button>
+        <button class="btn" id="eq-photos" title="Descargar las fotos de los equipos en un .zip, en carpetas por carpeta, subcarpeta y equipo">${icon('camera', 18)} Descargar fotos</button>
         ${editable ? `<button class="btn btn-primary" id="eq-add">${icon('plus', 18)} Añadir</button>` : ''}
       </div>
     </div>

@@ -4,6 +4,11 @@
 
 export const CHANGES = [
   {
+    v: 180, date: '2026-12-02', items: [
+      { id: '180-equipos-botones-claros', text: 'Equipos: los botones dicen ahora lo que hacen: «Buscar con OCR» (antes «OCR») y «Descargar fotos» (antes «Fotos»).' },
+    ],
+  },
+  {
     v: 179, date: '2026-12-02', items: [
       { id: '179-fotos-equipos-zip', text: 'Equipos: botón «Fotos» para descargar en un .zip las fotos y vídeos de los equipos, ordenados en carpetas: carpeta › subcarpeta › equipo (p. ej. «Estación 03/Ventilación/UMA-01/UMA-01_01.jpg»). Con una carpeta elegida, solo las de esa carpeta. Los equipos añadidos a mano sin plano van en «Sin carpeta».' },
     ],

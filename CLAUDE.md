@@ -1680,8 +1680,11 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     lo usa para la copia). Nombres en UTF-8 (bit 11). Prueba e2e en `equipment.test.mjs` (teléfono y PC: rutas, contenido, CRC y
     filtro por carpeta).
 
+175. **Botones de Equipos con nombre claro** (captura del usuario): `#eq-ocr` dice «Buscar con OCR» (antes «OCR») y `#eq-photos`
+    «Descargar fotos» (antes «Fotos»). Caben sin cortarse en el teléfono (Pixel 7) y en PC.
+
 ## Estado actual (para retomar)
-- Última versión publicada: **v179** (`CACHE` en `sw.js`; fotos de los equipos en un .zip por carpeta y equipo, nº 174), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v180** (`CACHE` en `sw.js`; botones «Buscar con OCR» y «Descargar fotos» en Equipos, nº 175), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Antes de publicar**: recordar al usuario cambiar «Compartir proyecto» al modo cooperativo (ver ⚠️ en «Pendiente / ideas»).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
