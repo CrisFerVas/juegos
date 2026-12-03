@@ -1527,7 +1527,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     acepta `pointsOfInterest` (en Android suele funcionar; si solo sale el aviso, el navegador no da control del enfoque).
 
 160. **Deslizar entre los planos de una carpeta y sin renombrar por el cajetín** (petición del usuario). `js/plans/sheetnav.js`:
-    `folderSequence(ctx, plano)` = planos de su carpeta en el orden de la lista (`ctx.sheets`, por nombre; las páginas de un
+    `folderSequence(ctx, plano)` (desde la v184 `projectSequence`, nº 179) = planos de su carpeta en el orden de la lista (`ctx.sheets`, por nombre; las páginas de un
     documento seguidas) y `goToNeighbor(ctx, plano, dir)` → `location.replace` (Atrás vuelve a Planos, no recorre lo visto) con
     `html[data-nav-next]` = `push`/`pop`, que `navigate.transition` de `app.js` usa una vez como tipo de transición. Visor
     (`viewer.js`): en `endPointer`, un arrastre **táctil** de un dedo (`g.touch`, `g.t0`; no tras un pellizco) con el plano sin ampliar
@@ -1718,8 +1718,14 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     la ventana (zoom) es más pequeño → la foto quedaba desplazada en todos los visores; ahora usa `clientWidth/clientHeight`.
     Prueba e2e en `equipment.test.mjs` (teléfono y PC: descarga original, anotar con un trazo, descarga con el trazo en los píxeles).
 
+179. **Deslizar por todos los planos del proyecto** (petición del usuario: «ya no solo por la carpeta»). `sheetnav.js`:
+    `projectSequence(ctx)` sustituye a `folderSequence` = orden de la lista de Planos (en cada carpeta, primero sus subcarpetas
+    —`childFolders`, orden de `allFolders`— y luego sus planos con `sheetsIn`; al final los planos sin carpeta; páginas de un
+    documento seguidas). Carrusel, teclado y puntitos (ventana de 9) usan esa lista; aviso «Es el último/primer plano del
+    proyecto». Prueba e2e «visor: deslizar…» en `viewer.test.mjs` (de la subcarpeta a la carpeta y aviso en el último plano).
+
 ## Estado actual (para retomar)
-- Última versión publicada: **v183** (`CACHE` en `sw.js`; la app ya no se ralentiza tras horas de fotos, nº 177), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v184** (`CACHE` en `sw.js`; deslizar por todos los planos del proyecto, nº 179), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Antes de publicar**: recordar al usuario cambiar «Compartir proyecto» al modo cooperativo (ver ⚠️ en «Pendiente / ideas»).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en

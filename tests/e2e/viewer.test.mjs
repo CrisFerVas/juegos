@@ -828,12 +828,12 @@ for (const desktop of [false, true]) {
 }
 
 for (const desktop of [false, true]) {
-  test(`visor: deslizar (o ← → en PC) pasa por los planos de la misma carpeta (nº 160, ${desktop ? 'PC' : 'teléfono'})`, async () => {
+  test(`visor: deslizar (o ← → en PC) pasa por todos los planos del proyecto, de carpeta en carpeta (nº 160, 179, ${desktop ? 'PC' : 'teléfono'})`, async () => {
     const { page, context, errors } = await newPhone(browser, { desktop });
     await openApp(page, server.url);
     const pid = await loadDemo(page);
-    // Tres planos en la misma carpeta, más uno en otra que no debe aparecer
-    const seq = await page.evaluate(async (p) => {
+    // Tres planos en una carpeta y uno en su subcarpeta (va antes, como en la lista de Planos: Z-00, Z-01, Z-02, Z-03)
+    const { seq, order } = await page.evaluate(async (p) => {
       const { db } = await import('/js/core/db.js');
       const all = (await db.byProject('sheets', p)).filter((s) => !s.docId);
       const base = all[0];
@@ -844,9 +844,16 @@ for (const desktop of [false, true]) {
         await db.put('sheets', { ...base, id, name, folder: 'Deslizar' });
         ids.push(id);
       }
-      await db.put('sheets', { ...base, id: 'swp-otra', name: 'Z-00 Otra', folder: 'Otra' });
-      return ids;
+      await db.put('sheets', { ...base, id: 'swp-00', name: 'Z-00 Otra', folder: 'Deslizar/Sub' });
+      const { projectSequence } = await import('/js/plans/sheetnav.js');
+      const sheets = (await db.byProject('sheets', p)).filter((s) => !s.trashedAt);
+      sheets.sort((a, b) => a.name.localeCompare(b.name, 'es', { numeric: true }));
+      const folders = await db.byProject('folders', p);
+      return { seq: ids, order: projectSequence({ sheets, folders }).map((s) => s.id) };
     }, pid);
+    const pos = (id) => order.indexOf(id);
+    assert.deepEqual(['swp-00', ...seq].map(pos), [0, 1, 2, 3].map((k) => pos('swp-00') + k), 'subcarpeta antes que los planos de la carpeta');
+    assert.ok(order.length > 4, 'hay planos de otras carpetas');
     await page.goto(`${server.url}#/p/${pid}/plans`);
     await settle(page);
     await page.goto(`${server.url}#/p/${pid}/plans/${seq[0]}`);
@@ -871,9 +878,10 @@ for (const desktop of [false, true]) {
       await page.waitForSelector('#stage img');
       await settle(page);
     };
-    // Puntitos: uno por plano de la carpeta, el actual marcado (nº 165)
-    const dotsAt = () => page.evaluate(() => [document.querySelectorAll('#sheet-dots .sd-dot').length, +document.querySelector('#sheet-dots .sd-dot.on')?.dataset.dot]);
-    assert.deepEqual(await dotsAt(), [3, 0]);
+    // Puntitos: uno por plano del proyecto (máx. 9 a la vista), el actual marcado (nº 165)
+    const dotsAt = () => page.evaluate(() => [Math.min(document.querySelectorAll('#sheet-dots .sd-dot').length, 9), +document.querySelector('#sheet-dots .sd-dot.on')?.dataset.dot]);
+    const nDots = Math.min(order.length, 9);
+    assert.deepEqual(await dotsAt(), [nDots, pos(seq[0])]);
     assert.equal(await page.locator('#sheet-dots').isVisible(), true);
     if (!desktop) {
       // A medio deslizar asoma el plano vecino; si se suelta pronto, vuelve a su sitio sin cambiar de plano
@@ -903,21 +911,19 @@ for (const desktop of [false, true]) {
     await go(1);
     await waitAt(seq[1]);
     assert.match(await page.evaluate(() => window.__firstPaint), /scale\(/, 'primer fotograma sin ajustar');
-    assert.deepEqual(await dotsAt(), [3, 1]);
+    assert.deepEqual(await dotsAt(), [nDots, pos(seq[1])]);
     await go(1);
     await waitAt(seq[2]);
-    assert.deepEqual(await dotsAt(), [3, 2]);
+    assert.deepEqual(await dotsAt(), [nDots, pos(seq[2])]);
     // Tocar un puntito abre ese plano
-    await page.click('#sheet-dots [data-dot="0"]');
+    await page.click(`#sheet-dots [data-dot="${pos(seq[0])}"]`);
     await waitAt(seq[0]);
-    await page.click('#sheet-dots [data-dot="2"]');
-    await waitAt(seq[2]);
-    // Al final: avisa y no sale de la carpeta
-    await go(1);
-    await page.waitForSelector('.toast', { timeout: 5000 });
-    assert.match(await page.locator('.toast').last().innerText(), /último plano de esta carpeta/);
-    assert.equal(await current(), seq[2]);
+    // Hacia atrás pasa a la subcarpeta (otra carpeta)
     await go(-1);
+    await waitAt('swp-00');
+    await go(1);
+    await waitAt(seq[0]);
+    await go(1);
     await waitAt(seq[1]);
     // No se acumulan en el historial: Atrás vuelve a la lista de Planos
     assert.equal(await page.evaluate(() => history.length), lenBefore);
@@ -933,6 +939,16 @@ for (const desktop of [false, true]) {
       await page.waitForTimeout(1200);
       assert.equal(await current(), seq[1], 'con zoom no cambia de plano');
     }
+    // En el último plano del proyecto: avisa y no se mueve
+    const last = order[order.length - 1];
+    await page.goto(`${server.url}#/p/${pid}/plans/${last}`);
+    await page.waitForFunction((id) => location.hash.endsWith(id) && document.querySelectorAll('#canvas').length === 1, last);
+    await page.waitForSelector('#stage img');
+    await settle(page);
+    await go(1);
+    await page.waitForSelector('.toast', { timeout: 5000 });
+    assert.match(await page.locator('.toast').last().innerText(), /último plano del proyecto/);
+    assert.equal(await current(), last);
     await expectNoErrors(page, errors);
     await context.close();
   });

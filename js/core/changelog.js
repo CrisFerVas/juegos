@@ -4,6 +4,11 @@
 
 export const CHANGES = [
   {
+    v: 184, date: '2026-12-03', items: [
+      { id: '184-deslizar-todo-proyecto', text: 'Visor de planos: al deslizar (o con ← → en PC) ya pasas por todos los planos del proyecto, no solo los de la carpeta. El orden es el de la lista de Planos: carpeta por carpeta (primero sus subcarpetas) y al final los planos sin carpeta. Los puntitos y el aviso del final cuentan todo el proyecto.' },
+    ],
+  },
+  {
     v: 183, date: '2026-12-03', items: [
       { id: '183-equipos-foto-descargar', text: 'Equipos: al abrir una foto de un equipo, botón «Descargar» para guardarla en el teléfono o el PC. Si la foto tiene anotaciones, puedes descargarla «Con anotaciones» (dibujadas encima) o la «Original».' },
       { id: '183-equipos-foto-anotar', text: 'Equipos: botón «Anotar foto» en el visor de fotos del equipo, con las mismas herramientas que en las tareas (lápiz, flechas, formas, texto, colores…).' },

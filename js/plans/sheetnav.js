@@ -1,22 +1,36 @@
-// Pasar de un plano al siguiente o al anterior de la misma carpeta (nº 160): deslizando con el dedo en el visor (con el plano
-// sin ampliar) o con ← → / Re Pág · Av Pág en PC. El orden es el de la lista de Planos (por nombre) y las páginas de un
+// Pasar de un plano al siguiente o al anterior (nº 160; desde la v184, de todo el proyecto, nº 179): deslizando con el dedo
+// en el visor (con el plano sin ampliar) o con ← → / Re Pág · Av Pág en PC. El orden es el de la lista de Planos: en cada
+// carpeta, primero sus subcarpetas y luego sus planos (por nombre); al final, los planos sin carpeta. Las páginas de un
 // documento van seguidas, en su orden.
-import { normPath } from './folders.js';
+import { childFolders, sheetsIn } from './folders.js';
 import { fileUrl } from '../core/db.js';
 
-/** Planos de la carpeta de `sheet`, en el orden de la lista de Planos. */
-export function folderSequence(ctx, sheet) {
-  const folder = normPath(sheet.folder);
+/** Planos de una lista con las páginas de cada documento juntas y en orden. */
+function withDocPages(ctx, sheets) {
   const out = [];
   const seenDocs = new Set();
-  for (const s of ctx.sheets) {
-    if (normPath(s.folder) !== folder) continue;
+  for (const s of sheets) {
     if (!s.docId) out.push(s);
     else if (!seenDocs.has(s.docId)) {
       seenDocs.add(s.docId);
       out.push(...ctx.sheets.filter((x) => x.docId === s.docId).sort((a, b) => (a.docPage || 0) - (b.docPage || 0)));
     }
   }
+  return out;
+}
+
+/** Todos los planos del proyecto, en el orden de la lista de Planos. */
+export function projectSequence(ctx) {
+  const out = [];
+  const walk = (path) => {
+    if (path) childFolders(ctx, path).forEach(walk);
+    out.push(...withDocPages(ctx, sheetsIn(ctx, path)));
+  };
+  childFolders(ctx, '').forEach(walk);
+  walk('');
+  // Por seguridad: un plano que no haya salido (p. ej. ruta rara) va al final
+  const seen = new Set(out.map((s) => s.id));
+  out.push(...withDocPages(ctx, ctx.sheets.filter((s) => !seen.has(s.id))));
   return out;
 }
 
@@ -28,7 +42,7 @@ const GAP = 28; // separación entre un plano y el siguiente mientras se desliza
 const MAX_DOTS = 9;
 const PASS_MS = 250; // duración de la animación al pasar de plano (elegida por el usuario, nº 168)
 
-/** Puntitos: uno por plano de la carpeta (con muchos, una ventana de 9 que se encoge en los bordes, como iOS). */
+/** Puntitos: uno por plano del proyecto (con muchos, una ventana de 9 que se encoge en los bordes, como iOS). */
 export function dotsHTML(n, i) {
   if (n < 2) return '';
   const start = n <= MAX_DOTS ? 0 : Math.min(Math.max(0, i - (MAX_DOTS >> 1)), n - MAX_DOTS);
@@ -46,7 +60,7 @@ export function dotsHTML(n, i) {
  * los puntitos; `cancel()` si entra un segundo dedo. `dots` = contenedor de los puntitos (se actualiza al pasar).
  */
 export function createSheetSwipe({ ctx, sheet, canvas, stage, dots, onEdge }) {
-  const list = folderSequence(ctx, sheet);
+  const list = projectSequence(ctx);
   const i = list.findIndex((s) => s.id === sheet.id);
   const urls = new Map(); // id del plano → { full, thumb }
   const loadUrls = (s) => {

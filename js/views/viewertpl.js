@@ -102,7 +102,7 @@ export function viewerHTML({ ctx, sheet, src, W, H, versions, docSiblings, pageI
             ${pageIdx < docSiblings.length - 1 ? `<a class="page-nav-btn" href="${pageHref(pageIdx + 1)}" aria-label="Página siguiente">${icon('chevronRight')}</a>` : '<span class="page-nav-btn off"></span>'}
           </nav>` : ''}
           <div class="sheet-title-chip" id="sheet-title-chip">
-            <div class="sheet-dots" id="sheet-dots" role="group" aria-label="Planos de esta carpeta" hidden></div>
+            <div class="sheet-dots" id="sheet-dots" role="group" aria-label="Planos del proyecto" hidden></div>
             <span class="stc-name" id="stc-name" title="${esc(sheetLabel(sheet))}">${esc(sheetLabel(sheet))}</span>
             <button type="button" class="stc-edit write" id="stc-rename" title="Renombrar el plano" aria-label="Renombrar el plano">${icon('edit', 16)}</button>
           </div>
