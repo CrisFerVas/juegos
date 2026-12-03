@@ -8,6 +8,7 @@
 
 import { esc, trackOverlay } from './ui.js';
 import { icon } from './icons.js';
+import { CLIP_DEMO } from './tutdemos.js';
 
 const SEEN_KEY = 'obraplan.tutorialsSeen';
 const AUTO_KEY = 'obraplan.tutorialsAuto';
@@ -75,7 +76,7 @@ export const TUTORIALS = [
   {
     id: 'recortar', icon: 'alert', title: 'Recortar resaltado', summary: 'Función experimental: borrar parte de un resaltado con un recuadro',
     steps: [
-      { title: 'Función experimental', text: 'El recorte aún está <b>en pruebas</b>: puede no comportarse bien en todos los casos. Si algo sale mal, <b>↶</b> lo deshace.' },
+      { title: 'Así funciona', demo: CLIP_DEMO, text: 'Función <b>experimental</b>: aún está en pruebas y puede no comportarse bien en todos los casos. Si algo sale mal, <b>↶</b> lo deshace.' },
       { title: 'Ajusta el recuadro', text: 'Arrastra el recuadro y sus <b>círculos</b> para cubrir la parte del resaltado, línea o forma que quieres recortar. Lo de fuera queda oscurecido.' },
       { title: 'Recorta', text: '<b>Borrar dentro</b> quita lo que cubre el recuadro; <b>Dejar solo dentro</b> quita lo de fuera. El trazo original no se pierde: se puede deshacer.', target: '#clip-cut' },
     ],
@@ -275,6 +276,7 @@ export function openTutorial(id, { auto = false } = {}) {
         <div><small class="tut-kicker">Tutorial · ${esc(tut.title)}</small><h2 id="tut-title"></h2></div>
         <button type="button" class="icon-btn tut-x" data-tut="close" aria-label="Cerrar el tutorial">${icon('close', 18)}</button>
       </header>
+      <div class="tut-demo-box"></div>
       <p class="tut-text"></p>
       <div class="tut-dots">${steps.map((_, k) => `<span data-dot="${k}"></span>`).join('')}</div>
       <footer class="tut-foot">
@@ -311,6 +313,7 @@ export function openTutorial(id, { auto = false } = {}) {
     const s = steps[i];
     card.querySelector('#tut-title').textContent = s.title;
     card.querySelector('.tut-text').innerHTML = s.text; // texto propio de la app (sin datos del usuario)
+    card.querySelector('.tut-demo-box').innerHTML = s.demo || ''; // ejemplo animado (nº 187); se reinicia al volver al paso
     card.querySelectorAll('[data-dot]').forEach((d) => d.classList.toggle('on', Number(d.dataset.dot) === i));
     card.querySelector('[data-tut=prev]').disabled = i === 0;
     card.querySelector('[data-tut=next]').textContent = i === steps.length - 1 ? 'Entendido' : 'Siguiente';

@@ -969,6 +969,12 @@ for (const desktop of [false, true]) {
     await page.waitForSelector('.tut-card', { timeout: 5000 });
     assert.match(await page.textContent('.tut-card'), /experimental/i);
     assert.match(await page.textContent('.tut-card'), /Recortar resaltado/);
+    // Ejemplo animado de 6 fotogramas (nº 187): se suceden solos
+    assert.equal(await page.locator('.tut-card .tut-demo-frame').count(), 6);
+    const shown = async () => page.$$eval('.tut-demo-frame', (fs) => fs.findIndex((f) => Number(getComputedStyle(f).opacity) > 0.5));
+    const first = await shown();
+    await page.waitForTimeout(1800);
+    assert.notEqual(await shown(), first, 'pasa al siguiente fotograma');
     assert.equal(await page.isVisible('#clip-cut'), true, 'el recuadro y sus botones siguen activos');
     await page.click('.tut-card [data-tut="close"]');
     await page.waitForSelector('.tut-wrap', { state: 'detached' });

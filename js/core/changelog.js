@@ -4,6 +4,11 @@
 
 export const CHANGES = [
   {
+    v: 192, date: '2026-12-03', items: [
+      { id: '192-recortar-ejemplo-animado', text: 'Recortar resaltado: el tutorial muestra un pequeño ejemplo animado, paso a paso, de cómo recortar lo que sobra de un resaltado.' },
+    ],
+  },
+  {
     v: 191, date: '2026-12-03', items: [
       { id: '191-subir-planos-sencillo', text: 'Subir planos: ventana más sencilla. Los planos se suben a la carpeta desde la que los subes (solo se indica cuál) y el reconocimiento de texto dibujado (OCR) se aplica siempre, sin casilla.' },
       { id: '191-recortar-en-dibujo', text: 'Anotar: «Recortar resaltado» ya no es un botón suelto; está en el desplegable del lápiz, rotulador y resaltar zona. La primera vez explica cómo funciona y avisa de que es experimental.' },

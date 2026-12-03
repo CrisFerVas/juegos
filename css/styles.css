@@ -3140,3 +3140,24 @@ html[data-nav="zoom-in"] .sidebar, html[data-nav="zoom-out"] .sidebar { view-tra
 /* Nº 186: ventana «Subir planos» sencilla: solo la carpeta de destino */
 .upload-dest { display: flex; align-items: center; gap: 6px; margin: 4px 0 0; }
 .upload-dest svg { flex: none; }
+
+/* Nº 187: ejemplo animado en un tutorial (fotogramas que se suceden como un vídeo corto; ver js/core/tutdemos.js) */
+.tut-demo {
+  position: relative; width: min(100%, 62vh); margin: 12px auto 0; aspect-ratio: 320 / 196;
+  border-radius: 14px; overflow: hidden; background: #f8fafc; border: 1px solid var(--border);
+}
+.tut-demo-frame { position: absolute; inset: 0; display: flex; flex-direction: column; opacity: 0; animation: tut-demo-frame var(--demo-total, 10s) linear infinite; }
+.tut-demo-frame svg { display: block; width: 100%; height: auto; }
+.tut-demo-cap {
+  flex: 1; margin: 0; display: flex; align-items: center; gap: 8px; padding: 0 10px 4px;
+  font-size: .8rem; line-height: 1.2; color: #0f172a; background: #fff; border-top: 1px solid #e2e8f0;
+}
+.tut-demo-cap em { font-style: normal; }
+.tut-demo-cap b { color: #1d4ed8; }
+.tut-demo-cap span { flex: none; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: .72rem; font-weight: 700; color: #fff; background: #2563eb; }
+/* Cada fotograma (6 por ejemplo) se ve 1/6 del ciclo con un fundido corto; antes de su retraso espera oculto */
+@keyframes tut-demo-frame { 0% { opacity: 0; } 1.5%, 15.2% { opacity: 1; } 16.7%, 100% { opacity: 0; } }
+.tut-demo-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: rgba(15, 23, 42, .12); }
+.tut-demo-bar i { position: absolute; inset: 0; background: #2563eb; transform-origin: left; animation: tut-demo-bar var(--demo-total, 10s) linear infinite; }
+.tut-demo-bar b { position: absolute; top: 0; bottom: 0; width: 2px; background: #fff; }
+@keyframes tut-demo-bar { from { transform: scaleX(0); } to { transform: scaleX(1); } }

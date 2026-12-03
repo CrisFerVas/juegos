@@ -1801,8 +1801,16 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     apagados) que avisa de que es **experimental**; también está en ⚙ › Tutoriales. Pista «Experimental · …». Prueba e2e
     «anotar: «Recortar resaltado» va dentro del grupo…» (`viewer.test.mjs`, teléfono y PC) y la del nº 185 comprueba la ventana sencilla.
 
+187. **Ejemplo animado en el tutorial de Recortar** (petición del usuario: «una serie de imágenes que simulen un vídeo»). Nuevo
+    `js/core/tutdemos.js` → `CLIP_DEMO`: 6 fotogramas SVG dibujados por código (resaltado que se pasa del ducto, elegir Recortar en
+    el desplegable del lápiz, aparece el recuadro, se ajusta sobre lo que sobra, «Borrar dentro», resultado) con un pie numerado y
+    una barra de avance; solo CSS (`.tut-demo-frame`, `@keyframes tut-demo-frame` reparte el ciclo en **sextos**: con otro número de
+    fotogramas hay que cambiar los porcentajes) y repetición infinita. Un paso del tutorial acepta `demo` (HTML en `.tut-demo-box`);
+    el primer paso de `recortar` es «Así funciona» con el ejemplo y el aviso de experimental. Prueba e2e del nº 186 ampliada (6
+    fotogramas que cambian solos).
+
 ## Estado actual (para retomar)
-- Última versión publicada: **v191** (`CACHE` en `sw.js`; subir planos sencillo y recortar dentro del grupo de dibujo, nº 186), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v192** (`CACHE` en `sw.js`; ejemplo animado en el tutorial de Recortar, nº 187), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Antes de publicar**: recordar al usuario cambiar «Compartir proyecto» al modo cooperativo (ver ⚠️ en «Pendiente / ideas»).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
