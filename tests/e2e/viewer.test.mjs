@@ -936,6 +936,39 @@ for (const desktop of [false, true]) {
       await page.waitForTimeout(1200);
       assert.equal(await current(), seq[1], 'con zoom no cambia de plano');
     }
+    // Doble toque (doble clic en PC) en el plano ampliado: vuelve a verse entero y ya se puede deslizar (nº 189)
+    {
+      await page.evaluate(() => { for (let i = 0; i < 3; i++) document.querySelector('#zoom-in')?.click(); });
+      const scale = () => page.locator('#stage').evaluate((el) => +(/scale\(([\d.]+)/.exec(el.style.transform)?.[1] || 0));
+      const zoomed = await scale();
+      const box = await page.locator('.viewer-canvas').boundingBox();
+      const x = box.x + box.width / 2 + 7, y = box.y + box.height / 2 + 9;
+      if (desktop) await page.mouse.dblclick(x, y);
+      else for (let k = 0; k < 2; k++) {
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+        await page.waitForTimeout(80);
+      }
+      await page.waitForTimeout(700);
+      const fitted = await scale();
+      assert.ok(fitted < zoomed / 1.5, `vuelve a verse entero (${zoomed} → ${fitted})`);
+      const fitScale = await page.evaluate(() => {
+        const r = document.querySelector('#canvas').getBoundingClientRect(), img = document.querySelector('#stage img');
+        return Math.min(r.width / img.naturalWidth, r.height / img.naturalHeight) * 0.95;
+      });
+      assert.ok(Math.abs(fitted - fitScale) / fitScale < 0.02, 'ajustado a la pantalla');
+      await go(1);
+      await waitAt(seq[2]);
+      await go(-1);
+      await waitAt(seq[1]);
+      // Muy alejado también se puede deslizar
+      await page.evaluate(() => { for (let i = 0; i < 4; i++) document.querySelector('#zoom-out')?.click(); });
+      await page.waitForTimeout(200);
+      await go(1);
+      await waitAt(seq[2]);
+      await go(-1);
+      await waitAt(seq[1]);
+    }
     // En el último plano del proyecto: avisa y no se mueve
     const last = order[order.length - 1];
     await page.goto(`${server.url}#/p/${pid}/plans/${last}`);

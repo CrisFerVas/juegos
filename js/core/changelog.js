@@ -3,6 +3,9 @@
 // `npm run check` lo comprueba, así que cada versión nueva añade aquí lo que cambió para el usuario.
 
 export const CHANGES = [
+  { v: 194, date: '2026-12-03', items: [
+    { id: 'double-tap-fit', text: 'Visor de planos: un doble toque (doble clic en PC) vuelve a mostrar el plano entero, listo para deslizar al siguiente.' },
+  ] },
   { v: 193, date: '2026-12-03', items: [
     { id: 'clip-help', text: 'Recortar resaltado: botón «Tutorial» junto a «Dejar solo dentro» para volver a ver cómo funciona cuando quieras.' },
   ] },

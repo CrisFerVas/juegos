@@ -736,6 +736,13 @@ export async function renderViewer(view, ctx, sheetId, params) {
   };
   listenWhile(canvas, document, 'keydown', sheetKeys); // #view sigue en la página: se ata al lienzo de este plano (nº 177)
 
+  let lastTap = null;
+  const DOUBLE_TAP_MS = 350;
+  const fitAnimated = () => {
+    stage.classList.add('glide');
+    fit();
+    setTimeout(() => stage.classList.remove('glide'), 550);
+  };
   const endPointer = async (e) => {
     if (!pointers.has(e.pointerId)) return;
     pointers.delete(e.pointerId);
@@ -851,6 +858,15 @@ export async function renderViewer(view, ctx, sheetId, params) {
       return;
     }
     const free = state.mode === 'view' && !g.pinId && !g.photoId && !g.linkId && !g.attachId;
+    // Doble toque (o doble clic) en el plano: vuelve a verse entero, listo para deslizar a otro plano (nº 189)
+    if (free) {
+      const prev = lastTap;
+      lastTap = { t: e.timeStamp, x: e.clientX, y: e.clientY };
+      if (prev && e.timeStamp - prev.t < DOUBLE_TAP_MS && Math.hypot(e.clientX - prev.x, e.clientY - prev.y) < 40) {
+        lastTap = null;
+        return fitAnimated();
+      }
+    } else lastTap = null;
     const equip = free ? equipAt(p) : null;
     if (equip) {
       // Equipo, tablero… agregado en el plano (nº 181): se abre su ficha

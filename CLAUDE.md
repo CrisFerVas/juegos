@@ -65,7 +65,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   (`model3d.test.mjs`, también la «Torre Mirador» de ejemplo) y las mediciones con la casa de prueba (`measure3d.test.mjs`).
   Desde la v137: verificación en dos pasos, citas a otros planos, nombres del cajetín, fecha y hora en las fotos y cámara.
   Desde la v146: equipos (`equipment.test.mjs`); v147: OCR (`ocr.test.mjs`); v162: mover y copiar planos (`plansmove.test.mjs`).
-  Total actual: 21 pruebas del servidor + 122 e2e (v191: recortar en el grupo de dibujo). Desde la v153 los archivos e2e corren **3 a la vez**
+  Total actual: 21 pruebas del servidor + 122 e2e (v194: doble toque en el visor). Desde la v153 los archivos e2e corren **3 a la vez**
   (`--test-concurrency=3`, ~3 min en total con `npm test`; antes ~6,5 min): cada archivo tiene su propio servidor y navegador,
   así que una prueba nueva no debe depender de otro archivo. Si un archivo crece mucho, partirlo por tema (como `viewer.test.mjs`).
 - CI: `.github/workflows/ci.yml` (Node 22, `npm ci`, `playwright install --with-deps chromium`, check + servidor + e2e).
@@ -1813,8 +1813,14 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     `#clip-help` (`.clip-btn`, icono `info`) en `.markup-ctx` de `viewertpl.js`, solo con la herramienta Recortar → `openTutorial('recortar')`
     (el tutorial con el ejemplo animado, aunque ya se haya visto). Prueba e2e del nº 186 ampliada (teléfono y PC).
 
+189. **Doble toque = plano entero** (petición del usuario: con el plano ampliado o muy alejado no podía deslizar a otro plano).
+    En `endPointer` (`viewer.js`), en modo `view`, dos toques (o clics) seguidos en una zona libre del plano (sin pin, foto,
+    enlace ni adjunto; < 350 ms y < 40 px) → `fitAnimated()` (`fit()` con `.stage.glide`), y ya se puede deslizar (el carrusel
+    exige escala ≤ ajuste × 1,08). Prueba e2e en «visor: deslizar…» (teléfono con toques CDP y PC con doble clic; también
+    deslizar muy alejado).
+
 ## Estado actual (para retomar)
-- Última versión publicada: **v193** (`CACHE` en `sw.js`; botón «Tutorial» en la barra del recorte, nº 188), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v194** (`CACHE` en `sw.js`; doble toque para ver el plano entero, nº 189), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Antes de publicar**: recordar al usuario cambiar «Compartir proyecto» al modo cooperativo (ver ⚠️ en «Pendiente / ideas»).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
