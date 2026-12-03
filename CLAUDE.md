@@ -106,7 +106,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 | `js/plans/equipment.js`, `js/views/equipment.js` | Equipos sacados del texto de los planos: detección por prefijos, estado, ficha y capa del visor (nº 141) |
 | `js/plans/ocr.js` | OCR del texto dibujado como líneas (Tesseract en `vendor/tesseract`): franjas, trozos en 2 orientaciones y varios lectores en paralelo (nº 142-143) |
 | `js/core/zip.js`, `js/core/xlsx.js` | Zip «store» común (copias, fotos de equipos y Excel; `blobZip` para archivos grandes) y libros de Excel .xlsx sin librerías: `buildXlsx(hojas)` (nº 164) |
-| `js/plans/sheetnav.js` | Plano siguiente/anterior de la misma carpeta: carrusel al deslizar, ← → y puntitos (`createSheetSwipe`, `dotsHTML`, `goToSheet`; nº 160, 165) |
+| `js/plans/sheetnav.js` | Plano siguiente/anterior del proyecto: carrusel al deslizar, ← → (`createSheetSwipe`, `goToSheet`; nº 160, 165, 180) |
 | `js/media/photostamp.js` | Fecha y hora impresas abajo a la izquierda en las fotos de la cámara (nº 136) |
 | `js/core/tutorials.js` | Tutoriales en pasos de cada función: catálogo, `maybeTutorial` (la primera vez), `openTutorial` (nº 84) |
 | `js/models3d/model3d.js`, `js/models3d/modelload.js`, `js/views/models.js` | Visor 3D (`model3d.js`), carga de formatos/comprimidos/IFC con three.js + web-ifc bajo demanda (`modelload.js`, nº 109) y sección «Modelos 3D» (nº 86) |
@@ -1595,7 +1595,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     pintado y `markEntered` antes de quitarlo: el plano nuevo aparece justo donde estaba el vecino (sin parpadeo; comprobado con
     `Page.startScreencast`). La barra del visor no repite su entrada (`#view-rail.intro-off`, se quita al plegarla/desplegarla) ni
     el chip del nombre (`#view.entered .sheet-title-chip`). Teclado (← → Re Pág/Av Pág) y puntitos usan `swipe.go({ dir | index })`
-    con la misma animación. **Puntitos** `#sheet-dots` dentro de `#sheet-title-chip` (encima, `bottom: 100% + 10px`; se ocultan con
+    con la misma animación. **Puntitos** (quitados en la v185, nº 180) `#sheet-dots` dentro de `#sheet-title-chip` (encima, `bottom: 100% + 10px`; se ocultan con
     él): `dotsHTML(n, i)`, máximo 9 (ventana que se desplaza, los de los bordes más pequeños `.md/.sm`), el actual es una pastilla;
     cambian al soltar; tocar uno abre ese plano. Prueba e2e «visor: deslizar…» ampliada (puntitos, asomar y volver, tocar puntito).
 
@@ -1724,8 +1724,13 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     documento seguidas). Carrusel, teclado y puntitos (ventana de 9) usan esa lista; aviso «Es el último/primer plano del
     proyecto». Prueba e2e «visor: deslizar…» en `viewer.test.mjs` (de la subcarpeta a la carpeta y aviso en el último plano).
 
+180. **Sin puntitos en el visor de planos** (captura del usuario: «ya no son necesarios»). Fuera `#sheet-dots` de `viewertpl.js`,
+    `dotsHTML`/`MAX_DOTS` y el parámetro `dots` de `createSheetSwipe` (`sheetnav.js`), su clic en `viewer.js` y los estilos
+    `.sheet-dots`/`.sd-dot`. Se pasa de plano deslizando o con ← → / Re Pág / Av Pág en PC. La prueba «visor: deslizar…»
+    comprueba que no aparecen.
+
 ## Estado actual (para retomar)
-- Última versión publicada: **v184** (`CACHE` en `sw.js`; deslizar por todos los planos del proyecto, nº 179), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v185** (`CACHE` en `sw.js`; sin puntitos en el visor de planos, nº 180), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Antes de publicar**: recordar al usuario cambiar «Compartir proyecto» al modo cooperativo (ver ⚠️ en «Pendiente / ideas»).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en

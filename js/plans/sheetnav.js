@@ -34,32 +34,18 @@ export function projectSequence(ctx) {
   return out;
 }
 
-// ---------- Deslizar como un carrusel y puntitos de posición (nº 165) ----------
+// ---------- Deslizar como un carrusel (nº 165) ----------
 // El plano sigue al dedo y el vecino asoma al lado (su imagen, ajustada igual que la abrirá el visor). Al soltar, según la
 // distancia y la velocidad, termina de pasar (y se abre el vecino sin otra animación: ya está en su sitio) o vuelve con muelle.
 
 const GAP = 28; // separación entre un plano y el siguiente mientras se desliza
-const MAX_DOTS = 9;
 const PASS_MS = 250; // duración de la animación al pasar de plano (elegida por el usuario, nº 168)
 
-/** Puntitos: uno por plano del proyecto (con muchos, una ventana de 9 que se encoge en los bordes, como iOS). */
-export function dotsHTML(n, i) {
-  if (n < 2) return '';
-  const start = n <= MAX_DOTS ? 0 : Math.min(Math.max(0, i - (MAX_DOTS >> 1)), n - MAX_DOTS);
-  const end = Math.min(n, start + MAX_DOTS);
-  let html = '';
-  for (let k = start; k < end; k++) {
-    const edge = (k === start && start > 0) || (k === end - 1 && end < n) ? ' sm' : (k === start + 1 && start > 0) || (k === end - 2 && end < n) ? ' md' : '';
-    html += `<button type="button" class="sd-dot${k === i ? ' on' : ''}${edge}" data-dot="${k}" aria-label="Plano ${k + 1} de ${n}"${k === i ? ' aria-current="true"' : ''}></button>`;
-  }
-  return html;
-}
-
 /**
- * Controla el deslizamiento entre planos del visor. `begin/move/end` con la posición X del dedo; `go(índice)` para el teclado y
- * los puntitos; `cancel()` si entra un segundo dedo. `dots` = contenedor de los puntitos (se actualiza al pasar).
+ * Controla el deslizamiento entre planos del visor. `begin/move/end` con la posición X del dedo; `go({ dir })` para el teclado;
+ * `cancel()` si entra un segundo dedo.
  */
-export function createSheetSwipe({ ctx, sheet, canvas, stage, dots, onEdge }) {
+export function createSheetSwipe({ ctx, sheet, canvas, stage, onEdge }) {
   const list = projectSequence(ctx);
   const i = list.findIndex((s) => s.id === sheet.id);
   const urls = new Map(); // id del plano → { full, thumb }
@@ -70,10 +56,6 @@ export function createSheetSwipe({ ctx, sheet, canvas, stage, dots, onEdge }) {
   };
   loadUrls(list[i - 1]);
   loadUrls(list[i + 1]);
-  if (dots) {
-    dots.innerHTML = dotsHTML(list.length, i);
-    dots.hidden = list.length < 2;
-  }
 
   let settling = null, peek = null, peekIdx = -1, startX = 0, dx = 0, samples = [], busy = false, active = false;
   const cw = () => canvas.getBoundingClientRect().width;
@@ -128,13 +110,9 @@ export function createSheetSwipe({ ctx, sheet, canvas, stage, dots, onEdge }) {
     dropPeek();
     busy = active = false;
   };
-  const markDot = (idx) => {
-    if (dots) dots.innerHTML = dotsHTML(list.length, idx);
-  };
   let committing = false, epoch = 0;
   const commit = async (idx, dir, ms) => {
     busy = committing = true;
-    markDot(idx);
     await animate(-dir * (cw() + GAP), dir, ms, 'cubic-bezier(.1,.75,.2,1)', 0.8);
     // El vecino ya está donde lo pondrá el visor: se abre sin transición de pantalla
     goToSheet(ctx, list[idx]);
@@ -201,7 +179,7 @@ export function createSheetSwipe({ ctx, sheet, canvas, stage, dots, onEdge }) {
       if (!active || busy) return;
       reset();
     },
-    /** Teclado (dir = ±1) o un puntito (índice exacto). */
+    /** Teclado (dir = ±1) o un índice exacto. */
     async go({ dir, index }) {
       if (settling) await settling; // tecla pulsada mientras vuelve del borde: se hace después
       if (busy) return;

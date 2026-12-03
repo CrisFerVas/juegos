@@ -4,6 +4,11 @@
 
 export const CHANGES = [
   {
+    v: 185, date: '2026-12-03', items: [
+      { id: '185-sin-puntitos', text: 'Visor de planos: se quitaron los puntitos que salían encima del nombre del plano. Para pasar de plano sigue valiendo deslizar con el dedo (o ← → en PC).' },
+    ],
+  },
+  {
     v: 184, date: '2026-12-03', items: [
       { id: '184-deslizar-todo-proyecto', text: 'Visor de planos: al deslizar (o con ← → en PC) ya pasas por todos los planos del proyecto, no solo los de la carpeta. El orden es el de la lista de Planos: carpeta por carpeta (primero sus subcarpetas) y al final los planos sin carpeta. Los puntitos y el aviso del final cuentan todo el proyecto.' },
     ],

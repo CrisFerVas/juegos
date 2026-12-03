@@ -712,14 +712,10 @@ export async function renderViewer(view, ctx, sheetId, params) {
 
   // Plano siguiente o anterior del proyecto (nº 160, 179): deslizando (abajo, en endPointer) o con el teclado en PC
   const swipe = createSheetSwipe({
-    ctx, sheet, canvas, stage, dots: view.querySelector('#sheet-dots'),
+    ctx, sheet, canvas, stage,
     onEdge: (dir) => toast(dir > 0 ? 'Es el último plano del proyecto' : 'Es el primer plano del proyecto', 'info', { important: true, key: 'sheet-edge', duration: 1800 }),
   });
   const swipeSheet = (dir) => swipe.go({ dir });
-  view.querySelector('#sheet-dots')?.addEventListener('click', (e) => {
-    const d = e.target.closest('[data-dot]');
-    if (d && state.mode === 'view') swipe.go({ index: +d.dataset.dot });
-  });
   const sheetKeys = (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('input, textarea, select, [contenteditable]')) return;
     if (document.querySelector('#modal-root > *, .drawer, .sheet-picker-wrap, .camera, .tut-wrap') || state.mode !== 'view' || markup.selected()) return;

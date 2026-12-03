@@ -878,11 +878,8 @@ for (const desktop of [false, true]) {
       await page.waitForSelector('#stage img');
       await settle(page);
     };
-    // Puntitos: uno por plano del proyecto (máx. 9 a la vista), el actual marcado (nº 165)
-    const dotsAt = () => page.evaluate(() => [Math.min(document.querySelectorAll('#sheet-dots .sd-dot').length, 9), +document.querySelector('#sheet-dots .sd-dot.on')?.dataset.dot]);
-    const nDots = Math.min(order.length, 9);
-    assert.deepEqual(await dotsAt(), [nDots, pos(seq[0])]);
-    assert.equal(await page.locator('#sheet-dots').isVisible(), true);
+    // Sin puntitos encima del nombre (se quitaron en el nº 180)
+    assert.equal(await page.locator('#sheet-dots, .sd-dot').count(), 0);
     if (!desktop) {
       // A medio deslizar asoma el plano vecino; si se suelta pronto, vuelve a su sitio sin cambiar de plano
       const box = await page.locator('.viewer-canvas').boundingBox();
@@ -911,12 +908,12 @@ for (const desktop of [false, true]) {
     await go(1);
     await waitAt(seq[1]);
     assert.match(await page.evaluate(() => window.__firstPaint), /scale\(/, 'primer fotograma sin ajustar');
-    assert.deepEqual(await dotsAt(), [nDots, pos(seq[1])]);
     await go(1);
     await waitAt(seq[2]);
-    assert.deepEqual(await dotsAt(), [nDots, pos(seq[2])]);
-    // Tocar un puntito abre ese plano
-    await page.click(`#sheet-dots [data-dot="${pos(seq[0])}"]`);
+    // Y hacia atrás vuelve por el mismo orden
+    await go(-1);
+    await waitAt(seq[1]);
+    await go(-1);
     await waitAt(seq[0]);
     // Hacia atrás pasa a la subcarpeta (otra carpeta)
     await go(-1);
