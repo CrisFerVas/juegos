@@ -3136,3 +3136,7 @@ html[data-nav="zoom-in"] .sidebar, html[data-nav="zoom-out"] .sidebar { view-tra
   .drawer { background: var(--surface); }
 }
 .sheet-picker-wrap { background: rgba(6, 8, 12, .22); }
+
+/* Nº 186: ventana «Subir planos» sencilla: solo la carpeta de destino */
+.upload-dest { display: flex; align-items: center; gap: 6px; margin: 4px 0 0; }
+.upload-dest svg { flex: none; }

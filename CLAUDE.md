@@ -65,7 +65,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   (`model3d.test.mjs`, también la «Torre Mirador» de ejemplo) y las mediciones con la casa de prueba (`measure3d.test.mjs`).
   Desde la v137: verificación en dos pasos, citas a otros planos, nombres del cajetín, fecha y hora en las fotos y cámara.
   Desde la v146: equipos (`equipment.test.mjs`); v147: OCR (`ocr.test.mjs`); v162: mover y copiar planos (`plansmove.test.mjs`).
-  Total actual: 21 pruebas del servidor + 120 e2e (v190: carpeta vacía y ventanas opacas). Desde la v153 los archivos e2e corren **3 a la vez**
+  Total actual: 21 pruebas del servidor + 122 e2e (v191: recortar en el grupo de dibujo). Desde la v153 los archivos e2e corren **3 a la vez**
   (`--test-concurrency=3`, ~3 min en total con `npm test`; antes ~6,5 min): cada archivo tiene su propio servidor y navegador,
   así que una prueba nueva no debe depender de otro archivo. Si un archivo crece mucho, partirlo por tema (como `viewer.test.mjs`).
 - CI: `.github/workflows/ci.yml` (Node 22, `npm ci`, `playwright install --with-deps chromium`, check + servidor + e2e).
@@ -1790,8 +1790,19 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     (`tapping`; `el.click()` y teclado no), nunca en `#toast-root`. Una primera versión con un margen fijo de 320 ms tras cada
     cierre rompía 22 pruebas (bloqueaba toques legítimos): no volver a eso. Pruebas e2e en `app.test.mjs` (teléfono y PC).
 
+186. **Subir planos más sencillo y «Recortar» dentro del grupo de dibujo** (captura del usuario). (a) `uploadDialog`
+    (`views/plans.js`): fuera el selector de carpeta, «Nueva subcarpeta», la casilla del OCR y el texto; queda la lista de archivos
+    (con la pregunta de varias páginas del nº 184) y una línea `.upload-dest` «Se suben a <carpeta>» (la carpeta desde la que se
+    sube: ⋮ «Subir planos aquí», «Agregar plano» de una carpeta vacía; el + y arrastrar suben a la raíz). El OCR automático
+    (`ocrIfNeeded`) se aplica **siempre**, también a versiones nuevas; fuera `obraplan.autoOcr` (y de `SYNCED`). (b) La herramienta
+    `clip` (nº 29) pasa del botón suelto de la barra de anotar al desplegable `draw` (`RAIL_GROUPS` de `viewer.js` y `railGroup` de
+    `viewertpl.js`: lápiz, rotulador, zona, recortar, borrador); no queda como herramienta por defecto del grupo (el botón del grupo
+    no la reactiva). La primera vez que se activa sale el tutorial `recortar` (`openTutorial`, aunque los automáticos estén
+    apagados) que avisa de que es **experimental**; también está en ⚙ › Tutoriales. Pista «Experimental · …». Prueba e2e
+    «anotar: «Recortar resaltado» va dentro del grupo…» (`viewer.test.mjs`, teléfono y PC) y la del nº 185 comprueba la ventana sencilla.
+
 ## Estado actual (para retomar)
-- Última versión publicada: **v190** (`CACHE` en `sw.js`; sin el aviso fugaz al subir planos, nº 184), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v191** (`CACHE` en `sw.js`; subir planos sencillo y recortar dentro del grupo de dibujo, nº 186), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Antes de publicar**: recordar al usuario cambiar «Compartir proyecto» al modo cooperativo (ver ⚠️ en «Pendiente / ideas»).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en

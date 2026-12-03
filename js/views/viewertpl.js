@@ -143,11 +143,10 @@ export function viewerHTML({ ctx, sheet, src, W, H, versions, docSiblings, pageI
             <div class="tool-rail markup-rail">
               <div class="rail-tools">
                 ${railTool('hand')}
-                ${railGroup('draw', 'Lápiz, rotulador, resaltar zona y borrador', ['pen', 'marker', 'zone', 'eraser'])}
+                ${railGroup('draw', 'Lápiz, rotulador, resaltar zona, recortar resaltado y borrador', ['pen', 'marker', 'zone', 'clip', 'eraser'])}
                 ${railGroup('shapes', 'Líneas y formas', ['line', 'polyline', 'arrow', 'rect', 'ellipse', 'cloud'])}
                 ${railTool('text')}
                 ${railGroup('measure', 'Medir y calibrar', ['measure', 'path', 'area', 'calibrate'])}
-                ${railTool('clip')}
                 <div class="rail-group" data-group="style">
                   <button class="rail-btn rail-color" data-group-btn="style" title="Color y grosor" aria-label="Color y grosor"><span class="color-dot"></span></button>
                   <div class="flyout flyout-style">

@@ -950,3 +950,36 @@ for (const desktop of [false, true]) {
     await context.close();
   });
 }
+
+for (const desktop of [false, true]) {
+  test(`anotar: «Recortar resaltado» va dentro del grupo de dibujo y la primera vez muestra un tutorial experimental (nº 186, ${desktop ? 'PC' : 'teléfono'})`, async () => {
+    const { page, context, errors } = await newPhone(browser, desktop ? { desktop: true } : {});
+    await openApp(page, server.url);
+    const pid = await loadDemo(page);
+    const sid = await page.evaluate(async (p) => (await import('/js/core/db.js')).db.byProject('sheets', p).then((l) => l[0].id), pid);
+    await page.goto(`${server.url}#/p/${pid}/plans/${sid}`);
+    await page.waitForSelector('#stage img', { timeout: 15000 });
+    await page.waitForTimeout(500);
+    await page.click('#markup-mode');
+    // Ya no es un botón suelto de la barra: está en el desplegable del lápiz/rotulador/zona
+    assert.equal(await page.locator('.markup-rail .rail-tools > [data-tool="clip"]').count(), 0);
+    assert.equal(await page.locator('.rail-group[data-group="draw"] .flyout [data-tool="clip"]').count(), 1);
+    await page.click('[data-group-btn="draw"]');
+    await page.click('.flyout [data-tool="clip"]');
+    await page.waitForSelector('.tut-card', { timeout: 5000 });
+    assert.match(await page.textContent('.tut-card'), /experimental/i);
+    assert.match(await page.textContent('.tut-card'), /Recortar resaltado/);
+    assert.equal(await page.isVisible('#clip-cut'), true, 'el recuadro y sus botones siguen activos');
+    await page.click('.tut-card [data-tut="close"]');
+    await page.waitForSelector('.tut-wrap', { state: 'detached' });
+    // Cambiar a otra herramienta y volver: no se repite; el botón del grupo no se queda en «recortar»
+    await page.click('[data-group-btn="draw"]');
+    await page.click('.flyout [data-tool="pen"]');
+    await page.click('[data-group-btn="draw"]');
+    await page.click('.flyout [data-tool="clip"]');
+    await page.waitForTimeout(700);
+    assert.equal(await page.locator('.tut-card').count(), 0, 'el tutorial solo sale la primera vez');
+    await expectNoErrors(page, errors);
+    await context.close();
+  });
+}

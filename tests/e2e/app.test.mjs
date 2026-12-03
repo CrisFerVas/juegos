@@ -777,6 +777,9 @@ for (const desktop of [false, true]) {
     await page.click('[data-upload-here="Sobrepresión"]');
     await (await chooser).setFiles({ name: 'S-01.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await pdf.save()) });
     await page.waitForSelector('.modal [type=submit]');
+    // Ventana sencilla (nº 186): solo dice a dónde se suben; sin elegir carpeta, subcarpeta ni casilla de OCR
+    assert.match(await page.textContent('.modal .upload-dest'), /Sobrepresión/);
+    assert.equal(await page.locator('.modal [name=folder], .modal [name=newFolder], .modal [name=ocr]').count(), 0);
     await page.click('.modal [type=submit]');
     await until(page, (p) => import('/js/core/db.js').then((m) => m.db.byProject('sheets', p)).then((l) => l.some((s) => /^S-01/.test(s.name) && s.folder === 'Sobrepresión')), pid, { timeout: 30000 });
     await page.waitForSelector('.folder-card[data-path="Sobrepresión"] .sheet-card', { timeout: 15000 });

@@ -208,8 +208,8 @@ test('OCR automático (nº 144): al subir un plano sin texto empieza solo; uno c
   await page.click('#plans-fab');
   await page.click('.fab-menu button:has-text("Subir planos")');
   await (await chooser).setFiles({ name: 'escaneado.pdf', mimeType: 'application/pdf', buffer: drawn });
-  await page.waitForSelector('.modal input[name=ocr]');
-  assert.equal(await page.isChecked('.modal input[name=ocr]'), true, 'activado por defecto');
+  await page.waitForSelector('.modal .upload-files');
+  assert.equal(await page.locator('.modal input[name=ocr]').count(), 0, 'sin casilla: el OCR se aplica siempre (nº 186)');
   await page.click('.modal [type=submit]');
   // Sin hacer nada más: se reconoce solo
   await page.waitForSelector('.toast-ok:has-text("Texto reconocido")', { timeout: 120000 });

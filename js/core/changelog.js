@@ -4,6 +4,12 @@
 
 export const CHANGES = [
   {
+    v: 191, date: '2026-12-03', items: [
+      { id: '191-subir-planos-sencillo', text: 'Subir planos: ventana más sencilla. Los planos se suben a la carpeta desde la que los subes (solo se indica cuál) y el reconocimiento de texto dibujado (OCR) se aplica siempre, sin casilla.' },
+      { id: '191-recortar-en-dibujo', text: 'Anotar: «Recortar resaltado» ya no es un botón suelto; está en el desplegable del lápiz, rotulador y resaltar zona. La primera vez explica cómo funciona y avisa de que es experimental.' },
+    ],
+  },
+  {
     v: 190, date: '2026-12-03', items: [
       { id: '190-agregar-plano-carpeta-vacia', text: 'Planos: cada carpeta vacía tiene un botón «Agregar plano» que sube los planos directamente a esa carpeta.' },
       { id: '190-ventanas-opacas', text: 'Menús y ventanas ya no son transparentes: fondo sólido y el fondo de detrás algo más oscuro.' },

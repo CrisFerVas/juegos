@@ -19,7 +19,7 @@ import { equipCats } from '../plans/equipment.js';
 import { ocrDialog } from '../plans/ocr.js';
 import { logError } from '../core/errors.js';
 import { bindViewerKeys } from '../plans/viewerkeys.js';
-import { maybeTutorial, tutorialSeen } from '../core/tutorials.js';
+import { maybeTutorial, tutorialSeen, openTutorial } from '../core/tutorials.js';
 import { createLoupe } from '../plans/loupe.js';
 import { openSheetPicker, sheetLabel } from './sheetpicker.js';
 import { viewerHTML, TOOL } from './viewertpl.js';
@@ -28,7 +28,7 @@ import { loadLinkPins, linkPinsHTML, addLinkPin, addAttachPin, openAttachViewer,
 const TAP_TOLERANCE = 6;
 const LONG_PRESS_MS = 450;
 
-const RAIL_GROUPS = { draw: ['pen', 'marker', 'zone', 'eraser'], shapes: ['line', 'polyline', 'arrow', 'rect', 'ellipse', 'cloud'], measure: ['measure', 'path', 'area', 'calibrate'] };
+const RAIL_GROUPS = { draw: ['pen', 'marker', 'zone', 'clip', 'eraser'], shapes: ['line', 'polyline', 'arrow', 'rect', 'ellipse', 'cloud'], measure: ['measure', 'path', 'area', 'calibrate'] };
 
 export async function renderViewer(view, ctx, sheetId, params) {
   const sheet = ctx.sheet(sheetId);
@@ -367,9 +367,10 @@ export async function renderViewer(view, ctx, sheetId, params) {
     markupBar.querySelectorAll('[data-width]').forEach((b) => b.classList.toggle('active', Number(b.dataset.width) === s.width));
     // Grupos de la barra: muestran la herramienta elegida (o la última usada del grupo)
     for (const [g, tools] of Object.entries(RAIL_GROUPS)) {
-      if (tools.includes(s.tool)) lastOfGroup[g] = s.tool;
+      // El recorte (experimental) no queda como herramienta por defecto del grupo: solo se activa eligiéndolo (nº 186)
+      if (tools.includes(s.tool) && s.tool !== 'clip') lastOfGroup[g] = s.tool;
       const btn = markupBar.querySelector(`[data-group-btn="${g}"]`);
-      btn.innerHTML = TOOL[lastOfGroup[g] || tools[0]].i;
+      btn.innerHTML = TOOL[tools.includes(s.tool) ? s.tool : lastOfGroup[g] || tools[0]].i;
       btn.classList.toggle('active', tools.includes(s.tool));
     }
     markupBar.querySelector('.color-dot').style.background = s.color;
@@ -385,7 +386,11 @@ export async function renderViewer(view, ctx, sheetId, params) {
       : s.tool === 'zone' && pending ? `Terminar zona (${pending - 1} ${pending === 2 ? 'tramo' : 'tramos'})`
       : `Terminar (${pending} ${pending === 1 ? 'punto' : 'puntos'})`;
     view.querySelectorAll('.clip-btn').forEach((b) => b.classList.toggle('hidden', s.tool !== 'clip'));
-    if (s.tool === 'clip' && !markup.clipActive()) startClipWindow();
+    if (s.tool === 'clip' && !markup.clipActive()) {
+      startClipWindow();
+      // Primera vez: breve tutorial que avisa de que es experimental (siempre, aunque los automáticos estén apagados)
+      if (!tutorialSeen('recortar')) setTimeout(() => s.tool === 'clip' && canvas.isConnected && !tutorialSeen('recortar') && openTutorial('recortar'), 250);
+    }
     if (s.tool !== 'clip') markup.clipCancel();
     updateScaleChip();
     const needsScale = ['measure', 'path', 'area'].includes(s.tool) && !currentSheet().calibration;
@@ -399,7 +404,7 @@ export async function renderViewer(view, ctx, sheetId, params) {
       polyline: markup.multiPending() ? 'El siguiente trazo sigue desde el final · pulsa Terminar al acabar' : 'Traza el primer tramo; los siguientes se unen al final del anterior',
       area: 'Toca los vértices; toca el primero (o Terminar) para cerrar',
       calibrate: 'Traza una línea sobre una cota conocida del plano',
-      clip: 'Mueve y ajusta el recuadro sobre el resaltado; «Borrar dentro» quita lo que cubre',
+      clip: 'Experimental · ajusta el recuadro sobre el resaltado; «Borrar dentro» quita lo que cubre',
     };
     if (needsScale) return showHint('Primero calibra la escala: pulsa «Sin escala» o usa la herramienta Calibrar');
     showHint(hints[s.tool] || 'Dibuja con un dedo · usa dos dedos para mover y hacer zoom');

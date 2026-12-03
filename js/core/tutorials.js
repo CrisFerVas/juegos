@@ -70,7 +70,14 @@ export const TUTORIALS = [
       { title: 'Resaltar zona', text: 'Traza el contorno en tramos y termina el último <b>sobre el primer punto</b> (el círculo grande): el interior queda resaltado. Si no la cierras, la app te avisa.' },
       { title: 'Seleccionar', text: '<b>Mantén pulsada</b> una anotación para seleccionarla: arrástrala, cambia su tamaño con los círculos, su color o elimínala.' },
       { title: 'Copiar ⧉', text: 'Con una anotación seleccionada, <b>⧉</b> crea una copia al lado, ya seleccionada para llevarla a su sitio. Ideal para elementos repetidos.' },
-      { title: 'Recortar resaltado', text: 'La herramienta de recorte pone un recuadro sobre el resaltado: <b>Borrar dentro</b> quita lo que cubre y <b>Dejar solo dentro</b> quita lo de fuera.' },
+    ],
+  },
+  {
+    id: 'recortar', icon: 'alert', title: 'Recortar resaltado', summary: 'Función experimental: borrar parte de un resaltado con un recuadro',
+    steps: [
+      { title: 'Función experimental', text: 'El recorte aún está <b>en pruebas</b>: puede no comportarse bien en todos los casos. Si algo sale mal, <b>↶</b> lo deshace.' },
+      { title: 'Ajusta el recuadro', text: 'Arrastra el recuadro y sus <b>círculos</b> para cubrir la parte del resaltado, línea o forma que quieres recortar. Lo de fuera queda oscurecido.' },
+      { title: 'Recorta', text: '<b>Borrar dentro</b> quita lo que cubre el recuadro; <b>Dejar solo dentro</b> quita lo de fuera. El trazo original no se pierde: se puede deshacer.', target: '#clip-cut' },
     ],
   },
   {

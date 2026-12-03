@@ -618,28 +618,11 @@ async function uploadInBackground(ctx, files, v, folder) {
     setTimeout(() => window.scrollTo(0, y), 300);
   }
   // OCR automático (nº 144): solo los planos cuyo PDF no trae el texto (rótulos SHX dibujados como líneas, escaneados)
-  if (fromPdf.length) {
-    setAutoOcr(!!v.ocr);
-    if (v.ocr) ocrIfNeeded(fromPdf);
-  }
+  // Siempre (nº 186): ya no hay casilla para desactivarlo
+  if (fromPdf.length) ocrIfNeeded(fromPdf);
 }
 
 // ---------- OCR automático al subir (nº 144) ----------
-const OCR_KEY = 'obraplan.autoOcr';
-const autoOcr = () => {
-  try {
-    return localStorage.getItem(OCR_KEY) !== '0';
-  } catch {
-    return true;
-  }
-};
-const setAutoOcr = (on) => {
-  try {
-    localStorage.setItem(OCR_KEY, on ? '1' : '0');
-  } catch {
-    /* sin almacenamiento */
-  }
-};
 /** Pone en la cola de OCR los planos que lo necesitan (en segundo plano: la cola avisa de su avance). */
 async function ocrIfNeeded(sheets) {
   const list = [];
@@ -652,11 +635,7 @@ function uploadDialog(ctx, files, current = '') {
     title: 'Subir planos',
     body: `
       <ul class="upload-files">${files.map((f, i) => `<li data-file="${i}"><strong>${esc(f.name)}</strong> <span class="muted small" data-pages></span><div data-choice></div></li>`).join('')}</ul>
-      ${folderPickerHTML(ctx, current)}
-      ${files.some(isPdf) ? `<label class="check-label tb-check"><input type="checkbox" name="ocr" ${autoOcr() ? 'checked' : ''} />
-        <span>Reconocer el texto dibujado (OCR) si el PDF no lo trae como texto <small class="muted">(se hace después de subir;
-          si cierras la app, continúa al volver a abrirla)</small></span></label>` : ''}
-      <p class="muted small">Se conserva el PDF original para verlo con toda su calidad al hacer zoom. Puedes seguir usando la app mientras se suben.</p>`,
+      <p class="upload-dest muted small">${icon('folder', 16)} Se suben a <strong>${esc(current ? current.split('/').join(' › ') : 'Planos (sin carpeta)')}</strong></p>`,
     submitLabel: 'Subir',
     onSubmit: async (v, form) => {
       // Si aún se están contando las páginas, se espera: un PDF de varias páginas necesita su opción (nº 184)
@@ -671,8 +650,7 @@ function uploadDialog(ctx, files, current = '') {
       }
       for (const [i] of files.entries()) v[`mode-${i}`] = form.querySelector(`[name="mode-${i}"]:checked`)?.value;
       // El diálogo se cierra enseguida: el avance se ve en una tarjeta de progreso
-      const folder = folderFromForm(v);
-      uploadInBackground(ctx, files, v, folder);
+      uploadInBackground(ctx, files, v, normPath(current));
     },
   });
   // Se cuentan las páginas de cada PDF sin mostrar nada; solo si tiene varias se pregunta si separarlas o mantenerlas
@@ -850,7 +828,7 @@ function editSheet(ctx, sheet) {
       close();
       toast(`Versión ${sheet.version} subida`);
       ctx.rerender();
-      if (sheet.pdfFileId && autoOcr()) ocrIfNeeded([sheet]).catch(logError('OCR de planos'));
+      if (sheet.pdfFileId) ocrIfNeeded([sheet]).catch(logError('OCR de planos'));
     } catch (err) {
       btn.disabled = false;
       btn.textContent = `Subir nueva versión (v${current + 1})...`;

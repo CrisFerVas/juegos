@@ -30,7 +30,7 @@ export const MARKUP_TOOLS = [
   { id: 'area', n: 'Medir área (toca los vértices)', i: ic('<path d="M5 18l2-12 11 3 1 9z"/><path d="M9 14h6" stroke-dasharray="2 2"/>') },
   { id: 'calibrate', n: 'Calibrar escala con una cota conocida', i: ic('<path d="M3 12h18M3 9v6M21 9v6"/><path d="M9 6l2 2 4-4"/>') },
   { id: 'text', n: 'Texto', i: ic('<path d="M5 6V4h14v2M12 4v16M9 20h6"/>') },
-  { id: 'clip', n: 'Recortar resaltado con un recuadro (borrar lo que se sale)', i: ic('<path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/>') },
+  { id: 'clip', n: 'Recortar resaltado (experimental)', i: ic('<path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/>') },
   { id: 'zone', n: 'Resaltar zona (traza el contorno en tramos y ciérralo sobre el primer punto)', i: ic('<path d="M4 17l3-11 10 2 3 9z" fill="currentColor" fill-opacity=".3"/><circle cx="4" cy="17" r="2" fill="currentColor"/>') },
   { id: 'eraser', n: 'Borrador (toca o arrastra sobre una anotación)', i: ic('<path d="M8 20h12M4.5 15.5l9-9a2 2 0 0 1 2.8 0l2.2 2.2a2 2 0 0 1 0 2.8L11 19H7.5z"/><path d="M9 11l5 5"/>') },
 ];
