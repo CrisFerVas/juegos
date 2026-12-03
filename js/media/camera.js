@@ -3,7 +3,7 @@
 // varias fotos y vídeos seguidos con miniaturas y vista previa. Usa getUserMedia (requiere https). Si el navegador o el
 // entorno la bloquean, devuelve null para que se ofrezca la cámara del sistema o la galería.
 
-import { esc, trackOverlay } from '../core/ui.js';
+import { esc, trackOverlay, listenWhile } from '../core/ui.js';
 import { recordMime } from './video.js';
 import { maybeStamp, stampSettings, setStampSettings } from './photostamp.js';
 
@@ -852,7 +852,6 @@ export async function openCamera({ video: allowVideo = false } = {}) {
 
     // Teclado (PC): Espacio / Intro dispara o graba, Esc cierra, F flash, G cuadrícula
     const onKey = (e) => {
-      if (!el.isConnected) return document.removeEventListener('keydown', onKey);
       if (el.querySelector('.camera-preview') || e.target.closest?.('input, textarea')) return;
       if ((e.key === ' ' || e.key === 'Enter') && !e.target.closest?.('button')) {
         e.preventDefault();
@@ -862,7 +861,7 @@ export async function openCamera({ video: allowVideo = false } = {}) {
       else if (e.key.toLowerCase() === 'g') gridBtn.click();
       else if (e.key.toLowerCase() === 's') stampBtn.click();
     };
-    document.addEventListener('keydown', onKey);
+    listenWhile(el, document, 'keydown', onKey);
 
     paintFlash();
     paintMic();

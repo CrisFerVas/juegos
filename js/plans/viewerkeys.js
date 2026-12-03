@@ -5,9 +5,10 @@
 //   Anotación seleccionada: Supr/Retroceso eliminar · Ctrl+D copiar · Esc soltar
 //   Línea múltiple, zona, recorrido o área a medias: Intro terminar · Retroceso quitar el último tramo
 
-export function bindViewerKeys({ view, markup, finder, isDrawing, redo, syncMarkupBar }) {
+import { listenWhile } from '../core/ui.js';
+
+export function bindViewerKeys({ view, anchor, markup, finder, isDrawing, redo, syncMarkupBar }) {
   const onKey = (e) => {
-    if (!view.isConnected) return document.removeEventListener('keydown', onKey);
     if (e.target.closest?.('input, textarea, select, [contenteditable]')) return;
     if (document.querySelector('#modal-root > *, .drawer, .sheet-picker-wrap')) return;
     const mod = e.ctrlKey || e.metaKey;
@@ -30,5 +31,6 @@ export function bindViewerKeys({ view, markup, finder, isDrawing, redo, syncMark
       if (e.key === 'Backspace') return run(() => { markup.popVertex(); syncMarkupBar(); });
     }
   };
-  document.addEventListener('keydown', onKey);
+  // `anchor` = el lienzo de este plano (#view nunca sale de la página): al salir del plano se suelta (nº 177)
+  listenWhile(anchor, document, 'keydown', onKey);
 }

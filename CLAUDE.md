@@ -65,7 +65,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   (`model3d.test.mjs`, también la «Torre Mirador» de ejemplo) y las mediciones con la casa de prueba (`measure3d.test.mjs`).
   Desde la v137: verificación en dos pasos, citas a otros planos, nombres del cajetín, fecha y hora en las fotos y cámara.
   Desde la v146: equipos (`equipment.test.mjs`); v147: OCR (`ocr.test.mjs`); v162: mover y copiar planos (`plansmove.test.mjs`).
-  Total actual: 21 pruebas del servidor + 112 e2e. Desde la v153 los archivos e2e corren **3 a la vez**
+  Total actual: 21 pruebas del servidor + 115 e2e (v182: `memory.test.mjs`). Desde la v153 los archivos e2e corren **3 a la vez**
   (`--test-concurrency=3`, ~3 min en total con `npm test`; antes ~6,5 min): cada archivo tiene su propio servidor y navegador,
   así que una prueba nueva no debe depender de otro archivo. Si un archivo crece mucho, partirlo por tema (como `viewer.test.mjs`).
 - CI: `.github/workflows/ci.yml` (Node 22, `npm ci`, `playwright install --with-deps chromium`, check + servidor + e2e).
@@ -1690,8 +1690,25 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     que tienen datos o se añadieron a mano) y la ventana lo explica (`.eq-prefix-empty`). Se quitó «Tiene que quedar al menos un
     prefijo». «Volver a los de siempre» sigue igual. Prueba e2e en `equipment.test.mjs`.
 
+177. **La app se volvía lenta tras horas de uso con fotos** (informe del usuario: 2 h en obra sin conexión haciendo fotos en alta
+    resolución). Causa principal: las escuchas globales (`keydown`, `fullscreenchange`, `hashchange`, `obraplan:ocr`) del visor de
+    planos (`viewerkeys.js`, `viewerfocus.js`, `viewer.js`), la cámara, el visor de fotos, el selector de planos y Equipos solo se
+    soltaban «al llegar la siguiente tecla» y mirando `#view` (que nunca sale de la página): en el móvil no llegan teclas, así que
+    **cada plano abierto y cada sesión de cámara (con sus fotos en memoria) quedaba retenido para siempre**. Ahora
+    `listenWhile(ancla, destino, tipo, fn)` (`ui.js`) las suelta sola cuando el ancla (lienzo del plano, capa de la cámara, ventana…)
+    sale de la página (MutationObserver sobre `body` solo mientras haya alguna, revisión 400 ms después); `listenerCount()` para las
+    pruebas. **Regla: toda escucha en `document`/`window` de una pantalla o capa va con `listenWhile`.** De paso, «solo el plano»
+    en el teléfono ya sale de la pantalla completa al cambiar de pantalla (antes nunca). **Miniaturas**: `thumbUrl(id)` (`db.js`) =
+    JPEG de 360 px guardado en `meta` (`thumb:v1:<id>`, por dispositivo, no se sincroniza ni va en copias; se crea al guardar la foto
+    con `storeThumb` desde `savePhotos` o, para fotos antiguas, la primera vez que se pide, de una en una); `deleteFile` y
+    `removeProjectLocal` la borran. Lo usan `mediaList` (ficha de tarea, partes, equipos) y la Papelera; los visores siguen abriendo la
+    foto entera. Lienzos de `resizeImage`, `thumbFrom` y el sello de fecha se vacían (`width = 0`) tras usarlos. **SW**: una petición
+    sin cabecera en 20 s (`NET_GIVE_UP`) se aborta (antes, con red que no contesta, quedaban colgadas). Prueba e2e
+    `tests/e2e/memory.test.mjs` (teléfono y PC: 6 planos, 3 cámaras y visor de fotos → 0 escuchas al salir; miniaturas 360 px).
+    No se pudo medir la memoria real del Samsung: **confirmar con él** que tras una jornada de fotos ya no se ralentiza.
+
 ## Estado actual (para retomar)
-- Última versión publicada: **v181** (`CACHE` en `sw.js`; botones «Buscar con OCR» y «Descargar fotos» en Equipos, nº 175), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v182** (`CACHE` en `sw.js`; la app ya no se ralentiza tras horas de fotos, nº 177), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Antes de publicar**: recordar al usuario cambiar «Compartir proyecto» al modo cooperativo (ver ⚠️ en «Pendiente / ideas»).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en

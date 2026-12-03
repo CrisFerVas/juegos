@@ -186,7 +186,65 @@ export async function fileBlob(id) {
   return (await db.get('files', id))?.blob || null;
 }
 
+// ---------- Miniaturas de fotos (nº 177) ----------
+// Las fotos se guardan en calidad original (12-50 Mpx). Mostrarlas en las listas de miniaturas (ficha de tarea, partes,
+// equipos, papelera) obligaba al teléfono a descodificar la foto entera para un cuadradito de 90 px: con muchas fotos,
+// segundos de espera y cientos de MB. Ahora se usa una miniatura JPEG de THUMB_PX guardada en el almacén interno
+// `meta` (por dispositivo: no se sincroniza ni va en las copias; se rehace si falta). Una a una, para no juntar picos.
+const THUMB_PX = 360;
+const thumbKey = (id) => `thumb:v1:${id}`;
+const thumbUrls = new Map();
+let thumbQueue = Promise.resolve();
+
+/** Crea la miniatura de una foto a partir de una imagen o ImageBitmap ya cargados y la guarda. */
+export async function storeThumb(id, source, w, h) {
+  const k = Math.min(1, THUMB_PX / Math.max(w, h));
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(w * k));
+  c.height = Math.max(1, Math.round(h * k));
+  const g = c.getContext('2d');
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(source, 0, 0, c.width, c.height);
+  const blob = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.8));
+  c.width = c.height = 0;
+  if (blob) await db.metaSet(thumbKey(id), blob).catch(() => {});
+  return blob;
+}
+
+/** Dirección de la miniatura de una foto (la crea la primera vez). Vídeos y archivos que no son imagen: ''. */
+export async function thumbUrl(id) {
+  if (!id) return '';
+  if (thumbUrls.has(id)) return thumbUrls.get(id);
+  let blob = await db.metaGet(thumbKey(id)).catch(() => null);
+  if (!blob) {
+    const f = await db.get('files', id).catch(() => null);
+    if (!f || isVideoMeta(f) || !/^image\//.test(f.type || f.blob?.type || 'image/')) return '';
+    // En cola: una foto grande cada vez
+    const job = thumbQueue.then(async () => {
+      const src = await fileBlob(id);
+      if (!src) return null;
+      const bmp = await createImageBitmap(src);
+      try {
+        return await storeThumb(id, bmp, bmp.width, bmp.height);
+      } finally {
+        bmp.close?.();
+      }
+    });
+    thumbQueue = job.catch(() => null);
+    blob = await job.catch(() => null);
+    if (!blob) return fileUrl(id); // no se pudo reducir: la foto entera, como antes
+  }
+  if (thumbUrls.has(id)) return thumbUrls.get(id);
+  const url = URL.createObjectURL(blob);
+  thumbUrls.set(id, url);
+  return url;
+}
+
 export function forgetFileUrl(id) {
+  if (thumbUrls.has(id)) {
+    URL.revokeObjectURL(thumbUrls.get(id));
+    thumbUrls.delete(id);
+  }
   if (urlCache.has(id)) {
     URL.revokeObjectURL(urlCache.get(id));
     urlCache.delete(id);
@@ -196,13 +254,17 @@ export function forgetFileUrl(id) {
 export async function deleteFile(id) {
   forgetFileUrl(id);
   await db.del('files', id);
+  db.metaDel(thumbKey(id)).catch(() => {});
 }
 
 /** Borra del dispositivo todos los datos de un proyecto sin generar cambios pendientes. */
 export async function removeProjectLocal(projectId) {
   for (const store of STORES.filter((s) => s !== 'projects')) {
     for (const it of await db.byProject(store, projectId)) {
-      if (store === 'files') forgetFileUrl(it.id);
+      if (store === 'files') {
+        forgetFileUrl(it.id);
+        await db.metaDel(thumbKey(it.id)).catch(() => {});
+      }
       await db.removeRemote(store, it.id);
     }
   }

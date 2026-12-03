@@ -4,6 +4,13 @@
 
 export const CHANGES = [
   {
+    v: 182, date: '2026-12-03', items: [
+      { id: '182-memoria-uso-largo', text: 'La app ya no se vuelve lenta tras horas de uso haciendo fotos: cada plano, cámara o visor de fotos que abrías se quedaba en la memoria del teléfono al cerrarlo (con sus fotos en alta resolución). Ahora se libera al salir.' },
+      { id: '182-miniaturas-fotos', text: 'Las fotos en calidad original se muestran en la ficha de la tarea, los partes, los equipos y la papelera con una miniatura ligera: abren más rápido. Al tocarlas se ve la foto entera, igual que antes.' },
+      { id: '182-sin-cobertura', text: 'Con mala cobertura, la app ya no deja peticiones esperando a la red para siempre: tras 20 s sin respuesta se usa lo guardado en el teléfono.' },
+    ],
+  },
+  {
     v: 181, date: '2026-12-03', items: [
       { id: '181-prefijos-limpiar-todo', text: 'Equipos › Tipos: botón «Limpiar todo» (abajo a la izquierda) para vaciar la lista de prefijos y añadir solo los tuyos. Justo después puedes pulsar «Deshacer»; «Volver a los de siempre» trae otra vez la lista de serie.' },
     ],

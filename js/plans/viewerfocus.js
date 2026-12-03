@@ -1,7 +1,7 @@
 // Barra del visor plegable (nº 98-99) y modo «ver solo el plano» (nº 56 en escritorio, nº 120 en teléfono y tableta).
 // Sacado de viewer.js. `state` es el del visor (`listOpen`, `mode`); `drawPins` y `fit` repintan y ajustan el plano.
 import { icon } from '../core/icons.js';
-import { isPhoneScreen } from '../core/ui.js';
+import { isPhoneScreen, listenWhile } from '../core/ui.js';
 
 const FOCUS_KEY = 'obraplan.viewerFocus';
 const store = (key, value) => {
@@ -78,22 +78,19 @@ export function bindViewerFocus({ view, state, drawPins, fit }) {
     setTimeout(fit, 260);
   };
   const onFullscreen = () => {
-    if (!view.isConnected) {
-      document.removeEventListener('fullscreenchange', onFullscreen);
-      return;
-    }
     if (!document.fullscreenElement && ownFullscreen) {
       ownFullscreen = false;
       if (viewerEl.classList.contains('viewer-full')) setFull(false);
     }
   };
-  document.addEventListener('fullscreenchange', onFullscreen);
-  const leaveFull = () => {
-    if (view.isConnected) return;
-    window.removeEventListener('hashchange', leaveFull);
-    if (ownFullscreen && document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
-  };
-  window.addEventListener('hashchange', leaveFull);
+  // Las escuchas se sueltan solas al salir de este plano (nº 177; antes se miraba #view, que nunca sale de la página)
+  listenWhile(viewerEl, document, 'fullscreenchange', onFullscreen);
+  // Al cambiar de pantalla (el visor se sustituye algo después del cambio de dirección), se sale de la pantalla completa
+  const leaveFull = () =>
+    setTimeout(() => {
+      if (!viewerEl.isConnected && ownFullscreen && document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+    }, 700);
+  listenWhile(viewerEl, window, 'hashchange', leaveFull);
   const exitBtn = view.querySelector('#exit-full');
   exitBtn.onclick = () => setFull(false);
   exitBtn.addEventListener('pointerdown', (e) => e.stopPropagation());
@@ -101,7 +98,6 @@ export function bindViewerFocus({ view, state, drawPins, fit }) {
   if (isDesk() && read(FOCUS_KEY) === '1') setFocus(true, { remember: false, animate: false });
   // Teclado (PC): F alterna, Esc sale en modo normal
   const focusKeys = (e) => {
-    if (!view.isConnected) return document.removeEventListener('keydown', focusKeys);
     if (!isDesk() || e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('input, textarea, select, [contenteditable]')) return;
     if (document.querySelector('#modal-root > *, .drawer')) return;
     if (e.key === 'f' || e.key === 'F') {
@@ -109,5 +105,5 @@ export function bindViewerFocus({ view, state, drawPins, fit }) {
       setFocus(!shell?.classList.contains('viewer-focus'));
     } else if (e.key === 'Escape' && shell?.classList.contains('viewer-focus') && state.mode === 'view') setFocus(false);
   };
-  document.addEventListener('keydown', focusKeys);
+  listenWhile(viewerEl, document, 'keydown', focusKeys);
 }

@@ -1,6 +1,6 @@
 // Papelera del proyecto: planos y documentos, tareas (nº 81) y fotos, adjuntos y enlaces del plano (nº 81) eliminados.
 // Se conservan 30 días; luego se borran solos.
-import { fileUrl } from '../core/db.js';
+import { fileUrl, thumbUrl } from '../core/db.js';
 import { esc, toast, confirmDialog, fmtDateTime } from '../core/ui.js';
 import { icon } from '../core/icons.js';
 import { canEdit } from '../core/sync.js';
@@ -82,7 +82,7 @@ export async function renderTrash(view, ctx) {
   for (const t of ctx.trashTasks || []) {
     entries.push({
       section: 'Tareas', key: `task:${t.id}`, name: `#${t.number} ${t.title}`, sub: t.sheetId ? `${sheetName(t.sheetId)}${sheetTrashed(t.sheetId) ? ' (en la papelera)' : ''}` : 'Sin plano', at: t.trashedAt, by: t.trashedBy, left: daysLeft(t),
-      thumb: () => (t.photoIds?.[0] ? fileUrl(t.photoIds[0]) : null), icon: 'tasks',
+      thumb: () => (t.photoIds?.[0] ? thumbUrl(t.photoIds[0]) : null), icon: 'tasks',
       preview: { kind: 'task', task: t, sheetName: t.sheetId ? sheetName(t.sheetId) : 'Sin plano' },
       restore: async () => {
         await restoreTask(t);
@@ -98,7 +98,7 @@ export async function renderTrash(view, ctx) {
       section: 'Fotos y adjuntos', key: `pin:${m.id}`,
       name: m.type === 'link' ? `${PIN_LABEL.link}${m.label ? ` · ${m.label}` : ''}` : `${PIN_LABEL[m.type]}${n > 1 ? ` · ${n} archivos` : ''}`,
       sub: `${sheetName(m.sheetId)}${sheetTrashed(m.sheetId) ? ' (en la papelera)' : ''}`, at: m.trashedAt, by: m.trashedBy, left: daysLeft(m),
-      thumb: () => (m.type === 'photo' && m.photoIds?.[0] ? fileUrl(m.photoIds[0]) : null), icon: m.type === 'photo' ? 'camera' : m.type === 'link' ? 'open' : 'layers',
+      thumb: () => (m.type === 'photo' && m.photoIds?.[0] ? thumbUrl(m.photoIds[0]) : null), icon: m.type === 'photo' ? 'camera' : m.type === 'link' ? 'open' : 'layers',
       preview: m.type === 'photo' ? { kind: 'pages', images: (m.photoIds || []).map((id, k) => ({ id, label: `Foto ${k + 1}${m.caption ? ` · ${m.caption}` : ''}` })) }
         : m.type === 'link' ? { kind: 'link', sheetName: sheetName(m.sheetId), target: ctx.sheet(m.targetSheetId) || (ctx.trash || []).find((x) => x.id === m.targetSheetId), model: m.targetModelId ? (ctx.models || []).find((x) => x.id === m.targetModelId) || { name: 'Modelo 3D' } : null }
         : { kind: 'files', fileIds: m.fileIds || [], caption: m.caption },

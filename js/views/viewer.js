@@ -1,5 +1,5 @@
 import { db, statusOf, saveTask, fileUrl, isOverdue, deleteFile } from '../core/db.js';
-import { esc, toast, avatar, fmtDate, userName, modal } from '../core/ui.js';
+import { esc, toast, avatar, fmtDate, userName, modal, listenWhile } from '../core/ui.js';
 import { openTaskDrawer, newTaskForm, canModifyTask } from './taskDetail.js';
 import { canEdit } from '../core/sync.js';
 import { createViewport } from '../plans/viewport.js';
@@ -721,7 +721,6 @@ export async function renderViewer(view, ctx, sheetId, params) {
     if (d && state.mode === 'view') swipe.go({ index: +d.dataset.dot });
   });
   const sheetKeys = (e) => {
-    if (!canvas.isConnected) return document.removeEventListener('keydown', sheetKeys); // #view sigue en la página: se mira el lienzo de este plano
     if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('input, textarea, select, [contenteditable]')) return;
     if (document.querySelector('#modal-root > *, .drawer, .sheet-picker-wrap, .camera, .tut-wrap') || state.mode !== 'view' || markup.selected()) return;
     const dir = { ArrowRight: 1, PageDown: 1, ArrowLeft: -1, PageUp: -1 }[e.key];
@@ -729,7 +728,7 @@ export async function renderViewer(view, ctx, sheetId, params) {
     e.preventDefault();
     swipeSheet(dir);
   };
-  document.addEventListener('keydown', sheetKeys);
+  listenWhile(canvas, document, 'keydown', sheetKeys); // #view sigue en la página: se ata al lienzo de este plano (nº 177)
 
   const endPointer = async (e) => {
     if (!pointers.has(e.pointerId)) return;
@@ -927,10 +926,9 @@ export async function renderViewer(view, ctx, sheetId, params) {
   const ocrBtn = view.querySelector('#ocr-text');
   if (ocrBtn) ocrBtn.onclick = () => ocrDialog(ctx, currentSheet());
   const onOcr = (e) => {
-    if (!canvas.isConnected) return window.removeEventListener('obraplan:ocr', onOcr);
     if (!e.detail?.partial && e.detail?.sheetId === currentSheet().id && location.hash.includes(`/plans/${e.detail.sheetId}`)) ctx.rerender();
   };
-  window.addEventListener('obraplan:ocr', onOcr);
+  listenWhile(canvas, window, 'obraplan:ocr', onOcr);
   // Ventanas de la barra superior: capas/filtros (ojo) y menú (⋮)
   const toolbar = view.querySelector('.viewer-toolbar');
   const setPop = (cls) => {
@@ -1176,7 +1174,7 @@ export async function renderViewer(view, ctx, sheetId, params) {
   const finder = createFindBar({ view, sheet, W, H, maxScale: MAX_SCALE, canvas, stage, centerOn, fitScale, showHint });
   if (params.get('find')) finder.start(params.get('find'));
   // Atajos de teclado para PC (nº 77; módulo viewerkeys.js)
-  bindViewerKeys({ view, markup, finder, isDrawing: () => state.mode === 'draw', redo: () => redoHist(), syncMarkupBar });
+  bindViewerKeys({ view, anchor: canvas, markup, finder, isDrawing: () => state.mode === 'draw', redo: () => redoHist(), syncMarkupBar });
   // Tutoriales del visor: primero cómo moverse por el plano; en el PC, la siguiente vez, los atajos de teclado
   if (!params.get('find')) maybeTutorial(tutorialSeen('visor') ? 'teclado' : 'visor', 900);
 

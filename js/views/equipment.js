@@ -2,7 +2,7 @@
 // (pendiente, instalado, probado, en marcha), descripción, notas y fotos. Tocar un equipo abre su ficha; desde ella se va
 // a cada plano donde aparece (la búsqueda de texto del visor lo centra y lo marca). También se pueden añadir a mano.
 
-import { esc, modal, toast, confirmDialog, choosePhotos, download, progressToast, fmtDateTime, logError, trackOverlay } from '../core/ui.js';
+import { esc, modal, toast, confirmDialog, choosePhotos, download, progressToast, fmtDateTime, logError, trackOverlay, listenWhile } from '../core/ui.js';
 import { icon } from '../core/icons.js';
 import { db, deleteFile, fileBlob } from '../core/db.js';
 import { canEdit } from '../core/sync.js';
@@ -420,13 +420,12 @@ export async function renderEquipment(view, ctx, params = new URLSearchParams())
     });
     trackOverlay(wrap, close);
     const onKey = (e) => {
-      if (!wrap.isConnected) return document.removeEventListener('keydown', onKey);
       if (e.key === 'Escape') {
         e.preventDefault();
         close();
       }
     };
-    document.addEventListener('keydown', onKey);
+    listenWhile(wrap, document, 'keydown', onKey);
     panel.querySelector('.eqf-item.current')?.scrollIntoView({ block: 'center' });
     const search = panel.querySelector('.sp-search input');
     if (search) {
@@ -476,10 +475,10 @@ export async function renderEquipment(view, ctx, params = new URLSearchParams())
     }
   }
   const onOcr = () => {
-    if (!view.isConnected || token !== view.dataset.eqToken) return window.removeEventListener('obraplan:ocr', onOcr);
+    if (token !== view.dataset.eqToken) return;
     refresh();
   };
-  window.addEventListener('obraplan:ocr', onOcr);
+  listenWhile(body, window, 'obraplan:ocr', onOcr); // se suelta al salir de Equipos (nº 177)
 
   // Lecturas descartadas (nº 158): lista con «Recuperar» para devolver cada una a la lista de equipos
   function dismissedDialog() {

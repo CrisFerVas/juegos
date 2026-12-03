@@ -3,7 +3,7 @@
 // { points: [[x, y]], photoIds: [...], caption, author, createdAt }  (coordenadas normalizadas 0-1)
 
 import { db, uid, fileUrl, fileBlob, saveFile, fileIsVideo } from '../core/db.js';
-import { esc, modal, toast, confirmDialog, choosePhotos, userName, fmtDateTime, ICON_PHOTO_PIN } from '../core/ui.js';
+import { esc, modal, toast, confirmDialog, choosePhotos, userName, fmtDateTime, ICON_PHOTO_PIN, listenWhile } from '../core/ui.js';
 import { isVideo } from '../media/video.js';
 import { icon } from '../core/icons.js';
 import { savePhotos } from '../media/media.js';
@@ -266,11 +266,10 @@ export async function openPhotoViewer(ctx, pin, { canEdit, onChange, onCreateTas
   };
 
   const onKey = (e) => {
-    if (!el.isConnected) return document.removeEventListener('keydown', onKey);
     if (e.target.closest?.('input, textarea')) return;
     if (e.key === 'ArrowLeft') go(-1);
     if (e.key === 'ArrowRight') go(1);
   };
-  document.addEventListener('keydown', onKey);
+  listenWhile(el, document, 'keydown', onKey);
   draw();
 }

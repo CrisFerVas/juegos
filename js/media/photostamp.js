@@ -61,6 +61,7 @@ async function stampPhoto(blob, at = new Date()) {
   g.fillStyle = '#ffffff';
   g.fillText(text, margin, h - margin);
   const out = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.92));
+  c.width = c.height = 0; // suelta ya la memoria del lienzo (nº 177)
   return out || blob;
 }
 

@@ -1,7 +1,7 @@
 // Anotaciones sobre fotos: las mismas herramientas que en los planos, sin las de medición.
 // Las anotaciones de una foto son documentos "markups" con sheetId = 'photo:<id del archivo>'.
 
-import { db, fileUrl, uid, fileIsVideo } from '../core/db.js';
+import { db, fileUrl, thumbUrl, uid, fileIsVideo } from '../core/db.js';
 import { toast, trackOverlay } from '../core/ui.js';
 import { createMarkupLayer, MARKUP_TOOLS, MARKUP_COLORS, MARKUP_WIDTHS } from '../plans/markup.js';
 import { createLoupe } from '../plans/loupe.js';
@@ -128,14 +128,18 @@ export async function mountAnnotatedPhoto(container, ctx, fileId, { zoomable = f
 }
 
 /**
- * Lista de fotos y vídeos para miniaturas: [{ id, url, video }].
+ * Lista de fotos y vídeos para miniaturas: [{ id, url, video }]. Las fotos llevan la dirección de su miniatura
+ * ligera (nº 177); el visor abre la foto entera con `mountAnnotatedPhoto`.
  */
 export async function mediaList(ids) {
-  return Promise.all(ids.map(async (id) => ({ id, url: await fileUrl(id), video: await fileIsVideo(id) })));
+  return Promise.all(ids.map(async (id) => {
+    const video = await fileIsVideo(id);
+    return { id, url: video ? await fileUrl(id) : await thumbUrl(id), video };
+  }));
 }
 /** Miniatura de una foto o de un vídeo (primer fotograma con ▶). `attrs` = atributos extra (p. ej. data-photo="2"). */
 export function mediaThumb(m, attrs = '', alt = '') {
-  if (!m.video) return `<img src="${m.url}" alt="${alt}" ${attrs} />`;
+  if (!m.video) return `<img src="${m.url}" alt="${alt}" decoding="async" ${attrs} />`;
   return `<video class="media-thumb-video" src="${m.url ? `${m.url}#t=0.1` : ''}" muted playsinline preload="metadata" aria-label="${alt || 'Vídeo'}" ${attrs}></video><span class="media-play" aria-hidden="true"></span>`;
 }
 

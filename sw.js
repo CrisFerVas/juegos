@@ -1,7 +1,7 @@
 // Service worker: permite usar la app sin conexión (los datos ya viven en IndexedDB)
 // y muestra los avisos de tareas pendientes (sincronización periódica en segundo plano).
 importScripts('js/project/reminders-core.js');
-const CACHE = 'obraplan-v181';
+const CACHE = 'obraplan-v182';
 const SHELL = [
   './',
   'index.html',
@@ -141,10 +141,16 @@ self.addEventListener('fetch', (e) => {
 // deja la versión nueva guardada para la próxima vez. Sin copia, se espera a la red como antes.
 const NET_TIMEOUT = 3000;
 const SLOW_FOR = 30000;
+const NET_GIVE_UP = 20000;
 let slowUntil = 0;
 function networkFirst(e, request) {
   const started = Date.now();
-  const net = fetch(request, { cache: 'no-cache' }).then((res) => {
+  // Sin cobertura real (red «conectada» que no contesta) las peticiones se quedaban colgadas para siempre y, tras
+  // horas así, se acumulaban (nº 177): si en NET_GIVE_UP no llega ni la cabecera, se abandona.
+  const ctrl = new AbortController();
+  const giveUp = setTimeout(() => ctrl.abort(), NET_GIVE_UP);
+  const net = fetch(request, { cache: 'no-cache', signal: ctrl.signal }).then((res) => {
+    clearTimeout(giveUp);
     if (Date.now() - started < NET_TIMEOUT) slowUntil = 0; // la red vuelve a ir bien
     if (res.ok) {
       const copy = res.clone();

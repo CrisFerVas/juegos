@@ -562,6 +562,45 @@ const overlays = [];
 let overlaySeq = Date.now(); // creciente también entre recargas (el historial las conserva)
 
 /** Registra una capa: `close()` debe cerrarla. Se da por cerrada cuando `el` sale del documento. */
+// ---------- Escuchas globales ligadas a un elemento (nº 177) ----------
+// Una pantalla o capa que escucha en `document`/`window` (teclado, pantalla completa, OCR…) debe soltar la escucha
+// al desaparecer: si no, su cierre (con el plano, las fotos de la cámara…) se queda en memoria para siempre. Antes se
+// soltaban «al llegar la siguiente tecla», que en el móvil nunca llega: tras horas de uso la app iba cada vez más lenta.
+// `listenWhile(ancla, destino, tipo, fn)` la suelta sola cuando `ancla` sale de la página (o al llamar a lo que devuelve).
+const scoped = new Set();
+let sweepObs = null;
+let sweepTimer = 0;
+function sweepListeners() {
+  sweepTimer = 0;
+  for (const it of scoped) if (!it.anchor.isConnected) it.off();
+  if (!scoped.size && sweepObs) {
+    sweepObs.disconnect();
+    sweepObs = null;
+  }
+}
+export function listenWhile(anchor, target, type, fn, opts) {
+  // Hasta la siguiente revisión, una escucha cuya ancla ya salió no hace nada (p. ej. una tecla justo al reabrir la cámara)
+  const run = (e) => (anchor.isConnected ? fn(e) : it.off());
+  target.addEventListener(type, run, opts);
+  const it = {
+    anchor,
+    off() {
+      target.removeEventListener(type, run, opts);
+      scoped.delete(it);
+    },
+  };
+  scoped.add(it);
+  if (!sweepObs && typeof MutationObserver === 'function') {
+    sweepObs = new MutationObserver(() => {
+      if (!sweepTimer) sweepTimer = setTimeout(sweepListeners, 400);
+    });
+    sweepObs.observe(document.body, { childList: true, subtree: true });
+  }
+  return it.off;
+}
+/** Escuchas ligadas que siguen activas (para las pruebas). */
+export const listenerCount = () => scoped.size;
+
 export function trackOverlay(el, close) {
   const entry = { el, close, id: ++overlaySeq, href: location.href, done: false };
   overlays.push(entry);

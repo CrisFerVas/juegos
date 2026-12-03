@@ -2,7 +2,7 @@
 // con miniaturas, buscador y animación como los menús del sistema. Separado de viewer.js en la auditoría (nº 80).
 
 import { statusOf, fileUrl } from '../core/db.js';
-import { esc, trackOverlay } from '../core/ui.js';
+import { esc, trackOverlay, listenWhile } from '../core/ui.js';
 import { icon } from '../core/icons.js';
 import { normPath, prettyPath } from '../plans/folders.js';
 
@@ -60,13 +60,12 @@ export async function openSheetPicker(ctx, currentId, btn) {
   trackOverlay(wrap, close);
   // Con teclado (PC): Esc cierra; el buscador recibe el foco (en el móvil no, para no abrir el teclado)
   const onKey = (e) => {
-    if (!wrap.isConnected) return document.removeEventListener('keydown', onKey);
     if (e.key === 'Escape') {
       e.preventDefault();
       close();
     }
   };
-  document.addEventListener('keydown', onKey);
+  listenWhile(wrap, document, 'keydown', onKey);
   if (matchMedia('(pointer: fine)').matches) setTimeout(() => panel.querySelector('.sp-search input')?.focus(), 60);
   // El actual, a la vista
   panel.querySelector('.sp-item.current')?.scrollIntoView({ block: 'center' });

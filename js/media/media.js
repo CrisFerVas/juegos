@@ -1,6 +1,6 @@
 // Procesado de planos (PDF / imagen), miniaturas y compresión de fotos.
 
-import { saveFile } from '../core/db.js';
+import { saveFile, storeThumb } from '../core/db.js';
 import { isVideo, canCompressVideo, needsCompression, compressVideo } from './video.js';
 import { progressToast, fmtSize } from '../core/ui.js';
 
@@ -58,7 +58,9 @@ async function resizeImage(blob, max = 1600, type = 'image/jpeg', quality = 0.85
   ctx.fillStyle = '#fff';
   ctx.fillRect(0, 0, w, h);
   ctx.drawImage(img, 0, 0, w, h);
-  return { blob: await canvasToBlob(c, type, quality), width: w, height: h };
+  const out = await canvasToBlob(c, type, quality);
+  c.width = c.height = 0; // suelta ya la memoria del lienzo (una foto de 12-50 Mpx son 50-200 MB; nº 177)
+  return { blob: out, width: w, height: h };
 }
 
 // Límite de píxeles del raster base: los navegadores móviles (iOS) no admiten lienzos mayores de ~16,7 Mpx.
@@ -76,7 +78,9 @@ async function thumbFrom(source, w, h, max = 480) {
   ctx.fillRect(0, 0, c.width, c.height);
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(source, 0, 0, c.width, c.height);
-  return canvasToBlob(c, 'image/jpeg', 0.85);
+  const out = await canvasToBlob(c, 'image/jpeg', 0.85);
+  c.width = c.height = 0;
+  return out;
 }
 
 /**
@@ -298,8 +302,12 @@ export async function savePhotos(projectId, files, onProgress = () => {}) {
     }
     try {
       if (original && /^image\/(jpeg|png|webp)$/.test(f.type)) {
-        await loadImage(f); // comprueba que el navegador puede mostrarla
-        ids.push(await saveFile(projectId, f, name));
+        const img = await loadImage(f); // comprueba que el navegador puede mostrarla
+        const id = await saveFile(projectId, f, name);
+        // Miniatura ligera ahora que la foto ya está cargada (nº 177): las listas no descodifican la foto entera
+        await storeThumb(id, img, img.naturalWidth, img.naturalHeight).catch(() => {});
+        img.src = '';
+        ids.push(id);
         continue;
       }
       const { blob } = original ? await resizeImage(f, 8192, 'image/jpeg', 0.92) : await resizeImage(f, 2560, 'image/jpeg', 0.86);
