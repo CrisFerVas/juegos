@@ -135,14 +135,15 @@ for (const desktop of [false, true]) {
     await page.keyboard.press('Escape');
     await page.waitForSelector('.modal', { state: 'detached' });
 
-    // Lista: agrupada por categoría y con la carpeta de cada uno
+    // Lista: un grupo por carpeta y categoría (nº 182), cada TG-1 bajo su estación
     await page.goto(`${server.url}#/p/${pid}/equipment`);
     await page.waitForSelector('.eq-row', { timeout: 20000 });
     await settle(page);
-    assert.deepEqual(await groupTitles(page), ['Equipos', 'Tableros', 'Válvulas']);
+    assert.deepEqual(await groupTitles(page), ['Equipos', 'Tableros', 'Válvulas', 'Tableros']);
+    assert.deepEqual(await page.locator('.eq-group-folder').allInnerTexts(), [
+      'Estación 02 › Ventilación', 'Estación 02 › Ventilación', 'Estación 02 › Ventilación', 'Estación 03 › Ventilación'].map((t) => t));
     assert.equal(await rowOf(page, 'TG-1').count(), 2);
-    const infos = await rowOf(page, 'TG-1').locator('.eq-info').allInnerTexts();
-    assert.ok(infos.some((t) => /Estación 02 › Ventilación/.test(t)) && infos.some((t) => /Estación 03 › Ventilación/.test(t)), infos.join(' / '));
+    assert.equal(await page.locator('.eq-group[data-scope="Estación 03/Ventilación"] .eq-code').innerText(), 'TG-1');
     // Solo la Estación 03
     await page.click('[data-folder-menu]');
     await page.waitForSelector('.eqf-menu');
@@ -472,6 +473,90 @@ for (const desktop of [false, true]) {
     dl = page.waitForEvent('download');
     await page.click('[data-pv-dl=original]');
     assert.equal((await dl).suggestedFilename(), 'UI-2-02-1_01.jpg');
+    await expectNoErrors(page, errors);
+    await context.close();
+  });
+}
+
+for (const desktop of [false, true]) {
+  test(`equipos (${desktop ? 'PC' : 'teléfono'}): el mismo nombre en dos estaciones nunca se mezcla (nº 182)`, async () => {
+    const { page, context, errors } = await newPhone(browser, { desktop });
+    await openApp(page, server.url);
+    const pid = await loadDemo(page);
+    await addPlans(page, pid);
+    // Un documento de antes, mezclado: UMA-01 de la Estación 02 con un punto también en un plano de la Estación 03
+    await page.evaluate(async (p) => {
+      const { saveEquip } = await import('/js/plans/equipment.js');
+      await saveEquip(p, 'UMA-1', { display: 'UMA-01', cat: 'Equipo', scope: 'Estación 02/Ventilación', status: 'running', notes: 'Serie 123',
+        pins: [{ sheetId: 'eq-1', x: 0.5, y: 0.5 }, { sheetId: 'eq-2', x: 0.4, y: 0.4 }] });
+    }, pid);
+    await page.goto(`${server.url}#/p/${pid}/equipment`);
+    await page.reload();
+    await page.waitForSelector('.eq-row', { timeout: 20000 });
+    await settle(page);
+    // Se separa: cada estación con su UMA-01; la de la Estación 03 empieza pendiente y sin notas
+    await until(page, (p) => import('/js/core/db.js').then((m) => m.db.byProject('equipment', p)).then((l) => l.length === 2), pid);
+    const docs = await equipDocs(page, pid);
+    const e2 = docs.find((d) => d.scope === 'Estación 02/Ventilación');
+    const e3 = docs.find((d) => d.scope === 'Estación 03/Ventilación');
+    assert.deepEqual(e2.pins.map((x) => x.sheetId), ['eq-1']);
+    assert.equal(e2.status, 'running');
+    assert.equal(e2.notes, 'Serie 123');
+    assert.deepEqual(e3.pins.map((x) => x.sheetId), ['eq-2']);
+    assert.equal(e3.status, 'pending');
+    assert.equal(e3.notes, '');
+    assert.equal(e3.display, 'UMA-01');
+    assert.equal(await rowOf(page, 'UMA-01').count(), 2);
+    assert.deepEqual(await page.locator('.eq-group-folder').allInnerTexts(), ['Estación 02 › Ventilación', 'Estación 03 › Ventilación']);
+
+    // «Ubicar en un plano» solo ofrece los planos de su carpeta
+    await page.locator('.eq-group[data-scope="Estación 02/Ventilación"] .eq-row').click();
+    await page.waitForSelector('.modal [data-pin-add]');
+    await page.click('.modal [data-pin-add]');
+    await page.waitForSelector('.modal .eq-pick-item');
+    assert.deepEqual(await page.locator('.modal .eq-pick-item').allInnerTexts(), ['M-01 Ventilación']);
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('.modal', { state: 'detached' });
+    await settle(page);
+
+    // «Añadir» desde la lista: se elige la carpeta. UMA-01 en la Estación 03 ya existe; UMA-02 se crea en ella
+    await page.click('#eq-add');
+    await page.waitForSelector('.modal [name=folder]');
+    await page.selectOption('.modal [name=folder]', 'Estación 03/Ventilación');
+    await page.fill('.modal [name=code]', 'uma 01');
+    await page.click('.modal [type=submit]');
+    await page.waitForSelector('.modal [name=code].invalid');
+    await page.fill('.modal [name=code]', 'UMA-02');
+    await page.waitForTimeout(600); // las ventanas ignoran un segundo envío en < 0,5 s (doble toque)
+    await page.click('.modal [type=submit]');
+    await page.waitForSelector('.modal', { state: 'detached' });
+    await until(page, (p) => import('/js/core/db.js').then((m) => m.db.byProject('equipment', p)).then((l) => l.some((d) => d.display === 'UMA-02' && d.scope === 'Estación 03/Ventilación')), pid);
+
+    // En el plano de la Estación 03 solo salen los suyos; repetir un nombre de la misma carpeta avisa antes de juntarlos
+    await openPlan(page, pid, 'eq-2');
+    await page.waitForSelector('.equip-pin b:text-is("UMA-01")');
+    assert.equal(await page.locator('.equip-pin').count(), 1);
+    await page.click('#equip-btn');
+    await page.locator('#equip-menu [data-equip-cat]', { hasText: 'Equipo' }).click();
+    await page.waitForSelector('#hint:not(.hidden)');
+    const box = await page.locator('#stage img').boundingBox();
+    await tap(page, desktop, box.x + box.width * 0.7, box.y + box.height * 0.7);
+    await page.waitForSelector('.modal [name=code]');
+    await page.fill('.modal [name=code]', 'UMA-02');
+    await page.click('.modal [type=submit]');
+    await page.waitForSelector('.modal .eq-same:not(.hidden)');
+    assert.match(await page.locator('.modal .eq-same').innerText(), /Ya hay «UMA-02» en Estación 03 › Ventilación/);
+    assert.equal((await page.locator('.modal [type=submit]').innerText()).trim(), 'Ubicar aquí');
+    await page.waitForTimeout(600);
+    await page.click('.modal [type=submit]');
+    await page.waitForSelector('.modal', { state: 'detached' });
+    await page.waitForSelector('.equip-pin b:text-is("UMA-02")');
+    const all = await equipDocs(page, pid);
+    assert.equal(all.length, 3, 'no se creó otro');
+    assert.deepEqual(all.find((d) => d.display === 'UMA-02').pins.map((x) => x.sheetId), ['eq-2']);
+    // El de la Estación 02 sigue igual
+    assert.equal(all.find((d) => d.scope === 'Estación 02/Ventilación').status, 'running');
     await expectNoErrors(page, errors);
     await context.close();
   });

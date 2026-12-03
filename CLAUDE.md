@@ -65,7 +65,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   (`model3d.test.mjs`, también la «Torre Mirador» de ejemplo) y las mediciones con la casa de prueba (`measure3d.test.mjs`).
   Desde la v137: verificación en dos pasos, citas a otros planos, nombres del cajetín, fecha y hora en las fotos y cámara.
   Desde la v146: equipos (`equipment.test.mjs`); v147: OCR (`ocr.test.mjs`); v162: mover y copiar planos (`plansmove.test.mjs`).
-  Total actual: 21 pruebas del servidor + 112 e2e (v186: equipos a mano). Desde la v153 los archivos e2e corren **3 a la vez**
+  Total actual: 21 pruebas del servidor + 114 e2e (v187: equipos separados por carpeta). Desde la v153 los archivos e2e corren **3 a la vez**
   (`--test-concurrency=3`, ~3 min en total con `npm test`; antes ~6,5 min): cada archivo tiene su propio servidor y navegador,
   así que una prueba nueva no debe depender de otro archivo. Si un archivo crece mucho, partirlo por tema (como `viewer.test.mjs`).
 - CI: `.github/workflows/ci.yml` (Node 22, `npm ci`, `playwright install --with-deps chromium`, check + servidor + e2e).
@@ -1752,8 +1752,21 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     PC) y `ocr.test.mjs` sin las partes de Equipos. En horizontal los botones de `#view-rail` pasan a 36 px (con el «+» la columna
     no cabía en 384 px de alto).
 
+182. **El mismo nombre en dos carpetas nunca se mezcla** (queja del usuario: proyecto de estaciones de metro con la misma
+    nomenclatura; al crear un equipo con el nombre de otro de otra estación «mezcla o añade la información»). `views/equipment.js`:
+    (a) `separateByFolder` (en cola, dentro de `loadItems`): un documento con puntos (`pins`) en planos de otra carpeta (datos
+    anteriores o «Ubicar» en otra carpeta) se separa: esos puntos pasan al elemento del mismo `key` de esa carpeta o a uno nuevo
+    (Pendiente, sin notas ni fotos); aviso `key: 'equip-split'`. (b) `pickSheetForEquip` solo lista planos de la carpeta del
+    elemento (uno «Sin carpeta» puede ir a cualquiera) y `placeEquipPin` rechaza otra carpeta. (c) La capa del visor
+    (`mountEquipLayer`) solo dibuja elementos de la carpeta del plano; `openEquipByKey` por nombre solo busca en esa carpeta.
+    (d) «Añadir» desde la lista tiene un desplegable **Carpeta** (`[name=folder]`). (e) Desde el plano, un nombre que ya existe en
+    la **misma** carpeta ya no se junta en silencio: aviso `.eq-same` y el botón pasa a «Ubicar aquí» (segundo envío = juntar;
+    cambiar el nombre lo deshace). (f) Con elementos de varias carpetas a la vista, la lista agrupa por carpeta + categoría
+    (`.eq-group[data-scope]`, etiqueta `.eq-group-folder`) y las filas ya no repiten la carpeta. Prueba e2e «el mismo nombre en
+    dos estaciones nunca se mezcla» (teléfono y PC). Ojo en pruebas: `modal()` ignora un segundo envío en < 0,5 s.
+
 ## Estado actual (para retomar)
-- Última versión publicada: **v186** (`CACHE` en `sw.js`; equipos a mano con «+ Agregar» y categorías, nº 181), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v187** (`CACHE` en `sw.js`; equipos separados por carpeta sin mezclarse, nº 182), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Antes de publicar**: recordar al usuario cambiar «Compartir proyecto» al modo cooperativo (ver ⚠️ en «Pendiente / ideas»).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en

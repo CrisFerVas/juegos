@@ -883,9 +883,9 @@ export async function renderViewer(view, ctx, sheetId, params) {
         } });
         return;
       }
-      await placeEquipPin(ctx, id, sheet, p);
+      const placed = await placeEquipPin(ctx, id, sheet, p);
       await equipLayer.refresh();
-      toast(`${name} ubicado en este plano`, 'ok', { important: true, action: { label: 'Ver ficha', run: () => openEquipByKey(ctx, id, sheet, { onChange: () => equipLayer.refresh(), onRemove: () => equipLayer.refresh() }).catch(logError('Equipos: abrir ficha')) } });
+      if (placed) toast(`${name} ubicado en este plano`, 'ok', { important: true, action: { label: 'Ver ficha', run: () => openEquipByKey(ctx, id, sheet, { onChange: () => equipLayer.refresh(), onRemove: () => equipLayer.refresh() }).catch(logError('Equipos: abrir ficha')) } });
     } else if (state.mode === 'place') {
       if (!inside(p)) return toast('Toca dentro del plano', 'error');
       const task = await db.get('tasks', state.placeTaskId);

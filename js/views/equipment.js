@@ -31,8 +31,62 @@ function itemOf(ctx, doc) {
 }
 /** Elementos del proyecto (los descartados de la versión con lectura automática, nº 158, ya no salen). */
 export async function loadItems(ctx) {
+  await separateByFolder(ctx);
   const docs = await equipDocs(ctx.project.id);
   return docs.filter((d) => !d.dismissed).map((d) => itemOf(ctx, d)).sort((a, b) => byCode(a.display, b.display));
+}
+
+/**
+ * Cada carpeta, sus elementos (nº 182). Un documento que tiene puntos en planos de otra carpeta (datos de versiones anteriores
+ * o «Ubicar en un plano» de otra carpeta) se separa: esos puntos pasan al elemento del mismo nombre de esa carpeta o a uno nuevo
+ * (Pendiente, sin notas ni fotos). Así «UMA-01» de la Estación 02 y de la Estación 03 nunca comparten estado, notas ni fotos.
+ * Devuelve true si cambió algo. En cola: dos pantallas que cargan a la vez no separan dos veces.
+ */
+let separating = Promise.resolve(false);
+function separateByFolder(ctx) {
+  const run = () => splitDocs(ctx);
+  separating = separating.then(run, run);
+  return separating;
+}
+async function splitDocs(ctx) {
+  const pid = ctx.project.id;
+  const docs = await equipDocs(pid); // leídos de nuevo: incluye lo que haya separado otra carga en cola
+  const sheetOf = (id) => ctx.sheets.find((s) => s.id === id) || ctx.trash?.find((s) => s.id === id);
+  const live = docs.filter((d) => !d.dismissed);
+  const ownOf = (d) => {
+    const first = (d.pins || []).map((pin) => sheetOf(pin.sheetId)).find(Boolean);
+    return normPath(d.scope === ROOT ? '' : d.scope) || (first ? scopeOf(first) : ROOT);
+  };
+  let changed = 0;
+  for (const d of live) {
+    const own = ownOf(d);
+    const moved = new Map(); // carpeta → puntos
+    const keep = [];
+    for (const pin of d.pins || []) {
+      const sh = sheetOf(pin.sheetId);
+      const f = sh ? scopeOf(sh) : own;
+      if (f === own) keep.push(pin);
+      else {
+        if (!moved.has(f)) moved.set(f, []);
+        moved.get(f).push(pin);
+      }
+    }
+    if (!moved.size) continue;
+    for (const [f, pins] of moved) {
+      const target = live.find((x) => x !== d && x.key === d.key && ownOf(x) === f);
+      if (target) {
+        const had = new Set((target.pins || []).map((x) => x.sheetId));
+        const merged = await saveEquip(pid, target.key, { scope: f, pins: [...(target.pins || []), ...pins.filter((x) => !had.has(x.sheetId))] }, target);
+        live[live.indexOf(target)] = merged;
+      } else {
+        live.push(await saveEquip(pid, d.key, { display: d.display, alias: d.alias || '', cat: catOf(d), scope: f, pins, manual: true }));
+      }
+    }
+    live[live.indexOf(d)] = await saveEquip(pid, d.key, { scope: own, pins: keep }, d);
+    changed++;
+  }
+  if (changed) toast(`${plural(changed, 'elemento estaba', 'elementos estaban')} en planos de otras carpetas: se separaron, cada carpeta con los suyos`, 'info', { important: true, key: 'equip-split' });
+  return changed > 0;
 }
 
 const statusOfItem = (it) => equipStatus(it.doc?.status);
@@ -166,11 +220,15 @@ const catOptions = (current) => {
 /**
  * Agregar un elemento (nº 181): nombre o código, categoría y descripción. Desde el plano lleva el punto tocado (`sheet`, `point`)
  * y su carpeta es la del plano; desde la lista, la carpeta elegida (o «Sin carpeta»). Si en esa carpeta ya hay uno con el mismo
- * código, desde el plano se ubica ese en este punto. `onSaved(doc)` al terminar.
+ * nombre, desde el plano se avisa y, si es el mismo, se ubica ese también en este punto. `onSaved(doc)` al terminar.
  */
 export function newItemDialog(ctx, { cat = '', sheet = null, point = null, scope = '', onSaved = () => {} } = {}) {
   const c = cleanCat(cat) || equipCats()[0] || 'Equipo';
-  const where = sheet ? scopeOf(sheet) : scope || ROOT;
+  // Desde la lista se elige la carpeta (nº 182): la que se esté viendo o cualquiera con planos
+  const folders = [...new Set([scope || ROOT, ROOT, ...ctx.sheets.map(scopeOf)])].sort((a, b) =>
+    (a === ROOT) - (b === ROOT) || a.localeCompare(b, 'es', { numeric: true }));
+  const whereOf = (v) => (sheet ? scopeOf(sheet) : v?.folder || scope || ROOT);
+  let confirmMerge = ''; // clave del que ya está en la carpeta, tras avisar (desde el plano)
   const { el } = modal({
     title: `Agregar ${c.toLocaleLowerCase('es')}`,
     body: `
@@ -178,7 +236,11 @@ export function newItemDialog(ctx, { cat = '', sheet = null, point = null, scope
       <label>Categoría <select name="cat">${catOptions(c)}</select></label>
       <label class="eq-newcat hidden">Nombre de la categoría nueva <input name="newcat" maxlength="30" placeholder="p. ej. Válvula" autocomplete="off" /></label>
       <label>Descripción <input name="name" placeholder="p. ej. UMA de oficinas, 5.000 m³/h" /></label>
-      <p class="muted small eq-where">${icon('folder', 14)} ${esc(folderName(where))}${sheet ? ` · ${esc(sheetLabel(sheet))}` : ''}</p>`,
+      ${sheet
+    ? `<p class="muted small eq-where">${icon('folder', 14)} ${esc(folderName(scopeOf(sheet)))} · ${esc(sheetLabel(sheet))}</p>`
+    : `<label>Carpeta <select name="folder">${folders.map((f) => `<option value="${esc(f)}" ${f === (scope || ROOT) ? 'selected' : ''}>${esc(folderName(f))}</option>`).join('')}</select></label>`}
+      <p class="muted small">Cada carpeta tiene sus propios elementos: el mismo nombre en otra carpeta es otro elemento.</p>
+      <div class="eq-same hidden" role="alert"></div>`,
     submitLabel: 'Agregar',
     onSubmit: async (v, form) => {
       const code = codeKey(v.code);
@@ -188,6 +250,7 @@ export function newItemDialog(ctx, { cat = '', sheet = null, point = null, scope
         form.querySelector('[name=newcat]').classList.add('invalid');
         return false;
       }
+      const where = whereOf(v);
       const same = (await loadItems(ctx)).find((it) => it.key === code.key && it.scope === where);
       let doc;
       if (same && !sheet) {
@@ -195,10 +258,21 @@ export function newItemDialog(ctx, { cat = '', sheet = null, point = null, scope
         toast(`Ya hay un elemento «${same.display}» en ${folderName(where)}`, 'warn');
         return false;
       }
+      if (same && confirmMerge !== same.id) {
+        // Antes de juntarlo con el que ya está en esta carpeta, se pregunta (nunca se mezcla sin avisar)
+        confirmMerge = same.id;
+        const box = el.querySelector('.eq-same');
+        const on = same.places.map((pl) => sheetLabel(pl.sheet));
+        box.innerHTML = `<strong>Ya hay «${esc(same.display)}» en ${esc(folderName(where))}</strong>${on.length ? ` (en ${esc(on.join(', '))})` : ''}.
+          Si es el mismo, pulsa <strong>Ubicar aquí</strong> y se marcará también en este plano. Si es otro, cámbiale el nombre.`;
+        box.classList.remove('hidden');
+        el.querySelector('[type=submit]').textContent = 'Ubicar aquí';
+        form.querySelector('[name=code]').classList.add('invalid');
+        return false;
+      }
       if (same) {
-        // Ya estaba en esta carpeta: se ubica en este punto (uno por plano)
         doc = await saveItem(ctx, same, { pins: [...(same.doc.pins || []).filter((x) => x.sheetId !== sheet.id), { sheetId: sheet.id, x: point.x, y: point.y }] });
-        toast(`${same.display} ya estaba en esta carpeta: se ubicó en este punto`, 'info', { important: true });
+        toast(`${same.display} se ubicó también en este plano`, 'info', { important: true });
       } else {
         doc = await saveEquip(ctx.project.id, code.key, {
           display: code.display, cat: category, scope: where, name: v.name.trim(), manual: true,
@@ -214,7 +288,13 @@ export function newItemDialog(ctx, { cat = '', sheet = null, point = null, scope
     newcat.classList.toggle('hidden', select.value !== '__new');
     if (select.value === '__new') newcat.querySelector('input').focus();
   });
-  el.querySelector('[name=code]').addEventListener('input', (e) => e.target.classList.remove('invalid'));
+  el.querySelector('[name=code]').addEventListener('input', (e) => {
+    e.target.classList.remove('invalid');
+    if (!confirmMerge) return;
+    confirmMerge = '';
+    el.querySelector('.eq-same').classList.add('hidden');
+    el.querySelector('[type=submit]').textContent = 'Agregar';
+  });
 }
 
 /**
@@ -352,11 +432,17 @@ export async function renderEquipment(view, ctx, params = new URLSearchParams())
       body.querySelector('[data-add-empty]')?.addEventListener('click', addDialog);
       return;
     }
+    // Con elementos de varias carpetas a la vista, un grupo por carpeta y categoría (nº 182): «UMA-01» de cada estación queda
+    // bajo su propia carpeta y no parecen el mismo
+    const byFolder = new Set(shown.map((it) => it.scope)).size > 1;
+    const order = new Map(tree.map((t, i) => [t.id, i]));
     const groups = new Map();
     for (const it of shown) {
-      if (!groups.has(it.cat)) groups.set(it.cat, []);
-      groups.get(it.cat).push(it);
+      const g = byFolder ? `${it.scope}\u0000${it.cat}` : it.cat;
+      if (!groups.has(g)) groups.set(g, { cat: it.cat, scope: byFolder ? it.scope : '', list: [] });
+      groups.get(g).list.push(it);
     }
+    const sortedGroups = [...groups.values()].sort((a, b) => (order.get(a.scope) ?? -1) - (order.get(b.scope) ?? -1) || catOrder(a.cat, b.cat));
     body.innerHTML = `
       ${showTabs ? `<button type="button" class="eq-folder-btn${state.folder ? ' picked' : ''}" data-folder-menu aria-haspopup="listbox" aria-expanded="false">
         <span class="eqf-ico">${icon(state.folder ? 'folder' : 'layers', 18)}</span>
@@ -372,15 +458,12 @@ export async function renderEquipment(view, ctx, params = new URLSearchParams())
       </div>
       <label class="searchbar eq-search">${icon('search', 20)}<input type="search" id="eq-q" placeholder="Buscar por nombre, categoría o descripción" value="${esc(state.q)}" /></label>
       <div class="eq-list">
-        ${shown.length ? [...groups.entries()].sort((a, b) => catOrder(a[0], b[0])).map(([cat, list]) => `
-          <section class="eq-group" data-cat="${esc(cat)}">
-            <h3>${esc(catPlural(cat))} <span class="muted">${list.length}</span></h3>
+        ${shown.length ? sortedGroups.map(({ cat, scope, list }) => `
+          <section class="eq-group" data-cat="${esc(cat)}"${scope ? ` data-scope="${esc(scope)}"` : ''}>
+            <h3>${esc(catPlural(cat))} <span class="muted">${list.length}</span>${scope ? `<span class="eq-group-folder">${icon('folder', 14)} ${esc(folderName(scope))}</span>` : ''}</h3>
             ${list.map((it, i) => {
               const st = statusOfItem(it);
-              // Su carpeta: en la lista de todo el proyecto y, dentro de una carpeta, si el mismo nombre está también en una subcarpeta
-              const twin = shown.some((x) => x !== it && x.key === it.key);
-              const where = (showTabs && !state.folder) || twin ? folderName(it.scope) : '';
-              const bits = [it.doc?.name, where, it.places.length ? plural(it.places.length, 'plano', 'planos') : 'sin ubicar', it.doc?.photoIds?.length ? plural(it.doc.photoIds.length, 'foto', 'fotos') : ''].filter(Boolean);
+              const bits = [it.doc?.name, it.places.length ? plural(it.places.length, 'plano', 'planos') : 'sin ubicar', it.doc?.photoIds?.length ? plural(it.doc.photoIds.length, 'foto', 'fotos') : ''].filter(Boolean);
               return `<button type="button" class="eq-row${fresh.has(it.id) ? ' eq-new' : ''}" data-eq="${esc(it.id)}" style="--i:${i};--c:${st.color}">
                 <span class="eq-code">${esc(it.display)}</span>
                 <span class="eq-info">${esc(bits.join(' · '))}</span>
@@ -741,26 +824,30 @@ export async function openEquipDialog(ctx, item, { onChange = () => {}, onRemove
 /** Desde el visor: abre la ficha del elemento con este id (o, en documentos antiguos, el del código en la carpeta del plano). */
 export async function openEquipByKey(ctx, id, sheet = null, opts = {}) {
   const items = await loadItems(ctx);
-  const item = items.find((it) => it.id === id) || (sheet && items.find((it) => it.key === id && it.scope === scopeOf(sheet))) || items.find((it) => it.key === id);
+  // Por nombre, solo el de la carpeta de ese plano (nº 182: nunca el de otra carpeta)
+  const item = items.find((it) => it.id === id) || items.find((it) => it.key === id && (sheet ? it.scope === scopeOf(sheet) : true));
   if (item) openEquipDialog(ctx, item, opts);
 }
 
 /** Elegir el plano donde ubicar un elemento; después, en el visor, se toca el punto. */
 function pickSheetForEquip(ctx, item, closeFicha) {
+  // Solo los planos de su carpeta (nº 182); uno «Sin carpeta» puede ir a cualquiera y pasa a esa carpeta
+  const own = item.scope !== ROOT;
+  const sheets = own ? ctx.sheets.filter((s) => scopeOf(s) === item.scope) : ctx.sheets;
   const byFolder = new Map();
-  for (const s of ctx.sheets) {
+  for (const s of sheets) {
     const f = s.folder || '';
     if (!byFolder.has(f)) byFolder.set(f, []);
     byFolder.get(f).push(s);
   }
   const { el, close } = modal({
     title: `Ubicar ${item.display}`,
-    body: `<p class="muted small">Elige el plano y después toca el punto donde está.</p>
-      ${ctx.sheets.length > 8 ? '<label class="searchbar eq-pick-search"><input type="search" id="eq-pick-q" placeholder="Buscar plano" autocomplete="off" /></label>' : ''}
+    body: `<p class="muted small">Elige el plano y después toca el punto donde está.${own ? ` Solo los planos de su carpeta, <strong>${esc(folderName(item.scope))}</strong>: en otra carpeta sería otro elemento.` : ''}</p>
+      ${sheets.length > 8 ? '<label class="searchbar eq-pick-search"><input type="search" id="eq-pick-q" placeholder="Buscar plano" autocomplete="off" /></label>' : ''}
       <div class="eq-pick">${[...byFolder.entries()].sort(([a], [b]) => a.localeCompare(b, 'es', { numeric: true })).map(([f, list]) => `
         <div class="eq-pick-group">${byFolder.size > 1 ? `<p class="eq-pick-folder">${esc(f ? f.split('/').join(' › ') : 'Sin carpeta')}</p>` : ''}
           ${list.map((s) => `<button type="button" class="eq-pick-item" data-sheet="${esc(s.id)}" data-name="${esc(sheetLabel(s).toLowerCase())}">${icon('plans', 18)}<span>${esc(sheetLabel(s))}</span></button>`).join('')}
-        </div>`).join('') || '<p class="muted">No hay planos en este proyecto.</p>'}</div>`,
+        </div>`).join('') || `<p class="muted">${own ? 'No hay planos en esta carpeta.' : 'No hay planos en este proyecto.'}</p>`}</div>`,
   });
   el.querySelector('#eq-pick-q')?.addEventListener('input', (e) => {
     const q = e.target.value.trim().toLowerCase();
@@ -780,6 +867,10 @@ function pickSheetForEquip(ctx, item, closeFicha) {
 export async function placeEquipPin(ctx, id, sheet, p) {
   const item = (await loadItems(ctx)).find((it) => it.id === id);
   if (!item) return null;
+  if (item.scope !== ROOT && item.scope !== scopeOf(sheet)) {
+    toast(`${item.display} es de ${folderName(item.scope)}: en este plano agrégalo como un elemento nuevo`, 'warn');
+    return null;
+  }
   const pins = [...(item.doc.pins || []).filter((x) => x.sheetId !== sheet.id), { sheetId: sheet.id, x: p.x, y: p.y }];
   const free = item.scope === ROOT && !(item.doc.pins || []).some((x) => x.sheetId !== sheet.id);
   return saveItem(ctx, item, { pins, ...(free ? { scope: scopeOf(sheet) } : {}) });
@@ -816,7 +907,7 @@ export function mountEquipLayer(view, ctx, sheet) {
   let pins = [];
   const render = () => loadItems(ctx)
     .then((items) => {
-      pins = items.flatMap((it) => it.places.filter((pl) => pl.sheet.id === sheet.id).map((pl) => ({ id: it.id, key: it.key, cat: it.cat, text: it.display, x: pl.pin.x, y: pl.pin.y })));
+      pins = items.filter((it) => it.scope === scopeOf(sheet)).flatMap((it) => it.places.filter((pl) => pl.sheet.id === sheet.id).map((pl) => ({ id: it.id, key: it.key, cat: it.cat, text: it.display, x: pl.pin.x, y: pl.pin.y })));
       if (!box.isConnected) return;
       box.innerHTML = pins.map((e) => `<span class="equip-pin" data-equip-pin="${esc(e.id)}" title="${esc(e.cat)} ${esc(e.text)}: ver la ficha" style="left:${e.x * 100}%;top:${e.y * 100}%"><b>${esc(e.text)}</b></span>`).join('');
       chip.textContent = `Equipos (${pins.length})`;

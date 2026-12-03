@@ -4,6 +4,14 @@
 
 export const CHANGES = [
   {
+    v: 187, date: '2026-12-03', items: [
+      { id: '187-separar-carpetas', text: 'Equipos: un elemento con el mismo nombre en otra carpeta (p. ej. UMA-01 de la Estación 02 y de la Estación 03) ya nunca se mezcla. Si alguno había quedado marcado en planos de dos carpetas, se separa solo: cada carpeta con el suyo (el nuevo empieza en Pendiente, sin notas ni fotos).' },
+      { id: '187-lista-por-carpeta', text: 'Lista de Equipos: en «Todo el proyecto», cada grupo lleva su carpeta (Equipos · Estación 02 › Ventilación…), así se distingue enseguida de qué estación es cada uno.' },
+      { id: '187-ubicar-misma-carpeta', text: '«Ubicar en un plano» solo ofrece los planos de la carpeta del elemento, y en cada plano solo salen los elementos de su carpeta. «Añadir» desde la lista pregunta en qué carpeta va.' },
+      { id: '187-aviso-repetido', text: 'Si en el plano agregas un nombre que ya existe en esa misma carpeta, la app avisa antes de juntarlos: «Ubicar aquí» si es el mismo, o cámbiale el nombre si es otro.' },
+    ],
+  },
+  {
     v: 186, date: '2026-12-03', items: [
       { id: '186-agregar-en-plano', text: 'Visor de planos: botón «＋» (Agregar) en la barra de herramientas. Elige Equipo, Tablero u otra categoría, toca el punto del plano y escribe su nombre (p. ej. UMA-01 o TG-1). Queda marcado en el plano y en la lista de Equipos.' },
       { id: '186-categorias', text: 'Categorías propias: en el mismo menú «＋», «Nueva categoría…» (p. ej. Válvula, Sensor). En Equipos › Categorías puedes añadir o quitar las del menú. En la ficha de cada elemento puedes cambiar su nombre y su categoría.' },

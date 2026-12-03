@@ -3108,3 +3108,11 @@ html[data-nav="zoom-in"] .sidebar, html[data-nav="zoom-out"] .sidebar { view-tra
   #view-rail .rail-btn { width: 36px; height: 36px; }
   #view-rail .rail-sep { margin: 2px 0; }
 }
+
+/* nº 182: carpeta de cada grupo de Equipos (el mismo nombre en dos estaciones queda bajo su carpeta) y aviso de nombre repetido */
+.eq-group h3 { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; }
+.eq-group h3 .eq-group-folder { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; text-transform: none; letter-spacing: 0;
+  font-size: .78rem; font-weight: 600; color: var(--text); background: var(--accent-soft); border-radius: 999px; padding: 2px 10px; max-width: 100%;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.eq-same { border: 1px solid color-mix(in srgb, #f59e0b 55%, transparent); background: color-mix(in srgb, #f59e0b 14%, var(--surface));
+  color: var(--text); border-radius: 12px; padding: 10px 12px; font-size: .86rem; line-height: 1.4; }
