@@ -4,6 +4,11 @@
 
 export const CHANGES = [
   {
+    v: 188, date: '2026-12-03', items: [
+      { id: '188-sin-espacio-tras-punto', text: 'Equipos: al escribir el nombre o código (p. ej. UI-2.12), el espacio que el teclado pone solo después del punto (o de «/» y «-») se quita al momento.' },
+    ],
+  },
+  {
     v: 187, date: '2026-12-03', items: [
       { id: '187-separar-carpetas', text: 'Equipos: un elemento con el mismo nombre en otra carpeta (p. ej. UMA-01 de la Estación 02 y de la Estación 03) ya nunca se mezcla. Si alguno había quedado marcado en planos de dos carpetas, se separa solo: cada carpeta con el suyo (el nuevo empieza en Pendiente, sin notas ni fotos).' },
       { id: '187-lista-por-carpeta', text: 'Lista de Equipos: en «Todo el proyecto», cada grupo lleva su carpeta (Equipos · Estación 02 › Ventilación…), así se distingue enseguida de qué estación es cada uno.' },

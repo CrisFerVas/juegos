@@ -168,7 +168,9 @@ for (const desktop of [false, true]) {
     // Añadir sin plano: queda «sin ubicar» en «Sin carpeta»; el código con espacios se normaliza
     await page.click('#eq-add');
     await page.waitForSelector('.modal [name=code]');
-    await page.fill('.modal [name=code]', 'UI-2. 04/1');
+    // El espacio que el teclado pone tras el punto se quita mientras se escribe (nº 183)
+    await page.locator('.modal [name=code]').pressSequentially('UI-2. 04/ 1');
+    assert.equal(await page.inputValue('.modal [name=code]'), 'UI-2.04/1');
     await page.selectOption('.modal [name=cat]', 'Equipo');
     await page.click('.modal [type=submit]');
     await rowOf(page, 'UI-2.04/1').waitFor();

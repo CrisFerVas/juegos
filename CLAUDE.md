@@ -1765,8 +1765,13 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     (`.eq-group[data-scope]`, etiqueta `.eq-group-folder`) y las filas ya no repiten la carpeta. Prueba e2e «el mismo nombre en
     dos estaciones nunca se mezcla» (teléfono y PC). Ojo en pruebas: `modal()` ignora un segundo envío en < 0,5 s.
 
+183. **Sin espacio tras el punto al escribir el nombre de un equipo** (captura del usuario: el teclado Samsung pone un espacio solo
+    tras «.», «UI-2.» → «UI-2. 12»). `noSpaceAfterDot(input)` en `views/equipment.js` (campo de «Agregar» y `#eq-code` de la ficha):
+    en cada `input` quita los espacios que siguen a `. / - _` conservando el cursor; además `autocorrect="off"`. Prueba e2e en
+    «ficha con nombre…» (`pressSequentially('UI-2. 04/ 1')` → «UI-2.04/1»).
+
 ## Estado actual (para retomar)
-- Última versión publicada: **v187** (`CACHE` en `sw.js`; equipos separados por carpeta sin mezclarse, nº 182), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v188** (`CACHE` en `sw.js`; equipos separados por carpeta sin mezclarse, nº 182), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Antes de publicar**: recordar al usuario cambiar «Compartir proyecto» al modo cooperativo (ver ⚠️ en «Pendiente / ideas»).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en

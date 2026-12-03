@@ -218,6 +218,21 @@ const catOptions = (current) => {
 };
 
 /**
+ * Campo del nombre o código (nº 183): el teclado del teléfono (p. ej. Samsung) pone un espacio solo después de «.», y «UI-2.»
+ * acababa en «UI-2. 12». Mientras se escribe, se quita el espacio que sigue a «.», «/», «-» o «_» (sin mover el cursor).
+ */
+function noSpaceAfterDot(input) {
+  input.addEventListener('input', () => {
+    const v = input.value;
+    const clean = (t) => t.replace(/([./\-_])\s+/g, '$1');
+    if (clean(v) === v) return;
+    const caret = clean(v.slice(0, input.selectionStart ?? v.length)).length;
+    input.value = clean(v);
+    try { input.setSelectionRange(caret, caret); } catch { /* campo sin selección */ }
+  });
+}
+
+/**
  * Agregar un elemento (nº 181): nombre o código, categoría y descripción. Desde el plano lleva el punto tocado (`sheet`, `point`)
  * y su carpeta es la del plano; desde la lista, la carpeta elegida (o «Sin carpeta»). Si en esa carpeta ya hay uno con el mismo
  * nombre, desde el plano se avisa y, si es el mismo, se ubica ese también en este punto. `onSaved(doc)` al terminar.
@@ -232,7 +247,7 @@ export function newItemDialog(ctx, { cat = '', sheet = null, point = null, scope
   const { el } = modal({
     title: `Agregar ${c.toLocaleLowerCase('es')}`,
     body: `
-      <label>Nombre o código <input name="code" required maxlength="60" placeholder="p. ej. UMA-01, TG-1, Válvula de corte 3" autocomplete="off" autocapitalize="characters" spellcheck="false" /></label>
+      <label>Nombre o código <input name="code" required maxlength="60" placeholder="p. ej. UMA-01, TG-1, Válvula de corte 3" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" /></label>
       <label>Categoría <select name="cat">${catOptions(c)}</select></label>
       <label class="eq-newcat hidden">Nombre de la categoría nueva <input name="newcat" maxlength="30" placeholder="p. ej. Válvula" autocomplete="off" /></label>
       <label>Descripción <input name="name" placeholder="p. ej. UMA de oficinas, 5.000 m³/h" /></label>
@@ -288,6 +303,7 @@ export function newItemDialog(ctx, { cat = '', sheet = null, point = null, scope
     newcat.classList.toggle('hidden', select.value !== '__new');
     if (select.value === '__new') newcat.querySelector('input').focus();
   });
+  noSpaceAfterDot(el.querySelector('[name=code]'));
   el.querySelector('[name=code]').addEventListener('input', (e) => {
     e.target.classList.remove('invalid');
     if (!confirmMerge) return;
@@ -697,7 +713,7 @@ export async function openEquipDialog(ctx, item, { onChange = () => {}, onRemove
     box.innerHTML = `
       <p class="muted eq-type">${esc(item.cat)} · ${icon('folder', 14)} ${esc(folderName(item.scope))}</p>
       ${editable ? `<div class="eq-edit-row">
-        <label>Nombre o código <input id="eq-code" value="${esc(item.display)}" maxlength="60" autocomplete="off" autocapitalize="characters" spellcheck="false" /></label>
+        <label>Nombre o código <input id="eq-code" value="${esc(item.display)}" maxlength="60" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" /></label>
         <label>Categoría <select id="eq-cat">${catOptions(item.cat)}</select></label>
       </div>` : ''}
       <div class="eq-status" role="radiogroup" aria-label="Estado">
@@ -729,6 +745,7 @@ export async function openEquipDialog(ctx, item, { onChange = () => {}, onRemove
     }));
     // Cambiar el nombre: no puede coincidir con otro elemento de la misma carpeta
     const code = box.querySelector('#eq-code');
+    if (code) noSpaceAfterDot(code);
     code?.addEventListener('change', async () => {
       const next = codeKey(code.value);
       if (!next || next.display === item.display) {
