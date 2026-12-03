@@ -4,6 +4,11 @@
 
 export const CHANGES = [
   {
+    v: 181, date: '2026-12-03', items: [
+      { id: '181-prefijos-limpiar-todo', text: 'Equipos › Tipos: botón «Limpiar todo» (abajo a la izquierda) para vaciar la lista de prefijos y añadir solo los tuyos. Justo después puedes pulsar «Deshacer»; «Volver a los de siempre» trae otra vez la lista de serie.' },
+    ],
+  },
+  {
     v: 180, date: '2026-12-02', items: [
       { id: '180-equipos-botones-claros', text: 'Equipos: los botones dicen ahora lo que hacen: «Buscar con OCR» (antes «OCR») y «Descargar fotos» (antes «Fotos»).' },
     ],

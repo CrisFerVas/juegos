@@ -207,6 +207,40 @@ for (const desktop of [false, true]) {
       return codes.includes('VEX-02') && codes.includes('UMA-01') && !codes.includes('TG-1');
     }, null, { timeout: 20000 });
 
+    // Limpiar todo (nº 176): deja la lista vacía (con «Deshacer»); sin prefijos solo quedan los equipos con datos o añadidos a mano
+    await page.waitForSelector('.modal', { state: 'detached' });
+    await settle(page);
+    await page.click('#eq-types');
+    await page.waitForSelector('.eq-prefix');
+    const total = (await chips()).length;
+    await page.click('.modal-foot [data-clear]');
+    assert.equal((await chips()).length, 0);
+    assert.match(await page.locator('.eq-prefix-empty').innerText(), /no se busca ningún equipo/);
+    assert.equal(await page.locator('[data-count]').innerText(), '0 prefijos');
+    assert.ok(await page.locator('.modal-foot [data-clear]').isDisabled());
+    await page.click('[data-undo-clear]');
+    assert.equal((await chips()).length, total);
+    await page.click('.modal-foot [data-clear]');
+    assert.deepEqual(await page.evaluate(async () => (await import('/js/plans/equipment.js')).equipPrefixes()), []);
+    await page.click('.modal [type=submit]');
+    await until(page, () => {
+      const codes = [...document.querySelectorAll('.eq-code')].map((e) => e.textContent);
+      return !codes.includes('VEX-02') && codes.includes('UMA-01');
+    }, null, { timeout: 20000 });
+    // Sigue vacía tras recargar; se añade uno propio y «Volver a los de siempre» trae la lista de serie
+    await page.reload();
+    await page.waitForSelector('.eq-row', { timeout: 20000 });
+    await settle(page);
+    await page.click('#eq-types');
+    await page.waitForSelector('.eq-prefix-empty');
+    await page.fill('[name=newprefix]', 'vex');
+    await page.press('[name=newprefix]', 'Enter');
+    assert.deepEqual(await chips(), ['VEX']);
+    await page.click('[data-reset]');
+    assert.ok((await chips()).includes('UMA'));
+    await page.click('.modal [type=submit]');
+    await until(page, () => [...document.querySelectorAll('.eq-code')].some((e) => e.textContent === 'VEX-02'), null, { timeout: 20000 });
+
     // Corregir el nombre de un equipo mal leído (nº 156): se ve con el nombre nuevo y recuerda cómo se leyó
     const codesNow = () => page.locator('.eq-code').allInnerTexts();
     await settle(page);

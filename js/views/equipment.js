@@ -553,10 +553,14 @@ export async function renderEquipment(view, ctx, params = new URLSearchParams())
       el.className = `small eq-prefix-msg ${type}`;
     };
     const draw = () => {
-      box.querySelector('[data-chips]').innerHTML = list.map((p) => `
+      box.querySelector('[data-chips]').innerHTML = list.length
+        ? list.map((p) => `
         <span class="chip active eq-prefix" style="--c:var(--accent)" title="${esc(typeLabel(p))}">${esc(p)}
-          <button type="button" class="eq-prefix-x" data-remove="${esc(p)}" aria-label="Quitar ${esc(p)}">✕</button></span>`).join('');
+          <button type="button" class="eq-prefix-x" data-remove="${esc(p)}" aria-label="Quitar ${esc(p)}">✕</button></span>`).join('')
+        : '<p class="muted small eq-prefix-empty">La lista está vacía: no se busca ningún equipo en los planos. Escribe arriba tus prefijos y pulsa «Añadir».</p>';
       box.querySelector('[data-count]').textContent = `${list.length} ${list.length === 1 ? 'prefijo' : 'prefijos'}`;
+      const clear = box.querySelector('[data-clear]');
+      if (clear) clear.disabled = !list.length;
     };
     const save = () => {
       list = setEquipPrefixes(list);
@@ -627,11 +631,29 @@ export async function renderEquipment(view, ctx, params = new URLSearchParams())
         el.querySelector('[data-chips]').addEventListener('click', (e) => {
           const p = e.target.closest('[data-remove]')?.dataset.remove;
           if (!p) return;
-          if (list.length === 1) return say('Tiene que quedar al menos un prefijo', 'warn');
           list = list.filter((x) => x !== p);
           save();
           say(`Quitado: ${p}`, 'ok');
         });
+        // Limpiar todo (nº 176): deja la lista vacía para empezar con los prefijos propios; «Deshacer» la recupera
+        const foot = el.querySelector('.modal-foot');
+        foot.insertAdjacentHTML('afterbegin', `<button type="button" class="btn eq-prefix-clear" data-clear>${icon('trash')} Limpiar todo</button>`);
+        foot.querySelector('[data-clear]').addEventListener('click', () => {
+          if (!list.length) return;
+          const prev = list;
+          list = [];
+          save();
+          say(`Lista vacía (se quitaron ${plural(prev.length, 'prefijo', 'prefijos')}). `, 'warn');
+          const msg = el.querySelector('[data-msg]');
+          msg.insertAdjacentHTML('beforeend', '<button type="button" class="eq-prefix-undo" data-undo-clear>Deshacer</button>');
+          msg.querySelector('[data-undo-clear]').addEventListener('click', () => {
+            list = prev;
+            save();
+            say('Lista recuperada', 'ok');
+          });
+          el.querySelector('[name=newprefix]').focus();
+        });
+        draw();
         el.querySelector('[data-reset]').addEventListener('click', () => {
           list = Object.keys(EQUIP_TYPES);
           save();

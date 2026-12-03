@@ -62,14 +62,14 @@ function prefixChanges() {
 export function equipPrefixes() {
   const { add, remove } = prefixChanges();
   const list = [...DEFAULTS().filter((p) => !remove.includes(p)), ...add.filter((p) => !DEFAULTS().includes(p))];
-  return list.length ? [...new Set(list)] : DEFAULTS();
+  return [...new Set(list)]; // puede quedar vacía con «Limpiar todo» (nº 176): entonces no se busca ningún equipo
 }
 /** Guarda la lista que se ve (se convierte en cambios respecto a la de serie). Devuelve la lista guardada. */
 export function setEquipPrefixes(list) {
   const clean = [...new Set(list.map(cleanPrefix).filter(Boolean))];
   const defs = DEFAULTS();
   const add = clean.filter((p) => !defs.includes(p));
-  const remove = clean.length ? defs.filter((p) => !clean.includes(p)) : [];
+  const remove = defs.filter((p) => !clean.includes(p));
   try {
     if (!add.length && !remove.length) localStorage.removeItem(PREFIX_KEY);
     else localStorage.setItem(PREFIX_KEY, JSON.stringify({ add, remove }));

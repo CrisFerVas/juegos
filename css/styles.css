@@ -2972,6 +2972,13 @@ html[data-nav="zoom-in"] .sidebar, html[data-nav="zoom-out"] .sidebar { view-tra
 .eq-prefix-msg.ok { color: var(--ok, #22c55e); }
 .eq-prefix-msg.warn { color: var(--warn, #f59e0b); }
 .eq-prefix-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 10px 0 8px; }
+/* Limpiar todo (nº 176): a la izquierda del pie de la ventana, en rojo */
+.modal-foot .eq-prefix-clear { margin-right: auto; color: var(--danger); border-color: color-mix(in srgb, var(--danger) 45%, transparent); background: transparent; display: inline-flex; align-items: center; gap: 6px; }
+.modal-foot .eq-prefix-clear svg { width: 16px; height: 16px; }
+.modal-foot .eq-prefix-clear:hover:not(:disabled) { background: color-mix(in srgb, var(--danger) 12%, transparent); }
+.modal-foot .eq-prefix-clear:disabled { opacity: .4; }
+.eq-prefix-undo { background: none; border: 0; padding: 0 2px; font: inherit; font-weight: 700; color: var(--accent); text-decoration: underline; cursor: pointer; }
+.eq-prefix-empty { margin: 4px 2px; }
 .eq-prefix-chips { display: flex; flex-wrap: wrap; gap: 6px; max-height: min(40vh, 320px); overflow-y: auto; padding: 2px; }
 .chip.eq-prefix { display: inline-flex; align-items: center; gap: 2px; padding-right: 2px; font-weight: 600; cursor: default; }
 .eq-prefix-x {

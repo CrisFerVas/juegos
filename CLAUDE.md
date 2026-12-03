@@ -1683,8 +1683,15 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 175. **Botones de Equipos con nombre claro** (captura del usuario): `#eq-ocr` dice «Buscar con OCR» (antes «OCR») y `#eq-photos`
     «Descargar fotos» (antes «Fotos»). Caben sin cortarse en el teléfono (Pixel 7) y en PC.
 
+176. **«Limpiar todo» en Equipos › Tipos** (captura del usuario). Botón rojo a la izquierda del pie de la ventana
+    (`[data-clear]`, `.eq-prefix-clear`, desactivado con la lista vacía) que deja la lista de prefijos **vacía** con
+    «Deshacer» en el mensaje (`[data-undo-clear]`). La lista vacía ya vale: `equipPrefixes()` ya no vuelve a la de serie si
+    está vacía y `setEquipPrefixes([])` guarda `remove` = todos los de serie; sin prefijos no se busca ningún equipo (quedan los
+    que tienen datos o se añadieron a mano) y la ventana lo explica (`.eq-prefix-empty`). Se quitó «Tiene que quedar al menos un
+    prefijo». «Volver a los de siempre» sigue igual. Prueba e2e en `equipment.test.mjs`.
+
 ## Estado actual (para retomar)
-- Última versión publicada: **v180** (`CACHE` en `sw.js`; botones «Buscar con OCR» y «Descargar fotos» en Equipos, nº 175), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v181** (`CACHE` en `sw.js`; botones «Buscar con OCR» y «Descargar fotos» en Equipos, nº 175), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Antes de publicar**: recordar al usuario cambiar «Compartir proyecto» al modo cooperativo (ver ⚠️ en «Pendiente / ideas»).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
