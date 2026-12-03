@@ -393,7 +393,7 @@ export async function ocrDialog(ctx, sheet = null, { onFinish = () => {} } = {})
     title: 'Reconocer texto dibujado (OCR)',
     body: `
       <p>Algunos programas (p. ej. AutoCAD con fuentes <strong>SHX</strong>) guardan los rótulos del PDF como <strong>líneas</strong>: se ven,
-        pero no se pueden buscar. El OCR los lee en el teléfono para poder buscarlos y para que salgan en <strong>Equipos</strong> y en las
+        pero no se pueden buscar. El OCR los lee en el teléfono para poder buscarlos y para que salgan en las
         <strong>citas a otros planos</strong>.</p>
       <div class="ocr-options">
         ${options.map((o, i) => `<label class="ocr-option"><input type="radio" name="scope" value="${o.id}" ${i === 0 ? 'checked' : ''} />

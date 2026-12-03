@@ -39,7 +39,7 @@ export function viewerHTML({ ctx, sheet, src, W, H, versions, docSiblings, pageI
           <div class="pop-chips">
             <button class="chip active" id="filter-photos" style="--c:#3f8cff" title="Mostrar u ocultar las fotos">Fotos</button>
             <button class="chip active" id="filter-links" style="--c:#f472b6" title="Mostrar u ocultar los enlaces y adjuntos">Enlaces y adjuntos</button>
-            <button class="chip active hidden" id="filter-equip" style="--c:#16a34a" title="Códigos de equipos escritos en el plano (UMA-01, VEX-02…): tócalos para ver su ficha">Equipos</button>
+            <button class="chip active hidden" id="filter-equip" style="--c:#16a34a" title="Equipos, tableros y otros elementos agregados en el plano: tócalos para ver su ficha">Equipos</button>
             <button class="chip active hidden" id="filter-autolinks" style="--c:#0ea5e9" title="Códigos de otros planos escritos en este (p. ej. «VER A-501»): tócalos para abrir ese plano">Citas a otros planos</button>
             <button class="chip active" id="markup-visible" style="--c:#e11d48" title="Ocultar anotaciones" aria-pressed="true">Anotaciones</button>
           </div>
@@ -77,6 +77,10 @@ export function viewerHTML({ ctx, sheet, src, W, H, versions, docSiblings, pageI
           <div class="tool-rail" id="view-rail" role="toolbar" aria-label="Herramientas del plano">
             <div class="rail-tools">
               <button class="rail-btn write" id="add-mode" title="Crear una tarea en el plano" aria-label="Nueva tarea">${icon('pin')}</button>
+              <div class="rail-group write" data-vgroup="equip">
+                <button class="rail-btn" id="equip-btn" title="Agregar: equipo, tablero…" aria-label="Agregar equipo, tablero u otro elemento" aria-expanded="false">${icon('plus')}</button>
+                <div class="flyout flyout-labeled equip-menu" id="equip-menu" role="menu" aria-label="Agregar"></div>
+              </div>
               <div class="rail-group write" data-vgroup="links">
                 <button class="rail-btn" id="links-btn" title="Enlaces y adjuntos" aria-label="Enlaces y adjuntos" aria-expanded="false">${ICON_LINK}</button>
                 <div class="flyout flyout-labeled">

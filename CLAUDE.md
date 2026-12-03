@@ -65,7 +65,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   (`model3d.test.mjs`, también la «Torre Mirador» de ejemplo) y las mediciones con la casa de prueba (`measure3d.test.mjs`).
   Desde la v137: verificación en dos pasos, citas a otros planos, nombres del cajetín, fecha y hora en las fotos y cámara.
   Desde la v146: equipos (`equipment.test.mjs`); v147: OCR (`ocr.test.mjs`); v162: mover y copiar planos (`plansmove.test.mjs`).
-  Total actual: 21 pruebas del servidor + 117 e2e (v183: fotos de equipos). Desde la v153 los archivos e2e corren **3 a la vez**
+  Total actual: 21 pruebas del servidor + 112 e2e (v186: equipos a mano). Desde la v153 los archivos e2e corren **3 a la vez**
   (`--test-concurrency=3`, ~3 min en total con `npm test`; antes ~6,5 min): cada archivo tiene su propio servidor y navegador,
   así que una prueba nueva no debe depender de otro archivo. Si un archivo crece mucho, partirlo por tema (como `viewer.test.mjs`).
 - CI: `.github/workflows/ci.yml` (Node 22, `npm ci`, `playwright install --with-deps chromium`, check + servidor + e2e).
@@ -103,7 +103,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 | `js/core/fx.js` | Efectos de escritorio: inclinación 3D de tarjetas con reflejo que sigue al ratón |
 | `js/plans/plantext.js` | Índice del texto de los PDF (posición de cada palabra) y búsqueda en los planos (nº 70) |
 | `js/plans/autolinks.js` | Citas a otros planos dentro del dibujo («VER A-501») → zonas que abren ese plano (nº 132) |
-| `js/plans/equipment.js`, `js/views/equipment.js` | Equipos sacados del texto de los planos: detección por prefijos, estado, ficha y capa del visor (nº 141) |
+| `js/plans/equipment.js`, `js/views/equipment.js` | Equipos, tableros y categorías propias agregados a mano en el plano («+ Agregar»): estado, ficha, lista por carpeta y categoría, capa del visor (nº 141, 181) |
 | `js/plans/ocr.js` | OCR del texto dibujado como líneas (Tesseract en `vendor/tesseract`): franjas, trozos en 2 orientaciones y varios lectores en paralelo (nº 142-143) |
 | `js/core/zip.js`, `js/core/xlsx.js` | Zip «store» común (copias, fotos de equipos y Excel; `blobZip` para archivos grandes) y libros de Excel .xlsx sin librerías: `buildXlsx(hojas)` (nº 164) |
 | `js/plans/sheetnav.js` | Plano siguiente/anterior del proyecto: carrusel al deslizar, ← → (`createSheetSwipe`, `goToSheet`; nº 160, 165, 180) |
@@ -1326,7 +1326,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     `js/models3d/viewsettings.js` (calidad de imagen y vistas estándar, sin estado). `viewer.js` y `model3d.js` siguen siendo un
     único cierre con estado compartido: partirlos más sería arriesgado. `check.mjs` comprueba ahora las importaciones sin usar.
     Comentarios antiguos que hablaban de jsDelivr corregidos (todo va en `vendor/`).
-141. **Equipos sacados de los planos** (idea nº 1 de la lista dada al usuario el 01/12/2026). `js/plans/equipment.js`: prefijos por
+141. **(La lectura automática se quitó en la v186, nº 181.) Equipos sacados de los planos** (idea nº 1 de la lista dada al usuario el 01/12/2026). `js/plans/equipment.js`: prefijos por
     defecto `EQUIP_TYPES` (UMA, UMAE, AHU, FC, FCU, UE, UC, CU, UI, VRF, RTU, VEX, VE, EXT, EX, VIN, VI, INY, IN, UV, CH, CHL, ENF, TR, BAH, BAC, BC,
     BOM, VAV, CAV, TG, TD, TF, TC, cada uno con el nombre del tipo), editables en Equipos › Tipos (`obraplan.equipPrefixes`, en `SYNCED`).
     `sheetEquipment(sheet, sheets)` busca en el índice de texto (`sheetTextIndex`, nº 70) el prefijo en **mayúsculas** + número (con o
@@ -1729,8 +1729,31 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     `.sheet-dots`/`.sd-dot`. Se pasa de plano deslizando o con ← → / Re Pág / Av Pág en PC. La prueba «visor: deslizar…»
     comprueba que no aparecen.
 
+181. **Equipos a mano con «+ Agregar» en el plano y categorías; sin lectura automática** (petición del usuario). Los equipos ya
+    **no se leen del texto de los planos** (ni del OCR): fuera `sheetEquipment/scanEquipment`, los prefijos (`EQUIP_TYPES`,
+    «Tipos», `obraplan.equipPrefixes`), las lecturas descartadas, el alias de lecturas y el botón «Buscar con OCR» de Equipos (el
+    OCR sigue para buscar texto y citas). **Visor**: botón `#equip-btn` (＋) en `#view-rail`, tras el de tareas, con desplegable
+    `#equip-menu` («Agregar»: una fila `[data-equip-cat]` por categoría y `#equip-new-cat` «Nueva categoría…» → `askNewCategory`)
+    → modo `placeequip` con `state.placeEquip = { cat }` (aviso «Toca el plano donde está: Tablero») → toque → `newItemDialog`
+    (nombre o código, categoría con «＋ Nueva categoría…», descripción) → documento con `cat`, `scope = scopeOf(plano)` y `pins`.
+    Si en esa carpeta ya hay uno con la misma clave (`codeKey`: «UMA 01» = «UMA-1»; cualquier otro nombre en mayúsculas sin
+    tildes), desde el plano se ubica ese en el punto; desde la lista se avisa. En horizontal el menú se abre hacia abajo.
+    **Categorías** (`plans/equipment.js`): `equipCats/setEquipCats/addEquipCat/cleanCat`, por defecto Equipo y Tablero
+    (`obraplan.equipCats`, en `SYNCED`); `catOf(doc)` = `doc.cat` o, en documentos antiguos, Tablero si la clave empieza por
+    TG/TD/TF/TC y si no Equipo; `catPlural` para los títulos. Equipos › **Categorías** (`categoriesDialog`): añadir y quitar
+    (quitar no cambia los elementos que la tienen). **Lista** (`views/equipment.js`): solo los documentos (`loadItems` =
+    `itemOf` de cada uno: `id` = id del documento, `places` = sus `pins`, `scope` = el suyo o la carpeta de su primer plano,
+    «Sin carpeta» si no tiene), agrupada por categoría, filtros de estado y desplegable de carpetas (nº 170) por `scope`;
+    «Añadir» sin plano usa la carpeta elegida. Ficha: nombre (cambia `key` y `display`; no puede repetir uno de la misma
+    carpeta), categoría, estado, descripción, notas, fotos, «En los planos» (`?equip=<id>`), «Ubicar en un plano» (si no tenía
+    carpeta, pasa a la de ese plano) y «Eliminar» (papelera `trashedAt` con «Deshacer»). Excel: columnas Nombre, Categoría,
+    Estado, carpetas…; resumen por categoría. Fotos .zip: `Carpeta/Subcarpeta/<Categorías>/<elemento>/…`. Arreglo de paso:
+    `importProject` (db.js) reasigna los `sheetId` de los `pins`. Pruebas `tests/e2e/equipment.test.mjs` reescritas (teléfono y
+    PC) y `ocr.test.mjs` sin las partes de Equipos. En horizontal los botones de `#view-rail` pasan a 36 px (con el «+» la columna
+    no cabía en 384 px de alto).
+
 ## Estado actual (para retomar)
-- Última versión publicada: **v185** (`CACHE` en `sw.js`; sin puntitos en el visor de planos, nº 180), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v186** (`CACHE` en `sw.js`; equipos a mano con «+ Agregar» y categorías, nº 181), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Antes de publicar**: recordar al usuario cambiar «Compartir proyecto» al modo cooperativo (ver ⚠️ en «Pendiente / ideas»).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en

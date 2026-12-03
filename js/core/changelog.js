@@ -4,6 +4,14 @@
 
 export const CHANGES = [
   {
+    v: 186, date: '2026-12-03', items: [
+      { id: '186-agregar-en-plano', text: 'Visor de planos: botón «＋» (Agregar) en la barra de herramientas. Elige Equipo, Tablero u otra categoría, toca el punto del plano y escribe su nombre (p. ej. UMA-01 o TG-1). Queda marcado en el plano y en la lista de Equipos.' },
+      { id: '186-categorias', text: 'Categorías propias: en el mismo menú «＋», «Nueva categoría…» (p. ej. Válvula, Sensor). En Equipos › Categorías puedes añadir o quitar las del menú. En la ficha de cada elemento puedes cambiar su nombre y su categoría.' },
+      { id: '186-sin-lectura-automatica', text: 'Equipos ya no se leen solos del texto de los planos (ni con OCR): la lista solo tiene lo que agregas tú. Lo que ya habías marcado (estado, notas, fotos, ubicación) se conserva. La búsqueda de texto en los planos sigue igual.' },
+      { id: '186-por-carpeta-categoria', text: 'La lista de Equipos se agrupa por categoría (Equipos, Tableros…) y cada carpeta de planos tiene los suyos: el mismo nombre en dos estaciones son dos elementos distintos. El Excel y el .zip de fotos llevan también la categoría.' },
+    ],
+  },
+  {
     v: 185, date: '2026-12-03', items: [
       { id: '185-sin-puntitos', text: 'Visor de planos: se quitaron los puntitos que salían encima del nombre del plano. Para pasar de plano sigue valiendo deslizar con el dedo (o ← → en PC).' },
     ],

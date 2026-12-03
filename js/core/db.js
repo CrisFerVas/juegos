@@ -464,7 +464,9 @@ export async function importProject(backup) {
   }
   for (const f of backup.folders || []) await db.put('folders', { ...f, id: remap(f.id), projectId: pid });
   for (const m of backup.models || []) await db.put('models', { ...m, id: remap(m.id), projectId: pid, fileId: remap(m.fileId) });
-  for (const e of backup.equipment || []) await db.put('equipment', { ...e, id: remap(e.id), projectId: pid, photoIds: (e.photoIds || []).map(remap) });
+  for (const e of backup.equipment || []) {
+    await db.put('equipment', { ...e, id: remap(e.id), projectId: pid, photoIds: (e.photoIds || []).map(remap), ...(e.pins ? { pins: e.pins.map((x) => ({ ...x, sheetId: remap(x.sheetId) })) } : {}) });
+  }
   for (const t of backup.templates || []) await db.put('templates', { ...t, id: remap(t.id), projectId: pid });
   for (const fm of backup.forms || []) {
     // Las plantillas incluidas ('tpl-...') conservan su identificador

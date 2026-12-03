@@ -1,5 +1,5 @@
 // Reconocer texto dibujado en los planos (OCR, nº 142): un PDF sin texto (los rótulos son dibujo, como las fuentes SHX de
-// AutoCAD) → la búsqueda no encuentra nada → «Reconocer texto (OCR)» → se encuentra, sale en Equipos y en el visor.
+// AutoCAD) → la búsqueda no encuentra nada → «Reconocer texto (OCR)» → se encuentra y se puede buscar.
 // El lector (Tesseract) y el español van con la app: no se pide nada fuera.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -109,19 +109,6 @@ test('OCR (teléfono): la búsqueda sin resultados ofrece reconocer el texto dib
   // Nada de basura de las líneas del dibujo («AN», «NN»…): todo tiene al menos 3 letras o cifras
   assert.ok(saved.every((t) => (t.match(/[0-9A-Za-zÁÉÍÓÚÑáéíóúñ]/g) || []).length >= 3), all);
 
-  // Equipos: salen los del OCR, también el vertical
-  await page.goto(`${server.url}#/p/${pid}/equipment`);
-  await page.waitForSelector('.eq-row', { timeout: 20000 });
-  const codes = await page.locator('.eq-code').allInnerTexts();
-  for (const t of ['UMA-07', 'VEX-21', 'UMA-09', 'VI-PCI']) assert.ok(codes.includes(t), `Equipos: falta ${t} en ${codes}`);
-  // Con todo reconocido, Equipos deja repetirlo (nº 151; antes solo decía «ya está reconocido»)
-  await settle(page);
-  await page.click('#eq-ocr');
-  await page.waitForSelector('.ocr-option');
-  assert.match(await page.locator('.ocr-option').innerText(), /Volver a reconocer todos los planos PDF \(1\)/);
-  await page.click('.modal [data-close]');
-  await page.waitForSelector('.modal', { state: 'detached' });
-
   // El rótulo vertical queda en su sitio: a la derecha y abajo, más alto que ancho
   const box = await page.evaluate(async () => {
     const { db } = await import('/js/core/db.js');
@@ -134,7 +121,7 @@ test('OCR (teléfono): la búsqueda sin resultados ofrece reconocer el texto dib
   await context.close();
 });
 
-test('OCR (PC): desde el menú ⋮ del visor, solo este plano; después los equipos salen marcados en el plano', async () => {
+test('OCR (PC): desde el menú ⋮ del visor, solo este plano; un resultado a medias no cuenta como reconocido', async () => {
   const { page, context, errors } = await newPhone(browser, { desktop: true });
   await openApp(page, server.url);
   const pid = await loadDemo(page);
@@ -143,52 +130,28 @@ test('OCR (PC): desde el menú ⋮ del visor, solo este plano; después los equi
   await page.reload();
   await page.waitForSelector('#viewer-more');
   await settle(page);
-  assert.equal(await page.locator('.equip-link').count(), 0);
   await page.click('#viewer-more');
   await page.click('#ocr-text');
   await page.waitForSelector('.ocr-option');
   assert.match(await page.locator('.ocr-option').first().innerText(), /Solo este plano/);
   await page.click('.modal [type=submit]');
   await page.waitForSelector('.toast-ok', { timeout: 120000 });
-  // El visor se vuelve a abrir con lo reconocido: los equipos salen marcados
-  await page.waitForSelector('.equip-link', { timeout: 20000 });
-  assert.ok((await page.locator('.equip-link').count()) >= 3);
-  // Y el menú ya ofrece volver a reconocerlo
+  // El visor se vuelve a abrir con lo reconocido y el menú ya ofrece volver a reconocerlo
+  await page.waitForSelector('#viewer-more');
   await settle(page);
+  await page.waitForTimeout(800);
   await page.click('#viewer-more');
   await page.click('#ocr-text');
   await page.waitForSelector('.ocr-option');
   assert.match(await page.locator('.ocr-option').first().innerText(), /Volver a reconocer este plano/);
-  await expectNoErrors(page, errors);
-  await context.close();
-});
-
-test('OCR desde Equipos (nº 155): la lista se va completando sola, sin recargar la pantalla', async () => {
-  const { page, context, errors } = await newPhone(browser, { desktop: true });
-  await openApp(page, server.url);
-  const pid = await loadDemo(page);
-  await addPlan(page, pid, await drawnPdf(page));
-  await page.goto(`${server.url}#/p/${pid}/equipment`);
-  await page.reload();
-  await page.waitForSelector('.eq-empty [data-ocr]', { timeout: 20000 });
-  await settle(page);
-  await page.evaluate(() => (window.__sameView = document.querySelector('#eq-body')));
-  await page.click('.eq-empty [data-ocr]');
-  await page.waitForSelector('.ocr-option');
-  await page.click('.modal [type=submit]');
-  await page.waitForSelector('.eq-row', { timeout: 120000 });
-  const codes = await page.locator('.eq-code').allInnerTexts();
-  for (const t of ['UMA-07', 'VEX-21', 'VI-PCI']) assert.ok(codes.includes(t), `falta ${t} en ${codes}`);
-  assert.ok(await page.evaluate(() => window.__sameView === document.querySelector('#eq-body')), 'la misma pantalla, sin recargar');
-  // Un plano a medias (resultado parcial) ya cuenta para buscar pero no como reconocido
+  // Un plano a medias (resultado parcial) ya cuenta para buscar pero no como reconocido (nº 155)
   const done = await page.evaluate(async () => {
     const { db } = await import('/js/core/db.js');
     const k = (await db.metaKeys('plantext:v1:')).find((x) => x.endsWith(':ocr'));
     const saved = await db.metaGet(k);
     await db.metaSet(k, { ...saved, partial: true });
     const { ocrDone } = await import('/js/plans/ocr.js');
-    const sheet = await db.get('sheets', 'ocr-1');
-    return ocrDone(sheet);
+    return ocrDone(await db.get('sheets', 'ocr-1'));
   });
   assert.equal(done, false);
   await expectNoErrors(page, errors);
@@ -273,9 +236,12 @@ test('OCR (nº 144): si la app se cerró a mitad, la cola continúa al volver a 
   await page.waitForSelector('.toast-ok:has-text("Texto reconocido")', { timeout: 120000 });
   const left = await page.evaluate(async () => (await import('/js/core/db.js')).db.metaGet('ocr:queue'));
   assert.equal(left, undefined);
-  await page.goto(`${server.url}#/p/${pid}/equipment`);
-  await page.waitForSelector('.eq-row', { timeout: 20000 });
-  assert.ok((await page.locator('.eq-code').allInnerTexts()).includes('UMA-07'));
+  const read = await page.evaluate(async () => {
+    const { db } = await import('/js/core/db.js');
+    const k = (await db.metaKeys('plantext:v1:')).find((x) => x.endsWith(':ocr'));
+    return (await db.metaGet(k)).items.map((i) => i.s).join(' | ');
+  });
+  assert.ok(read.includes('UMA-07'), read);
   await expectNoErrors(page, errors);
   await context.close();
 });

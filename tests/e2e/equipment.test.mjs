@@ -1,5 +1,6 @@
-// Equipos sacados de los planos (nº 141): lista automática desde el texto de los PDF, ficha con estado y descripción,
-// equipo añadido a mano, ir al plano desde la ficha, tocar el código en el visor y cambiar los prefijos que se buscan.
+// Equipos (nº 141; desde la v186, nº 181): ya no se leen del texto de los planos. Se agregan en el visor con «+ Agregar»
+// eligiendo una categoría (Equipo, Tablero o una nueva), se agrupan por categoría y cada carpeta de planos tiene los suyos.
+// Ficha (nombre, categoría, estado, fotos, ubicación), volver a la ficha desde el plano, Excel, fotos en .zip y visor de fotos.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -12,32 +13,12 @@ before(async () => {
   const { PDFDocument, StandardFonts } = await import('pdf-lib');
   const pdf = await PDFDocument.create();
   const font = await pdf.embedFont(StandardFonts.Helvetica);
-  const p1 = pdf.addPage([842, 595]);
-  p1.drawText('M-01 CLIMATIZACION', { x: 600, y: 40, size: 14, font });
-  p1.drawText('UMA-01', { x: 200, y: 400, size: 22, font });
-  p1.drawText('VEX-02', { x: 450, y: 400, size: 22, font });
-  p1.drawText('FC 3A', { x: 200, y: 250, size: 22, font });
-  p1.drawText('TABLERO TG-1', { x: 450, y: 250, size: 22, font });
-  p1.drawText('Planta UMA nueva y ver M-02', { x: 60, y: 520, size: 12, font }); // sin número / código de plano: nada
-  // Código completo con local y unidad (nº 144): son dos equipos distintos, no «UI-3»
-  p1.drawText('UI-3.11/2 SPLIT PARED', { x: 200, y: 120, size: 18, font });
-  p1.drawText('UI-3.11/1 SPLIT PARED', { x: 450, y: 120, size: 18, font });
-  const p2 = pdf.addPage([842, 595]);
-  p2.drawText('M-02 VENTILACION', { x: 600, y: 40, size: 14, font });
-  p2.drawText('UMA 01', { x: 300, y: 300, size: 22, font }); // el mismo equipo escrito de otra forma
-  p2.drawText('VEX-12', { x: 300, y: 200, size: 22, font });
-  p2.drawText('CRAC-4', { x: 120, y: 450, size: 18, font }); // prefijo que no está de serie: sale al añadirlo (nº 149)
-  // Palabra entre el prefijo y el número, con guion largo de AutoCAD (nº 145): «VE-SAN2», dos veces en el plano
-  p2.drawText('VE-SAN2', { x: 500, y: 450, size: 18, font });
-  // Solo letras tras el guion (nº 152): «VI-OCU» y «VE-SAN» son equipos (distinto de «VE-SAN2»)
-  p2.drawText('VI-OCU', { x: 120, y: 520, size: 18, font });
-  p2.drawText('EXTRACTOR VE-SAN', { x: 120, y: 380, size: 18, font });
-  // Lo que deja el OCR (nº 153): espacio antes del número, «O» en vez de cero, y código y número en dos textos sueltos
-  p2.drawText('VE-PCI 01', { x: 60, y: 300, size: 16, font });
-  p2.drawText('VE-PCI-O2', { x: 60, y: 260, size: 16, font });
-  p2.drawText('VE-PCI', { x: 60, y: 220, size: 16, font });
-  p2.drawText('03', { x: 60 + font.widthOfTextAtSize('VE-PCI', 16) + 6, y: 220, size: 16, font });
-  p2.drawText('SUBE A NIVEL VE\u2013SAN2 450x250', { x: 450, y: 120, size: 18, font });
+  for (const [name, code] of [['M-01 VENTILACION', 'UMA-01'], ['M-02 VENTILACION', 'VEX-02']]) {
+    const p = pdf.addPage([842, 595]);
+    p.drawText(name, { x: 600, y: 40, size: 14, font });
+    p.drawText(code, { x: 200, y: 400, size: 22, font }); // ya no se convierte solo en un equipo
+    p.drawText('TABLERO TG-1', { x: 450, y: 250, size: 22, font });
+  }
   b64 = Buffer.from(await pdf.save()).toString('base64');
 });
 after(async () => {
@@ -45,358 +26,254 @@ after(async () => {
   await server?.close();
 });
 
-async function addPlans(page, pid) {
-  await page.evaluate(async ({ p, b64 }) => {
+/** Dos planos PDF: M-01 en «Estación 02/Ventilación» y M-02 en «Estación 03/Ventilación» (o en las carpetas que se pidan). */
+async function addPlans(page, pid, folders = ['Estación 02/Ventilación', 'Estación 03/Ventilación']) {
+  await page.evaluate(async ({ p, b64, folders }) => {
     const { db, saveFile } = await import('/js/core/db.js');
     const { fileToSheets } = await import('/js/media/media.js');
     const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
     const file = new File([bytes], 'clima.pdf', { type: 'application/pdf' });
     const { pdf, sheets } = await fileToSheets(file, () => {});
     const pdfFileId = await saveFile(p, pdf, file.name);
-    const names = ['M-01 Climatización', 'M-02 Ventilación'];
+    const names = ['M-01 Ventilación', 'M-02 Ventilación'];
     for (const s of sheets) {
-      await db.put('sheets', { id: `eq-${s.pdfPage}`, projectId: p, name: names[s.pdfPage - 1], folder: 'Mecánicas', version: 1,
+      await db.put('sheets', { id: `eq-${s.pdfPage}`, projectId: p, name: names[s.pdfPage - 1], folder: folders[s.pdfPage - 1], version: 1,
         fileId: await saveFile(p, s.blob, s.name), thumbId: await saveFile(p, s.thumb, s.name), width: s.width, height: s.height,
         pdfFileId, pdfPage: s.pdfPage, createdAt: Date.now() });
     }
-  }, { p: pid, b64 });
+  }, { p: pid, b64, folders });
 }
 
-const rowOf = (page, code) => page.locator('.eq-row', { has: page.locator('.eq-code', { hasText: new RegExp(`^${code}$`) }) });
+const rowOf = (page, code) => page.locator('.eq-row', { has: page.locator('.eq-code', { hasText: new RegExp(`^${code.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}$`) }) });
 const equipDocs = (page, pid) => page.evaluate(async (p) => (await import('/js/core/db.js')).db.byProject('equipment', p), pid);
+/** Títulos de los grupos de la lista (sin el contador; la letra la pone en mayúsculas el CSS). */
+const groupTitles = (page) => page.locator('.eq-group h3').evaluateAll((hs) => hs.map((h) => h.firstChild.textContent.trim()));
+const tap = async (page, desktop, x, y) => (desktop ? page.mouse.click(x, y) : page.touchscreen.tap(x, y));
+
+async function openPlan(page, pid, sheetId) {
+  await page.goto(`${server.url}#/p/${pid}/plans/${sheetId}`);
+  await page.waitForSelector('#stage img', { timeout: 15000 });
+  await settle(page);
+}
+
+/** En el visor: «+ Agregar» → categoría (o `new` = nombre de una nueva) → tocar el punto (fx, fy de la hoja) → nombre. */
+async function addOnPlan(page, desktop, { cat, newCat, name, fx = 0.5, fy = 0.5 }) {
+  await page.click('#equip-btn');
+  await page.waitForSelector('#equip-menu .flyout-item');
+  if (newCat) {
+    await page.click('#equip-new-cat');
+    await page.waitForSelector('.modal [name=cat]');
+    await page.fill('.modal [name=cat]', newCat);
+    await page.click('.modal [type=submit]');
+    await page.waitForSelector('.modal', { state: 'detached' });
+  } else {
+    await page.locator('#equip-menu [data-equip-cat]', { hasText: cat }).click();
+  }
+  await page.waitForSelector('#hint:not(.hidden)');
+  assert.match(await page.locator('#hint').innerText(), new RegExp(`Toca el plano donde está: ${newCat || cat}`));
+  const box = await page.locator('#stage img').boundingBox();
+  await tap(page, desktop, box.x + box.width * fx, box.y + box.height * fy);
+  await page.waitForSelector('.modal [name=code]');
+  await page.fill('.modal [name=code]', name);
+  await page.click('.modal [type=submit]');
+  await page.waitForSelector('.modal', { state: 'detached' });
+  await page.waitForSelector(`.equip-pin b:text-is("${name}")`);
+}
 
 for (const desktop of [false, true]) {
-  test(`equipos (${desktop ? 'PC' : 'teléfono'}): la lista sale de los planos PDF, con estado, fichas y enlace al plano`, async () => {
+  test(`equipos (${desktop ? 'PC' : 'teléfono'}): «+ Agregar» en el plano con categorías, nueva categoría y separados por carpeta (nº 181)`, async () => {
+    const { page, context, errors } = await newPhone(browser, { desktop });
+    await openApp(page, server.url);
+    const pid = await loadDemo(page);
+    await addPlans(page, pid);
+    // Ya no se leen del texto: el PDF dice «UMA-01» y «TG-1», pero la lista está vacía
+    await page.goto(`${server.url}#/p/${pid}/equipment`);
+    await page.reload();
+    await page.waitForSelector('.eq-empty', { timeout: 20000 });
+    assert.equal(await page.locator('.eq-row').count(), 0);
+    assert.equal(await page.locator('#eq-ocr, #eq-types').count(), 0, 'sin OCR ni prefijos');
+
+    // Estación 02: un tablero y un equipo
+    await openPlan(page, pid, 'eq-1');
+    assert.equal(await page.locator('.equip-link, .equip-pin').count(), 0, 'nada marcado solo');
+    await page.click('#equip-btn');
+    await page.waitForSelector('#equip-menu .flyout-item');
+    assert.deepEqual(await page.locator('#equip-menu [data-equip-cat]').allInnerTexts(), ['Equipo', 'Tablero']);
+    assert.match(await page.locator('#equip-new-cat').innerText(), /Nueva categoría/);
+    const menu = await page.locator('#equip-menu').boundingBox();
+    const vp = page.viewportSize();
+    assert.ok(menu.x >= 0 && menu.x + menu.width <= vp.width && menu.y >= 0 && menu.y + menu.height <= vp.height, 'el menú cabe en la pantalla');
+    await page.click('#equip-btn'); // se pliega
+    await addOnPlan(page, desktop, { cat: 'Tablero', name: 'TG-1', fx: 0.3, fy: 0.4 });
+    await addOnPlan(page, desktop, { cat: 'Equipo', name: 'UMA-01', fx: 0.6, fy: 0.6 });
+    // Una categoría nueva desde el mismo menú: queda en la lista para las siguientes veces
+    await addOnPlan(page, desktop, { newCat: 'Válvula', name: 'VC-3', fx: 0.45, fy: 0.25 });
+    await page.click('#equip-btn');
+    await page.waitForSelector('#equip-menu .flyout-item');
+    assert.deepEqual(await page.locator('#equip-menu [data-equip-cat]').allInnerTexts(), ['Equipo', 'Tablero', 'Válvula']);
+    await page.click('#equip-btn');
+    let docs = await equipDocs(page, pid);
+    const tg = docs.find((d) => d.display === 'TG-1');
+    assert.equal(tg.cat, 'Tablero');
+    assert.equal(tg.scope, 'Estación 02/Ventilación');
+    assert.equal(tg.pins.length, 1);
+    assert.ok(Math.abs(tg.pins[0].x - 0.3) < 0.02 && Math.abs(tg.pins[0].y - 0.4) < 0.02, JSON.stringify(tg.pins));
+    assert.equal(docs.find((d) => d.display === 'VC-3').cat, 'Válvula');
+
+    // Estación 03: otro TG-1 (el mismo nombre en otra carpeta es otro tablero)
+    await openPlan(page, pid, 'eq-2');
+    assert.equal(await page.locator('.equip-pin').count(), 0, 'los de la otra estación no salen aquí');
+    await addOnPlan(page, desktop, { cat: 'Tablero', name: 'TG-1' });
+    docs = await equipDocs(page, pid);
+    assert.deepEqual(docs.filter((d) => d.display === 'TG-1').map((d) => d.scope).sort(), ['Estación 02/Ventilación', 'Estación 03/Ventilación']);
+    // Tocar la etiqueta abre su ficha, con la categoría y la carpeta
+    await page.waitForSelector('.toast', { state: 'detached', timeout: 10000 }).catch(() => {});
+    const tag = await page.locator('.equip-pin b').boundingBox();
+    await tap(page, desktop, tag.x + tag.width / 2, tag.y + tag.height / 2);
+    await page.waitForSelector('.modal .eq-type');
+    assert.match(await page.locator('.modal .eq-type').innerText(), /Tablero ·\s+Estación 03 › Ventilación/);
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('.modal', { state: 'detached' });
+
+    // Lista: agrupada por categoría y con la carpeta de cada uno
+    await page.goto(`${server.url}#/p/${pid}/equipment`);
+    await page.waitForSelector('.eq-row', { timeout: 20000 });
+    await settle(page);
+    assert.deepEqual(await groupTitles(page), ['Equipos', 'Tableros', 'Válvulas']);
+    assert.equal(await rowOf(page, 'TG-1').count(), 2);
+    const infos = await rowOf(page, 'TG-1').locator('.eq-info').allInnerTexts();
+    assert.ok(infos.some((t) => /Estación 02 › Ventilación/.test(t)) && infos.some((t) => /Estación 03 › Ventilación/.test(t)), infos.join(' / '));
+    // Solo la Estación 03
+    await page.click('[data-folder-menu]');
+    await page.waitForSelector('.eqf-menu');
+    await page.locator('.eqf-item', { has: page.locator('.eqf-name', { hasText: /^Estación 03$/ }) }).click();
+    await page.waitForSelector('.eqf-wrap', { state: 'detached' });
+    assert.deepEqual(await page.locator('.eq-code').allInnerTexts(), ['TG-1']);
+    await expectNoErrors(page, errors);
+    await context.close();
+  });
+}
+
+for (const desktop of [false, true]) {
+  test(`equipos (${desktop ? 'PC' : 'teléfono'}): ficha con nombre, categoría y estado; añadir sin plano, ubicarlo y eliminar con deshacer`, async () => {
     const { page, context, errors } = await newPhone(browser, { desktop });
     await openApp(page, server.url);
     const pid = await loadDemo(page);
     await addPlans(page, pid);
     await page.goto(`${server.url}#/p/${pid}/equipment`);
     await page.reload();
-    await page.waitForSelector('.eq-row', { timeout: 20000 });
+    await page.waitForSelector('.eq-empty', { timeout: 20000 });
     await settle(page);
-
-    // 8 equipos: UMA-01 (en los dos planos, escrito de dos formas), VEX-02, FC-3A, TG-1, VEX-12, las dos unidades UI-3.11/… y
-    // VE-SAN2, y los de solo letras VI-OCU y VE-SAN (nº 152); nada de «M-02» ni «UMA» suelto
-    const codes = await page.locator('.eq-code').allInnerTexts();
-    assert.deepEqual([...codes].sort(), ['FC-3A', 'TG-1', 'UI-3.11/1', 'UI-3.11/2', 'UMA-01', 'VE-PCI-01', 'VE-PCI-02', 'VE-PCI-03', 'VE-SAN', 'VE-SAN2', 'VEX-02', 'VEX-12', 'VI-OCU'], codes.join(', '));
-    assert.match(await rowOf(page, 'VE-SAN2').innerText(), /1 plano/);
-    assert.match(await rowOf(page, 'UMA-01').innerText(), /2 planos/);
-    assert.match(await page.locator('.eq-group h3').allInnerTexts().then((l) => l.join('|')), /unidades manejadoras de aire/i);
-    assert.match(await page.locator('#eq-sub').innerText(), /13 equipos · 0 en marcha/);
-
-    // Ficha: estado y descripción se guardan
-    await rowOf(page, 'UMA-01').click();
-    await page.waitForSelector('#eq-detail [data-set]');
-    await page.click('#eq-detail [data-set=installed]');
-    await page.fill('#eq-name', 'UMA de oficinas');
-    await page.press('#eq-name', 'Tab');
-    await until(page, async (p) => {
-      const d = (await (await import('/js/core/db.js')).db.byProject('equipment', p))[0];
-      return d?.status === 'installed' && d?.name === 'UMA de oficinas';
-    }, pid);
-    assert.equal(await page.locator('#eq-detail [data-set=installed]').getAttribute('aria-checked'), 'true');
-    await page.keyboard.press('Escape');
-    await settle(page);
-    assert.match(await rowOf(page, 'UMA-01').innerText(), /Instalado/);
-    assert.match(await rowOf(page, 'UMA-01').innerText(), /UMA de oficinas/);
-
-    // Filtro por estado
-    await page.click('.eq-filter[data-status=installed]');
-    assert.equal(await page.locator('.eq-row').count(), 1);
-    await page.click('.eq-filter[data-status=""]');
-
-    // Equipo añadido a mano (no está en ningún plano)
+    // Añadir sin plano: queda «sin ubicar» en «Sin carpeta»; el código con espacios se normaliza
     await page.click('#eq-add');
-    await page.fill('[name=code]', 'uma 7');
-    await page.press('[name=code]', 'Enter'); // (el clic en «Añadir» a veces no llega mientras la ventana se anima con el equipo cargado)
-    await rowOf(page, 'UMA-7').waitFor();
-    assert.match(await rowOf(page, 'UMA-7').innerText(), /añadido a mano/);
-    // A mano también sin número (nº 152): un nombre solo con letras
+    await page.waitForSelector('.modal [name=code]');
+    await page.fill('.modal [name=code]', 'UI-2. 04/1');
+    await page.selectOption('.modal [name=cat]', 'Equipo');
+    await page.click('.modal [type=submit]');
+    await rowOf(page, 'UI-2.04/1').waitFor();
+    assert.match(await rowOf(page, 'UI-2.04/1').innerText(), /sin ubicar/);
+    assert.equal((await equipDocs(page, pid))[0].key, 'UI-2.04/1');
+    // Otro con el mismo código en la misma carpeta no se puede
     await page.waitForSelector('.modal', { state: 'detached' });
     await settle(page);
     await page.click('#eq-add');
     await page.waitForSelector('.modal [name=code]');
-    await page.fill('[name=code]', 'vi ofi');
-    await page.press('[name=code]', 'Enter');
-    await rowOf(page, 'VI-OFI').waitFor();
-
-    // Al volver a abrir la pantalla se conserva todo
-    await page.reload();
-    await page.waitForSelector('.eq-row', { timeout: 20000 });
-    assert.equal(await page.locator('.eq-row').count(), 15);
-    assert.match(await rowOf(page, 'UMA-01').innerText(), /Instalado/);
-    assert.equal((await equipDocs(page, pid)).length, 3);
-
-    // Desde la ficha, «En los planos» abre el plano y busca el código
-    await rowOf(page, 'UMA-01').click();
-    await page.waitForSelector('.eq-place');
-    assert.equal(await page.locator('.eq-place').count(), 2);
-    await page.locator('.eq-place').first().click();
-    await page.waitForFunction(() => /plans\/eq-\d\?find=UMA/.test(location.hash), null, { timeout: 10000 });
-    await page.waitForSelector('.find-bar:not(.hidden)', { timeout: 15000 });
-
-    // En el visor: los códigos están marcados y tocar uno abre su ficha
-    await page.goto(`${server.url}#/p/${pid}/plans/eq-1`);
-    await page.waitForSelector('.equip-link', { timeout: 15000 });
-    await settle(page);
-    // La capa se puede repintar al terminar de cargar el plano: se espera a que estén las 6
-    await page.waitForFunction(() => document.querySelectorAll('.equip-link').length === 6, null, { timeout: 10000 });
-    await page.click('#filters-toggle');
-    assert.equal(await page.locator('#filter-equip').innerText(), 'Equipos (6)');
-    await page.click('#filters-toggle');
-    await page.waitForTimeout(300);
-    const boxes = await page.locator('.equip-link').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON()));
-    const uma = boxes.sort((a, b) => a.y - b.y || a.x - b.x)[0]; // UMA-01 está arriba a la izquierda
-    await page.mouse.click(uma.x + uma.width / 2, uma.y + uma.height / 2);
-    await page.waitForSelector('.modal #eq-detail [data-set]', { timeout: 10000 });
-    assert.equal(await page.locator('.modal h2').innerText(), 'UMA-01');
-    assert.equal(await page.locator('#eq-detail [data-set=installed]').getAttribute('aria-checked'), 'true');
-    await page.keyboard.press('Escape');
-
-    // Prefijos: solo «VEX» → quedan los dos VEX y los equipos que ya tienen datos (UMA-01 instalado y el añadido a mano)
-    await page.goto(`${server.url}#/p/${pid}/equipment`);
-    await page.waitForSelector('.eq-row', { timeout: 20000 });
-    await settle(page);
-    // Tipos (nº 148): una lista guardada con el formato antiguo (lista entera de la v150, sin EX/IN/UV) se convierte y los
-    // prefijos que la app trajo después aparecen; cada cambio se guarda al momento, sin depender de «Guardar».
-    await page.evaluate(() => {
-      const v150 = ['UMA', 'UMAE', 'AHU', 'FC', 'FCU', 'UE', 'UC', 'CU', 'UI', 'VRF', 'RTU', 'VEX', 'VE', 'EXT', 'VIN', 'VI', 'INY', 'CH', 'CHL',
-        'ENF', 'TR', 'BAH', 'BAC', 'BC', 'BOM', 'VAV', 'CAV', 'TG', 'TD', 'TF', 'TC'];
-      localStorage.setItem('obraplan.equipPrefixes', JSON.stringify(v150));
-    });
-    const chips = () => page.locator('.eq-prefix').evaluateAll((els) => els.map((e) => e.firstChild.textContent.trim()));
-    await page.click('#eq-types');
-    await page.waitForSelector('.eq-prefix');
-    for (const p of ['EX', 'IN', 'UV', 'UMA']) assert.ok((await chips()).includes(p), `aparece ${p}`);
-    // Varios a la vez con el botón; un código entero cuenta por su prefijo
-    await page.fill('[name=newprefix]', 'vex-9, sp');
-    await page.click('[data-add]');
-    await until(page, () => /SP/.test(document.querySelector('[data-msg]').textContent));
-    assert.match(await page.locator('[data-msg]').innerText(), /Añadido: SP.*ya estaba: VEX/);
-    // Intro añade sin cerrar la ventana
-    await page.fill('[name=newprefix]', 'mux');
-    await page.press('[name=newprefix]', 'Enter');
-    assert.ok((await chips()).includes('MUX'));
-    assert.equal(await page.locator('.modal').count(), 1);
-    // Un prefijo nuevo encuentra sus equipos con el texto ya guardado de los planos, sin volver a escanear (nº 149)
-    assert.ok(!(await page.locator('.eq-code').allInnerTexts()).includes('CRAC-4'), 'CRAC-4 no sale sin su prefijo');
-    await page.fill('[name=newprefix]', 'crac');
-    await page.click('[data-add]');
-    await until(page, () => /1 equipo encontrado/.test(document.querySelector('[data-msg]').textContent));
-    // Ya está guardado antes de cerrar (sin pulsar nada más)
-    assert.ok((await page.evaluate(() => localStorage.getItem('obraplan.equipPrefixes'))).includes('MUX'));
-    // Lo escrito sin pulsar «Añadir» también se guarda al cerrar con ✕
-    await page.fill('[name=newprefix]', 'zzz');
+    await page.fill('.modal [name=code]', 'ui-2.04/1');
+    await page.click('.modal [type=submit]');
+    await page.waitForSelector('.modal [name=code].invalid');
     await page.click('.modal [data-close]');
     await page.waitForSelector('.modal', { state: 'detached' });
-    // Quitar TG: TG-1 (sin datos) deja de salir al cerrar; los equipos con datos o añadidos a mano siguen (UMA-01, UMA-7)
-    await page.reload();
-    await page.waitForSelector('.eq-row', { timeout: 20000 });
-    await settle(page);
-    assert.ok((await page.locator('.eq-code').allInnerTexts()).includes('TG-1'));
-    assert.ok((await page.locator('.eq-code').allInnerTexts()).includes('CRAC-4'), 'CRAC-4 en la lista');
-    await page.click('#eq-types');
-    await page.waitForSelector('.eq-prefix');
-    for (const p of ['SP', 'MUX', 'ZZZ', 'EX', 'VEX']) assert.ok((await chips()).includes(p), `sigue ${p} tras recargar`);
-    await page.click('.eq-prefix-x[data-remove="TG"]');
-    assert.ok(!(await chips()).includes('TG'));
-    await page.click('.modal [type=submit]');
-    await until(page, () => {
-      const codes = [...document.querySelectorAll('.eq-code')].map((e) => e.textContent);
-      return codes.includes('VEX-02') && codes.includes('UMA-01') && !codes.includes('TG-1');
-    }, null, { timeout: 20000 });
 
-    // Limpiar todo (nº 176): deja la lista vacía (con «Deshacer»); sin prefijos solo quedan los equipos con datos o añadidos a mano
-    await page.waitForSelector('.modal', { state: 'detached' });
-    await settle(page);
-    await page.click('#eq-types');
-    await page.waitForSelector('.eq-prefix');
-    const total = (await chips()).length;
-    await page.click('.modal-foot [data-clear]');
-    assert.equal((await chips()).length, 0);
-    assert.match(await page.locator('.eq-prefix-empty').innerText(), /no se busca ningún equipo/);
-    assert.equal(await page.locator('[data-count]').innerText(), '0 prefijos');
-    assert.ok(await page.locator('.modal-foot [data-clear]').isDisabled());
-    await page.click('[data-undo-clear]');
-    assert.equal((await chips()).length, total);
-    await page.click('.modal-foot [data-clear]');
-    assert.deepEqual(await page.evaluate(async () => (await import('/js/plans/equipment.js')).equipPrefixes()), []);
-    await page.click('.modal [type=submit]');
-    await until(page, () => {
-      const codes = [...document.querySelectorAll('.eq-code')].map((e) => e.textContent);
-      return !codes.includes('VEX-02') && codes.includes('UMA-01');
-    }, null, { timeout: 20000 });
-    // Sigue vacía tras recargar; se añade uno propio y «Volver a los de siempre» trae la lista de serie
-    await page.reload();
-    await page.waitForSelector('.eq-row', { timeout: 20000 });
-    await settle(page);
-    await page.click('#eq-types');
-    await page.waitForSelector('.eq-prefix-empty');
-    await page.fill('[name=newprefix]', 'vex');
-    await page.press('[name=newprefix]', 'Enter');
-    assert.deepEqual(await chips(), ['VEX']);
-    await page.click('[data-reset]');
-    assert.ok((await chips()).includes('UMA'));
-    await page.click('.modal [type=submit]');
-    await until(page, () => [...document.querySelectorAll('.eq-code')].some((e) => e.textContent === 'VEX-02'), null, { timeout: 20000 });
-
-    // Corregir el nombre de un equipo mal leído (nº 156): se ve con el nombre nuevo y recuerda cómo se leyó
-    const codesNow = () => page.locator('.eq-code').allInnerTexts();
-    await settle(page);
-    await rowOf(page, 'VI-OCU').click();
-    await page.waitForSelector('#eq-code');
-    await page.fill('#eq-code', 'vi-ocx');
-    await page.press('#eq-code', 'Enter');
-    await page.waitForSelector('.eq-code-hint [data-code-reset]');
-    assert.match(await page.locator('.eq-code-hint').innerText(), /se leyó «VI-OCU»/);
-    assert.equal(await page.locator('.modal-head h2').last().innerText(), 'VI-OCX');
-    await page.keyboard.press('Escape');
-    await page.waitForSelector('.modal', { state: 'detached' });
-    await until(page, () => [...document.querySelectorAll('.eq-code')].some((e) => e.textContent === 'VI-OCX'));
-    assert.ok(!(await codesNow()).includes('VI-OCU'));
-    // Con el nombre de otro equipo de la lista se juntan en uno (mismo plano: sigue «1 plano»)
-    const before = (await codesNow()).length;
-    await settle(page);
-    await rowOf(page, 'VE-SAN').click();
-    await page.waitForSelector('#eq-code');
-    await page.fill('#eq-code', 'VE-SAN2');
-    await page.press('#eq-code', 'Enter');
-    await page.waitForSelector('.eq-code-hint [data-code-reset]');
-    await page.keyboard.press('Escape');
-    await page.waitForSelector('.modal', { state: 'detached' });
-    await until(page, (n) => document.querySelectorAll('.eq-code').length === n - 1, before);
-    assert.ok(!(await codesNow()).includes('VE-SAN'));
-    assert.match(await rowOf(page, 'VE-SAN2').innerText(), /1 plano/);
-    // Se conserva al volver a abrir; «Volver al leído» lo deshace
-    await page.reload();
-    await page.waitForSelector('.eq-row', { timeout: 20000 });
-    await settle(page);
-    assert.ok((await codesNow()).includes('VI-OCX'));
-    await rowOf(page, 'VI-OCX').click();
-    await page.click('[data-code-reset]');
-    await until(page, () => [...document.querySelectorAll('.modal-head h2')].pop()?.textContent === 'VI-OCU');
-    await page.keyboard.press('Escape');
-    await until(page, () => [...document.querySelectorAll('.eq-code')].some((e) => e.textContent === 'VI-OCU'));
-
-    // Quitar una lectura equivocada (nº 158): desaparece de la lista y del plano, sigue fuera tras recargar y se recupera
-    await page.waitForSelector('.modal', { state: 'detached' });
-    await settle(page);
-    await rowOf(page, 'VI-OCU').click();
-    await page.click('.modal [data-discard]');
-    await page.locator('.modal-backdrop:not(.closing) .modal [type=submit]', { hasText: 'Quitar' }).click();
-    await page.waitForSelector('.modal', { state: 'detached' });
-    await until(page, () => ![...document.querySelectorAll('.eq-row .eq-code')].some((e) => e.textContent === 'VI-OCU'));
-    await page.reload();
-    await page.waitForSelector('.eq-row', { timeout: 20000 });
-    await settle(page);
-    assert.ok(!(await page.locator('.eq-row .eq-code').allInnerTexts()).includes('VI-OCU'), 'sigue fuera tras recargar');
-    assert.match(await page.locator('.eq-dismissed-hint').innerText(), /1 lectura descartada/);
-    await page.click('[data-dismissed]');
-    await page.waitForSelector('.eq-dis-row');
-    assert.equal(await page.locator('.eq-dis-row .eq-code').innerText(), 'VI-OCU');
-    await page.click('[data-restore^="VI-OCU"]');
-    await page.waitForSelector('.modal', { state: 'detached' });
-    await until(page, () => [...document.querySelectorAll('.eq-row .eq-code')].some((e) => e.textContent === 'VI-OCU'));
-    assert.equal(await page.locator('.eq-dismissed-hint').count(), 0);
-    await expectNoErrors(page, errors);
-    await context.close();
-  });
-}
-
-for (const desktop of [false, true]) {
-  test(`equipos (${desktop ? 'PC' : 'teléfono'}): alta a mano con espacios en el código y ubicarlo en un plano (nº 161)`, async () => {
-    const { page, context, errors } = await newPhone(browser, { desktop });
-    await openApp(page, server.url);
-    const pid = await loadDemo(page);
-    await addPlans(page, pid);
-    await page.goto(`${server.url}#/p/${pid}/equipment`);
-    await page.reload();
-    await page.waitForSelector('.eq-row', { timeout: 20000 });
-    await settle(page);
-    // El código de la captura del usuario: con un espacio tras el punto
-    await page.click('#eq-add');
-    await page.waitForSelector('.modal [name=code]');
-    await page.fill('[name=code]', 'UI-2. 04/1');
-    await page.press('[name=code]', 'Enter');
-    await rowOf(page, 'UI-2.04/1').waitFor();
-    assert.match(await rowOf(page, 'UI-2.04/1').innerText(), /añadido a mano/);
-
-    // Ficha → Ubicar en un plano → elegir el plano → tocar el punto en el visor
-    await page.waitForSelector('.modal', { state: 'detached' });
-    await settle(page);
+    // Ficha: cambiar nombre, categoría (nueva) y estado
     await rowOf(page, 'UI-2.04/1').click();
+    await page.waitForSelector('.modal #eq-code');
+    await page.fill('#eq-code', 'UI-2.05/1');
+    await page.press('#eq-code', 'Enter');
+    await page.selectOption('#eq-cat', '__new');
+    await page.waitForSelector('.modal [name=cat]');
+    await page.fill('.modal [name=cat]', 'unidad interior');
+    await page.locator('.modal [type=submit]').last().click();
+    await until(page, (p) => import('/js/core/db.js').then((m) => m.db.byProject('equipment', p)).then((l) => l[0]?.cat === 'Unidad interior' && l[0]?.display === 'UI-2.05/1' && l[0]?.key === 'UI-2.05/1'), pid);
+    await page.click('.modal [data-set=installed]');
+    await until(page, (p) => import('/js/core/db.js').then((m) => m.db.byProject('equipment', p)).then((l) => l[0]?.status === 'installed'), pid);
+
+    // Ubicar en un plano de la Estación 02: pasa a esa carpeta
     await page.click('.modal [data-pin-add]');
-    await page.locator('.modal .eq-pick-item', { hasText: 'M-02' }).click();
+    await page.locator('.modal .eq-pick-item', { hasText: 'M-01' }).click();
     await page.waitForSelector('#stage img', { timeout: 15000 });
     await settle(page);
-    assert.match(await page.locator('#hint').innerText(), /Toca el plano donde está UI-2\.04\/1/);
+    assert.match(await page.locator('#hint').innerText(), /Toca el plano donde está UI-2\.05\/1/);
     const box = await page.locator('#stage img').boundingBox();
-    const at = { x: box.x + box.width * 0.6, y: box.y + box.height * 0.4 };
-    if (desktop) await page.mouse.click(at.x, at.y);
-    else await page.touchscreen.tap(at.x, at.y);
-    await page.waitForSelector('[data-equip-pin="UI-2.04/1"]');
-    assert.equal(await page.locator('#hint').isVisible(), false);
+    await tap(page, desktop, box.x + box.width * 0.6, box.y + box.height * 0.4);
+    await page.waitForSelector('.equip-pin b:text-is("UI-2.05/1")');
     assert.ok(!(await page.evaluate(() => location.hash)).includes('placeEquip'), 'la dirección ya no pide ubicar');
-    const doc = (await equipDocs(page, pid)).find((d) => d.key === 'UI-2.04/1');
-    assert.equal(doc.pins.length, 1);
+    const doc = (await equipDocs(page, pid))[0];
+    assert.equal(doc.scope, 'Estación 02/Ventilación');
     assert.ok(Math.abs(doc.pins[0].x - 0.6) < 0.02 && Math.abs(doc.pins[0].y - 0.4) < 0.02, JSON.stringify(doc.pins));
-    // Tocar la etiqueta en el plano abre la ficha, con el plano en «En los planos»
-    await page.waitForSelector('.toast', { state: 'detached', timeout: 10000 }).catch(() => {});
-    const tag = await page.locator('[data-equip-pin="UI-2.04/1"] b').boundingBox();
-    if (desktop) await page.mouse.click(tag.x + tag.width / 2, tag.y + tag.height / 2);
-    else await page.touchscreen.tap(tag.x + tag.width / 2, tag.y + tag.height / 2);
-    await page.waitForSelector('.modal .eq-place');
-    assert.match(await page.locator('.modal .eq-place').innerText(), /M-02[\s\S]*ubicado a mano/);
-    // El enlace de la ficha abre el plano centrado en el equipo
-    await page.goto(`${server.url}#/p/${pid}/equipment`);
-    await page.waitForSelector('.eq-row', { timeout: 20000 });
-    await settle(page);
-    assert.match(await rowOf(page, 'UI-2.04/1').innerText(), /1 plano/);
-    await rowOf(page, 'UI-2.04/1').click();
-    await page.click('.modal .eq-place');
-    await page.waitForFunction(() => /equip=UI-2\.04%2F1|equip=UI-2.04\/1/.test(location.hash), null, { timeout: 8000 });
-    await page.waitForSelector('[data-equip-pin="UI-2.04/1"].flash', { timeout: 8000 });
-    // Quitar la ubicación desde la ficha
-    await page.goto(`${server.url}#/p/${pid}/equipment`);
-    await page.waitForSelector('.eq-row', { timeout: 20000 });
-    await settle(page);
-    await rowOf(page, 'UI-2.04/1').click();
-    await page.click('.modal [data-pin-del]');
-    await until(page, (p) => import('/js/core/db.js').then((m) => m.db.byProject('equipment', p)).then((l) => l.find((d) => d.key === 'UI-2.04/1')?.pins?.length === 0), pid);
-    await page.waitForSelector('.modal .eq-place', { state: 'detached' });
-    await expectNoErrors(page, errors);
-    await context.close();
-  });
-}
 
-for (const desktop of [false, true]) {
-  test(`equipos (${desktop ? 'PC' : 'teléfono'}): al volver del plano abierto desde la ficha, se vuelve a la ficha (nº 162)`, async () => {
-    const { page, context, errors } = await newPhone(browser, { desktop });
-    await openApp(page, server.url);
-    const pid = await loadDemo(page);
-    await addPlans(page, pid);
+    // Desde la ficha al plano y Atrás vuelve a la ficha (nº 162); el plano se centra en el elemento
     await page.goto(`${server.url}#/p/${pid}/equipment`);
-    await page.reload();
     await page.waitForSelector('.eq-row', { timeout: 20000 });
     await settle(page);
-    await rowOf(page, 'UMA-01').click();
-    await page.waitForSelector('.modal .eq-place');
-    await page.locator('.modal .eq-place').first().click();
-    await page.waitForSelector('#stage img', { timeout: 15000 });
+    assert.match(await rowOf(page, 'UI-2.05/1').innerText(), /1 plano/);
+    assert.deepEqual(await groupTitles(page), ['Unidades interior']);
+    await rowOf(page, 'UI-2.05/1').click();
+    await page.click('.modal .eq-place');
+    await page.waitForSelector('.equip-pin.flash', { timeout: 8000 });
     await settle(page);
-    assert.match(await page.evaluate(() => location.hash), /\/plans\/.*find=UMA/);
-    // Atrás: el botón del teléfono o, en PC, la ← del visor
     if (desktop) await page.click('#viewer-back');
     else await page.goBack();
     await page.waitForSelector('.modal .eq-place', { timeout: 10000 });
-    assert.equal(await page.locator('.modal-head h2').last().innerText(), 'UMA-01');
-    assert.equal(await page.evaluate(() => location.hash.split('?')[0]), `#/p/${pid}/equipment`);
+    assert.equal(await page.locator('.modal-head h2').last().innerText(), 'UI-2.05/1');
     assert.ok(!(await page.evaluate(() => location.hash)).includes('open='), 'la dirección queda limpia');
-    // Cerrar la ficha deja la lista de Equipos
-    await page.keyboard.press('Escape');
+
+    // Eliminar y deshacer
+    await page.click('.modal [data-remove]');
+    await page.locator('.modal [type=submit]').last().click();
+    await page.waitForSelector('.eq-empty', { timeout: 10000 });
+    await page.locator('.toast button', { hasText: 'Deshacer' }).click();
+    await rowOf(page, 'UI-2.05/1').waitFor({ timeout: 10000 });
+    await expectNoErrors(page, errors);
+    await context.close();
+  });
+}
+
+for (const desktop of [false, true]) {
+  test(`equipos (${desktop ? 'PC' : 'teléfono'}): categorías (añadir y quitar) y los equipos de antes conservan sus datos`, async () => {
+    const { page, context, errors } = await newPhone(browser, { desktop });
+    await openApp(page, server.url);
+    const pid = await loadDemo(page);
+    await addPlans(page, pid);
+    // Documentos de la versión anterior (leídos del plano): sin categoría; los TG son tableros. Uno descartado no sale.
+    await page.evaluate(async (p) => {
+      const { saveEquip } = await import('/js/plans/equipment.js');
+      await saveEquip(p, 'UMA-1', { display: 'UMA-01', scope: 'Estación 02/Ventilación', status: 'running', pins: [{ sheetId: 'eq-1', x: 0.5, y: 0.5 }] });
+      await saveEquip(p, 'TG-1', { display: 'TG-1', scope: 'Estación 03/Ventilación', status: 'installed' });
+      await saveEquip(p, 'UI-1', { display: 'UI-1', scope: 'Estación 03/Ventilación', dismissed: Date.now() });
+    }, pid);
+    await page.goto(`${server.url}#/p/${pid}/equipment`);
+    await page.reload();
+    await page.waitForSelector('.eq-row', { timeout: 20000 });
+    await settle(page);
+    assert.deepEqual(await page.locator('.eq-code').allInnerTexts(), ['UMA-01', 'TG-1']);
+    assert.match(await rowOf(page, 'TG-1').innerText(), /Instalado/);
+    assert.deepEqual(await groupTitles(page), ['Equipos', 'Tableros']);
+    // Categorías: añadir «Sensor», quitar «Tablero» (TG-1 sigue siendo tablero)
+    await page.click('#eq-cats');
+    await page.waitForSelector('.modal [name=newcat]');
+    await page.fill('.modal [name=newcat]', 'sensor');
+    await page.press('.modal [name=newcat]', 'Enter');
+    await page.click('.modal [data-remove="Tablero"]');
+    assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('obraplan.equipCats'))), ['Equipo', 'Sensor']);
+    await page.click('.modal [type=submit]');
     await page.waitForSelector('.modal', { state: 'detached' });
-    await rowOf(page, 'UMA-01').waitFor();
+    assert.equal(await rowOf(page, 'TG-1').count(), 1);
+    // En el plano, el menú ofrece las categorías nuevas
+    await openPlan(page, pid, 'eq-1');
+    await page.waitForSelector('.equip-pin b:text-is("UMA-01")');
+    await page.click('#equip-btn');
+    await page.waitForSelector('#equip-menu .flyout-item');
+    assert.deepEqual(await page.locator('#equip-menu [data-equip-cat]').allInnerTexts(), ['Equipo', 'Sensor']);
     await expectNoErrors(page, errors);
     await context.close();
   });
@@ -420,231 +297,38 @@ function readStoreZip(buf) {
 }
 
 for (const desktop of [false, true]) {
-  test(`equipos (${desktop ? 'PC' : 'teléfono'}): exportar a Excel (.xlsx) con hoja de equipos y resumen (nº 164)`, async () => {
+  test(`equipos (${desktop ? 'PC' : 'teléfono'}): exportar a Excel (.xlsx) con categoría, carpeta y resumen (nº 164)`, async () => {
     const { page, context, errors } = await newPhone(browser, { desktop });
     await openApp(page, server.url);
     const pid = await loadDemo(page);
     await addPlans(page, pid);
     await page.evaluate(async (p) => {
       const { saveEquip } = await import('/js/plans/equipment.js');
-      await saveEquip(p, 'UMA-1', { display: 'UMA-01', status: 'installed', name: 'UMA oficinas & sala <1>', notes: 'Línea 1\nLínea 2 "ñ"' });
+      await saveEquip(p, 'UMA-1', { display: 'UMA-01', cat: 'Equipo', scope: 'Estación 02/Ventilación', status: 'installed', name: 'UMA oficinas & sala <1>', notes: 'Línea 1\nLínea 2 "ñ"', pins: [{ sheetId: 'eq-1', x: 0.5, y: 0.5 }] });
+      await saveEquip(p, 'TG-1', { display: 'TG-1', cat: 'Tablero', scope: 'Estación 03/Ventilación' });
     }, pid);
     await page.goto(`${server.url}#/p/${pid}/equipment`);
     await page.reload();
     await page.waitForSelector('.eq-row', { timeout: 20000 });
     await settle(page);
-    const n = await page.locator('.eq-row').count();
     const dl = page.waitForEvent('download');
     await page.click('#eq-xlsx');
     const file = await dl;
     assert.match(file.suggestedFilename(), /^Equipos-.+-\d{4}-\d\d-\d\d\.xlsx$/);
     const zip = readStoreZip(await readFile(await file.path()));
     for (const part of ['[Content_Types].xml', 'xl/workbook.xml', 'xl/styles.xml', 'xl/worksheets/sheet1.xml', 'xl/worksheets/sheet2.xml']) assert.ok(zip.has(part), part);
-    assert.match(zip.get('xl/workbook.xml'), /name="Equipos"[\s\S]*name="Resumen"/);
+    assert.match(zip.get('xl/workbook.xml'), /name="Equipos"[\s\S]*name="Resumen"[\s\S]*name="Por carpeta"/);
     const s1 = zip.get('xl/worksheets/sheet1.xml');
-    assert.equal((s1.match(/<row /g) || []).length, n + 1, 'una fila por equipo más la cabecera');
+    assert.equal((s1.match(/<row /g) || []).length, 3, 'una fila por elemento más la cabecera');
+    for (const t of ['Categoría', 'Subcarpeta', 'Tablero', 'Estación 02', 'Ventilación', 'Instalado', 'M-01 Ventilación']) assert.ok(s1.includes(t), t);
     assert.ok(s1.includes('UMA oficinas &amp; sala &lt;1&gt;') && s1.includes('Línea 1\nLínea 2 &quot;ñ&quot;'), 'textos escapados');
-    assert.ok(s1.includes('Instalado') && s1.includes('VEX-02') && s1.includes('M-01 Climatización'));
     assert.match(s1, /<pane ySplit="1"[^>]*state="frozen"/);
-    assert.match(zip.get('xl/worksheets/sheet2.xml'), /TOTAL[\s\S]*<v>1<\/v>/);
+    assert.match(zip.get('xl/worksheets/sheet2.xml'), /Equipo[\s\S]*Tablero[\s\S]*TOTAL[\s\S]*<v>2<\/v>/);
     await expectNoErrors(page, errors);
     await context.close();
   });
 }
 
-for (const desktop of [false, true]) {
-  test(`equipos (${desktop ? 'PC' : 'teléfono'}): desplegable de carpetas y subcarpetas y lista general del proyecto (nº 169-170)`, async () => {
-    const { page, context, errors } = await newPhone(browser, { desktop });
-    await openApp(page, server.url);
-    const pid = await loadDemo(page);
-    await addPlans(page, pid);
-    // M-01 en una subcarpeta de «Mecánicas» (cuenta como Mecánicas) y M-02 en «Ventilación»; un equipo añadido a mano sin plano
-    await page.evaluate(async (p) => {
-      const { db } = await import('/js/core/db.js');
-      const { saveEquip } = await import('/js/plans/equipment.js');
-      await db.put('sheets', { ...(await db.get('sheets', 'eq-1')), folder: 'Mecánicas/Planta 1' });
-      await db.put('sheets', { ...(await db.get('sheets', 'eq-2')), folder: 'Ventilación' });
-      await saveEquip(p, 'CHL-9', { display: 'CHL-9', manual: true });
-    }, pid);
-    await page.goto(`${server.url}#/p/${pid}/equipment`);
-    await page.reload();
-    await page.waitForSelector('.eq-row', { timeout: 20000 });
-    await settle(page);
-    const pick = async (name) => {
-      await page.click('[data-folder-menu]');
-      await page.waitForSelector('.eqf-menu');
-      await page.locator('.eqf-item', { has: page.locator('.eqf-name', { hasText: new RegExp(`^${name}$`) }) }).click();
-      await page.waitForSelector('.eqf-wrap', { state: 'detached' });
-    };
-    assert.match(await page.locator('[data-folder-menu]').innerText(), /Todo el proyecto/);
-    await page.click('[data-folder-menu]');
-    await page.waitForSelector('.eqf-menu');
-    const names = await page.locator('.eqf-item .eqf-name').allInnerTexts();
-    assert.deepEqual(names, ['Todo el proyecto', 'Mecánicas', 'Planta 1', 'Ventilación'], 'carpetas y subcarpetas en orden');
-    const depth = await page.locator('.eqf-item').evaluateAll((els) => els.map((e) => e.style.getPropertyValue('--d')));
-    assert.deepEqual(depth, ['0', '0', '1', '0']);
-    await page.keyboard.press('Escape');
-    await page.waitForSelector('.eqf-wrap', { state: 'detached' });
-    const total = await page.locator('.eq-row').count();
-    assert.ok(await rowOf(page, 'CHL-9').count(), 'el añadido a mano está en la lista general');
-    // UMA-01 está en planos de dos carpetas: son dos equipos (nº 172), cada uno con su carpeta
-    assert.equal(await rowOf(page, 'UMA-01').count(), 2);
-    assert.deepEqual((await rowOf(page, 'UMA-01').allInnerTexts()).map((t) => /Mecánicas/.test(t) ? 'M' : /Ventilación/.test(t) ? 'V' : '?').sort(), ['M', 'V']);
-    // Ventilación: solo lo de M-02
-    await pick('Ventilación');
-    assert.match(await page.locator('[data-folder-menu]').innerText(), /Ventilación/);
-    assert.ok(await rowOf(page, 'VEX-12').count() && await rowOf(page, 'UMA-01').count());
-    assert.equal(await rowOf(page, 'VEX-02').count(), 0);
-    assert.equal(await rowOf(page, 'CHL-9').count(), 0);
-    assert.match(await rowOf(page, 'UMA-01').innerText(), /1 plano/);
-    const vent = await page.locator('.eq-row').count();
-    assert.ok(vent < total);
-    assert.match(await page.locator('#eq-sub').innerText(), /^Ventilación · /);
-    // Se recuerda al volver a la pantalla
-    await page.reload();
-    await page.waitForSelector('.eq-row', { timeout: 20000 });
-    assert.match(await page.locator('[data-folder-menu]').innerText(), /Ventilación/);
-    // Excel de la carpeta: solo sus equipos y su nombre en el archivo
-    const dl = page.waitForEvent('download');
-    await page.click('#eq-xlsx');
-    const file = await dl;
-    assert.match(file.suggestedFilename(), /^Equipos-.+-Ventilacion-\d{4}-\d\d-\d\d\.xlsx$/);
-    const zip = readStoreZip(await readFile(await file.path()));
-    assert.equal((zip.get('xl/worksheets/sheet1.xml').match(/<row /g) || []).length, vent + 1);
-    // La subcarpeta «Planta 1» y su carpeta «Mecánicas» (que la incluye) muestran lo de M-01
-    await pick('Planta 1');
-    assert.match(await page.locator('#eq-sub').innerText(), /^Mecánicas › Planta 1 · /);
-    assert.ok(await rowOf(page, 'VEX-02').count());
-    assert.equal(await rowOf(page, 'VEX-12').count(), 0);
-    const planta = await page.locator('.eq-row').count();
-    await pick('Mecánicas');
-    assert.equal(await page.locator('.eq-row').count(), planta);
-    // La ficha muestra los planos de su carpeta (el UMA-01 de Ventilación es otro equipo, nº 172)
-    await rowOf(page, 'UMA-01').click();
-    await page.waitForSelector('.eq-places');
-    assert.equal(await page.locator('.eq-places [data-go-plan]').count(), 1);
-    assert.match(await page.locator('.eq-type').innerText(), /Mecánicas › Planta 1/);
-    await page.keyboard.press('Escape');
-    await page.waitForSelector('.eq-places', { state: 'detached' });
-    // Vuelta a la lista general: el Excel trae la hoja «Por carpeta»
-    await pick('Todo el proyecto');
-    assert.equal(await page.locator('.eq-row').count(), total);
-    const dl2 = page.waitForEvent('download');
-    await page.click('#eq-xlsx');
-    const zip2 = readStoreZip(await readFile(await (await dl2).path()));
-    assert.match(zip2.get('xl/workbook.xml'), /name="Por carpeta"/);
-    // Carpeta y subcarpeta en columnas separadas (nº 171)
-    const colNum = (ref) => [...ref.replace(/\d+/g, '')].reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0) - 1;
-    const cells = (xml) => [...xml.matchAll(/<row [^>]*>([\s\S]*?)<\/row>/g)].map((r) => {
-      const out = [];
-      for (const c of r[1].matchAll(/<c r="([A-Z]+\d+)"[^>]*?(?:\/>|>([\s\S]*?)<\/c>)/g)) {
-        out[colNum(c[1])] = c[2]?.match(/<t[^>]*>([\s\S]*?)<\/t>/)?.[1] ?? c[2]?.match(/<v>([\s\S]*?)<\/v>/)?.[1] ?? '';
-      }
-      return Array.from(out, (v) => v ?? '');
-    });
-    const eq = cells(zip2.get('xl/worksheets/sheet1.xml'));
-    const col = (name) => eq[0].indexOf(name);
-    assert.ok(col('Carpeta') > 0 && col('Subcarpeta') === col('Carpeta') + 1, 'columnas Carpeta y Subcarpeta');
-    const vex02 = eq.find((r) => r[0] === 'VEX-02');
-    assert.equal(vex02[col('Carpeta')], 'Mecánicas');
-    assert.equal(vex02[col('Subcarpeta')], 'Planta 1');
-    const vex12 = eq.find((r) => r[0] === 'VEX-12');
-    assert.deepEqual([vex12[col('Carpeta')], vex12[col('Subcarpeta')]], ['Ventilación', '']);
-    const umas = eq.filter((r) => r[0] === 'UMA-01').map((r) => [r[col('Carpeta')], r[col('Subcarpeta')]]);
-    assert.deepEqual(umas, [['Mecánicas', 'Planta 1'], ['Ventilación', '']], 'una fila por carpeta');
-    const pc = cells(zip2.get(`xl/worksheets/sheet3.xml`));
-    assert.deepEqual(pc[0].slice(0, 2), ['Carpeta', 'Subcarpeta']);
-    assert.ok(pc.some((r) => r[0] === 'Mecánicas' && r[1] === 'Planta 1'));
-    await expectNoErrors(page, errors);
-    await context.close();
-  });
-}
-
-for (const desktop of [false, true]) {
-  test(`equipos (${desktop ? 'PC' : 'teléfono'}): el mismo código en carpetas distintas son equipos distintos (nº 172)`, async () => {
-    const { page, context, errors } = await newPhone(browser, { desktop });
-    await openApp(page, server.url);
-    const pid = await loadDemo(page);
-    await addPlans(page, pid);
-    // UMA-01 sale en M-01 («Estación 02/Ventilación») y en M-02 («Estación 03/Ventilación»). Un documento antiguo, sin carpeta,
-    // guardado cuando solo estaba subida la Estación 03, la marcaba «Instalado»: antes valía también para la Estación 02 (nº 173)
-    await page.evaluate(async (p) => {
-      const { db } = await import('/js/core/db.js');
-      const { saveEquip } = await import('/js/plans/equipment.js');
-      const t = Date.now();
-      await db.put('sheets', { ...(await db.get('sheets', 'eq-2')), folder: 'Estación 03/Ventilación', uploadedAt: t - 86400e3 });
-      await saveEquip(p, 'UMA-1', { display: 'UMA-01', status: 'installed', notes: 'Nota de antes' });
-      await db.put('sheets', { ...(await db.get('sheets', 'eq-1')), folder: 'Estación 02/Ventilación', uploadedAt: t + 5000 });
-    }, pid);
-    await page.goto(`${server.url}#/p/${pid}/equipment`);
-    await page.reload();
-    await page.waitForSelector('.eq-row', { timeout: 20000 });
-    await settle(page);
-    const rows = rowOf(page, 'UMA-01');
-    assert.equal(await rows.count(), 2, 'un UMA-01 por carpeta');
-    const pill = (folder) => rowOf(page, 'UMA-01').filter({ hasText: folder }).locator('.eq-pill').innerText();
-    assert.equal(await pill('Estación 03'), 'Instalado', 'el dato antiguo es de la carpeta que ya estaba subida');
-    assert.equal(await pill('Estación 02'), 'Pendiente', 'y no pasa a la otra carpeta con el mismo nombre');
-    // Copia que hizo la v177 al repartir el documento (con el estado de la Estación 03): se descarta y se borra
-    await page.evaluate(async (p) => {
-      const { db } = await import('/js/core/db.js');
-      const old = (await db.byProject('equipment', p)).find((d) => d.key === 'UMA-1');
-      const t = Date.now();
-      await db.put('equipment', { id: 'copia-v177', projectId: p, key: 'UMA-1', display: 'UMA-01', status: 'installed', notes: 'Nota de antes', photoIds: [], scope: 'Estación 02/Ventilación', createdAt: t, updatedAt: t });
-      await db.put('equipment', { ...old, scope: 'Estación 03/Ventilación', updatedAt: t + 400 });
-    }, pid);
-    await page.reload();
-    await page.waitForSelector('.eq-row', { timeout: 20000 });
-    await settle(page);
-    assert.equal(await pill('Estación 03'), 'Instalado');
-    assert.equal(await pill('Estación 02'), 'Pendiente', 'la copia repartida no cuenta');
-    await until(page, (p) => import('/js/core/db.js').then((m) => m.db.get('equipment', 'copia-v177')).then((d) => !d), pid);
-    // Se cambia el de la Estación 03: el de la Estación 02 sigue pendiente
-    await rowOf(page, 'UMA-01').filter({ hasText: 'Estación 03' }).click();
-    await page.waitForSelector('.eq-status');
-    assert.match(await page.locator('.eq-type').innerText(), /Estación 03 › Ventilación/);
-    assert.equal(await page.locator('#eq-notes').inputValue(), 'Nota de antes', 'conserva lo que tenía');
-    await page.click('.eq-status [data-set=tested]');
-    await page.fill('#eq-notes', 'Falta el soporte');
-    await page.locator('#eq-notes').blur();
-    await until(page, (p) => import('/js/core/db.js').then((m) => m.db.byProject('equipment', p)).then((l) => l.some((d) => d.scope === 'Estación 03/Ventilación' && d.notes === 'Falta el soporte')), pid);
-    await page.keyboard.press('Escape');
-    await page.waitForSelector('.eq-status', { state: 'detached' });
-    await page.reload();
-    await page.waitForSelector('.eq-row', { timeout: 20000 });
-    await settle(page);
-    assert.equal(await pill('Estación 03'), 'Probado');
-    assert.equal(await pill('Estación 02'), 'Pendiente', 'el de la otra carpeta no cambia');
-    // Y al revés: marcar el de la Estación 02 «En marcha» no toca el de la Estación 03
-    await rowOf(page, 'UMA-01').filter({ hasText: 'Estación 02' }).click();
-    await page.waitForSelector('.eq-status');
-    await page.click('.eq-status [data-set=running]');
-    await until(page, (p) => import('/js/core/db.js').then((m) => m.db.byProject('equipment', p)).then((l) => l.some((d) => d.scope === 'Estación 02/Ventilación' && d.status === 'running')), pid);
-    await page.keyboard.press('Escape');
-    await page.waitForSelector('.eq-status', { state: 'detached' });
-    await page.reload();
-    await page.waitForSelector('.eq-row', { timeout: 20000 });
-    await settle(page);
-    assert.equal(await pill('Estación 03'), 'Probado');
-    assert.equal(await pill('Estación 02'), 'En marcha');
-    const docs = (await equipDocs(page, pid)).filter((d) => d.key === 'UMA-1');
-    assert.deepEqual(docs.map((d) => d.scope).sort(), ['Estación 02/Ventilación', 'Estación 03/Ventilación'], 'un documento por carpeta');
-    // En el plano de la Estación 03, tocar el código abre la ficha del equipo de esa carpeta
-    await page.goto(`${server.url}#/p/${pid}/plans/eq-2`);
-    await page.waitForSelector('.equip-link[title^="Ver la ficha de UMA"]', { timeout: 20000 });
-    await settle(page);
-    await page.waitForTimeout(500);
-    const b = await page.locator('.equip-link[title^="Ver la ficha de UMA"]').boundingBox();
-    await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
-    await page.waitForSelector('.modal #eq-detail [data-set]', { timeout: 10000 });
-    assert.match(await page.locator('.eq-type').innerText(), /Estación 03/);
-    assert.equal(await page.locator('#eq-detail [data-set=tested]').getAttribute('aria-checked'), 'true');
-    await expectNoErrors(page, errors);
-    await context.close();
-  });
-}
-
-// Lee un .zip «store» con los bytes de cada archivo (las fotos no son texto)
 function zipBytes(buf) {
   const out = new Map();
   let eocd = buf.length - 22;
@@ -662,7 +346,7 @@ function zipBytes(buf) {
 }
 
 for (const desktop of [false, true]) {
-  test(`equipos (${desktop ? 'PC' : 'teléfono'}): descargar las fotos en carpetas por carpeta, subcarpeta y equipo (nº 174)`, async () => {
+  test(`equipos (${desktop ? 'PC' : 'teléfono'}): descargar las fotos en carpetas por carpeta, categoría y elemento (nº 174)`, async () => {
     const { crc32 } = await import('node:zlib');
     const { page, context, errors } = await newPhone(browser, { desktop });
     await openApp(page, server.url);
@@ -680,9 +364,9 @@ for (const desktop of [false, true]) {
       const v = await saveFile(p, new Blob([new Uint8Array([0x1a, 0x45, 0xdf, 0xa3, 7])], { type: 'video/webm' }), 'v.webm');
       const c = await saveFile(p, img('foto C'), 'c.jpg');
       const d = await saveFile(p, img('foto D'), 'd.jpg');
-      await saveEquip(p, 'UMA-1', { display: 'UMA-01', scope: 'Estación 02/Ventilación', photoIds: [a.id ?? a, b.id ?? b, v.id ?? v] });
-      await saveEquip(p, 'UMA-1', { display: 'UMA-01', scope: 'Estación 03/Ventilación', photoIds: [c.id ?? c] });
-      await saveEquip(p, 'CHL-9/A', { display: 'CHL-9/A', manual: true, photoIds: [d.id ?? d] });
+      await saveEquip(p, 'UMA-1', { display: 'UMA-01', cat: 'Equipo', scope: 'Estación 02/Ventilación', photoIds: [a.id ?? a, b.id ?? b, v.id ?? v] });
+      await saveEquip(p, 'UMA-1', { display: 'UMA-01', cat: 'Equipo', scope: 'Estación 03/Ventilación', photoIds: [c.id ?? c] });
+      await saveEquip(p, 'CHL-9/A', { display: 'CHL-9/A', cat: 'Tablero', manual: true, photoIds: [d.id ?? d] });
     }, pid);
     await page.goto(`${server.url}#/p/${pid}/equipment`);
     await page.reload();
@@ -698,13 +382,13 @@ for (const desktop of [false, true]) {
     assert.match(file.suggestedFilename(), /^Fotos-equipos-.+-\d{4}-\d\d-\d\d\.zip$/);
     const zip = zipBytes(await readFile(await file.path()));
     assert.deepEqual([...zip.keys()].sort(), [
-      'Estación 02/Ventilación/UMA-01/UMA-01_01.jpg',
-      'Estación 02/Ventilación/UMA-01/UMA-01_02.jpg',
-      'Estación 02/Ventilación/UMA-01/UMA-01_03.webm',
-      'Estación 03/Ventilación/UMA-01/UMA-01_01.jpg',
-      'Sin carpeta/CHL-9-A/CHL-9-A_01.jpg',
+      'Estación 02/Ventilación/Equipos/UMA-01/UMA-01_01.jpg',
+      'Estación 02/Ventilación/Equipos/UMA-01/UMA-01_02.jpg',
+      'Estación 02/Ventilación/Equipos/UMA-01/UMA-01_03.webm',
+      'Estación 03/Ventilación/Equipos/UMA-01/UMA-01_01.jpg',
+      'Sin carpeta/Tableros/CHL-9-A/CHL-9-A_01.jpg',
     ]);
-    const c = zip.get('Estación 03/Ventilación/UMA-01/UMA-01_01.jpg');
+    const c = zip.get('Estación 03/Ventilación/Equipos/UMA-01/UMA-01_01.jpg');
     assert.equal(c.data.subarray(4).toString(), 'foto C', 'cada equipo con sus fotos');
     for (const [name, e] of zip) assert.equal(crc32(e.data), e.crc, `CRC de ${name}`);
     // Con una carpeta elegida, solo las de esa carpeta
@@ -716,7 +400,7 @@ for (const desktop of [false, true]) {
     await page.click('#eq-photos');
     const file2 = await dl2;
     assert.match(file2.suggestedFilename(), /^Fotos-equipos-.+-Estacion-03-\d{4}-\d\d-\d\d\.zip$/);
-    assert.deepEqual([...zipBytes(await readFile(await file2.path())).keys()], ['Estación 03/Ventilación/UMA-01/UMA-01_01.jpg']);
+    assert.deepEqual([...zipBytes(await readFile(await file2.path())).keys()], ['Estación 03/Ventilación/Equipos/UMA-01/UMA-01_01.jpg']);
     await expectNoErrors(page, errors);
     await context.close();
   });

@@ -132,11 +132,11 @@ export const TUTORIALS = [
     ],
   },
   {
-    id: 'equipos', icon: 'fan', title: 'Equipos', summary: 'La lista de equipos sale sola del texto de tus planos PDF',
+    id: 'equipos', icon: 'fan', title: 'Equipos', summary: 'Equipos, tableros y otros elementos que marcas en los planos',
     steps: [
-      { title: 'Lista automática', text: 'PlanMark lee el texto de los planos PDF y encuentra los códigos de equipos (<b>UMA-01</b>, <b>VEX-02</b>, <b>FC-3</b>, <b>TG-1</b>…). Cada equipo dice en qué planos aparece. Si usas otros prefijos, añádelos en <b>Tipos</b>.' },
-      { title: 'Estado y fotos', text: 'Toca un equipo para marcarlo como <b>Pendiente</b>, <b>Instalado</b>, <b>Probado</b> o <b>En marcha</b>, y añadir descripción, notas (marca, modelo, serie) y fotos. Arriba ves el avance de todos.' },
-      { title: 'Desde el plano', text: 'En el visor, los códigos de equipos salen marcados en verde: tócalos para abrir su ficha. Desde la ficha, <b>En los planos</b> te lleva a cada plano y lo marca.' },
+      { title: 'Agregar en el plano', text: 'En el visor, pulsa <b>＋</b> en la barra de herramientas y elige <b>Equipo</b>, <b>Tablero</b> u otra categoría (con <b>Nueva categoría…</b> creas las tuyas). Toca el punto del plano y escribe su nombre, p. ej. <b>UMA-01</b>.' },
+      { title: 'Por carpeta y categoría', text: 'Cada carpeta de planos tiene sus propios elementos: el mismo nombre en dos estaciones son dos elementos distintos. En esta lista salen agrupados por categoría y puedes elegir la carpeta arriba.' },
+      { title: 'Estado y fotos', text: 'Toca uno para marcarlo como <b>Pendiente</b>, <b>Instalado</b>, <b>Probado</b> o <b>En marcha</b>, y añadir descripción, notas (marca, modelo, serie) y fotos. Desde la ficha, <b>En los planos</b> te lleva a donde está.' },
     ],
   },
   {

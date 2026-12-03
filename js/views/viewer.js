@@ -1,5 +1,6 @@
 import { db, statusOf, saveTask, fileUrl, isOverdue, deleteFile } from '../core/db.js';
 import { esc, toast, avatar, fmtDate, userName, modal, listenWhile } from '../core/ui.js';
+import { icon } from '../core/icons.js';
 import { openTaskDrawer, newTaskForm, canModifyTask } from './taskDetail.js';
 import { canEdit } from '../core/sync.js';
 import { createViewport } from '../plans/viewport.js';
@@ -13,7 +14,8 @@ import { createMarkupLayer, MARKUP_COLORS } from '../plans/markup.js';
 import { openExportDialog } from '../plans/exportplan.js';
 import { createFindBar } from '../plans/findtext.js';
 import { mountAutoLinks } from '../plans/autolinks.js';
-import { mountEquipLayer, openEquipByKey, placeEquipPin } from './equipment.js';
+import { mountEquipLayer, openEquipByKey, placeEquipPin, newItemDialog, askNewCategory } from './equipment.js';
+import { equipCats } from '../plans/equipment.js';
 import { ocrDialog } from '../plans/ocr.js';
 import { logError } from '../core/errors.js';
 import { bindViewerKeys } from '../plans/viewerkeys.js';
@@ -51,7 +53,8 @@ export async function renderViewer(view, ctx, sheetId, params) {
     mode: params.get('place') ? 'place' : params.get('placeEquip') ? 'placeequip' : 'view',
     placeTaskId: params.get('place') || null,
     // Equipo que se va a ubicar en el plano (nº 161, desde su ficha)
-    placeEquip: params.get('placeEquip') ? { key: params.get('placeEquip'), name: params.get('equipName') || params.get('placeEquip') } : null,
+    // o elemento nuevo de una categoría (nº 181, menú «+ Agregar»: { cat })
+    placeEquip: params.get('placeEquip') ? { id: params.get('placeEquip'), name: params.get('equipName') || params.get('placeEquip') } : null,
     hidden: new Set(),
     photosVisible: true,
     linksVisible: true,
@@ -182,8 +185,8 @@ export async function renderViewer(view, ctx, sheetId, params) {
     if (tut && mode !== state.mode) maybeTutorial(tut);
     if (mode !== 'movelink' && state.moveLinkId) state.moveLinkId = null;
     if (mode !== 'placeequip' && state.placeEquip) {
+      if (state.placeEquip.id) history.replaceState(history.state, '', `#/p/${ctx.project.id}/plans/${sheet.id}`);
       state.placeEquip = null;
-      history.replaceState(history.state, '', `#/p/${ctx.project.id}/plans/${sheet.id}`);
     }
     if (mode !== 'movephoto' && state.movePhotoId) {
       state.movePhotoId = null;
@@ -193,6 +196,7 @@ export async function renderViewer(view, ctx, sheetId, params) {
     if (mode !== 'draw') markupRef?.clipCancel();
     canvas.classList.toggle('mode-add', ['add', 'place', 'placeequip', 'photo', 'movephoto', 'link', 'attach', 'movelink'].includes(mode));
     view.querySelector('#links-btn').classList.toggle('btn-active', mode === 'link' || mode === 'attach');
+    view.querySelector('#equip-btn').classList.toggle('btn-active', mode === 'placeequip');
     photoBtn.classList.toggle('btn-active', mode === 'photo');
     canvas.classList.toggle('mode-draw', mode === 'draw');
     markupBar.classList.toggle('hidden', mode !== 'draw');
@@ -214,7 +218,7 @@ export async function renderViewer(view, ctx, sheetId, params) {
     else if (mode === 'link') showHint('Toca el punto del plano donde va el enlace', 'Cancelar');
     else if (mode === 'attach') showHint('Toca el punto del plano donde adjuntas el video o archivo', 'Cancelar');
     else if (mode === 'movelink') showHint('Toca el nuevo punto', 'Cancelar');
-    else if (mode === 'placeequip') showHint(`Toca el plano donde está ${state.placeEquip?.name || 'el equipo'}`, 'Cancelar');
+    else if (mode === 'placeequip') showHint(state.placeEquip?.name ? `Toca el plano donde está ${state.placeEquip.name}` : `Toca el plano donde está: ${state.placeEquip?.cat || 'Equipo'}`, 'Cancelar');
     else if (mode === 'place') {
       const t = ctx.tasks.find((x) => x.id === state.placeTaskId);
       showHint(`Toca el plano para ubicar la tarea #${t?.number ?? ''}`);
@@ -843,8 +847,8 @@ export async function renderViewer(view, ctx, sheetId, params) {
     const free = state.mode === 'view' && !g.pinId && !g.photoId && !g.linkId && !g.attachId;
     const equip = free ? equipAt(p) : null;
     if (equip) {
-      // Código de un equipo escrito en el plano (nº 141): se abre su ficha
-      openEquipByKey(ctx, equip.id || equip.key, sheet).catch(logError('Equipos: abrir ficha'));
+      // Equipo, tablero… agregado en el plano (nº 181): se abre su ficha
+      openEquipByKey(ctx, equip.id, sheet, { onChange: () => equipLayer.refresh(), onRemove: () => equipLayer.refresh() }).catch(logError('Equipos: abrir ficha'));
       return;
     }
     const cited = free ? autoLinkAt(p) : null;
@@ -869,11 +873,19 @@ export async function renderViewer(view, ctx, sheetId, params) {
       await newTaskForm(ctx, { sheetId: sheet.id, x: p.x, y: p.y });
     } else if (state.mode === 'placeequip' && state.placeEquip) {
       if (!inside(p)) return toast('Toca dentro del plano', 'error');
-      const { key, name } = state.placeEquip;
-      await placeEquipPin(ctx, key, name, sheet.id, p);
+      const { id, name, cat } = state.placeEquip;
       setMode('view');
+      if (!id) {
+        // Elemento nuevo (nº 181): nombre, categoría y descripción; queda en la carpeta de este plano
+        newItemDialog(ctx, { cat, sheet, point: p, onSaved: async (doc) => {
+          await equipLayer.refresh();
+          toast(`${doc.alias || doc.display} agregado en este plano`, 'ok', { important: true, action: { label: 'Ver ficha', run: () => openEquipByKey(ctx, doc.id, sheet, { onChange: () => equipLayer.refresh(), onRemove: () => equipLayer.refresh() }).catch(logError('Equipos: abrir ficha')) } });
+        } });
+        return;
+      }
+      await placeEquipPin(ctx, id, sheet, p);
       await equipLayer.refresh();
-      toast(`${name} ubicado en este plano`, 'ok', { important: true, action: { label: 'Ver ficha', run: () => openEquipByKey(ctx, key, sheet).catch(logError('Equipos: abrir ficha')) } });
+      toast(`${name} ubicado en este plano`, 'ok', { important: true, action: { label: 'Ver ficha', run: () => openEquipByKey(ctx, id, sheet, { onChange: () => equipLayer.refresh(), onRemove: () => equipLayer.refresh() }).catch(logError('Equipos: abrir ficha')) } });
     } else if (state.mode === 'place') {
       if (!inside(p)) return toast('Toca dentro del plano', 'error');
       const task = await db.get('tasks', state.placeTaskId);
@@ -970,6 +982,33 @@ export async function renderViewer(view, ctx, sheetId, params) {
     closeFlyouts();
     linksGroup.classList.toggle('open', open);
     view.querySelector('#links-btn').setAttribute('aria-expanded', String(open));
+  };
+  // «+ Agregar» (nº 181): equipo, tablero u otra categoría (o una nueva) → se toca el punto del plano → nombre y descripción
+  const equipGroup = view.querySelector('[data-vgroup="equip"]');
+  const equipMenu = view.querySelector('#equip-menu');
+  const startEquip = (cat) => {
+    closeFlyouts();
+    state.placeEquip = { cat };
+    setMode('placeequip');
+  };
+  view.querySelector('#equip-btn').onclick = () => {
+    if (state.mode === 'placeequip') return setMode('view');
+    const open = !equipGroup.classList.contains('open');
+    closeFlyouts();
+    if (open) {
+      equipMenu.innerHTML = `<p class="flyout-title">Agregar</p>${equipCats().map((c) => `<button class="flyout-item" role="menuitem" data-equip-cat="${esc(c)}">${icon(/^tablero/i.test(c) ? 'grid' : /^equipo/i.test(c) ? 'fan' : 'pin')}<span>${esc(c)}</span></button>`).join('')}
+        <button class="flyout-item flyout-new" role="menuitem" id="equip-new-cat">${icon('plus')}<span>Nueva categoría…</span></button>`;
+    }
+    equipGroup.classList.toggle('open', open);
+    view.querySelector('#equip-btn').setAttribute('aria-expanded', String(open));
+  };
+  equipMenu.onclick = async (e) => {
+    const item = e.target.closest('[data-equip-cat], #equip-new-cat');
+    if (!item) return;
+    if (item.id !== 'equip-new-cat') return startEquip(item.dataset.equipCat);
+    closeFlyouts();
+    const c = await askNewCategory();
+    if (c) startEquip(c);
   };
   view.querySelector('#link-mode').onclick = () => {
     closeFlyouts();
