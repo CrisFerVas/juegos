@@ -72,7 +72,8 @@ export async function mountAnnotatedPhoto(container, ctx, fileId, { zoomable = f
     onZoom(zoom);
   };
   const fit = () => {
-    const r = container.getBoundingClientRect();
+    // Tamaño sin transformaciones: mientras la ventana entra con zoom, el rectángulo en pantalla es más pequeño (nº 178)
+    const r = { width: container.clientWidth, height: container.clientHeight };
     if (!r.width || !r.height) return;
     // Mantiene el centro visible al cambiar el tamaño (p. ej. al girar el móvil)
     const cx = cw ? (cw / 2 - lx) / scale : W / 2, cy = ch ? (ch / 2 - ly) / scale : H / 2;
@@ -498,5 +499,37 @@ export async function copyPhotoMarkups(projectId, fromFileId, toFileId) {
     if (m.sheetId !== photoKey(fromFileId)) continue;
     const { _rev, ...rest } = m;
     await db.put('markups', { ...rest, id: uid(), sheetId: photoKey(toFileId) });
+  }
+}
+
+/**
+ * Foto montada con `mountAnnotatedPhoto` con sus anotaciones dibujadas encima, como JPEG a la resolución original
+ * (para descargarla, nº 178). Devuelve null si la foto no tiene anotaciones.
+ */
+export async function flattenAnnotatedPhoto(container) {
+  const img = container.querySelector('.photo-stage-img');
+  const svg = container.querySelector('svg.markups');
+  if (!img || !svg || !svg.querySelector('.markups-saved')?.childElementCount) return null;
+  const copy = svg.cloneNode(true);
+  copy.querySelectorAll('.markups-draft, .markups-sel, .markups-clipwin').forEach((g) => g.remove());
+  copy.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+  copy.style.fontFamily = getComputedStyle(container).fontFamily;
+  const W = img.naturalWidth, H = img.naturalHeight;
+  const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(copy)], { type: 'image/svg+xml' }));
+  try {
+    const over = new Image();
+    over.src = url;
+    await over.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    const g = canvas.getContext('2d');
+    g.drawImage(img, 0, 0, W, H);
+    g.drawImage(over, 0, 0, W, H);
+    const blob = await new Promise((res) => canvas.toBlob(res, 'image/jpeg', 0.92));
+    canvas.width = canvas.height = 0;
+    return blob;
+  } finally {
+    URL.revokeObjectURL(url);
   }
 }

@@ -7,7 +7,7 @@ import { icon } from '../core/icons.js';
 import { db, deleteFile, fileBlob } from '../core/db.js';
 import { canEdit } from '../core/sync.js';
 import { savePhotos } from '../media/media.js';
-import { mountAnnotatedPhoto, mediaList, mediaThumb } from '../media/photoannotate.js';
+import { mountAnnotatedPhoto, mediaList, mediaThumb, openPhotoAnnotator, flattenAnnotatedPhoto } from '../media/photoannotate.js';
 import { hasText } from '../plans/plantext.js';
 import {
   EQUIP_STATUS, EQUIP_TYPES, equipStatus, equipPrefixes, setEquipPrefixes, cleanPrefix, typeLabel, scanEquipment, sheetEquipment,
@@ -194,6 +194,49 @@ const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 // Nombre de carpeta o archivo válido en Windows, Android y Mac (se conservan tildes y espacios)
 const pathSafe = (t) => String(t).replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '-').replace(/\s+/g, ' ').replace(/^[\s.]+|[\s.]+$/g, '') || 'sin nombre';
 const MEDIA_EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/heic': 'heic', 'image/gif': 'gif', 'video/mp4': 'mp4', 'video/webm': 'webm', 'video/quicktime': 'mov' };
+
+/**
+ * Visor de una foto o vídeo de un equipo (nº 178): zoom, «Descargar» (con las anotaciones dibujadas o el original)
+ * y «Anotar foto» si se puede editar.
+ */
+function openEquipPhoto(ctx, item, fileId, index, editable, isVid) {
+  const base = `${fileSafe(item.display) || 'equipo'}_${String(index + 1).padStart(2, '0')}`;
+  const { el, close } = modal({
+    title: `${item.display} · ${isVid ? 'vídeo' : 'foto'} ${index + 1}`,
+    full: true,
+    body: `<div class="pv"><div class="pv-stage"><div class="pv-photo" id="eq-pv"></div></div>
+      <div class="pv-info"><div class="pv-actions" id="eq-pv-actions"></div></div></div>`,
+  });
+  const actions = el.querySelector('#eq-pv-actions');
+  const dl = icon('download');
+  // Los botones van desde el principio (si la barra apareciera después, la foto ya estaría encajada sin ella)
+  actions.innerHTML = `<button type="button" class="btn" data-pv-dl="original">${dl} <span>Descargar</span></button>`
+    + (editable && !isVid ? '<button type="button" class="btn btn-primary" data-pv-annotate>✎ Anotar foto</button>' : '');
+  const original = async () => {
+    const blob = await fileBlob(fileId).catch(() => null);
+    if (!blob) return toast('No se encontró el archivo en este dispositivo', 'error');
+    const meta = await db.get('files', fileId).catch(() => null);
+    const fromName = /\.([a-z0-9]{2,5})$/i.exec(meta?.name || '')?.[1];
+    download(`${base}.${(MEDIA_EXT[blob.type] || fromName || (isVid ? 'mp4' : 'jpg')).toLowerCase()}`, blob);
+  };
+  actions.querySelector('[data-pv-dl="original"]').addEventListener('click', original);
+  actions.querySelector('[data-pv-annotate]')?.addEventListener('click', async () => {
+    await openPhotoAnnotator(ctx, fileId);
+    close();
+    openEquipPhoto(ctx, item, fileId, index, editable, isVid); // con las anotaciones nuevas
+  });
+  mountAnnotatedPhoto(el.querySelector('#eq-pv'), ctx, fileId, { zoomable: true }).then(() => {
+    if (isVid || !(el.querySelector('#eq-pv svg.markups .markups-saved')?.childElementCount > 0)) return;
+    // Con anotaciones: la foto con ellas dibujadas o la original
+    actions.querySelector('[data-pv-dl="original"] span').textContent = 'Original';
+    actions.insertAdjacentHTML('afterbegin', `<button type="button" class="btn" data-pv-dl="marked">${dl} <span>Con anotaciones</span></button>`);
+    actions.querySelector('[data-pv-dl="marked"]').addEventListener('click', async () => {
+      const blob = await flattenAnnotatedPhoto(el.querySelector('#eq-pv')).catch(logError('Equipos: foto con anotaciones'));
+      if (blob) download(`${base}_anotada.jpg`, blob);
+      else original();
+    });
+  }).catch(logError('Equipos: ver foto'));
+}
 
 /**
  * Archivos del .zip de fotos de los equipos (nº 174): «Carpeta/Subcarpeta/<equipo>/<equipo>_01.jpg». La carpeta es la del
@@ -870,12 +913,8 @@ export async function openEquipDialog(ctx, item, { onChange = () => {}, onRemove
       await save({ photoIds: [...(doc?.photoIds || []), ...ids] });
       paint();
     });
-    box.querySelectorAll('[data-photo]').forEach((img) => img.addEventListener('click', () => {
-      const fileId = doc.photoIds[Number(img.dataset.photo)];
-      const { el: pv } = modal({ title: `${item.display} · foto ${Number(img.dataset.photo) + 1}`, full: true,
-        body: '<div class="pv"><div class="pv-stage"><div class="pv-photo" id="eq-pv"></div></div></div>' });
-      mountAnnotatedPhoto(pv.querySelector('#eq-pv'), ctx, fileId, { zoomable: true });
-    }));
+    box.querySelectorAll('[data-photo]').forEach((img) => img.addEventListener('click', () =>
+      openEquipPhoto(ctx, item, doc.photoIds[Number(img.dataset.photo)], Number(img.dataset.photo), editable, img.tagName === 'VIDEO')));
     box.querySelectorAll('[data-photo-del]').forEach((b) => b.addEventListener('click', async () => {
       if (!(await confirmDialog('¿Quitar esta foto del equipo? Se eliminará del dispositivo.'))) return;
       await save({ photoIds: doc.photoIds.filter((id) => id !== b.dataset.photoDel) });

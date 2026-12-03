@@ -721,3 +721,74 @@ for (const desktop of [false, true]) {
     await context.close();
   });
 }
+
+for (const desktop of [false, true]) {
+  test(`equipos (${desktop ? 'PC' : 'teléfono'}): el visor de fotos permite descargar y anotar la foto (nº 178)`, async () => {
+    const { page, context, errors } = await newPhone(browser, { desktop });
+    await openApp(page, server.url);
+    const pid = await loadDemo(page);
+    await page.evaluate(async (p) => {
+      const { saveFile } = await import('/js/core/db.js');
+      const { saveEquip } = await import('/js/plans/equipment.js');
+      const c = new OffscreenCanvas(400, 300);
+      const g = c.getContext('2d');
+      g.fillStyle = '#ffffff';
+      g.fillRect(0, 0, 400, 300);
+      const f = await saveFile(p, await c.convertToBlob({ type: 'image/jpeg' }), 'foto.jpg');
+      await saveEquip(p, 'UI-2.02/1', { display: 'UI-2.02/1', manual: true, photoIds: [f.id ?? f] });
+    }, pid);
+    await page.goto(`${server.url}#/p/${pid}/equipment`);
+    await page.reload();
+    await page.waitForSelector('.eq-row', { timeout: 20000 });
+    await settle(page);
+    await rowOf(page, 'UI-2.02/1').click();
+    await page.click('#eq-detail [data-photo]');
+    // Sin anotaciones: «Descargar» (original) y «Anotar foto»
+    await page.waitForSelector('[data-pv-dl=original]');
+    assert.equal(await page.locator('[data-pv-dl=marked]').count(), 0);
+    let dl = page.waitForEvent('download');
+    await page.click('[data-pv-dl=original]');
+    assert.equal((await dl).suggestedFilename(), 'UI-2-02-1_01.jpg');
+    // Anotar: un trazo y «Listo» → el visor vuelve con la foto anotada
+    await page.click('[data-pv-annotate]');
+    await page.waitForSelector('.photo-editor #pe-area .photo-stage-img');
+    await settle(page);
+    const r = await page.locator('#pe-area').boundingBox();
+    await page.mouse.move(r.x + r.width * 0.3, r.y + r.height * 0.4);
+    await page.mouse.down();
+    for (let i = 1; i <= 10; i++) await page.mouse.move(r.x + r.width * (0.3 + i * 0.04), r.y + r.height * 0.5, { steps: 2 });
+    await page.mouse.up();
+    await page.click('#pe-done');
+    await page.waitForSelector('.photo-editor', { state: 'detached' });
+    await page.waitForSelector('[data-pv-dl=marked]');
+    const ann = await page.evaluate(async (p) => {
+      const { db } = await import('/js/core/db.js');
+      return (await db.byProject('markups', p)).filter((m) => String(m.sheetId).startsWith('photo:')).length;
+    }, pid);
+    assert.ok(ann >= 1, 'anotación guardada');
+    // Descargar con anotaciones: JPEG del mismo tamaño con el trazo encima (ya no es todo blanco)
+    dl = page.waitForEvent('download');
+    await page.click('[data-pv-dl=marked]');
+    const file = await dl;
+    assert.equal(file.suggestedFilename(), 'UI-2-02-1_01_anotada.jpg');
+    const bytes = await readFile(await file.path());
+    const info = await page.evaluate(async (b64) => {
+      const bmp = await createImageBitmap(await (await fetch(`data:image/jpeg;base64,${b64}`)).blob());
+      const c = new OffscreenCanvas(bmp.width, bmp.height);
+      const g = c.getContext('2d');
+      g.drawImage(bmp, 0, 0);
+      const d = g.getImageData(0, 0, bmp.width, bmp.height).data;
+      let dark = 0;
+      for (let i = 0; i < d.length; i += 4) if (d[i] + d[i + 1] + d[i + 2] < 600) dark++;
+      return { w: bmp.width, h: bmp.height, dark };
+    }, bytes.toString('base64'));
+    assert.deepEqual([info.w, info.h], [400, 300]);
+    assert.ok(info.dark > 50, `trazo dibujado en la foto (${info.dark} px)`);
+    // El original sigue sin anotaciones
+    dl = page.waitForEvent('download');
+    await page.click('[data-pv-dl=original]');
+    assert.equal((await dl).suggestedFilename(), 'UI-2-02-1_01.jpg');
+    await expectNoErrors(page, errors);
+    await context.close();
+  });
+}

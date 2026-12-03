@@ -4,6 +4,13 @@
 
 export const CHANGES = [
   {
+    v: 183, date: '2026-12-03', items: [
+      { id: '183-equipos-foto-descargar', text: 'Equipos: al abrir una foto de un equipo, botón «Descargar» para guardarla en el teléfono o el PC. Si la foto tiene anotaciones, puedes descargarla «Con anotaciones» (dibujadas encima) o la «Original».' },
+      { id: '183-equipos-foto-anotar', text: 'Equipos: botón «Anotar foto» en el visor de fotos del equipo, con las mismas herramientas que en las tareas (lápiz, flechas, formas, texto, colores…).' },
+      { id: '183-fotos-centradas', text: 'Los visores de fotos (tareas, partes, equipos) ya muestran la foto centrada desde el principio; antes, al abrirse con la animación, podía quedar algo desplazada.' },
+    ],
+  },
+  {
     v: 182, date: '2026-12-03', items: [
       { id: '182-memoria-uso-largo', text: 'La app ya no se vuelve lenta tras horas de uso haciendo fotos: cada plano, cámara o visor de fotos que abrías se quedaba en la memoria del teléfono al cerrarlo (con sus fotos en alta resolución). Ahora se libera al salir.' },
       { id: '182-miniaturas-fotos', text: 'Las fotos en calidad original se muestran en la ficha de la tarea, los partes, los equipos y la papelera con una miniatura ligera: abren más rápido. Al tocarlas se ve la foto entera, igual que antes.' },

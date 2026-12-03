@@ -65,7 +65,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   (`model3d.test.mjs`, también la «Torre Mirador» de ejemplo) y las mediciones con la casa de prueba (`measure3d.test.mjs`).
   Desde la v137: verificación en dos pasos, citas a otros planos, nombres del cajetín, fecha y hora en las fotos y cámara.
   Desde la v146: equipos (`equipment.test.mjs`); v147: OCR (`ocr.test.mjs`); v162: mover y copiar planos (`plansmove.test.mjs`).
-  Total actual: 21 pruebas del servidor + 115 e2e (v182: `memory.test.mjs`). Desde la v153 los archivos e2e corren **3 a la vez**
+  Total actual: 21 pruebas del servidor + 117 e2e (v183: fotos de equipos). Desde la v153 los archivos e2e corren **3 a la vez**
   (`--test-concurrency=3`, ~3 min en total con `npm test`; antes ~6,5 min): cada archivo tiene su propio servidor y navegador,
   así que una prueba nueva no debe depender de otro archivo. Si un archivo crece mucho, partirlo por tema (como `viewer.test.mjs`).
 - CI: `.github/workflows/ci.yml` (Node 22, `npm ci`, `playwright install --with-deps chromium`, check + servidor + e2e).
@@ -79,7 +79,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 | `js/plans/markup.js` | Anotaciones (svg, coords normalizadas 0-1), selección por pulsación larga, mediciones |
 | `js/plans/compare.js` | Comparar versiones: superposición rojo/azul/gris y cortina, nítida con zoom |
 | `js/plans/photopins.js` | Fotos colocadas en el plano (markups `type:'photo'`) y visor de fotos |
-| `js/media/photoannotate.js` | Anotar fotos (markups con `sheetId = 'photo:<fileId>'`) |
+| `js/media/photoannotate.js` | Anotar fotos (markups con `sheetId = 'photo:<fileId>'`); `flattenAnnotatedPhoto` = foto con anotaciones en JPEG |
 | `js/media/camera.js` | Cámara integrada (getUserMedia): modos Foto/Vídeo, zoom, flash, cuadrícula (nº 111); alternativa si está bloqueada |
 | `js/project/forms.js`, `views/forms.js`, `views/formDetail.js`, `views/templateEditor.js` | Partes e inspecciones |
 | `js/media/signature.js` | Firma con el dedo |
@@ -1707,8 +1707,19 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     `tests/e2e/memory.test.mjs` (teléfono y PC: 6 planos, 3 cámaras y visor de fotos → 0 escuchas al salir; miniaturas 360 px).
     No se pudo medir la memoria real del Samsung: **confirmar con él** que tras una jornada de fotos ya no se ralentiza.
 
+178. **Descargar y anotar las fotos de un equipo** (captura del usuario: el visor de fotos de la ficha del equipo solo tenía zoom).
+    `openEquipPhoto(ctx, item, fileId, index, editable, isVid)` en `views/equipment.js`: barra `.pv-info .pv-actions` con
+    **«Descargar»** (original de `fileBlob`, nombre ASCII `<equipo>_NN.<ext>` con `fileSafe`, extensión por tipo o por nombre) y
+    **«✎ Anotar foto»** (si se puede editar y no es vídeo) → `openPhotoAnnotator` y vuelve a abrir el visor. Si la foto tiene
+    anotaciones salen «Con anotaciones» (`flattenAnnotatedPhoto(container)` en `photoannotate.js`: copia el `svg.markups` sin las
+    capas de borrador/selección, lo dibuja sobre la foto en un lienzo a la resolución original → JPEG 0,92, `<equipo>_NN_anotada.jpg`)
+    y «Original». Los botones se pintan antes de montar la foto (si la barra aparece después, la foto queda encajada sin ella).
+    **Arreglo de paso** en `mountAnnotatedPhoto`: `fit()` medía con `getBoundingClientRect`, que durante la animación de entrada de
+    la ventana (zoom) es más pequeño → la foto quedaba desplazada en todos los visores; ahora usa `clientWidth/clientHeight`.
+    Prueba e2e en `equipment.test.mjs` (teléfono y PC: descarga original, anotar con un trazo, descarga con el trazo en los píxeles).
+
 ## Estado actual (para retomar)
-- Última versión publicada: **v182** (`CACHE` en `sw.js`; la app ya no se ralentiza tras horas de fotos, nº 177), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v183** (`CACHE` en `sw.js`; la app ya no se ralentiza tras horas de fotos, nº 177), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Antes de publicar**: recordar al usuario cambiar «Compartir proyecto» al modo cooperativo (ver ⚠️ en «Pendiente / ideas»).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
