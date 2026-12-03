@@ -3,6 +3,9 @@
 // `npm run check` lo comprueba, así que cada versión nueva añade aquí lo que cambió para el usuario.
 
 export const CHANGES = [
+  { v: 193, date: '2026-12-03', items: [
+    { id: 'clip-help', text: 'Recortar resaltado: botón «Tutorial» junto a «Dejar solo dentro» para volver a ver cómo funciona cuando quieras.' },
+  ] },
   {
     v: 192, date: '2026-12-03', items: [
       { id: '192-recortar-ejemplo-animado', text: 'Recortar resaltado: el tutorial muestra un pequeño ejemplo animado, paso a paso, de cómo recortar lo que sobra de un resaltado.' },

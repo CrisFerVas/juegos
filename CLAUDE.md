@@ -1809,8 +1809,12 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     el primer paso de `recortar` es «Así funciona» con el ejemplo y el aviso de experimental. Prueba e2e del nº 186 ampliada (6
     fotogramas que cambian solos).
 
+188. **Botón «Tutorial» en la barra del recorte** (captura del usuario marcando el hueco a la derecha de «Dejar solo dentro»).
+    `#clip-help` (`.clip-btn`, icono `info`) en `.markup-ctx` de `viewertpl.js`, solo con la herramienta Recortar → `openTutorial('recortar')`
+    (el tutorial con el ejemplo animado, aunque ya se haya visto). Prueba e2e del nº 186 ampliada (teléfono y PC).
+
 ## Estado actual (para retomar)
-- Última versión publicada: **v192** (`CACHE` en `sw.js`; ejemplo animado en el tutorial de Recortar, nº 187), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v193** (`CACHE` en `sw.js`; botón «Tutorial» en la barra del recorte, nº 188), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Antes de publicar**: recordar al usuario cambiar «Compartir proyecto» al modo cooperativo (ver ⚠️ en «Pendiente / ideas»).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en

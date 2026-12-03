@@ -985,6 +985,21 @@ for (const desktop of [false, true]) {
     await page.click('.flyout [data-tool="clip"]');
     await page.waitForTimeout(700);
     assert.equal(await page.locator('.tut-card').count(), 0, 'el tutorial solo sale la primera vez');
+    // Botón «Tutorial» junto a «Dejar solo dentro» (nº 188): lo vuelve a abrir cuando se quiera
+    const help = page.locator('#clip-help');
+    assert.equal(await help.isVisible(), true);
+    const [kb, hb] = [await page.locator('#clip-keep').boundingBox(), await help.boundingBox()];
+    assert.ok(hb.x >= kb.x + kb.width - 1 || hb.y >= kb.y + kb.height - 1, 'va después de «Dejar solo dentro»');
+    const vw = page.viewportSize().width;
+    assert.ok(hb.x + hb.width <= vw, 'cabe en la pantalla');
+    await help.click();
+    await page.waitForSelector('.tut-card', { timeout: 5000 });
+    assert.match(await page.textContent('.tut-card'), /experimental/i);
+    await page.click('.tut-card [data-tut="close"]');
+    await page.waitForSelector('.tut-wrap', { state: 'detached' });
+    await page.click('[data-group-btn="draw"]');
+    await page.click('.flyout [data-tool="pen"]');
+    assert.equal(await help.isVisible(), false, 'solo con Recortar');
     await expectNoErrors(page, errors);
     await context.close();
   });

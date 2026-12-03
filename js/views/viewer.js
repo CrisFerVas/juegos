@@ -462,6 +462,7 @@ export async function renderViewer(view, ctx, sheetId, params) {
   };
   onTap(view.querySelector('#clip-cut'), () => applyClip('cut'));
   onTap(view.querySelector('#clip-keep'), () => applyClip('keep'));
+  onTap(view.querySelector('#clip-help'), () => openTutorial('recortar'));
   view.querySelector('#scale-chip').onclick = () => calibrateDialog(null);
 
   // ---------- Escala / calibración ----------
