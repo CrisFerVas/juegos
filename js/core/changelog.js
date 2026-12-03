@@ -4,6 +4,13 @@
 
 export const CHANGES = [
   {
+    v: 190, date: '2026-12-03', items: [
+      { id: '190-agregar-plano-carpeta-vacia', text: 'Planos: cada carpeta vacía tiene un botón «Agregar plano» que sube los planos directamente a esa carpeta.' },
+      { id: '190-ventanas-opacas', text: 'Menús y ventanas ya no son transparentes: fondo sólido y el fondo de detrás algo más oscuro.' },
+      { id: '190-toques-que-atraviesan', text: 'Un toque que cierra un menú o una ventana (o un doble toque en «Guardar») ya no pulsa también lo que hay debajo.' },
+    ],
+  },
+  {
     v: 189, date: '2026-12-03', items: [
       { id: '189-subir-sin-aviso-fugaz', text: 'Subir planos: ya no aparece y desaparece el aviso «Si este PDF tiene varios planos». Solo se pregunta si separar o mantener junto cuando el PDF tiene de verdad varias páginas.' },
     ],

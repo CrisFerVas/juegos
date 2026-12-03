@@ -761,6 +761,81 @@ for (const desktop of [false, true]) {
   });
 }
 
+for (const desktop of [false, true]) {
+  test(`planos: una carpeta vacía tiene el botón «Agregar plano» que sube a esa carpeta (nº 185, ${desktop ? 'PC' : 'teléfono'})`, async () => {
+    const { PDFDocument } = await import('pdf-lib');
+    const pdf = await PDFDocument.create();
+    pdf.addPage([842, 595]);
+    const { page, context, errors } = await newPhone(browser, desktop ? { desktop: true } : {});
+    await openApp(page, server.url);
+    const pid = await loadDemo(page);
+    await page.evaluate(async (p) => (await import('/js/core/db.js')).db.put('folders', { id: 'f-vacia', projectId: p, path: 'Sobrepresión' }), pid);
+    await page.goto(`${server.url}#/p/${pid}/plans?f=${encodeURIComponent('Sobrepresión')}`);
+    await page.waitForSelector('[data-upload-here="Sobrepresión"]', { timeout: 15000 });
+    await settle(page);
+    const chooser = page.waitForEvent('filechooser');
+    await page.click('[data-upload-here="Sobrepresión"]');
+    await (await chooser).setFiles({ name: 'S-01.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await pdf.save()) });
+    await page.waitForSelector('.modal [type=submit]');
+    await page.click('.modal [type=submit]');
+    await until(page, (p) => import('/js/core/db.js').then((m) => m.db.byProject('sheets', p)).then((l) => l.some((s) => /^S-01/.test(s.name) && s.folder === 'Sobrepresión')), pid, { timeout: 30000 });
+    await page.waitForSelector('.folder-card[data-path="Sobrepresión"] .sheet-card', { timeout: 15000 });
+    assert.equal(await page.locator('[data-upload-here="Sobrepresión"]').count(), 0, 'con planos ya no sale el botón');
+    await expectNoErrors(page, errors);
+    await context.close();
+  });
+
+  test(`ventanas: son opacas y un toque que la cierra no actúa sobre lo de debajo (nº 185, ${desktop ? 'PC' : 'teléfono'})`, async () => {
+    const { page, context, errors } = await newPhone(browser, desktop ? { desktop: true } : {});
+    await openApp(page, server.url);
+    await loadDemo(page);
+    await settle(page);
+    // Un botón de la pantalla que queda justo debajo del «Guardar» de una ventana
+    await page.evaluate(async () => {
+      const { modal } = await import('/js/core/ui.js');
+      window.__hits = 0;
+      window.__saved = 0;
+      modal({ title: 'Prueba', body: '<p>texto</p>', onSubmit: () => { window.__saved++; } });
+      const r = document.querySelector('.modal [type=submit]').getBoundingClientRect();
+      const b = document.createElement('button');
+      b.id = 'debajo';
+      b.style.cssText = `position:fixed;z-index:1;left:${r.left - 40}px;top:${r.top - 40}px;width:${r.width + 80}px;height:${r.height + 80}px`;
+      b.onclick = () => window.__hits++;
+      document.body.appendChild(b);
+    });
+    const bg = await page.evaluate(() => getComputedStyle(document.querySelector('.modal')).backgroundColor);
+    assert.ok(!/rgba\(.*,\s*0?\.\d+\)$|color\(srgb [^)]* \/ 0?\.\d+\)/.test(bg), `ventana sin transparencia (${bg})`);
+    await page.waitForTimeout(500);
+    // Doble toque rápido en «Guardar»: el segundo cae mientras la ventana se cierra
+    const r = await page.locator('.modal [type=submit]').boundingBox();
+    await page.mouse.click(r.x + r.width / 2, r.y + r.height / 2);
+    await page.waitForTimeout(60);
+    await page.mouse.click(r.x + r.width / 2, r.y + r.height / 2);
+    await page.waitForTimeout(400);
+    assert.deepEqual(await page.evaluate(() => [window.__saved, window.__hits]), [1, 0], 'se guarda una vez y el botón de debajo no se toca');
+    // Un menú que se cierra al tocar su fondo (en pointerdown): ese toque tampoco llega al botón de debajo
+    await page.evaluate(async () => {
+      const { trackOverlay } = await import('/js/core/ui.js');
+      const scrim = document.createElement('div');
+      scrim.id = 'scrim';
+      scrim.style.cssText = 'position:fixed;inset:0;z-index:50';
+      scrim.addEventListener('pointerdown', () => scrim.remove());
+      document.body.appendChild(scrim);
+      trackOverlay(scrim, () => scrim.remove());
+    });
+    const d = await page.locator('#debajo').boundingBox();
+    await page.mouse.click(d.x + d.width / 2, d.y + d.height / 2);
+    await page.waitForTimeout(300);
+    assert.equal(await page.locator('#scrim').count(), 0);
+    assert.equal(await page.evaluate(() => window.__hits), 0, 'el toque que cierra el menú no pulsa lo de debajo');
+    // Sin capas, el botón responde normal
+    await page.mouse.click(d.x + d.width / 2, d.y + d.height / 2);
+    assert.equal(await page.evaluate(() => window.__hits), 1);
+    await expectNoErrors(page, errors);
+    await context.close();
+  });
+}
+
 test('ventanas: una que se abre mientras llega el «atrás» de la que se cerró no se cierra sola (menú + → Subir planos)', async () => {
   const { page, context, errors } = await newPhone(browser);
   await openApp(page, server.url);

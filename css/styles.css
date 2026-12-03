@@ -846,7 +846,8 @@ a.folder-card.folder-row { display: flex; }
 .folder-chev { color: var(--muted); display: grid; }
 .folder-body { display: flex; flex-direction: column; gap: 10px; padding: 0 10px 12px; border-top: 1px solid var(--border); padding-top: 12px; }
 .folder-body .folder-card { box-shadow: none; background: var(--surface-2); }
-.folder-empty { margin: 0; padding: 2px 6px; }
+.folder-empty { margin: 0; padding: 2px 6px; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+.folder-empty p { margin: 0; }
 .folder-title { font-size: .85rem; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 18px 0 10px; }
 .sheet-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
 .sheet-card { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; overflow: hidden; display: flex; flex-direction: column; }
@@ -3116,3 +3117,22 @@ html[data-nav="zoom-in"] .sidebar, html[data-nav="zoom-out"] .sidebar { view-tra
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .eq-same { border: 1px solid color-mix(in srgb, #f59e0b 55%, transparent); background: color-mix(in srgb, #f59e0b 14%, var(--surface));
   color: var(--text); border-radius: 12px; padding: 10px 12px; font-size: .86rem; line-height: 1.4; }
+
+/* =========================================================================
+   Nº 185 · Ventanas superpuestas opacas (petición del usuario: el cristal transparente del nº 76 hacía dudar de qué
+   estaba encima). Menús, diálogos, selector de planos, menú lateral del móvil, ficha de tarea, panel de fotos y
+   tutoriales con fondo sólido; el fondo de detrás se oscurece un poco más para que la ventana se distinga.
+   ========================================================================= */
+:root { --pane-bg: var(--surface); --pane-bg-strong: var(--surface); }
+.app-menu, .viewer-pop, .sheet-picker, .flyout, .fab-menu button, .modal-backdrop .modal, .pv-panel, .tut-card {
+  background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+.modal-backdrop { background: rgba(6, 8, 12, .45); }
+@media (max-width: 900px) {
+  .sidebar, .drawer { background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .drawer-scrim { background: rgba(6, 8, 12, .38); }
+}
+@media (min-width: 901px) {
+  .drawer { background: var(--surface); }
+}
+.sheet-picker-wrap { background: rgba(6, 8, 12, .22); }

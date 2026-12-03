@@ -65,7 +65,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   (`model3d.test.mjs`, también la «Torre Mirador» de ejemplo) y las mediciones con la casa de prueba (`measure3d.test.mjs`).
   Desde la v137: verificación en dos pasos, citas a otros planos, nombres del cajetín, fecha y hora en las fotos y cámara.
   Desde la v146: equipos (`equipment.test.mjs`); v147: OCR (`ocr.test.mjs`); v162: mover y copiar planos (`plansmove.test.mjs`).
-  Total actual: 21 pruebas del servidor + 116 e2e (v189: subir planos sin el aviso fugaz). Desde la v153 los archivos e2e corren **3 a la vez**
+  Total actual: 21 pruebas del servidor + 120 e2e (v190: carpeta vacía y ventanas opacas). Desde la v153 los archivos e2e corren **3 a la vez**
   (`--test-concurrency=3`, ~3 min en total con `npm test`; antes ~6,5 min): cada archivo tiene su propio servidor y navegador,
   así que una prueba nueva no debe depender de otro archivo. Si un archivo crece mucho, partirlo por tema (como `viewer.test.mjs`).
 - CI: `.github/workflows/ci.yml` (Node 22, `npm ci`, `playwright install --with-deps chromium`, check + servidor + e2e).
@@ -1776,8 +1776,22 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     «Subir» espera a los recuentos pendientes y no sube si un PDF de varias páginas no tiene opción elegida. Fuera el texto
     «comprobando páginas…» y la leyenda genérica. Prueba e2e en `app.test.mjs` (teléfono y PC; falla sin el arreglo).
 
+185. **«Agregar plano» en carpetas vacías, ventanas opacas y toques que atraviesan** (captura del usuario). (a) Carpeta vacía
+    abierta en Planos: `.folder-empty` con «Carpeta vacía.» y botón `[data-upload-here=<ruta>]` («Agregar plano», clase `write`) →
+    `pickAndUpload(ruta)`. (b) Bloque final de `styles.css` (nº 185): `--pane-bg`/`--pane-bg-strong` = `var(--surface)` y fondo
+    sólido sin `backdrop-filter` en `.app-menu, .viewer-pop, .sheet-picker, .flyout, .fab-menu button, .modal, .pv-panel,
+    .tut-card` y, en el móvil, `.sidebar` y `.drawer` (sustituye el cristal transparente del nº 76 en las capas); fondos de detrás
+    más oscuros (`.modal-backdrop` .45, `.drawer-scrim` .38). (c) **Toques que atraviesan** (`ui.js`, junto a `trackOverlay`):
+    mientras una ventana se cierra lleva `inert` y Chrome manda el toque a lo de debajo; y el toque que cierra un menú acababa en
+    un «clic» debajo. Escuchas en captura en `window`: se descarta el toque que cae **encima** de una ventana que se está cerrando
+    (`overClosing`: rectángulo de `.modal`, `.drawer`, `.app-menu`, `.sheet-picker` con `.closing`; p. ej. doble toque en
+    «Guardar») y el «clic» de un toque **durante el cual se cerró una capa** (`closeSeq`, que sube en `releaseOverlay` salvo si ya
+    se cerraba con animación, o empezó a cerrarse una: `closingAtDown`) si termina fuera de las capas abiertas. Solo toques/ratón
+    (`tapping`; `el.click()` y teclado no), nunca en `#toast-root`. Una primera versión con un margen fijo de 320 ms tras cada
+    cierre rompía 22 pruebas (bloqueaba toques legítimos): no volver a eso. Pruebas e2e en `app.test.mjs` (teléfono y PC).
+
 ## Estado actual (para retomar)
-- Última versión publicada: **v189** (`CACHE` en `sw.js`; sin el aviso fugaz al subir planos, nº 184), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v190** (`CACHE` en `sw.js`; sin el aviso fugaz al subir planos, nº 184), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Antes de publicar**: recordar al usuario cambiar «Compartir proyecto» al modo cooperativo (ver ⚠️ en «Pendiente / ideas»).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en

@@ -123,7 +123,10 @@ export async function renderPlans(view, ctx, params = new URLSearchParams()) {
         <div class="folder-body">
           ${subs.map(folderCard).join('')}
           ${sheetGrid(sheetsIn(ctx, p))}
-          ${empty ? '<p class="muted small folder-empty">Carpeta vacía. Usa ⋮ para subir planos aquí o crear subcarpetas.</p>' : ''}
+          ${empty ? `<div class="folder-empty">
+            <p class="muted small">Carpeta vacía.</p>
+            <button type="button" class="btn btn-primary write folder-add-plan" data-upload-here="${esc(p)}">${icon('upload', 18)} Agregar plano</button>
+          </div>` : ''}
         </div>` : ''}
       </section>`;
   };
@@ -219,6 +222,8 @@ export async function renderPlans(view, ctx, params = new URLSearchParams()) {
   const pickAndUpload = async (folder = '') => doUpload(await pickFiles({ accept: 'application/pdf,image/*', multiple: true }), folder);
   view.querySelector('#upload').addEventListener('click', () => pickAndUpload());
   view.querySelector('#upload2')?.addEventListener('click', () => pickAndUpload());
+  // Carpeta vacía: botón para subir planos directamente a ella (nº 185)
+  view.querySelectorAll('[data-upload-here]').forEach((b) => b.addEventListener('click', () => pickAndUpload(b.dataset.uploadHere)));
   view.querySelector('#new-folder').addEventListener('click', () => newFolderDialog(ctx, ''));
   view.querySelector('#add-folder')?.addEventListener('click', () => newFolderDialog(ctx, ''));
   view.querySelector('#plans-fab').addEventListener('click', () =>

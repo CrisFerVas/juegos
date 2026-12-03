@@ -615,6 +615,8 @@ export function trackOverlay(el, close) {
 function releaseOverlay(entry, viaBack = false) {
   if (entry.done) return;
   entry.done = true;
+  // Una capa que ya se estaba cerrando con animación cuenta al empezar (`closingLayer`), no al quitarse
+  if (!entry.el.inert && !entry.el.classList.contains('closing')) closeSeq++;
   overlays.splice(overlays.indexOf(entry), 1);
   if (viaBack) return;
   // Cerrada desde la app: se quita su entrada si sigue siendo la actual (si entretanto se navegó
@@ -660,6 +662,50 @@ window.addEventListener('popstate', (e) => {
   // Entrada de una capa que ya no está abierta: se sigue hacia atrás sin hacer nada visible
   if (at && !overlays.some((o) => o.id === at)) history.back();
 });
+
+// ---------- Toques que atraviesan una capa (nº 185) ----------
+// Mientras una ventana se cierra (animación con `inert`), Chrome manda el toque a lo que hay debajo; y el toque que
+// cierra una ventana o un menú (en su fondo o fuera de él) acababa en un «clic» sobre lo de debajo. Se descartan:
+// - los toques encima de una ventana que se está cerrando (p. ej. el segundo de un doble toque en «Guardar»);
+// - el «clic» de un toque durante el cual se cerró una capa, si termina fuera de las capas abiertas.
+let closeSeq = 0;
+let seqAtDown = 0;
+let closingAtDown = false;
+let blockTap = false;
+let tapping = false; // el «clic» viene de un toque o del ratón (no de `el.click()` ni del teclado)
+const inOpenLayer = (t) => t instanceof Node && overlays.some((o) => !o.el.inert && !o.el.classList.contains('closing') && o.el.contains(t));
+const CLOSING = '#modal-root > .closing .modal, .drawer.closing, .app-menu-wrap.closing .app-menu, .sheet-picker-wrap.closing .sheet-picker';
+const closingLayer = () => !!document.querySelector(`${CLOSING}, #modal-root > .closing, [inert]`);
+/** ¿El punto cae encima de una ventana que se está cerrando? (p. ej. el segundo toque de un doble toque en «Guardar») */
+const overClosing = (x, y) => [...document.querySelectorAll(CLOSING)].some((el) => {
+  const r = el.getBoundingClientRect();
+  return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+});
+const exempt = (t) => t instanceof Element && !!t.closest('#toast-root');
+window.addEventListener('pointerdown', (e) => {
+  seqAtDown = closeSeq;
+  closingAtDown = closingLayer();
+  tapping = true;
+  blockTap = !inOpenLayer(e.target) && !exempt(e.target) && overClosing(e.clientX, e.clientY);
+  if (blockTap) {
+    e.preventDefault();
+    e.stopPropagation();
+  }
+}, true);
+for (const type of ['pointerup', 'mousedown', 'mouseup']) {
+  window.addEventListener(type, (e) => {
+    if (blockTap) e.stopPropagation();
+  }, true);
+}
+window.addEventListener('click', (e) => {
+  const through = tapping && (closeSeq !== seqAtDown || (!closingAtDown && closingLayer())) && !inOpenLayer(e.target) && !exempt(e.target);
+  if (blockTap || through) {
+    e.preventDefault();
+    e.stopPropagation();
+  }
+  blockTap = false;
+  tapping = false;
+}, true);
 
 new MutationObserver(() => {
   for (const o of [...overlays]) if (!o.el.isConnected) releaseOverlay(o);
