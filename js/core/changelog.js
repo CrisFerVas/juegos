@@ -3,6 +3,9 @@
 // `npm run check` lo comprueba, así que cada versión nueva añade aquí lo que cambió para el usuario.
 
 export const CHANGES = [
+  { v: 195, date: '2026-12-03', items: [
+    { id: 'double-tap-anim', text: 'Doble toque en el plano: la animación para volver a verlo entero ahora es suave y el plano se ve completo mientras se aleja.' },
+  ] },
   { v: 194, date: '2026-12-03', items: [
     { id: 'double-tap-fit', text: 'Visor de planos: un doble toque (doble clic en PC) vuelve a mostrar el plano entero, listo para deslizar al siguiente.' },
   ] },

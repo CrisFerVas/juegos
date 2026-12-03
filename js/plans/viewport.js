@@ -47,6 +47,42 @@ export function createViewport({ state, stage, canvas, W, H, maxScale, onApply }
     state.ty = r.height / 2 - y * H * state.scale;
     apply();
   };
+  /**
+   * Vuelve a ver el plano entero con una animación fotograma a fotograma (nº 190): cada paso es como un pellizco
+   * (escala y posición recalculadas + `apply`), así el plano se ve siempre completo y nítido mientras se mueve.
+   * El zoom gira alrededor del punto que no se mueve entre el inicio y el final.
+   */
+  let anim = 0;
+  const fitAnimated = (ms = 320) => {
+    const r = canvas.getBoundingClientRect();
+    const s0 = state.scale, x0 = state.tx, y0 = state.ty;
+    const s1 = fitScale(), x1 = (r.width - W * s1) / 2, y1 = (r.height - H * s1) / 2;
+    const id = ++anim;
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches || (Math.abs(s1 / s0 - 1) < 0.01 && Math.hypot(x1 - x0, y1 - y0) < 2)) return fit();
+    const zooming = Math.abs(s1 - s0) > 1e-9;
+    // Punto del plano que queda quieto en pantalla: t0 + s0·q = t1 + s1·q
+    const qx = zooming ? (x0 - x1) / (s1 - s0) : 0, qy = zooming ? (y0 - y1) / (s1 - s0) : 0;
+    const t0 = performance.now();
+    const ease = (t) => 1 - Math.pow(1 - t, 3);
+    const step = (now) => {
+      if (id !== anim || !canvas.isConnected) return;
+      const k = ease(Math.min(1, (now - t0) / ms));
+      if (zooming) {
+        state.scale = s0 * Math.pow(s1 / s0, k);
+        state.tx = x0 + s0 * qx - state.scale * qx;
+        state.ty = y0 + s0 * qy - state.scale * qy;
+      } else {
+        state.tx = x0 + (x1 - x0) * k;
+        state.ty = y0 + (y1 - y0) * k;
+      }
+      if (k >= 1) return fit();
+      apply();
+      requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  };
+  // Cualquier gesto nuevo detiene la animación
+  canvas.addEventListener('pointerdown', () => { anim++; }, true);
   /** Convierte coordenadas de pantalla en coordenadas normalizadas (0-1) del plano. */
   const toPlan = (clientX, clientY) => {
     const r = canvas.getBoundingClientRect();
@@ -66,5 +102,5 @@ export function createViewport({ state, stage, canvas, W, H, maxScale, onApply }
     }
     lastSize = { width, height };
   }).observe(canvas);
-  return { apply, fit, fitScale, zoomAt, zoomCenter, centerOn, toPlan };
+  return { apply, fit, fitAnimated, fitScale, zoomAt, zoomCenter, centerOn, toPlan };
 }

@@ -96,7 +96,7 @@ export async function renderViewer(view, ctx, sheetId, params) {
   let pdfLayer = null;
   let markupRef = null;
   let compareRef = null;
-  const { apply, fit, fitScale, zoomAt, zoomCenter, centerOn, toPlan } = createViewport({
+  const { apply, fit, fitAnimated, fitScale, zoomAt, zoomCenter, centerOn, toPlan } = createViewport({
     state, stage, canvas, W, H, maxScale: MAX_SCALE,
     onApply: () => {
       pdfLayer?.schedule();
@@ -738,11 +738,6 @@ export async function renderViewer(view, ctx, sheetId, params) {
 
   let lastTap = null;
   const DOUBLE_TAP_MS = 350;
-  const fitAnimated = () => {
-    stage.classList.add('glide');
-    fit();
-    setTimeout(() => stage.classList.remove('glide'), 550);
-  };
   const endPointer = async (e) => {
     if (!pointers.has(e.pointerId)) return;
     pointers.delete(e.pointerId);
