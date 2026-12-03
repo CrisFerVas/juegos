@@ -65,7 +65,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   (`model3d.test.mjs`, también la «Torre Mirador» de ejemplo) y las mediciones con la casa de prueba (`measure3d.test.mjs`).
   Desde la v137: verificación en dos pasos, citas a otros planos, nombres del cajetín, fecha y hora en las fotos y cámara.
   Desde la v146: equipos (`equipment.test.mjs`); v147: OCR (`ocr.test.mjs`); v162: mover y copiar planos (`plansmove.test.mjs`).
-  Total actual: 21 pruebas del servidor + 114 e2e (v187: equipos separados por carpeta). Desde la v153 los archivos e2e corren **3 a la vez**
+  Total actual: 21 pruebas del servidor + 116 e2e (v189: subir planos sin el aviso fugaz). Desde la v153 los archivos e2e corren **3 a la vez**
   (`--test-concurrency=3`, ~3 min en total con `npm test`; antes ~6,5 min): cada archivo tiene su propio servidor y navegador,
   así que una prueba nueva no debe depender de otro archivo. Si un archivo crece mucho, partirlo por tema (como `viewer.test.mjs`).
 - CI: `.github/workflows/ci.yml` (Node 22, `npm ci`, `playwright install --with-deps chromium`, check + servidor + e2e).
@@ -272,8 +272,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     tarjeta (`docCard`, «N págs.»; `docPages(ctx, docId)`, `countPlans` cuenta cada documento una vez); su ⋮ abre
     `docDialog` (renombrar, mover todas, editar una página, **separar** —quita `docId/docName/docPage`— o eliminar todo con
     `deleteSheet`). En el visor, `.page-nav` (‹ Pág. 2 / 5 ›) enlaza con las páginas hermanas; oculto al anotar.
-    La pregunta sale **enseguida para todo PDF** y solo se quita si el recuento confirma 1 página (si el recuento falla
-    —p. ej. PDF grande en el móvil— se mantiene; antes, al fallar, se separaba sin preguntar). Opción: «Mantener en un solo archivo».
+    (Desde la v189, nº 184, la pregunta solo sale cuando el recuento confirma varias páginas; si falla, se separa.) Opción: «Mantener en un solo archivo».
 35. Flash en la cámara integrada: 3 botones (`.camera-flashbar`, `FLASH_MODES` en `camera.js`) apagado / al disparar /
     siempre encendido; se recuerda en `localStorage obraplan.flashMode`. «Al disparar»: `takePhoto({ fillLightMode: 'flash' })`
     si `getPhotoCapabilities().fillLightMode` incluye `flash`; si no, se enciende la linterna (`applyConstraints({ advanced:
@@ -1770,8 +1769,15 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     en cada `input` quita los espacios que siguen a `. / - _` conservando el cursor; además `autocorrect="off"`. Prueba e2e en
     «ficha con nombre…» (`pressSequentially('UI-2. 04/ 1')` → «UI-2.04/1»).
 
+184. **Sin el aviso fugaz al subir planos** (vídeo del usuario subiendo 6 PDF: en cada uno salía «comprobando páginas…» y el bloque
+    «⚠ Si este PDF tiene varios planos» y se borraba enseguida). `uploadDialog` (`views/plans.js`): las páginas se cuentan sin
+    mostrar nada (`counts`, promesas de `pdfPageCount`) y la pregunta `.pdf-choice` («Este PDF contiene N planos») solo se pinta si
+    hay más de una; si no se pueden contar, se sube separado sin preguntar (sustituye a lo del nº 34 de preguntar a todos).
+    «Subir» espera a los recuentos pendientes y no sube si un PDF de varias páginas no tiene opción elegida. Fuera el texto
+    «comprobando páginas…» y la leyenda genérica. Prueba e2e en `app.test.mjs` (teléfono y PC; falla sin el arreglo).
+
 ## Estado actual (para retomar)
-- Última versión publicada: **v188** (`CACHE` en `sw.js`; equipos separados por carpeta sin mezclarse, nº 182), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v189** (`CACHE` en `sw.js`; sin el aviso fugaz al subir planos, nº 184), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Antes de publicar**: recordar al usuario cambiar «Compartir proyecto» al modo cooperativo (ver ⚠️ en «Pendiente / ideas»).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en

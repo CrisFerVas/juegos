@@ -210,7 +210,6 @@ test('OCR automático (nº 144): al subir un plano sin texto empieza solo; uno c
   await (await chooser).setFiles({ name: 'escaneado.pdf', mimeType: 'application/pdf', buffer: drawn });
   await page.waitForSelector('.modal input[name=ocr]');
   assert.equal(await page.isChecked('.modal input[name=ocr]'), true, 'activado por defecto');
-  await page.waitForFunction(() => /página/.test(document.querySelector('.modal [data-pages]')?.textContent || ''), null, { timeout: 20000 });
   await page.click('.modal [type=submit]');
   // Sin hacer nada más: se reconoce solo
   await page.waitForSelector('.toast-ok:has-text("Texto reconocido")', { timeout: 120000 });

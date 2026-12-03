@@ -4,6 +4,11 @@
 
 export const CHANGES = [
   {
+    v: 189, date: '2026-12-03', items: [
+      { id: '189-subir-sin-aviso-fugaz', text: 'Subir planos: ya no aparece y desaparece el aviso «Si este PDF tiene varios planos». Solo se pregunta si separar o mantener junto cuando el PDF tiene de verdad varias páginas.' },
+    ],
+  },
+  {
     v: 188, date: '2026-12-03', items: [
       { id: '188-sin-espacio-tras-punto', text: 'Equipos: al escribir el nombre o código (p. ej. UI-2.12), el espacio que el teclado pone solo después del punto (o de «/» y «-») se quita al momento.' },
     ],

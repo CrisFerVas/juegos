@@ -704,6 +704,63 @@ for (const desktop of [false, true]) {
   });
 }
 
+for (const desktop of [false, true]) {
+  test(`subir planos: un PDF de una página no muestra la pregunta de separar ni un instante (nº 184, ${desktop ? 'PC' : 'teléfono'})`, async () => {
+    const { PDFDocument } = await import('pdf-lib');
+    const one = async () => {
+      const pdf = await PDFDocument.create();
+      pdf.addPage([842, 595]);
+      return Buffer.from(await pdf.save());
+    };
+    const two = await PDFDocument.create();
+    two.addPage([842, 595]);
+    two.addPage([842, 595]);
+    const { page, context, errors } = await newPhone(browser, desktop ? { desktop: true } : {});
+    await openApp(page, server.url);
+    const pid = await loadDemo(page);
+    await page.goto(`${server.url}#/p/${pid}/plans`);
+    await page.waitForSelector('#q');
+    await settle(page);
+    // Se anota cualquier aparición de la pregunta o del «comprobando» (aunque dure un instante)
+    await page.evaluate(() => {
+      window.__seen = [];
+      new MutationObserver(() => {
+        for (const li of document.querySelectorAll('.modal [data-file]')) {
+          if (li.querySelector('.pdf-choice') || /comprobando/.test(li.textContent)) window.__seen.push(li.dataset.file);
+        }
+      }).observe(document.body, { subtree: true, childList: true, characterData: true });
+    });
+    const chooser = page.waitForEvent('filechooser');
+    if (desktop) await page.click('#upload');
+    else {
+      await page.click('#plans-fab');
+      await page.click('.fab-menu button:has-text("Subir planos")');
+    }
+    await (await chooser).setFiles([
+      { name: 'uno.pdf', mimeType: 'application/pdf', buffer: await one() },
+      { name: 'dos.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await two.save()) },
+      { name: 'otro.pdf', mimeType: 'application/pdf', buffer: await one() },
+    ]);
+    // Solo el de dos páginas pregunta
+    await page.waitForSelector('.modal [data-file="1"] .pdf-choice', { timeout: 20000 });
+    assert.match(await page.textContent('.modal [data-file="1"] legend'), /2 planos/);
+    await page.waitForTimeout(500);
+    assert.deepEqual([...new Set(await page.evaluate(() => window.__seen))], ['1'], 'los PDF de una página nunca muestran nada');
+    // Sin elegir no se sube
+    await page.click('.modal [type=submit]');
+    await page.waitForSelector('.modal [data-file="1"] .pdf-choice.invalid');
+    await page.click('.modal [data-file="1"] label:has(input[value=doc])');
+    await page.waitForTimeout(600);
+    await page.click('.modal [type=submit]');
+    await until(page, (p) => import('/js/core/db.js').then((m) => m.db.byProject('sheets', p)).then((l) => {
+      const mine = l.filter((s) => /^(uno|dos|otro)/.test(s.name));
+      return mine.length === 4 && mine.filter((s) => s.docName === 'dos').length === 2;
+    }), pid, { timeout: 30000 });
+    await expectNoErrors(page, errors);
+    await context.close();
+  });
+}
+
 test('ventanas: una que se abre mientras llega el «atrás» de la que se cerró no se cierra sola (menú + → Subir planos)', async () => {
   const { page, context, errors } = await newPhone(browser);
   await openApp(page, server.url);

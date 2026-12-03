@@ -564,7 +564,7 @@ async function uploadInBackground(ctx, files, v, folder) {
   let count = 0;
   let docs = 0;
   let failed = 0;
-  const fromPdf = []; // planos de PDF subidos: para leer su cajetín al terminar (nº 133)
+  const fromPdf = []; // planos de PDF subidos: para el OCR automático (nº 144)
   if (folder) await createFolder(ctx, folder);
   for (const [fi, file] of files.entries()) {
     const head = n > 1 ? `${fi + 1}/${n} · ` : '';
@@ -654,9 +654,9 @@ function uploadDialog(ctx, files, current = '') {
       <p class="muted small">Se conserva el PDF original para verlo con toda su calidad al hacer zoom. Puedes seguir usando la app mientras se suben.</p>`,
     submitLabel: 'Subir',
     onSubmit: async (v, form) => {
-      // Cada PDF con varias páginas necesita su opción: separar o mantener como un documento
-      // Se pregunta por todo PDF salvo los que ya se sabe que tienen una sola página
-      const missing = files.findIndex((f, i) => form.querySelector(`[data-file="${i}"] .pdf-choice`) && !v[`mode-${i}`]);
+      // Si aún se están contando las páginas, se espera: un PDF de varias páginas necesita su opción (nº 184)
+      await Promise.all(counts);
+      const missing = files.findIndex((f, i) => form.querySelector(`[data-file="${i}"] .pdf-choice`) && !form.querySelector(`[name="mode-${i}"]:checked`));
       if (missing >= 0) {
         const box = form.querySelector(`[data-file="${missing}"] .pdf-choice`);
         box.classList.add('invalid');
@@ -664,41 +664,30 @@ function uploadDialog(ctx, files, current = '') {
         toast(`Elige qué hacer con «${files[missing].name}»`, 'error');
         return false;
       }
+      for (const [i] of files.entries()) v[`mode-${i}`] = form.querySelector(`[name="mode-${i}"]:checked`)?.value;
       // El diálogo se cierra enseguida: el avance se ve en una tarjeta de progreso
       const folder = folderFromForm(v);
       uploadInBackground(ctx, files, v, folder);
     },
   });
-  // Todo PDF muestra la pregunta enseguida (separar o mantener como documento). Luego se cuentan sus páginas:
-  // con una sola página la pregunta desaparece; si no se pueden contar, se mantiene.
+  // Se cuentan las páginas de cada PDF sin mostrar nada; solo si tiene varias se pregunta si separarlas o mantenerlas
+  // como un documento (nº 184: antes la pregunta salía en todos y desaparecía al confirmar 1 página). Si no se pueden
+  // contar, se suben separadas, como un PDF de una página.
   const choiceHTML = (i, n) => `
     <fieldset class="pdf-choice">
-      <legend>⚠ ${n > 1 ? `Este PDF contiene ${n} planos.` : 'Si este PDF tiene varios planos:'} ¿Qué quieres hacer?</legend>
+      <legend>⚠ Este PDF contiene ${n} planos. ¿Qué quieres hacer?</legend>
       <label class="radio-card"><input type="radio" name="mode-${i}" value="split" />
-        <span><strong>Separar en ${n > 1 ? `${n} ` : ''}planos individuales</strong><small>Cada página aparece como un plano propio en la lista.</small></span></label>
+        <span><strong>Separar en ${n} planos individuales</strong><small>Cada página aparece como un plano propio en la lista.</small></span></label>
       <label class="radio-card"><input type="radio" name="mode-${i}" value="doc" />
         <span><strong>Mantener en un solo archivo</strong><small>Se conserva como un único documento en la lista; dentro pasas de página con ‹ ›. Se puede separar después.</small></span></label>
     </fieldset>`;
-  files.forEach(async (file, i) => {
+  const counts = files.map(async (file, i) => {
     if (!isPdf(file)) return;
+    const n = await pdfPageCount(file).catch(() => 0);
+    if (n < 2 || !el.isConnected) return;
     const li = el.querySelector(`[data-file="${i}"]`);
-    const info = li.querySelector('[data-pages]');
-    const box = li.querySelector('[data-choice]');
-    info.textContent = '· comprobando páginas...';
-    box.innerHTML = choiceHTML(i, 0);
-    let n = 0;
-    try {
-      n = await pdfPageCount(file);
-    } catch {
-      n = 0;
-    }
-    const picked = box.querySelector('input:checked')?.value;
-    info.textContent = n > 1 ? `· ${n} páginas` : n === 1 ? '· 1 página' : '';
-    if (n === 1) box.innerHTML = '';
-    else {
-      box.innerHTML = choiceHTML(i, n);
-      if (picked) box.querySelector(`input[value="${picked}"]`).checked = true;
-    }
+    li.querySelector('[data-pages]').textContent = `· ${n} páginas`;
+    li.querySelector('[data-choice]').innerHTML = choiceHTML(i, n);
   });
   el.addEventListener('change', (e) => e.target.matches('.pdf-choice input') && e.target.closest('.pdf-choice').classList.remove('invalid'));
 }
