@@ -16,6 +16,7 @@ import { sheetLabel } from './sheetpicker.js';
 import { normPath } from '../plans/folders.js';
 import { buildXlsx } from '../core/xlsx.js';
 import { blobZip } from '../core/zip.js';
+import { ICON_EYE, ICON_MOVE, ICON_TRASH } from '../plans/photopins.js';
 
 // Carpetas (nº 169-170, 172): cada elemento es de la carpeta del plano donde se agregó (`scope`, ruta completa); los que no
 // están en ningún plano van en «Sin carpeta» (ROOT). Elegir una carpeta incluye sus subcarpetas.
@@ -891,6 +892,34 @@ export async function placeEquipPin(ctx, id, sheet, p) {
   const pins = [...(item.doc.pins || []).filter((x) => x.sheetId !== sheet.id), { sheetId: sheet.id, x: p.x, y: p.y }];
   const free = item.scope === ROOT && !(item.doc.pins || []).some((x) => x.sheetId !== sheet.id);
   return saveItem(ctx, item, { pins, ...(free ? { scope: scopeOf(sheet) } : {}) });
+}
+
+/** Quita la ubicación de un elemento en este plano (el elemento sigue en la lista de Equipos). Devuelve el punto quitado. */
+export async function unplaceEquipPin(ctx, id, sheet) {
+  const item = (await loadItems(ctx)).find((it) => it.id === id);
+  const pin = item?.doc?.pins?.find((x) => x.sheetId === sheet.id);
+  if (!pin) return null;
+  await saveItem(ctx, item, { pins: item.doc.pins.filter((x) => x.sheetId !== sheet.id) });
+  return pin;
+}
+
+/** Menú de un elemento ubicado en el plano (pulsación larga o clic derecho, nº 191): ver la ficha, moverlo o quitarlo del plano. */
+export function equipPinMenu(name, { view, move, remove }) {
+  const { el, close } = modal({
+    title: name,
+    sheet: true,
+    body: `
+      <div class="photo-source">
+        <button type="button" class="source-btn" data-act="view">${ICON_EYE}<span><strong>Ver ficha</strong><small>Estado, notas y fotos</small></span></button>
+        <button type="button" class="source-btn" data-act="move">${ICON_MOVE}<span><strong>Mover</strong><small>Toca el nuevo punto en el plano</small></span></button>
+        <button type="button" class="source-btn source-danger" data-act="remove">${ICON_TRASH}<span><strong>Quitar de este plano</strong><small>Sigue en la lista de Equipos</small></span></button>
+      </div>`,
+  });
+  const acts = { view, move, remove };
+  el.querySelectorAll('[data-act]').forEach((b) => b.addEventListener('click', () => {
+    close();
+    acts[b.dataset.act]?.();
+  }));
 }
 
 /**

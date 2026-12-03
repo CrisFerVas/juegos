@@ -3161,3 +3161,6 @@ html[data-nav="zoom-in"] .sidebar, html[data-nav="zoom-out"] .sidebar { view-tra
 .tut-demo-bar i { position: absolute; inset: 0; background: #2563eb; transform-origin: left; animation: tut-demo-bar var(--demo-total, 10s) linear infinite; }
 .tut-demo-bar b { position: absolute; top: 0; bottom: 0; width: 2px; background: #fff; }
 @keyframes tut-demo-bar { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+
+/* nº 191: equipo que se está moviendo en el plano */
+.equip-pin.pin-moving b { outline: 3px dashed var(--warn); outline-offset: 3px; animation: equip-flash .8s ease-in-out infinite; }

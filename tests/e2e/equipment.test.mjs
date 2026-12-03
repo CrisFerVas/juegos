@@ -156,6 +156,82 @@ for (const desktop of [false, true]) {
 }
 
 for (const desktop of [false, true]) {
+  test(`equipos (${desktop ? 'PC' : 'teléfono'}): mover o quitar un equipo del plano con pulsación larga${desktop ? ' o clic derecho' : ''} (nº 191)`, async () => {
+    const { page, context, errors } = await newPhone(browser, { desktop });
+    await openApp(page, server.url);
+    const pid = await loadDemo(page);
+    await addPlans(page, pid);
+    await openPlan(page, pid, 'eq-1');
+    await addOnPlan(page, desktop, { cat: 'Equipo', name: 'UI-2.04/1', fx: 0.3, fy: 0.4 });
+    await page.waitForSelector('.toast', { state: 'detached', timeout: 10000 }).catch(() => {});
+    const cdp = desktop ? null : await context.newCDPSession(page);
+    // Mantener pulsado (teléfono) o clic derecho (PC) sobre la etiqueta abre el menú
+    const openMenu = async () => {
+      const tag = await page.locator('.equip-pin b').boundingBox();
+      const x = tag.x + tag.width / 2, y = tag.y + tag.height / 2;
+      if (desktop) await page.mouse.click(x, y, { button: 'right' });
+      else {
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+        await page.waitForTimeout(700);
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      }
+      await page.waitForSelector('.modal [data-act="move"]');
+      assert.match(await page.locator('.modal').innerText(), /UI-2\.04\/1[\s\S]*Ver ficha[\s\S]*Mover[\s\S]*Quitar de este plano/);
+    };
+    const pinOf = async () => (await equipDocs(page, pid)).find((d) => d.display === 'UI-2.04/1').pins;
+    await openMenu();
+    assert.equal(await page.locator('.modal .eq-type').count(), 0, 'no abre la ficha, sino el menú');
+    await page.click('.modal [data-act="move"]');
+    await page.waitForSelector('.modal', { state: 'detached' });
+    assert.match(await page.locator('#hint').innerText(), /Toca el nuevo punto de UI-2\.04\/1/);
+    assert.equal(await page.locator('.equip-pin.pin-moving').count(), 1);
+    const box = await page.locator('#stage img').boundingBox();
+    await tap(page, desktop, box.x + box.width * 0.7, box.y + box.height * 0.65);
+    await until(page, async (p) => {
+      const d = (await (await import('/js/core/db.js')).db.byProject('equipment', p)).find((x) => x.display === 'UI-2.04/1');
+      return Math.abs(d.pins[0].x - 0.7) < 0.02;
+    }, pid);
+    let pins = await pinOf();
+    assert.equal(pins.length, 1, 'el mismo punto, movido (no uno nuevo)');
+    assert.ok(Math.abs(pins[0].x - 0.7) < 0.02 && Math.abs(pins[0].y - 0.65) < 0.02, JSON.stringify(pins));
+    assert.equal(await page.locator('.equip-pin.pin-moving').count(), 0);
+    assert.equal(await page.locator('#hint').isVisible(), false);
+    // La etiqueta está en su sitio nuevo
+    const tag = await page.locator('.equip-pin').boundingBox();
+    assert.ok(Math.abs(tag.x + tag.width / 2 - (box.x + box.width * 0.7)) < 6, 'la etiqueta se movió');
+    // Deshacer lo devuelve a su sitio
+    await page.locator('.toast button', { hasText: 'Deshacer' }).click();
+    await until(page, async (p) => {
+      const d = (await (await import('/js/core/db.js')).db.byProject('equipment', p)).find((x) => x.display === 'UI-2.04/1');
+      return Math.abs(d.pins[0].x - 0.3) < 0.02;
+    }, pid);
+    await page.waitForSelector('.toast', { state: 'detached', timeout: 10000 }).catch(() => {});
+    // Cancelar el movimiento no cambia nada
+    await openMenu();
+    await page.click('.modal [data-act="move"]');
+    await page.waitForSelector('.modal', { state: 'detached' });
+    await page.click('#hint button');
+    assert.equal(await page.locator('.equip-pin.pin-moving').count(), 0);
+    assert.ok(Math.abs((await pinOf())[0].x - 0.3) < 0.02);
+    // Quitar de este plano: sigue en la lista; Deshacer lo vuelve a poner
+    await openMenu();
+    await page.click('.modal [data-act="remove"]');
+    await page.waitForSelector('.equip-pin', { state: 'detached' });
+    assert.deepEqual(await pinOf(), []);
+    await page.locator('.toast button', { hasText: 'Deshacer' }).click();
+    await page.waitForSelector('.equip-pin');
+    assert.equal((await pinOf()).length, 1);
+    // «Ver ficha» abre la ficha
+    await page.waitForSelector('.toast', { state: 'detached', timeout: 10000 }).catch(() => {});
+    await openMenu();
+    await page.click('.modal [data-act="view"]');
+    await page.waitForSelector('.modal .eq-type');
+    await expectNoErrors(page, errors);
+    await context.close();
+  });
+}
+
+for (const desktop of [false, true]) {
   test(`equipos (${desktop ? 'PC' : 'teléfono'}): ficha con nombre, categoría y estado; añadir sin plano, ubicarlo y eliminar con deshacer`, async () => {
     const { page, context, errors } = await newPhone(browser, { desktop });
     await openApp(page, server.url);

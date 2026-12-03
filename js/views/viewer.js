@@ -14,7 +14,7 @@ import { createMarkupLayer, MARKUP_COLORS } from '../plans/markup.js';
 import { openExportDialog } from '../plans/exportplan.js';
 import { createFindBar } from '../plans/findtext.js';
 import { mountAutoLinks } from '../plans/autolinks.js';
-import { mountEquipLayer, openEquipByKey, placeEquipPin, newItemDialog, askNewCategory } from './equipment.js';
+import { mountEquipLayer, openEquipByKey, placeEquipPin, unplaceEquipPin, equipPinMenu, newItemDialog, askNewCategory } from './equipment.js';
 import { equipCats } from '../plans/equipment.js';
 import { ocrDialog } from '../plans/ocr.js';
 import { logError } from '../core/errors.js';
@@ -188,13 +188,17 @@ export async function renderViewer(view, ctx, sheetId, params) {
       if (state.placeEquip.id) history.replaceState(history.state, '', `#/p/${ctx.project.id}/plans/${sheet.id}`);
       state.placeEquip = null;
     }
+    if (mode !== 'moveequip' && state.moveEquip) {
+      state.moveEquip = null;
+      view.querySelector('.equip-pin.pin-moving')?.classList.remove('pin-moving');
+    }
     if (mode !== 'movephoto' && state.movePhotoId) {
       state.movePhotoId = null;
       pinsEl.querySelector('.pin-moving')?.classList.remove('pin-moving');
     }
     state.mode = mode;
     if (mode !== 'draw') markupRef?.clipCancel();
-    canvas.classList.toggle('mode-add', ['add', 'place', 'placeequip', 'photo', 'movephoto', 'link', 'attach', 'movelink'].includes(mode));
+    canvas.classList.toggle('mode-add', ['add', 'place', 'placeequip', 'moveequip', 'photo', 'movephoto', 'link', 'attach', 'movelink'].includes(mode));
     view.querySelector('#links-btn').classList.toggle('btn-active', mode === 'link' || mode === 'attach');
     view.querySelector('#equip-btn').classList.toggle('btn-active', mode === 'placeequip');
     photoBtn.classList.toggle('btn-active', mode === 'photo');
@@ -218,6 +222,7 @@ export async function renderViewer(view, ctx, sheetId, params) {
     else if (mode === 'link') showHint('Toca el punto del plano donde va el enlace', 'Cancelar');
     else if (mode === 'attach') showHint('Toca el punto del plano donde adjuntas el video o archivo', 'Cancelar');
     else if (mode === 'movelink') showHint('Toca el nuevo punto', 'Cancelar');
+    else if (mode === 'moveequip') showHint(`Toca el nuevo punto de ${state.moveEquip?.name || 'el equipo'}`, 'Cancelar');
     else if (mode === 'placeequip') showHint(state.placeEquip?.name ? `Toca el plano donde está ${state.placeEquip.name}` : `Toca el plano donde está: ${state.placeEquip?.cat || 'Equipo'}`, 'Cancelar');
     else if (mode === 'place') {
       const t = ctx.tasks.find((x) => x.id === state.placeTaskId);
@@ -610,6 +615,19 @@ export async function renderViewer(view, ctx, sheetId, params) {
         if (doc) openPhotoMenu(doc);
       }, LONG_PRESS_MS);
     }
+    // Pulsación larga sobre un equipo ubicado en el plano: menú para ver su ficha, moverlo o quitarlo (nº 191)
+    else if (state.mode === 'view' && pointers.size === 1 && canEdit(ctx.project.id) && equipAt(toPlan(e.clientX, e.clientY))) {
+      const start = { x: e.clientX, y: e.clientY };
+      pressStart = start;
+      longPress = setTimeout(() => {
+        if (pointers.size !== 1 || !gesture || gesture.moved || gesture.type !== 'pan') return;
+        const eq = equipAt(toPlan(start.x, start.y));
+        if (!eq) return;
+        gesture.handled = true;
+        navigator.vibrate?.(15);
+        openEquipMenu(eq);
+      }, LONG_PRESS_MS);
+    }
     // Pulsación larga sobre una anotación: seleccionarla
     else if (pointers.size === 1 && canTouchMarkups() && tool !== 'eraser' && tool !== 'clip') {
       const start = { x: e.clientX, y: e.clientY };
@@ -817,6 +835,19 @@ export async function renderViewer(view, ctx, sheetId, params) {
         recordPhoto(saved.id, null, saved);
         await reloadPhotos();
         drawPins();
+      }
+      return;
+    }
+    if (state.mode === 'moveequip' && state.moveEquip) {
+      if (!inside(p)) return toast('Toca dentro del plano', 'error');
+      const { id, name, from } = state.moveEquip;
+      setMode('view');
+      if (await placeEquipPin(ctx, id, sheet, p)) {
+        await equipLayer.refresh();
+        toast(`${name} movido`, 'ok', { action: { label: 'Deshacer', run: async () => {
+          await placeEquipPin(ctx, id, sheet, from);
+          await equipLayer.refresh();
+        } } });
       }
       return;
     }
@@ -1118,6 +1149,35 @@ export async function renderViewer(view, ctx, sheetId, params) {
       },
     });
   }
+
+  function openEquipMenu(eq) {
+    const name = eq.text || eq.key;
+    const refresh = () => equipLayer.refresh();
+    equipPinMenu(name, {
+      view: () => openEquipByKey(ctx, eq.id, sheet, { onChange: refresh, onRemove: refresh }).catch(logError('Equipos: abrir ficha')),
+      move: () => {
+        state.moveEquip = { id: eq.id, name, from: { x: eq.x, y: eq.y } };
+        setMode('moveequip');
+        view.querySelector(`.equip-pin[data-equip-pin="${CSS.escape(eq.id)}"]`)?.classList.add('pin-moving');
+      },
+      remove: async () => {
+        const pin = await unplaceEquipPin(ctx, eq.id, sheet);
+        await refresh();
+        if (pin) toast(`${name} quitado de este plano`, 'ok', { action: { label: 'Deshacer', run: async () => {
+          await placeEquipPin(ctx, eq.id, sheet, pin);
+          await refresh();
+        } } });
+      },
+    });
+  }
+  // PC: clic derecho sobre un equipo del plano abre el mismo menú
+  canvas.addEventListener('contextmenu', (e) => {
+    if (state.mode !== 'view' || !canEdit(ctx.project.id)) return;
+    const eq = equipAt(toPlan(e.clientX, e.clientY));
+    if (!eq) return;
+    e.preventDefault();
+    openEquipMenu(eq);
+  });
 
   function openPhotoMenu(doc) {
     photoPinMenu(doc, {
