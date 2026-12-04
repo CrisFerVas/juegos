@@ -3,6 +3,9 @@
 // `npm run check` lo comprueba, así que cada versión nueva añade aquí lo que cambió para el usuario.
 
 export const CHANGES = [
+  { v: 202, date: '2026-12-05', items: [
+    { id: 'equip-multi-status', text: 'Equipos: en la ficha cada estado se marca por separado (p. ej. «Probado» sin «Liberado», o «Comisionado» con un pendiente de calidad). Los filtros cuentan cada estado marcado, la fila muestra todos y la etiqueta del plano toma el color del último. «Pendiente» quita todas las marcas.' },
+  ] },
   { v: 201, date: '2026-12-05', items: [
     { id: 'equip-status-pct-paren', text: 'Equipos: el porcentaje de cada botón de estado sale entre paréntesis, p. ej. «Pendiente 111 (74 %)».' },
   ] },

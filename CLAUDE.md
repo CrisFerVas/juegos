@@ -65,7 +65,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   (`model3d.test.mjs`, también la «Torre Mirador» de ejemplo) y las mediciones con la casa de prueba (`measure3d.test.mjs`).
   Desde la v137: verificación en dos pasos, citas a otros planos, nombres del cajetín, fecha y hora en las fotos y cámara.
   Desde la v146: equipos (`equipment.test.mjs`); v147: OCR (`ocr.test.mjs`); v162: mover y copiar planos (`plansmove.test.mjs`).
-  Total actual: 21 pruebas del servidor + 130 e2e (v199: estados de equipos). Desde la v153 los archivos e2e corren **3 a la vez**
+  Total actual: 21 pruebas del servidor + 132 e2e (v202: estados marcados por separado). Desde la v153 los archivos e2e corren **3 a la vez**
   (`--test-concurrency=3`, ~3 min en total con `npm test`; antes ~6,5 min): cada archivo tiene su propio servidor y navegador,
   así que una prueba nueva no debe depender de otro archivo. Si un archivo crece mucho, partirlo por tema (como `viewer.test.mjs`).
 - CI: `.github/workflows/ci.yml` (Node 22, `npm ci`, `playwright install --with-deps chromium`, check + servidor + e2e).
@@ -1865,8 +1865,18 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     la carpeta elegida); «<1 %» si hay alguno pero redondea a 0; «Todos» sin porcentaje. Letra al 74 % del botón. Prueba e2e en la
     del nº 194.
 
+196. **Estados de un equipo marcados por separado** (captura del usuario: «a veces está probado pero no liberado, o comisionado con
+    un pendiente de calidad»). `plans/equipment.js`: `marksOf(doc)` = ids marcados en `doc.marks` (sin el primer estado; un
+    documento antiguo solo con `status` cuenta como `[status]` si no es el primero), en el orden de la lista y sin los que ya no
+    existen; `mainStatusOf(doc)` = el último marcado o el primero. Ficha: botones con `aria-pressed` y ✓ que se marcan y desmarcan
+    por separado; el primero («Pendiente») está activo sin marcas y al tocarlo las quita; guarda `{ marks, status: principal }`
+    (`status` sigue por compatibilidad). Lista (`views/equipment.js`): `hasStatus(it, id)` para filtros, porcentajes, Excel y
+    el recuento de «Estados» (Pendiente = sin marcas; los porcentajes ya no suman 100); la barra apilada y la etiqueta del plano
+    usan el principal; la fila muestra una pastilla por estado (`.eq-pills`); el Excel pone en «Estado» los marcados separados
+    por comas. Prueba e2e «cada estado se marca por separado» (teléfono y PC).
+
 ## Estado actual (para retomar)
-- Última versión publicada: **v201** (`CACHE` en `sw.js`; porcentaje entre paréntesis en los filtros de estado de Equipos, nº 195), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v202** (`CACHE` en `sw.js`; estados de equipos marcados por separado, nº 196), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Antes de publicar**: recordar al usuario cambiar «Compartir proyecto» al modo cooperativo (ver ⚠️ en «Pendiente / ideas»).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en

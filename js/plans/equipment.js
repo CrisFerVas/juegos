@@ -59,6 +59,22 @@ export const equipStatus = (id) => {
   const list = equipStatuses();
   return list.find((s) => s.id === id) || list[0];
 };
+/**
+ * Estados marcados de un elemento (nº 196): cada estado se marca por separado (p. ej. «Probado» sin «Liberado»). `doc.marks` =
+ * ids marcados, sin el primero de la lista («Pendiente» = ninguno marcado); los documentos anteriores solo tenían `status`.
+ * Devuelve los ids en el orden de la lista; uno que ya no existe no cuenta.
+ */
+export function marksOf(doc) {
+  const list = equipStatuses();
+  const first = list[0].id;
+  const ids = Array.isArray(doc?.marks) ? doc.marks : doc?.status && doc.status !== first ? [doc.status] : [];
+  return list.filter((s) => s.id !== first && ids.includes(s.id)).map((s) => s.id);
+}
+/** Estado principal (color de la etiqueta y de la fila): el último marcado en el orden de la lista, o el primero si no hay. */
+export const mainStatusOf = (doc) => {
+  const m = marksOf(doc);
+  return equipStatus(m[m.length - 1]);
+};
 /** Texto legible sobre un color: oscuro si el fondo es claro, blanco si es oscuro. */
 export function inkOn(hex) {
   const n = parseInt(String(hex).slice(1), 16);

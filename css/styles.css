@@ -3205,3 +3205,11 @@ html[data-nav="zoom-in"] .sidebar, html[data-nav="zoom-out"] .sidebar { view-tra
 /* nº 195 · Porcentaje dentro de los filtros de estado de Equipos */
 .eq-filter .eq-pct { margin-left: -2px; font-size: .74em; font-weight: 600; color: var(--muted); opacity: .85; font-variant-numeric: tabular-nums; }
 .eq-filter.active .eq-pct { color: var(--text); opacity: .7; }
+
+/* ---------- nº 196: estados de un equipo marcados por separado ---------- */
+.eq-pills { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; min-width: 0; }
+@media (max-width: 600px) { .eq-pills { grid-area: pill; } }
+.eq-status button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
+.eq-status .eq-check { display: none; font-size: .9em; line-height: 1; }
+.eq-status button.active:not(.eq-st-first) .eq-check { display: inline; }
+.eq-status-tip { margin: -6px 0 0; }

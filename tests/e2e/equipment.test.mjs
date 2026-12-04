@@ -863,3 +863,68 @@ for (const desktop of [false, true]) {
     await context.close();
   });
 }
+
+for (const desktop of [false, true]) {
+  test(`equipos (${desktop ? 'PC' : 'teléfono'}): cada estado se marca por separado (nº 196)`, async () => {
+    const { page, context, errors } = await newPhone(browser, { desktop });
+    await openApp(page, server.url);
+    const pid = await loadDemo(page);
+    await addPlans(page, pid);
+    await page.evaluate(async (p) => {
+      const m = await import('/js/plans/equipment.js');
+      m.setEquipStatuses([...m.DEFAULT_STATUS.slice(0, 2), { id: 'released', label: 'Liberado', color: '#0ea5e9' }, ...m.DEFAULT_STATUS.slice(2), { id: 'sat', label: 'Comisionado (SAT)', color: '#7c3aed' }]);
+      await m.saveEquip(p, 'UMA-1', { display: 'UMA-01', cat: 'Equipo', scope: 'Estación 02/Ventilación', pins: [{ sheetId: 'eq-1', x: 0.5, y: 0.5 }] });
+      await m.saveEquip(p, 'UMA-2', { display: 'UMA-02', cat: 'Equipo', scope: 'Estación 02/Ventilación', status: 'installed', pins: [{ sheetId: 'eq-1', x: 0.3, y: 0.3 }] });
+    }, pid);
+    await page.goto(`${server.url}#/p/${pid}/equipment`);
+    await page.reload();
+    await page.waitForSelector('.eq-row', { timeout: 20000 });
+    await settle(page);
+    // Un documento antiguo con un solo estado sigue contando en ese estado
+    const filter = (t) => page.locator('.eq-filter', { hasText: t }).locator('b').innerText();
+    assert.equal(await filter('Instalado'), '1');
+    assert.equal(await filter('Pendiente'), '1');
+
+    await rowOf(page, 'UMA-01').click();
+    await page.waitForSelector('.modal [data-set="tested"]');
+    assert.equal(await page.locator('.modal [data-set="pending"]').getAttribute('aria-pressed'), 'true');
+    await page.click('.modal [data-set="tested"]');
+    await page.click('.modal [data-set="sat"]');
+    const pressed = () => page.locator('.modal [data-set][aria-pressed=true]').evaluateAll((l) => l.map((b) => b.dataset.set));
+    assert.deepEqual(await pressed(), ['tested', 'sat'], 'Probado y Comisionado sin Liberado ni Instalado');
+    await until(page, (p) => import('/js/core/db.js').then((m) => m.db.byProject('equipment', p)).then((l) => {
+      const d = l.find((x) => x.key === 'UMA-1');
+      return d && JSON.stringify(d.marks) === '["tested","sat"]' && d.status === 'sat';
+    }), pid);
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('.modal', { state: 'detached' });
+    // Cada filtro cuenta lo marcado; la fila muestra los dos estados
+    assert.equal(await filter('Probado'), '1');
+    assert.equal(await filter('Comisionado'), '1');
+    assert.equal(await filter('Liberado'), '0');
+    assert.equal(await filter('Pendiente'), '0');
+    assert.deepEqual(await rowOf(page, 'UMA-01').locator('.eq-pill').allInnerTexts(), ['Probado', 'Comisionado (SAT)']);
+    await page.click('.eq-filter[data-status="tested"]');
+    assert.equal(await page.locator('.eq-row').count(), 1);
+    await page.click('.eq-filter[data-status=""]');
+
+    // La etiqueta del plano usa el último estado marcado (Comisionado, violeta)
+    await openPlan(page, pid, 'eq-1');
+    await until(page, () => [...document.querySelectorAll('.equip-pin b')].some((b) => getComputedStyle(b).backgroundColor === 'rgb(124, 58, 237)'));
+
+    // «Pendiente» quita todas las marcas
+    await page.goto(`${server.url}#/p/${pid}/equipment`);
+    await page.waitForSelector('.eq-row', { timeout: 20000 });
+    await settle(page);
+    await rowOf(page, 'UMA-01').click();
+    await page.waitForSelector('.modal [data-set="pending"]');
+    await page.click('.modal [data-set="pending"]');
+    assert.deepEqual(await pressed(), ['pending']);
+    await until(page, (p) => import('/js/core/db.js').then((m) => m.db.byProject('equipment', p)).then((l) => {
+      const d = l.find((x) => x.key === 'UMA-1');
+      return d && d.marks.length === 0 && d.status === 'pending';
+    }), pid);
+    await expectNoErrors(page, errors);
+    await context.close();
+  });
+}

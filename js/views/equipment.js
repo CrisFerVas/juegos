@@ -10,7 +10,7 @@ import { canEdit } from '../core/sync.js';
 import { savePhotos } from '../media/media.js';
 import { mountAnnotatedPhoto, mediaList, mediaThumb, openPhotoAnnotator, flattenAnnotatedPhoto } from '../media/photoannotate.js';
 import {
-  equipStatuses, setEquipStatuses, DEFAULT_STATUS, newStatusId, inkOn, equipStatus, equipCats, setEquipCats, addEquipCat, cleanCat, catOf, catPlural, codeKey, equipDocs, saveEquip, byCode, scopeOf,
+  equipStatuses, setEquipStatuses, marksOf, mainStatusOf, DEFAULT_STATUS, newStatusId, inkOn, equipStatus, equipCats, setEquipCats, addEquipCat, cleanCat, catOf, catPlural, codeKey, equipDocs, saveEquip, byCode, scopeOf,
 } from '../plans/equipment.js';
 import { sheetLabel } from './sheetpicker.js';
 import { normPath } from '../plans/folders.js';
@@ -90,7 +90,17 @@ async function splitDocs(ctx) {
   return changed > 0;
 }
 
-const statusOfItem = (it) => equipStatus(it.doc?.status);
+const statusOfItem = (it) => mainStatusOf(it.doc);
+/** ¿Cuenta el elemento en ese estado? El primero («Pendiente») = sin ninguno marcado; los demás, si está marcado (nº 196). */
+const hasStatus = (it, id) => {
+  const m = marksOf(it.doc);
+  return id === equipStatuses()[0].id ? !m.length : m.includes(id);
+};
+/** Estados marcados, o el primero si no hay ninguno. */
+const shownStatuses = (it) => {
+  const m = marksOf(it.doc);
+  return m.length ? m.map((id) => equipStatus(id)) : [equipStatuses()[0]];
+};
 /** Guarda un cambio; un documento antiguo sin carpeta pasa a tener la suya. */
 async function saveItem(ctx, item, patch) {
   const saved = await saveEquip(ctx.project.id, item.key, { ...(item.doc?.scope ? {} : { scope: item.scope }), ...patch }, item.doc);
@@ -590,9 +600,11 @@ export async function renderEquipment(view, ctx, params = new URLSearchParams())
     const all = current();
     const unplaced = all.filter((it) => !it.places.length).length;
     if (!unplaced) state.unplaced = false;
-    const shown = all.filter((it) => (!state.status || statusOfItem(it).id === state.status) && (!state.unplaced || !it.places.length)
+    const shown = all.filter((it) => (!state.status || hasStatus(it, state.status)) && (!state.unplaced || !it.places.length)
       && (!q || it.display.toUpperCase().includes(q) || (it.doc?.name || '').toUpperCase().includes(q) || it.cat.toUpperCase().includes(q)));
-    const counts = Object.fromEntries(equipStatuses().map((s) => [s.id, all.filter((it) => statusOfItem(it).id === s.id).length]));
+    const counts = Object.fromEntries(equipStatuses().map((s) => [s.id, all.filter((it) => hasStatus(it, s.id)).length]));
+    // La barra apilada reparte por estado principal (suma el total); los filtros cuentan cada estado marcado
+    const mains = Object.fromEntries(equipStatuses().map((s) => [s.id, all.filter((it) => statusOfItem(it).id === s.id).length]));
     // Porcentaje de los elementos a la vista (proyecto o carpeta elegida), en pequeño dentro del botón (nº 195)
     const pct = (n) => {
       if (!all.length) return '';
@@ -637,7 +649,7 @@ export async function renderEquipment(view, ctx, params = new URLSearchParams())
         <b>${all.length}</b><span class="eqf-chev">${icon('chevronDown', 18)}</span>
       </button>` : ''}
       <div class="eq-summary" role="group" aria-label="Estado de los elementos">
-        <div class="eq-stack" aria-hidden="true">${equipStatuses().map((s) => counts[s.id] ? `<i style="--c:${s.color};flex:${counts[s.id]}"></i>` : '').join('')}</div>
+        <div class="eq-stack" aria-hidden="true">${equipStatuses().map((s) => mains[s.id] ? `<i style="--c:${s.color};flex:${mains[s.id]}"></i>` : '').join('')}</div>
         <div class="eq-filters">
           <button type="button" class="eq-filter ${state.status ? '' : 'active'}" data-status="">Todos <b>${all.length}</b></button>
           ${equipStatuses().map((s) => `<button type="button" class="eq-filter ${state.status === s.id ? 'active' : ''}" data-status="${s.id}" style="--c:${s.color}"><span class="eq-dot"></span>${esc(s.label)} <b>${counts[s.id]}</b>${pct(counts[s.id])}</button>`).join('')}
@@ -656,7 +668,7 @@ export async function renderEquipment(view, ctx, params = new URLSearchParams())
               const row = `<button type="button" class="eq-row${fresh.has(it.id) ? ' eq-new' : ''}${placed ? '' : ' eq-unplaced'}" data-eq="${esc(it.id)}" style="--i:${i};--c:${st.color}">
                 <span class="eq-code">${esc(it.display)}</span>
                 <span class="eq-info">${placed ? '' : `<span class="eq-alert">${icon('alert', 14)} Sin ubicar en el plano</span>${bits.length ? ' · ' : ''}`}${esc(bits.join(' · '))}</span>
-                <span class="eq-pill">${esc(st.label)}</span>
+                <span class="eq-pills">${shownStatuses(it).map((x) => `<span class="eq-pill" style="--c:${x.color}">${esc(x.label)}</span>`).join('')}</span>
               </button>`;
               // Sin ningún punto en un plano (nº 192): aviso en la fila y botón para ubicarlo
               return placed || !editable ? row : `<div class="eq-row-wrap" style="--i:${i}">${row}
@@ -783,7 +795,7 @@ export async function renderEquipment(view, ctx, params = new URLSearchParams())
   }
   view.querySelector('#eq-add')?.addEventListener('click', addDialog);
   view.querySelector('#eq-cats')?.addEventListener('click', () => categoriesDialog(() => {}));
-  view.querySelector('#eq-states')?.addEventListener('click', () => statusesDialog((id) => items.filter((it) => it.doc?.status === id).length, () => draw()));
+  view.querySelector('#eq-states')?.addEventListener('click', () => statusesDialog((id) => items.filter((it) => hasStatus(it, id)).length, () => draw()));
 
   // Fotos (nº 174): un .zip con una carpeta por carpeta/subcarpeta de los planos, categoría y elemento
   view.querySelector('#eq-photos').addEventListener('click', async () => {
@@ -835,26 +847,26 @@ export function equipmentWorkbook(ctx, items, { folder = '' } = {}) {
   const equipos = {
     name: 'Equipos',
     columns: [
-      { header: 'Nombre', width: 18 }, { header: 'Categoría', width: 16 }, { header: 'Estado', width: 12 },
+      { header: 'Nombre', width: 18 }, { header: 'Categoría', width: 16 }, { header: 'Estado', width: 26, wrap: true },
       ...levelHeaders.map((header) => ({ header, width: 20 })), { header: 'Descripción', width: 32, wrap: true }, { header: 'Notas', width: 40, wrap: true },
       { header: 'Nº de planos', width: 12 }, { header: 'Planos', width: 48, wrap: true }, { header: 'Fotos y vídeos', width: 14 },
       { header: 'Agregado por', width: 20 }, { header: 'Actualizado', width: 17 }, { header: 'Actualizado por', width: 20 },
     ],
     rows: items.map((it) => [
-      it.display, it.cat, statusOfItem(it).label, ...levelHeaders.map((_, i) => partsOf(it.scope)[i] || ''), it.doc?.name || '', it.doc?.notes || '',
+      it.display, it.cat, shownStatuses(it).map((x) => x.label).join(', '), ...levelHeaders.map((_, i) => partsOf(it.scope)[i] || ''), it.doc?.name || '', it.doc?.notes || '',
       it.places.length, it.places.map((p) => sheetLabel(p.sheet)).join('\n'), it.doc?.photoIds?.length || 0,
       it.doc?.author || '', when(it.doc?.updatedAt), it.doc?.editedBy || '',
     ]),
   };
   // Resumen: cuántos elementos de cada categoría hay en cada estado
   const cats = [...new Set(items.map((it) => it.cat))].sort(catOrder);
-  const count = (cat, st) => items.filter((it) => it.cat === cat && (!st || statusOfItem(it).id === st)).length;
+  const count = (cat, st) => items.filter((it) => it.cat === cat && (!st || hasStatus(it, st))).length;
   const resumen = {
     name: 'Resumen',
     columns: [{ header: 'Categoría', width: 24 }, ...equipStatuses().map((s) => ({ header: s.label, width: 13 })), { header: 'Total', width: 10 }],
     rows: [
       ...cats.map((c) => [c, ...equipStatuses().map((s) => count(c, s.id)), count(c)]),
-      ['TOTAL', ...equipStatuses().map((s) => items.filter((it) => statusOfItem(it).id === s.id).length), items.length],
+      ['TOTAL', ...equipStatuses().map((s) => items.filter((it) => hasStatus(it, s.id)).length), items.length],
     ],
   };
   // Resumen por carpeta y subcarpeta (solo en la lista de todo el proyecto y si hay más de una)
@@ -864,7 +876,7 @@ export function equipmentWorkbook(ctx, items, { folder = '' } = {}) {
     sheetsOut.push({
       name: 'Por carpeta',
       columns: [...levelHeaders.map((header) => ({ header, width: 22 })), ...equipStatuses().map((s) => ({ header: s.label, width: 13 })), { header: 'Total', width: 10 }],
-      rows: tree.map((f) => [...levelHeaders.map((_, i) => (i === f.depth ? f.name : i < f.depth ? partsOf(f.id)[i] : '')), ...equipStatuses().map((s) => inFolder(items, f.id).filter((it) => statusOfItem(it).id === s.id).length), f.count]),
+      rows: tree.map((f) => [...levelHeaders.map((_, i) => (i === f.depth ? f.name : i < f.depth ? partsOf(f.id)[i] : '')), ...equipStatuses().map((s) => inFolder(items, f.id).filter((it) => hasStatus(it, s.id)).length), f.count]),
     });
   }
   return buildXlsx(sheetsOut, { title: `Equipos · ${ctx.project.name || ''}${folder ? ` · ${folder}` : ''}` });
@@ -890,7 +902,8 @@ export async function openEquipDialog(ctx, item, { onChange = () => {}, onRemove
 
   const paint = async () => {
     const doc = item.doc;
-    const st = equipStatus(doc?.status);
+    const marked = new Set(marksOf(doc));
+    const first = equipStatuses()[0].id;
     const media = await mediaList(doc?.photoIds || []);
     box.innerHTML = `
       <p class="muted eq-type">${esc(item.cat)} · ${icon('folder', 14)} ${esc(folderName(item.scope))}</p>
@@ -898,9 +911,13 @@ export async function openEquipDialog(ctx, item, { onChange = () => {}, onRemove
         <label>Nombre o código <input id="eq-code" value="${esc(item.display)}" maxlength="60" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" /></label>
         <label>Categoría <select id="eq-cat">${catOptions(item.cat)}</select></label>
       </div>` : ''}
-      <div class="eq-status" role="radiogroup" aria-label="Estado">
-        ${equipStatuses().map((s) => `<button type="button" role="radio" aria-checked="${s.id === st.id}" class="${s.id === st.id ? 'active' : ''}" data-set="${s.id}" style="--c:${s.color}" ${editable ? '' : 'disabled'}>${esc(s.label)}</button>`).join('')}
+      <div class="eq-status" role="group" aria-label="Estado (se marca cada uno por separado)">
+        ${equipStatuses().map((s) => {
+          const on = s.id === first ? !marked.size : marked.has(s.id);
+          return `<button type="button" aria-pressed="${on}" class="${on ? 'active' : ''}${s.id === first ? ' eq-st-first' : ''}" data-set="${s.id}" style="--c:${s.color}" ${editable ? '' : 'disabled'}><span class="eq-check" aria-hidden="true">✓</span>${esc(s.label)}</button>`;
+        }).join('')}
       </div>
+      ${editable ? '<p class="muted small eq-status-tip">Marca cada estado por separado; «' + esc(equipStatuses()[0].label) + '» los quita todos.</p>' : ''}
       <label>Descripción <input id="eq-name" value="${esc(doc?.name || '')}" placeholder="p. ej. UMA de oficinas, 5.000 m³/h" ${editable ? '' : 'readonly'} /></label>
       <label>Notas <textarea id="eq-notes" rows="3" placeholder="Marca, modelo, serie, observaciones…" ${editable ? '' : 'readonly'}>${esc(doc?.notes || '')}</textarea></label>
       <div class="eq-section-head"><h4>Fotos</h4>${editable ? `<button type="button" class="btn btn-sm" data-photo-add>${icon('camera', 16)} Añadir</button>` : ''}</div>
@@ -919,12 +936,19 @@ export async function openEquipDialog(ctx, item, { onChange = () => {}, onRemove
       ${editable ? `<button type="button" class="btn btn-sm btn-danger" data-remove>${icon('trash', 16)} Eliminar</button>` : ''}`;
 
     // El estado solo cambia sus botones (repintar la ficha perdería lo que se esté escribiendo)
+    // Cada estado se marca por separado (nº 196); el primero («Pendiente») quita todas las marcas
     box.querySelectorAll('[data-set]').forEach((b) => b.addEventListener('click', () => {
+      const id = b.dataset.set;
+      if (id === first) marked.clear();
+      else if (marked.has(id)) marked.delete(id);
+      else marked.add(id);
       box.querySelectorAll('[data-set]').forEach((x) => {
-        x.classList.toggle('active', x === b);
-        x.setAttribute('aria-checked', String(x === b));
+        const on = x.dataset.set === first ? !marked.size : marked.has(x.dataset.set);
+        x.classList.toggle('active', on);
+        x.setAttribute('aria-pressed', String(on));
       });
-      save({ status: b.dataset.set });
+      const marks = equipStatuses().map((s) => s.id).filter((x) => marked.has(x));
+      save({ marks, status: marks[marks.length - 1] || first });
     }));
     // Cambiar el nombre: no puede coincidir con otro elemento de la misma carpeta
     const code = box.querySelector('#eq-code');
