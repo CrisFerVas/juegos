@@ -5,7 +5,7 @@
 
 import { esc, modal, toast, confirmDialog, choosePhotos, download, progressToast, fmtDateTime, logError, trackOverlay, listenWhile } from '../core/ui.js';
 import { icon } from '../core/icons.js';
-import { db, deleteFile, fileBlob } from '../core/db.js';
+import { db, deleteFile, fileBlob, fileIsVideo } from '../core/db.js';
 import { canEdit } from '../core/sync.js';
 import { savePhotos } from '../media/media.js';
 import { mountAnnotatedPhoto, mediaList, mediaThumb, openPhotoAnnotator, flattenAnnotatedPhoto } from '../media/photoannotate.js';
@@ -318,43 +318,97 @@ export function newItemDialog(ctx, { cat = '', sheet = null, point = null, scope
  * Visor de una foto o vídeo de un equipo (nº 178): zoom, «Descargar» (con las anotaciones dibujadas o el original)
  * y «Anotar foto» si se puede editar.
  */
-function openEquipPhoto(ctx, item, fileId, index, editable, isVid) {
-  const base = `${fileSafe(item.display) || 'equipo'}_${String(index + 1).padStart(2, '0')}`;
-  const { el, close } = modal({
-    title: `${item.display} · ${isVid ? 'vídeo' : 'foto'} ${index + 1}`,
-    full: true,
-    body: `<div class="pv"><div class="pv-stage"><div class="pv-photo" id="eq-pv"></div></div>
-      <div class="pv-info"><div class="pv-actions" id="eq-pv-actions"></div></div></div>`,
-  });
-  const actions = el.querySelector('#eq-pv-actions');
-  const dl = icon('download');
-  // Los botones van desde el principio (si la barra apareciera después, la foto ya estaría encajada sin ella)
-  actions.innerHTML = `<button type="button" class="btn" data-pv-dl="original">${dl} <span>Descargar</span></button>`
-    + (editable && !isVid ? '<button type="button" class="btn btn-primary" data-pv-annotate>✎ Anotar foto</button>' : '');
-  const original = async () => {
-    const blob = await fileBlob(fileId).catch(() => null);
-    if (!blob) return toast('No se encontró el archivo en este dispositivo', 'error');
-    const meta = await db.get('files', fileId).catch(() => null);
-    const fromName = /\.([a-z0-9]{2,5})$/i.exec(meta?.name || '')?.[1];
-    download(`${base}.${(MEDIA_EXT[blob.type] || fromName || (isVid ? 'mp4' : 'jpg')).toLowerCase()}`, blob);
+/**
+ * Visor de las fotos y vídeos de un elemento (nº 178, 193): se pasa de una a otra deslizando (sin zoom), con ‹ › o con las
+ * flechas del teclado; cada una se puede descargar y, si es foto, anotar.
+ */
+function openEquipPhoto(ctx, item, fileId, index, editable) {
+  const ids = () => item.doc?.photoIds || [];
+  let i = Math.max(0, ids().indexOf(fileId));
+  if (ids()[i] !== fileId) i = Math.min(index, Math.max(0, ids().length - 1));
+  const { el, close } = modal({ title: item.display, full: true, body: '<div class="pv" id="eq-pv-root"></div>' });
+  const root = el.querySelector('#eq-pv-root');
+  const titleEl = el.querySelector('.modal-head h2');
+  let current = null, seq = 0;
+  const go = (d) => {
+    const n = ids().length;
+    if (i + d < 0 || i + d >= n) return;
+    i += d;
+    show();
   };
-  actions.querySelector('[data-pv-dl="original"]').addEventListener('click', original);
-  actions.querySelector('[data-pv-annotate]')?.addEventListener('click', async () => {
-    await openPhotoAnnotator(ctx, fileId);
-    close();
-    openEquipPhoto(ctx, item, fileId, index, editable, isVid); // con las anotaciones nuevas
-  });
-  mountAnnotatedPhoto(el.querySelector('#eq-pv'), ctx, fileId, { zoomable: true }).then(() => {
-    if (isVid || !(el.querySelector('#eq-pv svg.markups .markups-saved')?.childElementCount > 0)) return;
+  const show = async () => {
+    const my = ++seq;
+    const list = ids();
+    const n = list.length;
+    if (!n) return close();
+    const id = list[i];
+    const isVid = await fileIsVideo(id).catch(() => false);
+    if (my !== seq || !root.isConnected) return;
+    current?.destroy?.();
+    current = null;
+    const kind = isVid ? 'vídeo' : 'foto';
+    titleEl.textContent = `${item.display} · ${kind} ${i + 1}${n > 1 ? ` de ${n}` : ''}`;
+    const base = `${fileSafe(item.display) || 'equipo'}_${String(i + 1).padStart(2, '0')}`;
+    const dl = icon('download');
+    // Los botones van desde el principio (si la barra apareciera después, la foto ya estaría encajada sin ella)
+    root.innerHTML = `<div class="pv-stage"><div class="pv-photo" id="eq-pv"></div>
+        ${n > 1 ? `<button type="button" class="pv-nav prev" aria-label="Foto anterior" ${i === 0 ? 'disabled' : ''}>‹</button>
+          <button type="button" class="pv-nav next" aria-label="Foto siguiente" ${i === n - 1 ? 'disabled' : ''}>›</button>
+          <div class="pv-dots">${list.map((_, k) => `<span class="${k === i ? 'on' : ''}"></span>`).join('')}</div>` : ''}</div>
+      <div class="pv-info"><div class="pv-actions" id="eq-pv-actions">
+        <button type="button" class="btn" data-pv-dl="original">${dl} <span>Descargar</span></button>
+        ${editable && !isVid ? '<button type="button" class="btn btn-primary" data-pv-annotate>✎ Anotar foto</button>' : ''}
+      </div></div>`;
+    const actions = root.querySelector('#eq-pv-actions');
+    const original = async () => {
+      const blob = await fileBlob(id).catch(() => null);
+      if (!blob) return toast('No se encontró el archivo en este dispositivo', 'error');
+      const meta = await db.get('files', id).catch(() => null);
+      const fromName = /\.([a-z0-9]{2,5})$/i.exec(meta?.name || '')?.[1];
+      download(`${base}.${(MEDIA_EXT[blob.type] || fromName || (isVid ? 'mp4' : 'jpg')).toLowerCase()}`, blob);
+    };
+    actions.querySelector('[data-pv-dl="original"]').addEventListener('click', original);
+    actions.querySelector('[data-pv-annotate]')?.addEventListener('click', async () => {
+      await openPhotoAnnotator(ctx, id);
+      show(); // con las anotaciones nuevas
+    });
+    root.querySelector('.prev')?.addEventListener('click', () => go(-1));
+    root.querySelector('.next')?.addEventListener('click', () => go(1));
+    const stage = root.querySelector('.pv-stage');
+    // Los vídeos no tienen gestos de zoom: el deslizamiento se mira aquí
+    if (isVid) {
+      let start = null;
+      stage.addEventListener('pointerdown', (e) => { start = e.isPrimary ? { x: e.clientX, y: e.clientY } : null; });
+      stage.addEventListener('pointerup', (e) => {
+        if (!start || e.target.closest('.pv-nav')) return;
+        const dx = e.clientX - start.x, dy = e.clientY - start.y;
+        start = null;
+        if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.2) go(dx < 0 ? 1 : -1);
+      });
+    }
+    const v = await mountAnnotatedPhoto(root.querySelector('#eq-pv'), ctx, id, { zoomable: true, onSwipe: (d) => go(d) })
+      .catch(logError('Equipos: ver foto'));
+    if (my !== seq) return v?.destroy?.();
+    current = v;
+    if (isVid || !(root.querySelector('#eq-pv svg.markups .markups-saved')?.childElementCount > 0)) return;
     // Con anotaciones: la foto con ellas dibujadas o la original
     actions.querySelector('[data-pv-dl="original"] span').textContent = 'Original';
     actions.insertAdjacentHTML('afterbegin', `<button type="button" class="btn" data-pv-dl="marked">${dl} <span>Con anotaciones</span></button>`);
     actions.querySelector('[data-pv-dl="marked"]').addEventListener('click', async () => {
-      const blob = await flattenAnnotatedPhoto(el.querySelector('#eq-pv')).catch(logError('Equipos: foto con anotaciones'));
+      const blob = await flattenAnnotatedPhoto(root.querySelector('#eq-pv')).catch(logError('Equipos: foto con anotaciones'));
       if (blob) download(`${base}_anotada.jpg`, blob);
       else original();
     });
-  }).catch(logError('Equipos: ver foto'));
+  };
+  // PC: flechas del teclado (no mientras se anota encima ni con otra ventana delante)
+  listenWhile(root, document, 'keydown', (e) => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    if (document.querySelector('.photo-editor') || document.querySelector('#modal-root > .modal-backdrop:last-of-type') !== el) return;
+    if (e.target.closest?.('input, textarea, select, [contenteditable]')) return;
+    e.preventDefault();
+    go(e.key === 'ArrowRight' ? 1 : -1);
+  });
+  show();
 }
 
 /**
@@ -810,7 +864,7 @@ export async function openEquipDialog(ctx, item, { onChange = () => {}, onRemove
       paint();
     });
     box.querySelectorAll('[data-photo]').forEach((img) => img.addEventListener('click', () =>
-      openEquipPhoto(ctx, item, item.doc.photoIds[Number(img.dataset.photo)], Number(img.dataset.photo), editable, img.tagName === 'VIDEO')));
+      openEquipPhoto(ctx, item, item.doc.photoIds[Number(img.dataset.photo)], Number(img.dataset.photo), editable)));
     box.querySelectorAll('[data-photo-del]').forEach((b) => b.addEventListener('click', async () => {
       if (!(await confirmDialog('¿Quitar esta foto? Se eliminará del dispositivo.'))) return;
       await save({ photoIds: item.doc.photoIds.filter((id) => id !== b.dataset.photoDel) });

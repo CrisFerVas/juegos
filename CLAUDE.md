@@ -65,7 +65,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   (`model3d.test.mjs`, también la «Torre Mirador» de ejemplo) y las mediciones con la casa de prueba (`measure3d.test.mjs`).
   Desde la v137: verificación en dos pasos, citas a otros planos, nombres del cajetín, fecha y hora en las fotos y cámara.
   Desde la v146: equipos (`equipment.test.mjs`); v147: OCR (`ocr.test.mjs`); v162: mover y copiar planos (`plansmove.test.mjs`).
-  Total actual: 21 pruebas del servidor + 126 e2e (v197: elementos sin ubicar en Equipos). Desde la v153 los archivos e2e corren **3 a la vez**
+  Total actual: 21 pruebas del servidor + 128 e2e (v198: deslizar fotos de equipos). Desde la v153 los archivos e2e corren **3 a la vez**
   (`--test-concurrency=3`, ~3 min en total con `npm test`; antes ~6,5 min): cada archivo tiene su propio servidor y navegador,
   así que una prueba nueva no debe depender de otro archivo. Si un archivo crece mucho, partirlo por tema (como `viewer.test.mjs`).
 - CI: `.github/workflows/ci.yml` (Node 22, `npm ci`, `playwright install --with-deps chromium`, check + servidor + e2e).
@@ -1843,8 +1843,15 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     ficha, sin ubicaciones: recuadro `.eq-unplaced-box` y «Ubicar en un plano» como botón principal. Prueba e2e en
     `equipment.test.mjs` (teléfono y PC: quitar del plano → aviso, filtro, ficha, ubicar desde la lista → desaparece).
 
+193. **Deslizar entre las fotos de un equipo** (petición del usuario). `openEquipPhoto(ctx, item, fileId, index, editable)`
+    (`views/equipment.js`) es ahora un solo visor con `show()`: título «UMA-03 · foto 2 de 3», ‹ › (`.pv-nav`) y puntitos
+    (`.pv-dots`) como el visor de fotos del plano; deslizar sin zoom (`onSwipe` de `mountAnnotatedPhoto`; en vídeos, que no tienen
+    gestos, un `pointerdown/up` propio en `.pv-stage`) y ← → en PC (`listenWhile`, no con el editor de anotaciones ni otra ventana
+    encima). Descargar/Anotar actúan sobre la foto que se ve. Prueba e2e en `equipment.test.mjs` (teléfono con toques CDP y PC con
+    arrastre, botones y teclado).
+
 ## Estado actual (para retomar)
-- Última versión publicada: **v197** (`CACHE` en `sw.js`; aviso de elementos sin ubicar en Equipos, nº 192), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v198** (`CACHE` en `sw.js`; deslizar entre las fotos de un equipo, nº 193), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Antes de publicar**: recordar al usuario cambiar «Compartir proyecto» al modo cooperativo (ver ⚠️ en «Pendiente / ideas»).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en

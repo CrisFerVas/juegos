@@ -615,6 +615,88 @@ for (const desktop of [false, true]) {
 }
 
 for (const desktop of [false, true]) {
+  test(`equipos (${desktop ? 'PC' : 'teléfono'}): en el visor de fotos se pasa de foto deslizando${desktop ? ', con las flechas y con el teclado' : ''} (nº 193)`, async () => {
+    const { page, context, errors } = await newPhone(browser, { desktop });
+    await openApp(page, server.url);
+    const pid = await loadDemo(page);
+    await page.evaluate(async (p) => {
+      const { saveFile } = await import('/js/core/db.js');
+      const { saveEquip } = await import('/js/plans/equipment.js');
+      const ids = [];
+      for (const color of ['#ff0000', '#00ff00', '#0000ff']) {
+        const c = new OffscreenCanvas(400, 300);
+        const g = c.getContext('2d');
+        g.fillStyle = color;
+        g.fillRect(0, 0, 400, 300);
+        const f = await saveFile(p, await c.convertToBlob({ type: 'image/jpeg' }), 'foto.jpg');
+        ids.push(f.id ?? f);
+      }
+      await saveEquip(p, 'UMA-03', { display: 'UMA-03', manual: true, photoIds: ids });
+    }, pid);
+    await page.goto(`${server.url}#/p/${pid}/equipment`);
+    await page.reload();
+    await page.waitForSelector('.eq-row', { timeout: 20000 });
+    await settle(page);
+    await rowOf(page, 'UMA-03').click();
+    await page.locator('#eq-detail [data-photo]').first().click();
+    const title = () => page.locator('.modal-head h2').last().innerText();
+    const at = async (n) => {
+      await page.waitForFunction((n) => /foto \d+ de 3/.test(document.querySelector('#modal-root > :last-child .modal-head h2')?.textContent || '')
+        && document.querySelector('#modal-root > :last-child .modal-head h2').textContent.includes(`foto ${n} de 3`), n);
+      await page.waitForSelector('#eq-pv .photo-stage-img');
+      assert.equal(await page.locator('.pv-dots span.on').count(), 1);
+      assert.equal(await page.locator('.pv-dots span').nth(n - 1).getAttribute('class'), 'on');
+    };
+    await at(1);
+    assert.match(await title(), /UMA-03 · foto 1 de 3/);
+    assert.ok(await page.locator('.pv-nav.prev').isDisabled(), 'en la primera, ‹ apagada');
+    const box = await page.locator('#eq-pv').boundingBox();
+    const y = box.y + box.height / 2;
+    const swipe = async (fromX, toX) => {
+      if (desktop) {
+        await page.mouse.move(fromX, y);
+        await page.mouse.down();
+        for (let k = 1; k <= 6; k++) await page.mouse.move(fromX + ((toX - fromX) * k) / 6, y);
+        await page.mouse.up();
+      } else {
+        const cdp = await context.newCDPSession(page);
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: fromX, y }] });
+        for (let k = 1; k <= 6; k++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: fromX + ((toX - fromX) * k) / 6, y }] });
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+        await cdp.detach();
+      }
+    };
+    // Deslizar hacia la izquierda = siguiente; hacia la derecha = anterior
+    await swipe(box.x + box.width * 0.8, box.x + box.width * 0.2);
+    await at(2);
+    await swipe(box.x + box.width * 0.8, box.x + box.width * 0.2);
+    await at(3);
+    assert.ok(await page.locator('.pv-nav.next').isDisabled(), 'en la última, › apagada');
+    await swipe(box.x + box.width * 0.8, box.x + box.width * 0.2);
+    await page.waitForTimeout(300);
+    await at(3);
+    await swipe(box.x + box.width * 0.2, box.x + box.width * 0.8);
+    await at(2);
+    if (desktop) {
+      await page.click('.pv-nav.prev');
+      await at(1);
+      await page.keyboard.press('ArrowRight');
+      await at(2);
+      await page.keyboard.press('ArrowLeft');
+      await at(1);
+      await page.click('.pv-nav.next');
+      await at(2);
+    }
+    // La descarga es la de la foto que se ve
+    const dl = page.waitForEvent('download');
+    await page.click('[data-pv-dl=original]');
+    assert.equal((await dl).suggestedFilename(), 'UMA-03_02.jpg');
+    await expectNoErrors(page, errors);
+    await context.close();
+  });
+}
+
+for (const desktop of [false, true]) {
   test(`equipos (${desktop ? 'PC' : 'teléfono'}): el mismo nombre en dos estaciones nunca se mezcla (nº 182)`, async () => {
     const { page, context, errors } = await newPhone(browser, { desktop });
     await openApp(page, server.url);
