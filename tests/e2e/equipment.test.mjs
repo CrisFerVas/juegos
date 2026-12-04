@@ -232,6 +232,64 @@ for (const desktop of [false, true]) {
 }
 
 for (const desktop of [false, true]) {
+  test(`equipos (${desktop ? 'PC' : 'teléfono'}): un elemento sin punto en el plano avisa en la lista y se ubica desde allí (nº 192)`, async () => {
+    const { page, context, errors } = await newPhone(browser, { desktop });
+    await openApp(page, server.url);
+    const pid = await loadDemo(page);
+    await addPlans(page, pid);
+    await openPlan(page, pid, 'eq-1');
+    await addOnPlan(page, desktop, { cat: 'Equipo', name: 'UMA-07', fx: 0.3, fy: 0.4 });
+    await page.waitForSelector('.toast', { state: 'detached', timeout: 10000 }).catch(() => {});
+    // Quitar la etiqueta del plano (menú de la etiqueta)
+    const tag = await page.locator('.equip-pin b').boundingBox();
+    const x = tag.x + tag.width / 2, y = tag.y + tag.height / 2;
+    if (desktop) await page.mouse.click(x, y, { button: 'right' });
+    else {
+      const cdp = await context.newCDPSession(page);
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+      await page.waitForTimeout(700);
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    }
+    await page.click('.modal [data-act="remove"]');
+    await page.waitForSelector('.equip-pin', { state: 'detached' });
+    // En la lista: aviso en la fila, filtro «Sin ubicar» y botón «Ubicar»
+    await page.goto(`${server.url}#/p/${pid}/equipment`);
+    await settle(page);
+    const row = page.locator('.eq-row', { hasText: 'UMA-07' });
+    await row.waitFor();
+    assert.match(await row.locator('.eq-alert').innerText(), /Sin ubicar en el plano/);
+    assert.match(await page.locator('[data-unplaced]').innerText(), /Sin ubicar\s*1/);
+    await page.click('[data-unplaced]');
+    assert.deepEqual(await page.locator('.eq-row .eq-code').allInnerTexts(), ['UMA-07'], 'el filtro deja solo los sin ubicar');
+    const btn = page.locator('.eq-row-wrap', { hasText: 'UMA-07' }).locator('[data-place]');
+    const bb = await btn.boundingBox(), vw = page.viewportSize().width;
+    assert.ok(bb.x + bb.width <= vw, 'el botón cabe en la pantalla');
+    // La ficha también lo avisa
+    await row.click();
+    await page.waitForSelector('.modal .eq-unplaced-box');
+    await page.locator('.modal .modal-close, .modal [data-close]').first().click();
+    await page.waitForSelector('.modal', { state: 'detached' });
+    // Ubicar desde la lista: elegir el plano y tocar el punto
+    await btn.click();
+    await page.click('.modal [data-sheet="eq-1"]');
+    await page.waitForSelector('#stage img', { timeout: 15000 });
+    await settle(page);
+    assert.match(await page.locator('#hint').innerText(), /Toca el plano donde está UMA-07/);
+    const box = await page.locator('#stage img').boundingBox();
+    await tap(page, desktop, box.x + box.width * 0.6, box.y + box.height * 0.5);
+    await page.waitForSelector('.equip-pin');
+    assert.equal((await equipDocs(page, pid)).find((d) => d.display === 'UMA-07').pins.length, 1);
+    await page.goto(`${server.url}#/p/${pid}/equipment`);
+    await settle(page);
+    await page.locator('.eq-row', { hasText: 'UMA-07' }).waitFor();
+    assert.equal(await page.locator('.eq-alert').count(), 0, 'ya no avisa');
+    assert.equal(await page.locator('[data-unplaced]').count(), 0);
+    await expectNoErrors(page, errors);
+    await context.close();
+  });
+}
+
+for (const desktop of [false, true]) {
   test(`equipos (${desktop ? 'PC' : 'teléfono'}): ficha con nombre, categoría y estado; añadir sin plano, ubicarlo y eliminar con deshacer`, async () => {
     const { page, context, errors } = await newPhone(browser, { desktop });
     await openApp(page, server.url);
@@ -250,7 +308,7 @@ for (const desktop of [false, true]) {
     await page.selectOption('.modal [name=cat]', 'Equipo');
     await page.click('.modal [type=submit]');
     await rowOf(page, 'UI-2.04/1').waitFor();
-    assert.match(await rowOf(page, 'UI-2.04/1').innerText(), /sin ubicar/);
+    assert.match(await rowOf(page, 'UI-2.04/1').innerText(), /sin ubicar en el plano/i);
     assert.equal((await equipDocs(page, pid))[0].key, 'UI-2.04/1');
     // Otro con el mismo código en la misma carpeta no se puede
     await page.waitForSelector('.modal', { state: 'detached' });

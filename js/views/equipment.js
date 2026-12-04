@@ -426,7 +426,9 @@ export async function renderEquipment(view, ctx, params = new URLSearchParams())
     const tree = treeOf();
     const showTabs = tree.some((t) => t.id !== ROOT);
     const all = current();
-    const shown = all.filter((it) => (!state.status || statusOfItem(it).id === state.status)
+    const unplaced = all.filter((it) => !it.places.length).length;
+    if (!unplaced) state.unplaced = false;
+    const shown = all.filter((it) => (!state.status || statusOfItem(it).id === state.status) && (!state.unplaced || !it.places.length)
       && (!q || it.display.toUpperCase().includes(q) || (it.doc?.name || '').toUpperCase().includes(q) || it.cat.toUpperCase().includes(q)));
     const counts = Object.fromEntries(EQUIP_STATUS.map((s) => [s.id, all.filter((it) => statusOfItem(it).id === s.id).length]));
     const running = counts.running || 0;
@@ -471,6 +473,7 @@ export async function renderEquipment(view, ctx, params = new URLSearchParams())
         <div class="eq-filters">
           <button type="button" class="eq-filter ${state.status ? '' : 'active'}" data-status="">Todos <b>${all.length}</b></button>
           ${EQUIP_STATUS.map((s) => `<button type="button" class="eq-filter ${state.status === s.id ? 'active' : ''}" data-status="${s.id}" style="--c:${s.color}"><span class="eq-dot"></span>${s.label} <b>${counts[s.id]}</b></button>`).join('')}
+          ${unplaced ? `<button type="button" class="eq-filter eq-filter-unplaced ${state.unplaced ? 'active' : ''}" data-unplaced aria-pressed="${!!state.unplaced}">${icon('alert', 15)} Sin ubicar <b>${unplaced}</b></button>` : ''}
         </div>
       </div>
       <label class="searchbar eq-search">${icon('search', 20)}<input type="search" id="eq-q" placeholder="Buscar por nombre, categoría o descripción" value="${esc(state.q)}" /></label>
@@ -480,12 +483,16 @@ export async function renderEquipment(view, ctx, params = new URLSearchParams())
             <h3>${esc(catPlural(cat))} <span class="muted">${list.length}</span>${scope ? `<span class="eq-group-folder">${icon('folder', 14)} ${esc(folderName(scope))}</span>` : ''}</h3>
             ${list.map((it, i) => {
               const st = statusOfItem(it);
-              const bits = [it.doc?.name, it.places.length ? plural(it.places.length, 'plano', 'planos') : 'sin ubicar', it.doc?.photoIds?.length ? plural(it.doc.photoIds.length, 'foto', 'fotos') : ''].filter(Boolean);
-              return `<button type="button" class="eq-row${fresh.has(it.id) ? ' eq-new' : ''}" data-eq="${esc(it.id)}" style="--i:${i};--c:${st.color}">
+              const placed = it.places.length > 0;
+              const bits = [it.doc?.name, placed ? plural(it.places.length, 'plano', 'planos') : '', it.doc?.photoIds?.length ? plural(it.doc.photoIds.length, 'foto', 'fotos') : ''].filter(Boolean);
+              const row = `<button type="button" class="eq-row${fresh.has(it.id) ? ' eq-new' : ''}${placed ? '' : ' eq-unplaced'}" data-eq="${esc(it.id)}" style="--i:${i};--c:${st.color}">
                 <span class="eq-code">${esc(it.display)}</span>
-                <span class="eq-info">${esc(bits.join(' · '))}</span>
+                <span class="eq-info">${placed ? '' : `<span class="eq-alert">${icon('alert', 14)} Sin ubicar en el plano</span>${bits.length ? ' · ' : ''}`}${esc(bits.join(' · '))}</span>
                 <span class="eq-pill">${st.label}</span>
               </button>`;
+              // Sin ningún punto en un plano (nº 192): aviso en la fila y botón para ubicarlo
+              return placed || !editable ? row : `<div class="eq-row-wrap" style="--i:${i}">${row}
+                <button type="button" class="eq-place-btn" data-place="${esc(it.id)}" aria-label="Ubicar ${esc(it.display)} en un plano">${icon('pin', 18)}<span>Ubicar</span></button></div>`;
             }).join('')}
           </section>`).join('') : `<p class="muted eq-none">${all.length ? 'Ningún elemento coincide con la búsqueda.' : 'No hay elementos en esta carpeta.'}</p>`}
       </div>`;
@@ -502,6 +509,11 @@ export async function renderEquipment(view, ctx, params = new URLSearchParams())
     body.querySelectorAll('[data-status]').forEach((b) => b.addEventListener('click', () => {
       state.status = view.dataset.eqStatus = b.dataset.status;
       draw();
+    }));
+    body.querySelector('[data-unplaced]')?.addEventListener('click', () => { state.unplaced = !state.unplaced; draw(); });
+    body.querySelectorAll('[data-place]').forEach((b) => b.addEventListener('click', () => {
+      const it = items.find((x) => x.id === b.dataset.place);
+      if (it) pickSheetForEquip(ctx, it);
     }));
     body.querySelectorAll('[data-eq]').forEach((b) => b.addEventListener('click', () => {
       const it = items.find((x) => x.id === b.dataset.eq);
@@ -725,14 +737,15 @@ export async function openEquipDialog(ctx, item, { onChange = () => {}, onRemove
       <div class="eq-section-head"><h4>Fotos</h4>${editable ? `<button type="button" class="btn btn-sm" data-photo-add>${icon('camera', 16)} Añadir</button>` : ''}</div>
       ${media.length ? `<div class="photos eq-photos">${media.map((m, i) => `<div class="photo${m.video ? ' is-video' : ''}">${mediaThumb(m, `data-photo="${i}"`, `Foto ${i + 1} de ${esc(item.display)}`)}
         ${editable ? `<button type="button" class="photo-del" data-photo-del="${esc(m.id)}" aria-label="Quitar esta foto">✕</button>` : ''}</div>`).join('')}</div>` : '<p class="muted small">Sin fotos.</p>'}
-      <div class="eq-section-head"><h4>En los planos</h4>${editable ? `<button type="button" class="btn btn-sm" data-pin-add>${icon('pin', 16)} Ubicar en un plano</button>` : ''}</div>
+      <div class="eq-section-head"><h4>En los planos</h4>${editable ? `<button type="button" class="btn btn-sm${item.places.length ? '' : ' btn-primary'}" data-pin-add>${icon('pin', 16)} Ubicar en un plano</button>` : ''}</div>
       ${item.places.length ? `<div class="eq-places">${item.places.map((p) => `
         <div class="eq-place-row">
           <a class="eq-place" data-go-plan href="#/p/${ctx.project.id}/plans/${p.sheet.id}?equip=${encodeURIComponent(item.id)}${fromList ? `&back=${encodeURIComponent(backHash)}` : ''}">
             ${icon('pin', 18)}<span>${esc(sheetLabel(p.sheet))}</span>${icon('back', 16)}
           </a>
           ${editable ? `<button type="button" class="icon-btn icon-btn-sm" data-pin-del="${esc(p.sheet.id)}" aria-label="Quitar la ubicación en ${esc(sheetLabel(p.sheet))}" title="Quitar la ubicación">✕</button>` : ''}
-        </div>`).join('')}</div>` : `<p class="muted small">Sin ubicar en ningún plano.${editable ? ' Pulsa «Ubicar en un plano» para marcar dónde está.' : ''}</p>`}
+        </div>`).join('')}</div>` : `<div class="eq-unplaced-box" role="alert">${icon('alert', 20)}<div><strong>Sin ubicar en el plano</strong>
+        <p>${editable ? 'Este elemento no tiene ningún punto en un plano. Pulsa «Ubicar en un plano», elige el plano y toca dónde está.' : 'Este elemento no tiene ningún punto en un plano.'}</p></div></div>`}
       ${doc?.updatedAt ? `<p class="muted small eq-stamp">${doc.author ? `Agregado por ${esc(doc.author)} · ` : ''}Actualizado ${esc(fmtDateTime(doc.updatedAt))}${doc.editedBy ? ` por ${esc(doc.editedBy)}` : ''}</p>` : ''}
       ${editable ? `<button type="button" class="btn btn-sm btn-danger" data-remove>${icon('trash', 16)} Eliminar</button>` : ''}`;
 

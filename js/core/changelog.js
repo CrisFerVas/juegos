@@ -3,6 +3,9 @@
 // `npm run check` lo comprueba, así que cada versión nueva añade aquí lo que cambió para el usuario.
 
 export const CHANGES = [
+  { v: 197, date: '2026-12-04', items: [
+    { id: 'equip-unplaced', text: 'Equipos: los elementos sin ningún punto en un plano muestran el aviso «Sin ubicar en el plano», con el filtro «Sin ubicar» y un botón «Ubicar» para elegir el plano y tocar dónde está.' },
+  ] },
   { v: 196, date: '2026-12-03', items: [
     { id: 'equip-move', text: 'Equipos en el plano: mantén pulsada la etiqueta (clic derecho en PC) para ver la ficha, moverlo a otro punto o quitarlo de ese plano, con «Deshacer».' },
   ] },

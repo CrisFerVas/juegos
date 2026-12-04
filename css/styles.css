@@ -3164,3 +3164,24 @@ html[data-nav="zoom-in"] .sidebar, html[data-nav="zoom-out"] .sidebar { view-tra
 
 /* nº 191: equipo que se está moviendo en el plano */
 .equip-pin.pin-moving b { outline: 3px dashed var(--warn); outline-offset: 3px; animation: equip-flash .8s ease-in-out infinite; }
+
+/* ---------- nº 192: elementos sin ubicar en ningún plano ---------- */
+.eq-row-wrap { display: flex; gap: 6px; align-items: stretch; margin-bottom: 6px; animation: view-in .3s var(--ease-out, ease) both;
+  animation-delay: calc(min(var(--i, 0), 12) * 18ms); }
+.eq-row-wrap .eq-row { flex: 1; min-width: 0; margin-bottom: 0; animation: none; }
+.eq-row.eq-unplaced { border-style: dashed; border-left-style: solid; }
+.eq-alert { display: inline-flex; align-items: center; gap: 4px; color: var(--warn); font-weight: 700; }
+.eq-alert svg { flex: none; }
+.eq-place-btn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 64px; padding: 6px 10px;
+  border-radius: 14px; border: 1px solid color-mix(in srgb, var(--warn) 60%, transparent); background: color-mix(in srgb, var(--warn) 14%, var(--surface));
+  color: var(--text); font: 600 .78rem var(--font); cursor: pointer; }
+.eq-place-btn svg { color: var(--warn); }
+.eq-place-btn:hover { border-color: var(--warn); background: color-mix(in srgb, var(--warn) 24%, var(--surface)); }
+.eq-filter-unplaced svg { color: var(--warn); }
+.eq-filter-unplaced.active { border-color: var(--warn); background: color-mix(in srgb, var(--warn) 16%, var(--surface)); }
+.eq-unplaced-box { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--warn) 55%, transparent); background: color-mix(in srgb, var(--warn) 12%, var(--surface)); }
+.eq-unplaced-box > svg { color: var(--warn); flex: none; margin-top: 2px; }
+.eq-unplaced-box p { margin: 2px 0 0; font-size: .85rem; color: var(--muted); }
+@media (prefers-reduced-motion: reduce) { .eq-row-wrap { animation: none; } }
+.eq-live .eq-row-wrap { animation: none; }
