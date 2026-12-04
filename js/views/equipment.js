@@ -593,6 +593,12 @@ export async function renderEquipment(view, ctx, params = new URLSearchParams())
     const shown = all.filter((it) => (!state.status || statusOfItem(it).id === state.status) && (!state.unplaced || !it.places.length)
       && (!q || it.display.toUpperCase().includes(q) || (it.doc?.name || '').toUpperCase().includes(q) || it.cat.toUpperCase().includes(q)));
     const counts = Object.fromEntries(equipStatuses().map((s) => [s.id, all.filter((it) => statusOfItem(it).id === s.id).length]));
+    // Porcentaje de los elementos a la vista (proyecto o carpeta elegida), en pequeño dentro del botón (nº 195)
+    const pct = (n) => {
+      if (!all.length) return '';
+      const v = (n / all.length) * 100;
+      return `<small class="eq-pct">${n && v < 1 ? '<1' : Math.round(v)} %</small>`;
+    };
     const running = counts.running || 0;
     view.querySelector('#eq-sub').textContent = items.length
       ? `${state.folder ? `${folderName(state.folder)} · ` : ''}${plural(all.length, 'elemento', 'elementos')} · ${running} en marcha (${all.length ? Math.round((running / all.length) * 100) : 0} %)`
@@ -634,8 +640,8 @@ export async function renderEquipment(view, ctx, params = new URLSearchParams())
         <div class="eq-stack" aria-hidden="true">${equipStatuses().map((s) => counts[s.id] ? `<i style="--c:${s.color};flex:${counts[s.id]}"></i>` : '').join('')}</div>
         <div class="eq-filters">
           <button type="button" class="eq-filter ${state.status ? '' : 'active'}" data-status="">Todos <b>${all.length}</b></button>
-          ${equipStatuses().map((s) => `<button type="button" class="eq-filter ${state.status === s.id ? 'active' : ''}" data-status="${s.id}" style="--c:${s.color}"><span class="eq-dot"></span>${esc(s.label)} <b>${counts[s.id]}</b></button>`).join('')}
-          ${unplaced ? `<button type="button" class="eq-filter eq-filter-unplaced ${state.unplaced ? 'active' : ''}" data-unplaced aria-pressed="${!!state.unplaced}">${icon('alert', 15)} Sin ubicar <b>${unplaced}</b></button>` : ''}
+          ${equipStatuses().map((s) => `<button type="button" class="eq-filter ${state.status === s.id ? 'active' : ''}" data-status="${s.id}" style="--c:${s.color}"><span class="eq-dot"></span>${esc(s.label)} <b>${counts[s.id]}</b>${pct(counts[s.id])}</button>`).join('')}
+          ${unplaced ? `<button type="button" class="eq-filter eq-filter-unplaced ${state.unplaced ? 'active' : ''}" data-unplaced aria-pressed="${!!state.unplaced}">${icon('alert', 15)} Sin ubicar <b>${unplaced}</b>${pct(unplaced)}</button>` : ''}
         </div>
       </div>
       <label class="searchbar eq-search">${icon('search', 20)}<input type="search" id="eq-q" placeholder="Buscar por nombre, categoría o descripción" value="${esc(state.q)}" /></label>

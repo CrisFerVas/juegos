@@ -3201,3 +3201,7 @@ html[data-nav="zoom-in"] .sidebar, html[data-nav="zoom-out"] .sidebar { view-tra
 .eq-status-note { margin: 4px 2px 0; }
 .eq-status-tools { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; margin-top: 12px; }
 @media (max-width: 420px) { .eq-status-prev { display: none; } }
+
+/* nº 195 · Porcentaje dentro de los filtros de estado de Equipos */
+.eq-filter .eq-pct { margin-left: -2px; font-size: .74em; font-weight: 600; color: var(--muted); opacity: .85; font-variant-numeric: tabular-nums; }
+.eq-filter.active .eq-pct { color: var(--text); opacity: .7; }

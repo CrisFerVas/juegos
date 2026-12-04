@@ -3,6 +3,9 @@
 // `npm run check` lo comprueba, así que cada versión nueva añade aquí lo que cambió para el usuario.
 
 export const CHANGES = [
+  { v: 200, date: '2026-12-05', items: [
+    { id: 'equip-status-pct', text: 'Equipos: cada botón de estado (y «Sin ubicar») muestra en pequeño el porcentaje de elementos del proyecto o de la carpeta elegida.' },
+  ] },
   { v: 199, date: '2026-12-04', items: [
     { id: 'equip-status-color', text: 'Equipos: la etiqueta de cada equipo en el plano tiene el color de su estado (gris Pendiente, azul Instalado…).' },
     { id: 'equip-statuses', text: 'Equipos › Estados: cambia el nombre y el color de los estados, añade nuevos, ordénalos o quítalos; valen para todos los equipos y sus etiquetas.' },
