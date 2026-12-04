@@ -1861,12 +1861,12 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     usuario). Prueba e2e en `equipment.test.mjs` (teléfono y PC).
 
 195. **Porcentaje en los filtros de estado de Equipos** (captura del usuario). Cada botón de estado y «Sin ubicar» lleva
-    `<small class="eq-pct">N %</small>` tras el número (`pct` en `renderEquipment`): % de los elementos a la vista (todo el proyecto o
+    `<small class="eq-pct">(N %)</small>`(entre paréntesis desde la v201) tras el número (`pct` en `renderEquipment`): % de los elementos a la vista (todo el proyecto o
     la carpeta elegida); «<1 %» si hay alguno pero redondea a 0; «Todos» sin porcentaje. Letra al 74 % del botón. Prueba e2e en la
     del nº 194.
 
 ## Estado actual (para retomar)
-- Última versión publicada: **v200** (`CACHE` en `sw.js`; porcentaje en los filtros de estado de Equipos, nº 195), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v201** (`CACHE` en `sw.js`; porcentaje entre paréntesis en los filtros de estado de Equipos, nº 195), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Antes de publicar**: recordar al usuario cambiar «Compartir proyecto» al modo cooperativo (ver ⚠️ en «Pendiente / ideas»).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en

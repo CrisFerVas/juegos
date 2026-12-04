@@ -3,6 +3,9 @@
 // `npm run check` lo comprueba, así que cada versión nueva añade aquí lo que cambió para el usuario.
 
 export const CHANGES = [
+  { v: 201, date: '2026-12-05', items: [
+    { id: 'equip-status-pct-paren', text: 'Equipos: el porcentaje de cada botón de estado sale entre paréntesis, p. ej. «Pendiente 111 (74 %)».' },
+  ] },
   { v: 200, date: '2026-12-05', items: [
     { id: 'equip-status-pct', text: 'Equipos: cada botón de estado (y «Sin ubicar») muestra en pequeño el porcentaje de elementos del proyecto o de la carpeta elegida.' },
   ] },

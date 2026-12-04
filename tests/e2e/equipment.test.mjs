@@ -827,8 +827,8 @@ for (const desktop of [false, true]) {
     assert.match(await page.locator('.eq-filters').innerText(), /Probado OK[\s\S]*Observado/);
     // Porcentaje de los elementos dentro de cada botón (nº 195): 1 de 1 → 100 %, el resto 0 %
     assert.equal(await page.locator('.eq-filter[data-status] .eq-pct').count(), 5);
-    assert.equal((await page.locator('.eq-filter', { hasText: 'Probado OK' }).locator('.eq-pct').innerText()).replace(/\s/g, ''), '100%');
-    assert.equal((await page.locator('.eq-filter', { hasText: 'Pendiente' }).locator('.eq-pct').innerText()).replace(/\s/g, ''), '0%');
+    assert.equal((await page.locator('.eq-filter', { hasText: 'Probado OK' }).locator('.eq-pct').innerText()).replace(/\s/g, ''), '(100%)');
+    assert.equal((await page.locator('.eq-filter', { hasText: 'Pendiente' }).locator('.eq-pct').innerText()).replace(/\s/g, ''), '(0%)');
     const [fs, ps] = await page.locator('.eq-filter', { hasText: 'Probado OK' }).evaluate((b) => [b, b.querySelector('.eq-pct')].map((e) => parseFloat(getComputedStyle(e).fontSize)));
     assert.ok(ps < fs, `más pequeño: ${ps} < ${fs}`);
     assert.match(await rowOf(page, 'VE-TOP').innerText(), /Probado OK/);

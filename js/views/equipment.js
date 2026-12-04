@@ -597,7 +597,7 @@ export async function renderEquipment(view, ctx, params = new URLSearchParams())
     const pct = (n) => {
       if (!all.length) return '';
       const v = (n / all.length) * 100;
-      return `<small class="eq-pct">${n && v < 1 ? '<1' : Math.round(v)} %</small>`;
+      return `<small class="eq-pct">(${n && v < 1 ? '<1' : Math.round(v)} %)</small>`;
     };
     const running = counts.running || 0;
     view.querySelector('#eq-sub').textContent = items.length
