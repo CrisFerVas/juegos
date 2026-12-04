@@ -1896,8 +1896,14 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     `camera.test.mjs` (sin ventana). Solo abre si el toque **empezó** sobre el `<select>` (`downSel` en `pointerdown`): el clic fantasma de un toque que abrió la
     ventana encima (tocar el plano para agregar un equipo) no lo abre. Ojo: varias `modal()` apiladas se cierran todas con Esc.
 
+199. **«Descargar» y «Anotar» arriba en el visor de fotos del plano** (captura del usuario). `openPhotoViewer` (`photopins.js`):
+    `.pv-top` (absoluto arriba a la derecha de `.pv-stage`) con `#pv-download` y `#pv-annotate` (`.pv-top-btn`, cristal como «Añadir»;
+    Anotar solo si se puede editar y no es vídeo; sale del menú ⋮). Descargar: sin anotaciones, el original
+    (`<plano>_foto_NN.<ext>`, nombre ASCII con `fileSafe`); con anotaciones, hoja «Con anotaciones» (`flattenAnnotatedPhoto`,
+    `…_anotada.jpg`) / «Original». Prueba e2e «fotos del plano: … menú desplegable» (`viewer.test.mjs`) ampliada.
+
 ## Estado actual (para retomar)
-- Última versión publicada: **v204** (`CACHE` en `sw.js`; desplegables propios, «Añadir» en el visor de fotos y fotos sin ventana de descripción, nº 198), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v205** (`CACHE` en `sw.js`; «Descargar» y «Anotar» arriba en el visor de fotos del plano, nº 199), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Antes de publicar**: recordar al usuario cambiar «Compartir proyecto» al modo cooperativo (ver ⚠️ en «Pendiente / ideas»).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en

@@ -3,11 +3,15 @@
 // { points: [[x, y]], photoIds: [...], caption, author, createdAt }  (coordenadas normalizadas 0-1)
 
 import { db, uid, fileUrl, fileBlob, saveFile, fileIsVideo } from '../core/db.js';
-import { esc, modal, toast, confirmDialog, choosePhotos, userName, fmtDateTime, ICON_PHOTO_PIN, listenWhile } from '../core/ui.js';
+import { esc, modal, toast, confirmDialog, choosePhotos, userName, fmtDateTime, ICON_PHOTO_PIN, listenWhile, download, logError } from '../core/ui.js';
 import { isVideo } from '../media/video.js';
 import { icon } from '../core/icons.js';
 import { savePhotos } from '../media/media.js';
-import { mountAnnotatedPhoto, openPhotoAnnotator, copyPhotoMarkups } from '../media/photoannotate.js';
+import { mountAnnotatedPhoto, openPhotoAnnotator, copyPhotoMarkups, flattenAnnotatedPhoto } from '../media/photoannotate.js';
+
+const MEDIA_EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/heic': 'heic', 'image/gif': 'gif', 'video/mp4': 'mp4', 'video/webm': 'webm', 'video/quicktime': 'mov' };
+// Nombre de descarga solo en ASCII (Chrome descarta los nombres con tildes en algunos casos)
+const fileSafe = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w-]+/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '');
 import { trashPin, trashPart } from '../project/trashitems.js';
 
 export async function loadPhotoPins(projectId, sheetId) {
@@ -120,6 +124,10 @@ export async function openPhotoViewer(ctx, pin, { canEdit, onChange, onCreateTas
     root.innerHTML = `
       <div class="pv-stage">
         <div class="pv-photo" id="pv-photo"></div>
+        <div class="pv-top">
+          <button type="button" class="pv-top-btn" id="pv-download" title="Descargar ${kind.toLowerCase()}" aria-label="Descargar ${kind.toLowerCase()}">${icon('download')}<span>Descargar</span></button>
+          ${canEdit && !isVid ? `<button type="button" class="pv-top-btn" id="pv-annotate" title="Anotar foto" aria-label="Anotar foto">${icon('pencil')}<span>Anotar</span></button>` : ''}
+        </div>
         ${n > 1 ? `
           <button type="button" class="pv-nav prev" aria-label="Foto anterior" ${index === 0 ? 'disabled' : ''}>‹</button>
           <button type="button" class="pv-nav next" aria-label="Foto siguiente" ${index === n - 1 ? 'disabled' : ''}>›</button>
@@ -136,7 +144,6 @@ export async function openPhotoViewer(ctx, pin, { canEdit, onChange, onCreateTas
             : pin.caption ? `<p class="pv-caption-ro">${esc(pin.caption)}</p>` : ''}
           ${canEdit ? `
           <div class="pv-items">
-            ${isVid ? '' : `<button type="button" class="pv-item" role="menuitem" data-pv="annotate">${icon('pencil')}<span>Anotar foto</span></button>`}
             <button type="button" class="pv-item" role="menuitem" data-pv="add">${icon('plus')}<span>Añadir fotos o vídeos</span></button>
             <button type="button" class="pv-item" role="menuitem" data-pv="task">${icon('tasks')}<span>Crear tarea con ${n > 1 ? 'todo' : isVid ? 'el vídeo' : 'la foto'}</span></button>
             <button type="button" class="pv-item" role="menuitem" data-pv="delete-one">${icon('trash')}<span>Eliminar ${isVid ? 'este vídeo' : 'esta foto'}</span></button>
@@ -171,9 +178,39 @@ export async function openPhotoViewer(ctx, pin, { canEdit, onChange, onCreateTas
     });
     menu.addEventListener('pointerdown', (e) => e.stopPropagation());
     menu.addEventListener('wheel', (e) => e.stopPropagation());
-    root.querySelector('[data-pv=annotate]')?.addEventListener('click', async () => {
+    root.querySelector('#pv-annotate')?.addEventListener('click', async () => {
       await openPhotoAnnotator(ctx, pin.photoIds[index]);
       draw();
+    });
+    // Descargar (nº 199): con anotaciones, elegir entre la foto con ellas dibujadas o la original
+    root.querySelector('#pv-download').addEventListener('click', async () => {
+      const id = pin.photoIds[index];
+      const sheet = ctx.sheets?.find((s) => s.id === pin.sheetId);
+      const base = `${fileSafe(sheet?.name) || 'plano'}_foto_${String(index + 1).padStart(2, '0')}`;
+      const original = async () => {
+        const blob = await fileBlob(id).catch(() => null);
+        if (!blob) return toast('No se encontró el archivo en este dispositivo', 'error');
+        const meta = await db.get('files', id).catch(() => null);
+        const fromName = /\.([a-z0-9]{2,5})$/i.exec(meta?.name || '')?.[1];
+        download(`${base}.${(MEDIA_EXT[blob.type] || fromName || (isVid ? 'mp4' : 'jpg')).toLowerCase()}`, blob);
+      };
+      const box = root.querySelector('#pv-photo');
+      if (isVid || !(box.querySelector('svg.markups .markups-saved')?.childElementCount > 0)) return original();
+      const { el: dlg, close: closeDlg } = modal({
+        title: 'Descargar foto',
+        sheet: true,
+        body: `<div class="photo-source">
+          <button type="button" class="source-btn" data-dl="marked">${icon('pencil', 26)}<span><strong>Con anotaciones</strong><small>La foto con los dibujos y textos</small></span></button>
+          <button type="button" class="source-btn" data-dl="original">${icon('camera', 26)}<span><strong>Original</strong><small>La foto tal como se hizo</small></span></button>
+        </div>`,
+      });
+      dlg.querySelector('[data-dl=original]').addEventListener('click', () => { closeDlg(); original(); });
+      dlg.querySelector('[data-dl=marked]').addEventListener('click', async () => {
+        closeDlg();
+        const blob = await flattenAnnotatedPhoto(box).catch(logError('Fotos del plano: foto con anotaciones'));
+        if (blob) download(`${base}_anotada.jpg`, blob);
+        else original();
+      });
     });
     root.querySelector('.prev')?.addEventListener('click', () => go(-1));
     root.querySelector('.next')?.addEventListener('click', () => go(1));

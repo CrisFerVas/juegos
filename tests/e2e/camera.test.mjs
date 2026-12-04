@@ -128,7 +128,7 @@ test('cámara: modo vídeo graba con portada y duración, y se guarda en un punt
   await page.click('.pv-nav.next');
   await page.waitForSelector('.pv-photo video[controls]');
   assert.match(await page.locator('.modal-head h2').innerText(), /Vídeo 2 de 2/);
-  assert.equal(await page.locator('[data-pv=annotate]').count(), 0);
+  assert.equal(await page.locator('#pv-annotate').count(), 0);
   await expectNoErrors(page, errors);
   await context.close();
 });

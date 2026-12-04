@@ -3246,3 +3246,16 @@ html.sel-menus label:has(> select:not([multiple]):not([size]):not([data-native])
 @media (hover: hover) { .sel-item:hover:not(.current):not(:disabled) { background: color-mix(in srgb, var(--text) 7%, transparent); } }
 .sel-group { margin: 8px 12px 4px; font-size: .72rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
 @media (prefers-reduced-motion: reduce) { .sel-item { animation: none; } }
+
+/* ---------- nº 199: «Descargar» y «Anotar» arriba a la derecha en el visor de fotos del plano ---------- */
+.pv-top { position: absolute; top: 10px; right: 12px; z-index: 3; display: flex; gap: 10px; }
+.pv-top-btn {
+  height: 44px; padding: 0 16px 0 12px; border-radius: 22px; display: inline-flex; align-items: center; gap: 7px; cursor: pointer;
+  border: 1px solid rgba(255, 255, 255, .14); color: #fff; font: 600 .9rem var(--font);
+  background: color-mix(in srgb, #0b1220 62%, transparent); -webkit-backdrop-filter: blur(16px) saturate(170%); backdrop-filter: blur(16px) saturate(170%);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .12); transition: transform .18s var(--ease-spring, ease), background .2s;
+}
+.pv-top-btn svg { width: 20px; height: 20px; }
+.pv-top-btn:hover { background: color-mix(in srgb, #0b1220 80%, transparent); }
+.pv-top-btn:active { transform: scale(.94); }
+@media (orientation: landscape) and (max-height: 540px) { .pv-top-btn { height: 40px; } }

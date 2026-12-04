@@ -329,6 +329,36 @@ for (const desktop of [false, true]) test(`fotos del plano: la información y la
   assert.ok(add && add.x + add.width <= btn.x && add.x >= zoom.x + zoom.width, `«Añadir» entre el zoom y el ⋮ ${JSON.stringify([zoom, add, btn])}`);
   const dots = await page.locator('.pv .pv-dots span').last().boundingBox();
   assert.ok(dots.x + dots.width <= add.x || dots.y + dots.height <= add.y, `los puntitos no quedan debajo ${JSON.stringify([dots, add])}`);
+  // «Descargar» y «Anotar» arriba a la derecha (nº 199), dentro de la pantalla y encima de la foto
+  const top = await page.locator('#pv-download').boundingBox();
+  const ann = await page.locator('#pv-annotate').boundingBox();
+  const stage = await page.locator('.pv-stage').boundingBox();
+  assert.ok(top.y < stage.y + 70 && ann.y < stage.y + 70, 'arriba');
+  assert.ok(top.x + top.width <= ann.x && ann.x + ann.width <= vp.width, `en fila a la derecha ${JSON.stringify([top, ann])}`);
+  assert.ok(top.x > vp.width / 3, 'a la derecha');
+  let dl = page.waitForEvent('download');
+  await page.click('#pv-download');
+  assert.match((await dl).suggestedFilename(), /_foto_01\.jpg$/);
+  // Anotar: un trazo → al volver, «Descargar» deja elegir con anotaciones u original
+  await page.click('#pv-annotate');
+  await page.waitForSelector('.photo-editor #pe-area .photo-stage-img');
+  await settle(page);
+  const r = await page.locator('#pe-area').boundingBox();
+  await page.mouse.move(r.x + r.width * 0.3, r.y + r.height * 0.4);
+  await page.mouse.down();
+  for (let i = 1; i <= 10; i++) await page.mouse.move(r.x + r.width * (0.3 + i * 0.04), r.y + r.height * 0.5, { steps: 2 });
+  await page.mouse.up();
+  await page.click('#pe-done');
+  await page.waitForSelector('.photo-editor', { state: 'detached' });
+  await page.waitForSelector('#pv-photo svg.markups .markups-saved > *');
+  await page.waitForTimeout(300);
+  await page.click('#pv-download');
+  await page.waitForSelector('.modal [data-dl=marked]');
+  dl = page.waitForEvent('download');
+  await page.click('.modal [data-dl=marked]');
+  assert.match((await dl).suggestedFilename(), /_foto_01_anotada\.jpg$/);
+  await page.waitForSelector('.modal [data-dl=marked]', { state: 'detached' });
+  await page.waitForTimeout(300);
   await page.click('#pv-add-btn');
   await page.waitForSelector('.modal .photo-source [data-src=gallery]');
   await page.locator('.modal:has(.photo-source) [data-close]').first().click();
@@ -342,7 +372,7 @@ for (const desktop of [false, true]) test(`fotos del plano: la información y la
   assert.ok(panel.y + panel.height <= btn.y + 1 && panel.y >= 0, `el panel se abre encima del botón y cabe ${JSON.stringify([panel, btn])}`);
   assert.ok(panel.x + panel.width <= vp.width);
   assert.match(await page.locator('.pv-meta').innerText(), /Ana Torres/);
-  for (const a of ['annotate', 'add', 'task', 'delete-one', 'delete-all']) assert.ok(await page.locator(`[data-pv=${a}]`).isVisible(), a);
+  for (const a of ['add', 'task', 'delete-one', 'delete-all']) assert.ok(await page.locator(`[data-pv=${a}]`).isVisible(), a);
   // Sigue abierto al pasar de foto; tocar la foto lo pliega
   await page.keyboard.press('ArrowRight');
   await page.waitForFunction(() => /Foto 2 de 2/.test(document.querySelector('.modal-head h2').textContent));

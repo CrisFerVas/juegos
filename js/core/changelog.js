@@ -3,6 +3,9 @@
 // `npm run check` lo comprueba, así que cada versión nueva añade aquí lo que cambió para el usuario.
 
 export const CHANGES = [
+  { v: 205, date: '2026-12-05', items: [
+    { id: 'pv-top-buttons', text: 'Visor de fotos del plano: botones «Descargar» y «Anotar» arriba a la derecha. Si la foto tiene anotaciones, al descargar eliges «Con anotaciones» u «Original».' },
+  ] },
   { v: 204, date: '2026-12-05', items: [
     { id: 'select-menus', text: 'Los desplegables (categoría, carpeta, responsable…) se abren con un menú con el diseño de la app, no con la ventana gris del sistema.' },
     { id: 'pv-add-btn', text: 'Visor de fotos del plano: botón «Añadir» junto al ⋮ para sumar fotos o vídeos a ese punto.' },
