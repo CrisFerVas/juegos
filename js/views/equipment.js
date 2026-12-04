@@ -847,13 +847,13 @@ export function equipmentWorkbook(ctx, items, { folder = '' } = {}) {
   const equipos = {
     name: 'Equipos',
     columns: [
-      { header: 'Nombre', width: 18 }, { header: 'Categoría', width: 16 }, { header: 'Estado', width: 26, wrap: true },
+      { header: 'Nombre', width: 18 }, { header: 'Categoría', width: 16 }, { header: 'Estado', width: 26, wrap: true }, ...equipStatuses().map((st) => ({ header: st.label, width: Math.max(10, Math.min(22, st.label.length + 3)) })),
       ...levelHeaders.map((header) => ({ header, width: 20 })), { header: 'Descripción', width: 32, wrap: true }, { header: 'Notas', width: 40, wrap: true },
       { header: 'Nº de planos', width: 12 }, { header: 'Planos', width: 48, wrap: true }, { header: 'Fotos y vídeos', width: 14 },
       { header: 'Agregado por', width: 20 }, { header: 'Actualizado', width: 17 }, { header: 'Actualizado por', width: 20 },
     ],
     rows: items.map((it) => [
-      it.display, it.cat, shownStatuses(it).map((x) => x.label).join(', '), ...levelHeaders.map((_, i) => partsOf(it.scope)[i] || ''), it.doc?.name || '', it.doc?.notes || '',
+      it.display, it.cat, shownStatuses(it).map((x) => x.label).join(', '), ...equipStatuses().map((st) => (hasStatus(it, st.id) ? 'Sí' : 'No')), ...levelHeaders.map((_, i) => partsOf(it.scope)[i] || ''), it.doc?.name || '', it.doc?.notes || '',
       it.places.length, it.places.map((p) => sheetLabel(p.sheet)).join('\n'), it.doc?.photoIds?.length || 0,
       it.doc?.author || '', when(it.doc?.updatedAt), it.doc?.editedBy || '',
     ]),

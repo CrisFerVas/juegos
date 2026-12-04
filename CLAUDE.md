@@ -1875,8 +1875,12 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     usan el principal; la fila muestra una pastilla por estado (`.eq-pills`); el Excel pone en «Estado» los marcados separados
     por comas. Prueba e2e «cada estado se marca por separado» (teléfono y PC).
 
+197. **Excel de Equipos con una columna por estado** (el usuario aceptó la propuesta tras el nº 196): `equipmentWorkbook` añade, tras
+    «Estado» (marcados separados por comas), una columna por estado de la lista con «Sí»/«No» (`hasStatus`; Pendiente = sin marcas),
+    para filtrar combinaciones. Prueba e2e del Excel ampliada.
+
 ## Estado actual (para retomar)
-- Última versión publicada: **v202** (`CACHE` en `sw.js`; estados de equipos marcados por separado, nº 196), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v203** (`CACHE` en `sw.js`; columna Sí/No por estado en el Excel de Equipos, nº 197), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Antes de publicar**: recordar al usuario cambiar «Compartir proyecto» al modo cooperativo (ver ⚠️ en «Pendiente / ideas»).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en

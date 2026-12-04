@@ -458,6 +458,16 @@ for (const desktop of [false, true]) {
     const s1 = zip.get('xl/worksheets/sheet1.xml');
     assert.equal((s1.match(/<row /g) || []).length, 3, 'una fila por elemento más la cabecera');
     for (const t of ['Categoría', 'Subcarpeta', 'Tablero', 'Estación 02', 'Ventilación', 'Instalado', 'M-01 Ventilación']) assert.ok(s1.includes(t), t);
+    // Una columna por estado con Sí/No (nº 197): UMA-01 instalado, TG-1 pendiente
+    const cellsOf = (row) => [...s1.matchAll(new RegExp(`<c r="[A-Z]+${row}"[^>]*>([\\s\\S]*?)</c>`, 'g'))].map((m) => m[1].replace(/<[^>]+>/g, ''));
+    const head = cellsOf(1);
+    const col = (label) => head.indexOf(label);
+    for (const l of ['Pendiente', 'Instalado', 'Probado', 'En marcha']) assert.ok(col(l) > 2, `columna ${l}`);
+    const rows = [cellsOf(2), cellsOf(3)];
+    const uma = rows.find((r) => r[0] === 'UMA-01');
+    const tg = rows.find((r) => r[0] === 'TG-1');
+    assert.deepEqual([uma[col('Pendiente')], uma[col('Instalado')], uma[col('Probado')]], ['No', 'Sí', 'No']);
+    assert.deepEqual([tg[col('Pendiente')], tg[col('Instalado')]], ['Sí', 'No']);
     assert.ok(s1.includes('UMA oficinas &amp; sala &lt;1&gt;') && s1.includes('Línea 1\nLínea 2 &quot;ñ&quot;'), 'textos escapados');
     assert.match(s1, /<pane ySplit="1"[^>]*state="frozen"/);
     assert.match(zip.get('xl/worksheets/sheet2.xml'), /Equipo[\s\S]*Tablero[\s\S]*TOTAL[\s\S]*<v>2<\/v>/);

@@ -3,6 +3,9 @@
 // `npm run check` lo comprueba, así que cada versión nueva añade aquí lo que cambió para el usuario.
 
 export const CHANGES = [
+  { v: 203, date: '2026-12-05', items: [
+    { id: 'equip-xlsx-status-cols', text: 'Equipos › Excel: además de «Estado», una columna por cada estado con «Sí» o «No», para filtrar fácilmente (p. ej. probados sin liberar).' },
+  ] },
   { v: 202, date: '2026-12-05', items: [
     { id: 'equip-multi-status', text: 'Equipos: en la ficha cada estado se marca por separado (p. ej. «Probado» sin «Liberado», o «Comisionado» con un pendiente de calidad). Los filtros cuentan cada estado marcado, la fila muestra todos y la etiqueta del plano toma el color del último. «Pendiente» quita todas las marcas.' },
   ] },
