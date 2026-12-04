@@ -15,7 +15,7 @@ import { openExportDialog } from '../plans/exportplan.js';
 import { createFindBar } from '../plans/findtext.js';
 import { mountAutoLinks } from '../plans/autolinks.js';
 import { mountEquipLayer, openEquipByKey, placeEquipPin, unplaceEquipPin, equipPinMenu, newItemDialog, askNewCategory } from './equipment.js';
-import { equipCats } from '../plans/equipment.js';
+import { equipCats, BOARD_CAT } from '../plans/equipment.js';
 import { ocrDialog } from '../plans/ocr.js';
 import { logError } from '../core/errors.js';
 import { bindViewerKeys } from '../plans/viewerkeys.js';
@@ -1044,8 +1044,11 @@ export async function renderViewer(view, ctx, sheetId, params) {
     const open = !equipGroup.classList.contains('open');
     closeFlyouts();
     if (open) {
-      equipMenu.innerHTML = `<p class="flyout-title">Agregar</p>${equipCats().map((c) => `<button class="flyout-item" role="menuitem" data-equip-cat="${esc(c)}">${icon(/^tablero/i.test(c) ? 'grid' : /^equipo/i.test(c) ? 'fan' : 'pin')}<span>${esc(c)}</span></button>`).join('')}
-        <button class="flyout-item flyout-new" role="menuitem" id="equip-new-cat">${icon('plus')}<span>Nueva categoría…</span></button>`;
+      // Equipos (con sus categorías) y, aparte, Tableros (nº 200)
+      equipMenu.innerHTML = `<p class="flyout-title">Equipos</p>${equipCats().map((c) => `<button class="flyout-item" role="menuitem" data-equip-cat="${esc(c)}">${icon(/^equipo/i.test(c) ? 'fan' : 'pin')}<span>${esc(c)}</span></button>`).join('')}
+        <button class="flyout-item flyout-new" role="menuitem" id="equip-new-cat">${icon('plus')}<span>Nueva categoría…</span></button>
+        <p class="flyout-title flyout-title-sep">Tableros</p>
+        <button class="flyout-item" role="menuitem" data-equip-cat="${esc(BOARD_CAT)}">${icon('grid')}<span>Tablero</span></button>`;
     }
     equipGroup.classList.toggle('open', open);
     view.querySelector('#equip-btn').setAttribute('aria-expanded', String(open));
@@ -1168,7 +1171,7 @@ export async function renderViewer(view, ctx, sheetId, params) {
           await refresh();
         } } });
       },
-    });
+    }, eq.kind === 'board' ? 'Tableros' : 'Equipos');
   }
   // PC: clic derecho sobre un equipo del plano abre el mismo menú
   canvas.addEventListener('contextmenu', (e) => {

@@ -3,6 +3,10 @@
 // `npm run check` lo comprueba, así que cada versión nueva añade aquí lo que cambió para el usuario.
 
 export const CHANGES = [
+  { v: 206, date: '2026-12-05', items: [
+    { id: 'boards-section', text: 'Tableros aparte de los equipos: nueva sección «Tableros» en el menú, con la misma lista, ficha, estados, fotos, Excel y descarga de fotos que Equipos, pero sin mezclarse. Los tableros que ya tenías pasan solos a esta sección.' },
+    { id: 'boards-plan', text: 'En el plano, «+ Agregar» tiene un apartado «Tableros»; su etiqueta es cuadrada (la de los equipos, redondeada) y en 👁 hay un interruptor para cada uno.' },
+  ] },
   { v: 205, date: '2026-12-05', items: [
     { id: 'pv-top-buttons', text: 'Visor de fotos del plano: botones «Descargar» y «Anotar» arriba a la derecha. Si la foto tiene anotaciones, al descargar eliges «Con anotaciones» u «Original».' },
   ] },

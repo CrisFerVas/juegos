@@ -65,7 +65,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   (`model3d.test.mjs`, también la «Torre Mirador» de ejemplo) y las mediciones con la casa de prueba (`measure3d.test.mjs`).
   Desde la v137: verificación en dos pasos, citas a otros planos, nombres del cajetín, fecha y hora en las fotos y cámara.
   Desde la v146: equipos (`equipment.test.mjs`); v147: OCR (`ocr.test.mjs`); v162: mover y copiar planos (`plansmove.test.mjs`).
-  Total actual: 21 pruebas del servidor + 134 e2e (v204: desplegables propios). Desde la v153 los archivos e2e corren **3 a la vez**
+  Total actual: 21 pruebas del servidor + 134 e2e (v206: tableros aparte). Desde la v153 los archivos e2e corren **3 a la vez**
   (`--test-concurrency=3`, ~3 min en total con `npm test`; antes ~6,5 min): cada archivo tiene su propio servidor y navegador,
   así que una prueba nueva no debe depender de otro archivo. Si un archivo crece mucho, partirlo por tema (como `viewer.test.mjs`).
 - CI: `.github/workflows/ci.yml` (Node 22, `npm ci`, `playwright install --with-deps chromium`, check + servidor + e2e).
@@ -103,7 +103,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 | `js/core/fx.js` | Efectos de escritorio: inclinación 3D de tarjetas con reflejo que sigue al ratón |
 | `js/plans/plantext.js` | Índice del texto de los PDF (posición de cada palabra) y búsqueda en los planos (nº 70) |
 | `js/plans/autolinks.js` | Citas a otros planos dentro del dibujo («VER A-501») → zonas que abren ese plano (nº 132) |
-| `js/plans/equipment.js`, `js/views/equipment.js` | Equipos, tableros y categorías propias agregados a mano en el plano («+ Agregar»): estado, ficha, lista por carpeta y categoría, capa del visor (nº 141, 181) |
+| `js/plans/equipment.js`, `js/views/equipment.js` | Equipos y, aparte, Tableros (`#/p/:id/boards`, nº 200), categorías propias agregados a mano en el plano («+ Agregar»): estado, ficha, lista por carpeta y categoría, capa del visor (nº 141, 181) |
 | `js/plans/ocr.js` | OCR del texto dibujado como líneas (Tesseract en `vendor/tesseract`): franjas, trozos en 2 orientaciones y varios lectores en paralelo (nº 142-143) |
 | `js/core/zip.js`, `js/core/xlsx.js` | Zip «store» común (copias, fotos de equipos y Excel; `blobZip` para archivos grandes) y libros de Excel .xlsx sin librerías: `buildXlsx(hojas)` (nº 164) |
 | `js/plans/sheetnav.js` | Plano siguiente/anterior del proyecto: carrusel al deslizar, ← → (`createSheetSwipe`, `goToSheet`; nº 160, 165, 180) |
@@ -1902,8 +1902,17 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     (`<plano>_foto_NN.<ext>`, nombre ASCII con `fileSafe`); con anotaciones, hoja «Con anotaciones» (`flattenAnnotatedPhoto`,
     `…_anotada.jpg`) / «Original». Prueba e2e «fotos del plano: … menú desplegable» (`viewer.test.mjs`) ampliada.
 
+200. **Tableros en una sección aparte** (petición del usuario: «los tableros se manejan aparte, no como equipos»). Siguen en el
+    almacén `equipment`: un elemento es tablero si su categoría es «Tablero» (`BOARD_CAT`, `isBoardCat`, `isBoard` en
+    `plans/equipment.js`; los documentos antiguos sin `cat` con clave TG/TD/TF/TC también). «Tablero» ya no está en las categorías
+    de los equipos (`equipCats` la filtra). `renderEquipment(view, ctx, params, kind)` con `KINDS.equip/board` (`views/equipment.js`):
+    ruta `#/p/:id/boards` (menú lateral «Tableros», icono `grid`), misma lista, ficha (sin selector de categoría), estados comunes
+    (`equipStatuses`), Excel `Tableros-…xlsx` y fotos `Fotos-tableros-…zip`; sin «Categorías». Nombres repetidos y juntar solo
+    dentro del mismo tipo. Visor: «+ Agregar» con apartado «Tableros»; etiqueta cuadrada `.equip-pin.is-board`; en 👁 chips
+    `#filter-equip` y `#filter-board` (`obraplan.boardLinks`). Prueba e2e en `equipment.test.mjs` (teléfono y PC).
+
 ## Estado actual (para retomar)
-- Última versión publicada: **v205** (`CACHE` en `sw.js`; «Descargar» y «Anotar» arriba en el visor de fotos del plano, nº 199), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v206** (`CACHE` en `sw.js`; «Descargar» y «Anotar» arriba en el visor de fotos del plano, nº 199), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Antes de publicar**: recordar al usuario cambiar «Compartir proyecto» al modo cooperativo (ver ⚠️ en «Pendiente / ideas»).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en

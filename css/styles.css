@@ -3259,3 +3259,9 @@ html.sel-menus label:has(> select:not([multiple]):not([size]):not([data-native])
 .pv-top-btn:hover { background: color-mix(in srgb, #0b1220 80%, transparent); }
 .pv-top-btn:active { transform: scale(.94); }
 @media (orientation: landscape) and (max-height: 540px) { .pv-top-btn { height: 40px; } }
+
+/* ---------- nº 200: Tableros aparte de los equipos ---------- */
+.equip-pin.is-board b { border-radius: 3px; box-shadow: 0 0 0 2px rgba(0, 0, 0, .35), 0 2px 6px rgba(0, 0, 0, .3); }
+.equip-pin.is-board::after { border-radius: 2px; }
+.equip-links.hide-equip .equip-pin:not(.is-board), .equip-links.hide-board .equip-pin.is-board { display: none; }
+.flyout-title-sep { margin-top: 10px; }

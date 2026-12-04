@@ -10,7 +10,7 @@ import { canEdit } from '../core/sync.js';
 import { savePhotos } from '../media/media.js';
 import { mountAnnotatedPhoto, mediaList, mediaThumb, openPhotoAnnotator, flattenAnnotatedPhoto } from '../media/photoannotate.js';
 import {
-  equipStatuses, setEquipStatuses, marksOf, mainStatusOf, DEFAULT_STATUS, newStatusId, inkOn, equipStatus, equipCats, setEquipCats, addEquipCat, cleanCat, catOf, catPlural, codeKey, equipDocs, saveEquip, byCode, scopeOf,
+  equipStatuses, setEquipStatuses, marksOf, mainStatusOf, DEFAULT_STATUS, newStatusId, inkOn, equipStatus, equipCats, setEquipCats, addEquipCat, cleanCat, catOf, catPlural, codeKey, equipDocs, saveEquip, byCode, scopeOf, BOARD_CAT, isBoardCat,
 } from '../plans/equipment.js';
 import { sheetLabel } from './sheetpicker.js';
 import { normPath } from '../plans/folders.js';
@@ -23,6 +23,15 @@ import { ICON_EYE, ICON_MOVE, ICON_TRASH } from '../plans/photopins.js';
 const ROOT = '/';
 const inside = (path, f) => (f === ROOT ? path === ROOT : path === f || path.startsWith(`${f}/`));
 const folderName = (f) => (f === ROOT ? 'Sin carpeta' : f.split('/').join(' › '));
+
+// Equipos y tableros (nº 200): dos secciones con la misma pantalla, ficha y estados, pero cada una con sus elementos. Un
+// elemento es un tablero si su categoría es «Tablero»; el mismo nombre en Equipos y en Tableros son dos elementos distintos.
+export const KINDS = {
+  equip: { route: 'equipment', title: 'Equipos', one: 'equipo', many: 'equipos', file: 'Equipos', icon: 'fan' },
+  board: { route: 'boards', title: 'Tableros', one: 'tablero', many: 'tableros', file: 'Tableros', icon: 'grid' },
+};
+export const kindOfCat = (c) => (isBoardCat(c) ? 'board' : 'equip');
+const kindOf = (it) => kindOfCat(it.cat);
 
 /** Elemento de la lista a partir de su documento: { id, key, display, cat, scope, places: [{ sheet, pin }], doc }. */
 function itemOf(ctx, doc) {
@@ -74,7 +83,7 @@ async function splitDocs(ctx) {
     }
     if (!moved.size) continue;
     for (const [f, pins] of moved) {
-      const target = live.find((x) => x !== d && x.key === d.key && ownOf(x) === f);
+      const target = live.find((x) => x !== d && x.key === d.key && ownOf(x) === f && kindOfCat(catOf(x)) === kindOfCat(catOf(d)));
       if (target) {
         const had = new Set((target.pins || []).map((x) => x.sheetId));
         const merged = await saveEquip(pid, target.key, { scope: f, pins: [...(target.pins || []), ...pins.filter((x) => !had.has(x.sheetId))] }, target);
@@ -151,6 +160,10 @@ export function askNewCategory() {
         <p class="muted small">Aparecerá en el menú «+ Agregar» del plano y como grupo en la lista de Equipos.</p>`,
       submitLabel: 'Crear',
       onSubmit: (v) => {
+        if (isBoardCat(v.cat)) {
+          toast('Los tableros tienen su propia sección: en el plano elige «Tablero» en «+ Agregar»', 'warn');
+          return false;
+        }
         const c = addEquipCat(v.cat);
         if (!c) return false;
         done = true;
@@ -357,6 +370,7 @@ function noSpaceAfterDot(input) {
  */
 export function newItemDialog(ctx, { cat = '', sheet = null, point = null, scope = '', onSaved = () => {} } = {}) {
   const c = cleanCat(cat) || equipCats()[0] || 'Equipo';
+  const board = isBoardCat(c); // un tablero no elige categoría (nº 200)
   // Desde la lista se elige la carpeta (nº 182): la que se esté viendo o cualquiera con planos
   const folders = [...new Set([scope || ROOT, ROOT, ...ctx.sheets.map(scopeOf)])].sort((a, b) =>
     (a === ROOT) - (b === ROOT) || a.localeCompare(b, 'es', { numeric: true }));
@@ -365,10 +379,10 @@ export function newItemDialog(ctx, { cat = '', sheet = null, point = null, scope
   const { el } = modal({
     title: `Agregar ${c.toLocaleLowerCase('es')}`,
     body: `
-      <label>Nombre o código <input name="code" required maxlength="60" placeholder="p. ej. UMA-01, TG-1, Válvula de corte 3" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" /></label>
-      <label>Categoría <select name="cat">${catOptions(c)}</select></label>
+      <label>Nombre o código <input name="code" required maxlength="60" placeholder="${board ? 'p. ej. TG-1, TD-02, Tablero de bombas' : 'p. ej. UMA-01, VE-SAN1, Válvula de corte 3'}" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" /></label>
+      ${board ? `<input type="hidden" name="cat" value="${esc(BOARD_CAT)}" />` : `<label>Categoría <select name="cat">${catOptions(c)}</select></label>`}
       <label class="eq-newcat hidden">Nombre de la categoría nueva <input name="newcat" maxlength="30" placeholder="p. ej. Válvula" autocomplete="off" /></label>
-      <label>Descripción <input name="name" placeholder="p. ej. UMA de oficinas, 5.000 m³/h" /></label>
+      <label>Descripción <input name="name" placeholder="${board ? 'p. ej. Tablero general, 400 V' : 'p. ej. UMA de oficinas, 5.000 m³/h'}" /></label>
       ${sheet
     ? `<p class="muted small eq-where">${icon('folder', 14)} ${esc(folderName(scopeOf(sheet)))} · ${esc(sheetLabel(sheet))}</p>`
     : `<label>Carpeta <select name="folder">${folders.map((f) => `<option value="${esc(f)}" ${f === (scope || ROOT) ? 'selected' : ''}>${esc(folderName(f))}</option>`).join('')}</select></label>`}
@@ -384,7 +398,7 @@ export function newItemDialog(ctx, { cat = '', sheet = null, point = null, scope
         return false;
       }
       const where = whereOf(v);
-      const same = (await loadItems(ctx)).find((it) => it.key === code.key && it.scope === where);
+      const same = (await loadItems(ctx)).find((it) => it.key === code.key && it.scope === where && kindOf(it) === kindOfCat(category));
       let doc;
       if (same && !sheet) {
         form.querySelector('[name=code]').classList.add('invalid');
@@ -415,9 +429,9 @@ export function newItemDialog(ctx, { cat = '', sheet = null, point = null, scope
       onSaved(doc);
     },
   });
-  const select = el.querySelector('[name=cat]');
+  const select = el.querySelector('select[name=cat]');
   const newcat = el.querySelector('.eq-newcat');
-  select.addEventListener('change', () => {
+  select?.addEventListener('change', () => {
     newcat.classList.toggle('hidden', select.value !== '__new');
     if (select.value === '__new') newcat.querySelector('input').focus();
   });
@@ -556,25 +570,29 @@ async function equipmentPhotoEntries(items) {
   return entries;
 }
 
-export async function renderEquipment(view, ctx, params = new URLSearchParams()) {
+export async function renderEquipment(view, ctx, params = new URLSearchParams(), kind = 'equip') {
   ctx.onTaskChanged = null;
+  const K = KINDS[kind];
+  const board = kind === 'board';
+  const ofKind = (list) => list.filter((it) => kindOf(it) === kind);
+  const qKey = board ? 'bdQ' : 'eqQ', stKey = board ? 'bdStatus' : 'eqStatus';
   const editable = canEdit(ctx.project.id);
   const token = (view.dataset.eqToken = String(Math.random()));
-  const folderKey = `obraplan.equipFolder.${ctx.project.id}`;
+  const folderKey = `obraplan.${board ? 'boardFolder' : 'equipFolder'}.${ctx.project.id}`;
   let savedFolder = '';
   try { savedFolder = sessionStorage.getItem(folderKey) || ''; } catch { /* sin almacenamiento */ }
-  const state = { q: view.dataset.eqQ || '', status: view.dataset.eqStatus || '', folder: savedFolder };
-  const intro = 'Equipos, tableros y otros elementos agregados en los planos, con su estado en obra';
+  const state = { q: view.dataset[qKey] || '', status: view.dataset[stKey] || '', folder: savedFolder };
+  const intro = board ? 'Tableros agregados en los planos, con su estado en obra' : 'Equipos y otros elementos agregados en los planos, con su estado en obra';
 
   view.innerHTML = `
     <div class="page-head">
       <div>
-        <h1 class="sec-title">Equipos</h1>
+        <h1 class="sec-title">${K.title}</h1>
         <p class="muted" id="eq-sub">${intro}</p>
       </div>
       <div class="actions eq-actions">
-        ${editable ? `<button class="btn" id="eq-states" title="Estados de los equipos y su color en el plano">${icon('palette', 18)} Estados</button>` : ''}
-        ${editable ? `<button class="btn" id="eq-cats" title="Categorías del menú «+ Agregar» del plano">${icon('settings', 18)} Categorías</button>` : ''}
+        ${editable ? `<button class="btn" id="eq-states" title="Estados (los mismos para equipos y tableros) y su color en el plano">${icon('palette', 18)} Estados</button>` : ''}
+        ${editable && !board ? `<button class="btn" id="eq-cats" title="Categorías del menú «+ Agregar» del plano">${icon('settings', 18)} Categorías</button>` : ''}
         <button class="btn" id="eq-xlsx" title="Descargar la lista en Excel (.xlsx)">${icon('download', 18)} Excel</button>
         <button class="btn" id="eq-photos" title="Descargar las fotos en un .zip, en carpetas por carpeta, categoría y elemento">${icon('camera', 18)} Descargar fotos</button>
         ${editable ? `<button class="btn btn-primary" id="eq-add">${icon('plus', 18)} Añadir</button>` : ''}
@@ -582,7 +600,7 @@ export async function renderEquipment(view, ctx, params = new URLSearchParams())
     </div>
     <div id="eq-body"></div>`;
 
-  let items = await loadItems(ctx);
+  let items = ofKind(await loadItems(ctx));
   if (token !== view.dataset.eqToken || !view.isConnected) return;
   const body = view.querySelector('#eq-body');
   let fresh = new Set(); // elementos recién agregados (se marcan un momento)
@@ -618,11 +636,12 @@ export async function renderEquipment(view, ctx, params = new URLSearchParams())
     if (!items.length) {
       body.innerHTML = `
         <div class="empty eq-empty">
-          <div class="trash-empty-ico">${icon('fan', 44)}</div>
-          <h2>Aún no hay equipos ni tableros</h2>
-          <p class="muted">Abre un plano y pulsa <strong>＋ Agregar</strong> en la barra de herramientas: elige <strong>Equipo</strong>,
-            <strong>Tablero</strong> u otra categoría (también puedes crear las tuyas) y toca el punto donde está. Cada carpeta de planos
-            tiene sus propios elementos.</p>
+          <div class="trash-empty-ico">${icon(K.icon, 44)}</div>
+          <h2>Aún no hay ${K.many}</h2>
+          <p class="muted">${board
+            ? 'Abre un plano, pulsa <strong>＋ Agregar</strong> en la barra de herramientas, elige <strong>Tablero</strong> y toca el punto donde está.'
+            : 'Abre un plano, pulsa <strong>＋ Agregar</strong> en la barra de herramientas, elige <strong>Equipo</strong> u otra categoría (también puedes crear las tuyas) y toca el punto donde está.'}
+            Cada carpeta de planos tiene sus propios ${K.many}.</p>
           <div class="row-gap eq-empty-actions">
             <a class="btn btn-primary" href="#/p/${ctx.project.id}/plans">${icon('plans', 18)} Ir a Planos</a>
             ${editable ? `<button class="btn" data-add-empty>${icon('plus', 18)} Añadir sin plano</button>` : ''}
@@ -678,7 +697,7 @@ export async function renderEquipment(view, ctx, params = new URLSearchParams())
       </div>`;
     const input = body.querySelector('#eq-q');
     input.addEventListener('input', () => {
-      state.q = view.dataset.eqQ = input.value;
+      state.q = view.dataset[qKey] = input.value;
       const pos = input.selectionStart;
       draw();
       const again = body.querySelector('#eq-q');
@@ -687,7 +706,7 @@ export async function renderEquipment(view, ctx, params = new URLSearchParams())
     });
     body.querySelector('[data-folder-menu]')?.addEventListener('click', (e) => folderMenu(e.currentTarget));
     body.querySelectorAll('[data-status]').forEach((b) => b.addEventListener('click', () => {
-      state.status = view.dataset.eqStatus = b.dataset.status;
+      state.status = view.dataset[stKey] = b.dataset.status;
       draw();
     }));
     body.querySelector('[data-unplaced]')?.addEventListener('click', () => { state.unplaced = !state.unplaced; draw(); });
@@ -705,7 +724,7 @@ export async function renderEquipment(view, ctx, params = new URLSearchParams())
   // recargar o volver otra vez no la abra de nuevo.
   const reopen = params.get('open');
   if (reopen) {
-    history.replaceState(null, '', `#/p/${ctx.project.id}/equipment`);
+    history.replaceState(null, '', `#/p/${ctx.project.id}/${K.route}`);
     const it = items.find((x) => x.id === reopen) || items.find((x) => x.key === reopen);
     if (it) {
       body.querySelector(`[data-eq="${CSS.escape(it.id)}"]`)?.scrollIntoView({ block: 'center' });
@@ -778,7 +797,7 @@ export async function renderEquipment(view, ctx, params = new URLSearchParams())
   async function refresh() {
     try {
       const before = new Set(items.map((it) => it.id));
-      const next = await loadItems(ctx);
+      const next = ofKind(await loadItems(ctx));
       if (token !== view.dataset.eqToken || !view.isConnected) return;
       items = next;
       fresh = new Set(next.map((it) => it.id).filter((k) => !before.has(k)));
@@ -791,7 +810,7 @@ export async function renderEquipment(view, ctx, params = new URLSearchParams())
 
   // Añadir sin plano: queda en la carpeta elegida arriba (o «Sin carpeta») hasta ubicarlo en un plano
   function addDialog() {
-    newItemDialog(ctx, { scope: state.folder, onSaved: () => refresh() });
+    newItemDialog(ctx, { scope: state.folder, cat: board ? BOARD_CAT : '', onSaved: () => refresh() });
   }
   view.querySelector('#eq-add')?.addEventListener('click', addDialog);
   view.querySelector('#eq-cats')?.addEventListener('click', () => categoriesDialog(() => {}));
@@ -801,12 +820,12 @@ export async function renderEquipment(view, ctx, params = new URLSearchParams())
   view.querySelector('#eq-photos').addEventListener('click', async () => {
     const list = current().filter((it) => it.doc?.photoIds?.length);
     if (!list.length) {
-      toast(state.folder ? 'Ningún elemento de esta carpeta tiene fotos' : 'Ningún elemento tiene fotos todavía', 'warn');
+      toast(state.folder ? `Ningún ${K.one} de esta carpeta tiene fotos` : `Ningún ${K.one} tiene fotos todavía`, 'warn');
       return;
     }
     const code = fileSafe(ctx.project.code || ctx.project.name || 'proyecto');
     const part = state.folder ? `-${fileSafe(folderName(state.folder))}` : '';
-    const prog = progressToast('Fotos de los equipos', 'Preparando…');
+    const prog = progressToast(`Fotos de los ${K.many}`, 'Preparando…');
     try {
       const entries = await equipmentPhotoEntries(list);
       if (!entries.length) {
@@ -814,7 +833,7 @@ export async function renderEquipment(view, ctx, params = new URLSearchParams())
         return;
       }
       const zip = await blobZip(entries, (i, n, frac) => prog.update(i < n ? `Foto ${i + 1} de ${n}` : 'Guardando…', frac));
-      download(`Fotos-equipos-${code}${part}-${new Date().toISOString().slice(0, 10)}.zip`, zip);
+      download(`Fotos-${K.many}-${code}${part}-${new Date().toISOString().slice(0, 10)}.zip`, zip);
       prog.done(`${plural(entries.length, 'foto', 'fotos')} de ${plural(new Set(entries.map((e) => e.equip)).size, 'elemento', 'elementos')}`, 'Fotos descargadas');
     } catch (err) {
       logError('Equipos: fotos')(err);
@@ -826,10 +845,10 @@ export async function renderEquipment(view, ctx, params = new URLSearchParams())
   view.querySelector('#eq-xlsx').addEventListener('click', () => {
     try {
       // Se descarga lo que se ve: todo el proyecto o solo la carpeta elegida
-      const blob = equipmentWorkbook(ctx, current(), { folder: state.folder ? folderName(state.folder) : '' });
+      const blob = equipmentWorkbook(ctx, current(), { folder: state.folder ? folderName(state.folder) : '', kind });
       const code = fileSafe(ctx.project.code || ctx.project.name || 'proyecto');
       const part = state.folder ? `-${fileSafe(folderName(state.folder))}` : '';
-      download(`Equipos-${code}${part}-${new Date().toISOString().slice(0, 10)}.xlsx`, blob);
+      download(`${K.file}-${code}${part}-${new Date().toISOString().slice(0, 10)}.xlsx`, blob);
     } catch (err) {
       logError('Equipos: Excel')(err);
       toast('No se pudo crear el archivo de Excel', 'error');
@@ -838,14 +857,15 @@ export async function renderEquipment(view, ctx, params = new URLSearchParams())
 }
 
 /** Libro de Excel (nº 164): hoja «Equipos» (una fila por elemento), «Resumen» (categorías × estados) y «Por carpeta». */
-export function equipmentWorkbook(ctx, items, { folder = '' } = {}) {
+export function equipmentWorkbook(ctx, items, { folder = '', kind = 'equip' } = {}) {
+  const K = KINDS[kind];
   const when = (t) => (t ? new Date(t) : null);
   // Carpeta y subcarpetas en columnas separadas (nº 171): «Carpeta», «Subcarpeta», «Subcarpeta 2»… tantas como niveles haya
   const partsOf = (f) => (f === ROOT ? ['Sin carpeta'] : f.split('/'));
   const levels = Math.max(1, ...items.map((it) => partsOf(it.scope).length));
   const levelHeaders = Array.from({ length: levels }, (_, i) => (i === 0 ? 'Carpeta' : i === 1 ? 'Subcarpeta' : `Subcarpeta ${i}`));
   const equipos = {
-    name: 'Equipos',
+    name: K.title,
     columns: [
       { header: 'Nombre', width: 18 }, { header: 'Categoría', width: 16 }, { header: 'Estado', width: 26, wrap: true }, ...equipStatuses().map((st) => ({ header: st.label, width: Math.max(10, Math.min(22, st.label.length + 3)) })),
       ...levelHeaders.map((header) => ({ header, width: 20 })), { header: 'Descripción', width: 32, wrap: true }, { header: 'Notas', width: 40, wrap: true },
@@ -879,7 +899,7 @@ export function equipmentWorkbook(ctx, items, { folder = '' } = {}) {
       rows: tree.map((f) => [...levelHeaders.map((_, i) => (i === f.depth ? f.name : i < f.depth ? partsOf(f.id)[i] : '')), ...equipStatuses().map((s) => inFolder(items, f.id).filter((it) => hasStatus(it, s.id)).length), f.count]),
     });
   }
-  return buildXlsx(sheetsOut, { title: `Equipos · ${ctx.project.name || ''}${folder ? ` · ${folder}` : ''}` });
+  return buildXlsx(sheetsOut, { title: `${K.title} · ${ctx.project.name || ''}${folder ? ` · ${folder}` : ''}` });
 }
 
 /**
@@ -889,8 +909,9 @@ export function equipmentWorkbook(ctx, items, { folder = '' } = {}) {
 export async function openEquipDialog(ctx, item, { onChange = () => {}, onRemove = () => {} } = {}) {
   const editable = canEdit(ctx.project.id);
   // Abierta desde la pantalla Equipos (no desde el visor): al ir a un plano, Atrás vuelve a esta ficha
-  const fromList = location.hash.split('?')[0] === `#/p/${ctx.project.id}/equipment`;
-  const backHash = `#/p/${ctx.project.id}/equipment?open=${encodeURIComponent(item.id)}`;
+  const K = KINDS[kindOf(item)];
+  const fromList = location.hash.split('?')[0] === `#/p/${ctx.project.id}/${K.route}`;
+  const backHash = `#/p/${ctx.project.id}/${K.route}?open=${encodeURIComponent(item.id)}`;
   // En cola: dos cambios seguidos (estado y descripción) se guardan uno tras otro
   let queue = Promise.resolve();
   const save = (patch, opts) => (queue = queue.then(async () => {
@@ -909,7 +930,7 @@ export async function openEquipDialog(ctx, item, { onChange = () => {}, onRemove
       <p class="muted eq-type">${esc(item.cat)} · ${icon('folder', 14)} ${esc(folderName(item.scope))}</p>
       ${editable ? `<div class="eq-edit-row">
         <label>Nombre o código <input id="eq-code" value="${esc(item.display)}" maxlength="60" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" /></label>
-        <label>Categoría <select id="eq-cat">${catOptions(item.cat)}</select></label>
+        ${kindOf(item) === 'board' ? '' : `<label>Categoría <select id="eq-cat">${catOptions(item.cat)}</select></label>`}
       </div>` : ''}
       <div class="eq-status" role="group" aria-label="Estado (se marca cada uno por separado)">
         ${equipStatuses().map((s) => {
@@ -959,7 +980,7 @@ export async function openEquipDialog(ctx, item, { onChange = () => {}, onRemove
         code.value = item.display;
         return;
       }
-      const twin = (await loadItems(ctx)).find((x) => x.id !== item.id && x.key === next.key && x.scope === item.scope);
+      const twin = (await loadItems(ctx)).find((x) => x.id !== item.id && x.key === next.key && x.scope === item.scope && kindOf(x) === kindOf(item));
       if (twin) {
         code.classList.add('invalid');
         toast(`Ya hay un elemento «${twin.display}» en esta carpeta`, 'warn');
@@ -1110,7 +1131,7 @@ export async function unplaceEquipPin(ctx, id, sheet) {
 }
 
 /** Menú de un elemento ubicado en el plano (pulsación larga o clic derecho, nº 191): ver la ficha, moverlo o quitarlo del plano. */
-export function equipPinMenu(name, { view, move, remove }) {
+export function equipPinMenu(name, { view, move, remove }, list = 'Equipos') {
   const { el, close } = modal({
     title: name,
     sheet: true,
@@ -1118,7 +1139,7 @@ export function equipPinMenu(name, { view, move, remove }) {
       <div class="photo-source">
         <button type="button" class="source-btn" data-act="view">${ICON_EYE}<span><strong>Ver ficha</strong><small>Estado, notas y fotos</small></span></button>
         <button type="button" class="source-btn" data-act="move">${ICON_MOVE}<span><strong>Mover</strong><small>Toca el nuevo punto en el plano</small></span></button>
-        <button type="button" class="source-btn source-danger" data-act="remove">${ICON_TRASH}<span><strong>Quitar de este plano</strong><small>Sigue en la lista de Equipos</small></span></button>
+        <button type="button" class="source-btn source-danger" data-act="remove">${ICON_TRASH}<span><strong>Quitar de este plano</strong><small>Sigue en la lista de ${esc(list)}</small></span></button>
       </div>`,
   });
   const acts = { view, move, remove };
@@ -1134,44 +1155,57 @@ export function equipPinMenu(name, { view, move, remove }) {
  */
 export function mountEquipLayer(view, ctx, sheet) {
   const box = view.querySelector('#equip-links');
-  const chip = view.querySelector('#filter-equip');
-  const KEY = 'obraplan.equipLinks';
-  let on = true;
-  try {
-    on = localStorage.getItem(KEY) !== '0';
-  } catch {
-    /* sin almacenamiento */
-  }
-  const apply = () => {
-    box.classList.toggle('hidden', !on);
-    chip.classList.toggle('active', on);
+  // Dos interruptores en 👁 (nº 200): «Equipos» y «Tableros», recordados por dispositivo
+  const layers = {
+    equip: { chip: view.querySelector('#filter-equip'), key: 'obraplan.equipLinks', on: true },
+    board: { chip: view.querySelector('#filter-board'), key: 'obraplan.boardLinks', on: true },
   };
-  apply();
-  chip.onclick = () => {
-    on = !on;
+  for (const l of Object.values(layers)) {
     try {
-      localStorage.setItem(KEY, on ? '1' : '0');
+      l.on = localStorage.getItem(l.key) !== '0';
     } catch {
       /* sin almacenamiento */
     }
-    apply();
+  }
+  const apply = () => {
+    for (const [k, l] of Object.entries(layers)) {
+      l.chip?.classList.toggle('active', l.on);
+      box.classList.toggle(`hide-${k}`, !l.on);
+    }
   };
+  apply();
+  for (const l of Object.values(layers)) {
+    if (!l.chip) continue;
+    l.chip.onclick = () => {
+      l.on = !l.on;
+      try {
+        localStorage.setItem(l.key, l.on ? '1' : '0');
+      } catch {
+        /* sin almacenamiento */
+      }
+      apply();
+    };
+  }
   let pins = [];
   const render = () => loadItems(ctx)
     .then((items) => {
-      pins = items.filter((it) => it.scope === scopeOf(sheet)).flatMap((it) => it.places.filter((pl) => pl.sheet.id === sheet.id).map((pl) => ({ id: it.id, key: it.key, cat: it.cat, text: it.display, color: statusOfItem(it).color, x: pl.pin.x, y: pl.pin.y })));
+      pins = items.filter((it) => it.scope === scopeOf(sheet)).flatMap((it) => it.places.filter((pl) => pl.sheet.id === sheet.id).map((pl) => ({ id: it.id, key: it.key, cat: it.cat, kind: kindOf(it), text: it.display, color: statusOfItem(it).color, x: pl.pin.x, y: pl.pin.y })));
       if (!box.isConnected) return;
-      box.innerHTML = pins.map((e) => `<span class="equip-pin" data-equip-pin="${esc(e.id)}" title="${esc(e.cat)} ${esc(e.text)}: ver la ficha" style="left:${e.x * 100}%;top:${e.y * 100}%;--c:${e.color};--ink:${inkOn(e.color)}"><b>${esc(e.text)}</b></span>`).join('');
-      chip.textContent = `Equipos (${pins.length})`;
-      chip.classList.toggle('hidden', !pins.length);
+      // Tableros con etiqueta cuadrada (`is-board`), equipos redondeada
+      box.innerHTML = pins.map((e) => `<span class="equip-pin${e.kind === 'board' ? ' is-board' : ''}" data-equip-pin="${esc(e.id)}" title="${esc(e.cat)} ${esc(e.text)}: ver la ficha" style="left:${e.x * 100}%;top:${e.y * 100}%;--c:${e.color};--ink:${inkOn(e.color)}"><b>${esc(e.text)}</b></span>`).join('');
+      for (const [k, l] of Object.entries(layers)) {
+        if (!l.chip) continue;
+        const n = pins.filter((e) => e.kind === k).length;
+        l.chip.textContent = `${KINDS[k].title} (${n})`;
+        l.chip.classList.toggle('hidden', !n);
+      }
     })
     .catch(logError('Equipos en el plano'));
   render();
   return {
     at(p, [mx, my]) {
-      if (!on) return null;
-      // Las etiquetas quedan encima del punto: zona de toque más amplia
-      return pins.find((e) => Math.abs(p.x - e.x) <= mx * 4 && p.y <= e.y + my && p.y >= e.y - my * 5) || null;
+      // Las etiquetas quedan encima del punto: zona de toque más amplia (solo las capas visibles)
+      return pins.find((e) => layers[e.kind].on && Math.abs(p.x - e.x) <= mx * 4 && p.y <= e.y + my && p.y >= e.y - my * 5) || null;
     },
     refresh: render,
     pinOf: (id) => pins.find((e) => e.id === id) || pins.find((e) => e.key === id) || null,

@@ -90,13 +90,17 @@ export function inkOn(hex) {
 // Desde la v186 los equipos ya no se leen del texto de los planos: se agregan a mano en el visor con «+ Agregar», eligiendo una
 // categoría (Equipo, Tablero… o una creada por el usuario).
 const CATS_KEY = 'obraplan.equipCats';
-export const DEFAULT_CATS = ['Equipo', 'Tablero'];
+export const DEFAULT_CATS = ['Equipo'];
+// Los tableros van aparte (nº 200): sección «Tableros», con los mismos estados que los equipos. Un elemento es un tablero si su
+// categoría es «Tablero»; esa categoría ya no sale en la lista de categorías de los equipos.
+export const BOARD_CAT = 'Tablero';
 /** «  válvula  de corte » → «Válvula de corte» (máx. 30 caracteres). */
 export const cleanCat = (t) => {
   const s = String(t || '').replace(/\s+/g, ' ').trim().slice(0, 30);
   return s ? s[0].toLocaleUpperCase('es') + s.slice(1) : '';
 };
 const sameCat = (a, b) => cleanCat(a).localeCompare(cleanCat(b), 'es', { sensitivity: 'base' }) === 0;
+export const isBoardCat = (c) => sameCat(c, BOARD_CAT);
 
 export function equipCats() {
   let saved = null;
@@ -105,11 +109,11 @@ export function equipCats() {
   } catch {
     /* sin almacenamiento o valor dañado */
   }
-  const list = Array.isArray(saved) ? saved.map(cleanCat).filter(Boolean) : DEFAULT_CATS;
+  const list = (Array.isArray(saved) ? saved.map(cleanCat).filter(Boolean) : DEFAULT_CATS).filter((c) => !isBoardCat(c));
   return list.filter((c, i) => list.findIndex((x) => sameCat(x, c)) === i);
 }
 export function setEquipCats(list) {
-  const clean = list.map(cleanCat).filter(Boolean).filter((c, i, all) => all.findIndex((x) => sameCat(x, c)) === i);
+  const clean = list.map(cleanCat).filter((c) => c && !isBoardCat(c)).filter((c, i, all) => all.findIndex((x) => sameCat(x, c)) === i);
   try {
     localStorage.setItem(CATS_KEY, JSON.stringify(clean));
   } catch {
@@ -127,7 +131,9 @@ export function addEquipCat(name) {
   return c;
 }
 /** Categoría de un documento. Los anteriores a la v186 no tienen: los tableros (TG, TD, TF, TC) son «Tablero»; el resto, «Equipo». */
-export const catOf = (doc) => cleanCat(doc?.cat) || (/^T[GDFC]-/.test(doc?.key || '') ? 'Tablero' : 'Equipo');
+export const catOf = (doc) => cleanCat(doc?.cat) || (/^T[GDFC]-/.test(doc?.key || '') ? BOARD_CAT : 'Equipo');
+/** ¿Es un tablero (sección «Tableros», nº 200)? */
+export const isBoard = (doc) => isBoardCat(catOf(doc));
 /** Plural para los títulos de la lista: Equipo → Equipos, Sensor → Sensores, Luz → Luces. */
 export function catPlural(c) {
   const w = c.split(' ');

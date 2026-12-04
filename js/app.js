@@ -37,6 +37,7 @@ const NAV = [
   { id: 'plans', label: 'Planos', icon: 'plans' },
   { id: 'tasks', label: 'Tareas', icon: 'tasks' },
   { id: 'equipment', label: 'Equipos', icon: 'fan' },
+  { id: 'boards', label: 'Tableros', icon: 'grid' },
   { id: 'models', label: 'Modelos 3D', icon: 'cube' },
   { id: 'forms', label: 'Partes e inspecciones', short: 'Partes', icon: 'forms' },
   { id: 'team', label: 'Equipo', icon: 'team' },
@@ -330,6 +331,7 @@ async function route() {
     trash: () => renderTrash(view, ctx),
     models: () => renderModels(view, ctx),
     equipment: () => renderEquipment(view, ctx, new URLSearchParams(query)),
+    boards: () => renderEquipment(view, ctx, new URLSearchParams(query), 'board'),
   };
   const render = renderers[section] || renderers.plans;
   ctx.rerender = async () => {
