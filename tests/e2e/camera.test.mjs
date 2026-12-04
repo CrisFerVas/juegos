@@ -108,12 +108,9 @@ test('cámara: modo vídeo graba con portada y duración, y se guarda en un punt
   await page.waitForSelector('.camera-preview video[controls]');
   assert.match(await page.locator('.camera-preview .camera-thumb.is-video small').innerText(), /00:0[2-3]/);
   await page.click('[data-pv=done]');
-  // Diálogo del punto: «1 foto y 1 vídeo»
-  await page.waitForSelector('.modal .photo-previews');
-  assert.match(await page.locator('.modal-head h2').innerText(), /1 foto y 1 vídeo/);
-  assert.equal(await page.locator('.modal .pp-video video').count(), 1);
-  await page.click('.modal [type=submit]');
+  // Sin ventana de descripción (nº 198): se vuelve al plano con el punto ya guardado
   await page.waitForSelector('.photo-pin', { timeout: 15000 });
+  assert.equal(await page.locator('.modal .photo-previews').count(), 0);
   const pin = await page.evaluate(async (p) => {
     const { db } = await import('/js/core/db.js');
     const m = (await db.byProject('markups', p)).find((x) => x.type === 'photo');

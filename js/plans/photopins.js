@@ -25,57 +25,34 @@ export function photoPinsHTML(pins, W, H) {
     .join('');
 }
 
-/** Pide las fotos (cámara o galería), una descripción opcional, y guarda el punto. */
+/** Pide las fotos (cámara o galería) y guarda el punto directamente. */
 export async function addPhotoPin(ctx, sheet, point) {
   const files = await choosePhotos({ title: 'Fotos y vídeos en este punto', video: true });
   if (!files.length) return null;
-  const previews = files.slice(0, 8).map((f) => ({ url: URL.createObjectURL(f), video: isVideo(f) }));
   const nv = files.filter(isVideo).length, np = files.length - nv;
   const what = [np ? `${np} foto${np > 1 ? 's' : ''}` : '', nv ? `${nv} vídeo${nv > 1 ? 's' : ''}` : ''].filter(Boolean).join(' y ');
-  return new Promise((resolve) => {
-    let saved = null;
-    const { el } = modal({
-      title: files.length > 1 ? what.charAt(0).toUpperCase() + what.slice(1) : nv ? 'Nuevo vídeo' : 'Nueva foto',
-      sheet: true,
-      body: `
-        <div class="photo-previews">${previews.map((m) => (m.video ? `<span class="pp-video"><video src="${m.url}#t=0.1" muted playsinline preload="metadata"></video><span class="media-play" aria-hidden="true"></span></span>` : `<img src="${m.url}" alt="" />`)).join('')}${files.length > 8 ? `<span class="muted small">+${files.length - 8}</span>` : ''}</div>
-        <label class="field"><span>Descripción (opcional)</span>
-          <textarea id="photo-caption" name="caption" rows="2" placeholder="Ej. Fisura en el encuentro del conducto con el forjado"></textarea></label>
-        <p class="muted small" id="photo-status"></p>`,
-      submitLabel: 'Guardar en el plano',
-      onSubmit: async (v, form) => {
-        form.querySelector('[type=submit]').disabled = true;
-        const status = form.querySelector('#photo-status');
-        const ids = await savePhotos(ctx.project.id, files, (i, n) => (status.textContent = `Guardando ${i} de ${n}...`));
-        if (!ids.length) {
-          toast('No se pudo leer ningún archivo (formato no compatible)', 'error');
-          return;
-        }
-        if (ids.length < files.length) toast(`${files.length - ids.length} archivo(s) no se pudieron leer`, 'error');
-        saved = {
-          id: uid(),
-          projectId: ctx.project.id,
-          sheetId: sheet.id,
-          type: 'photo',
-          points: [[point.x, point.y]],
-          photoIds: ids,
-          caption: v.caption.trim(),
-          author: userName(),
-          createdAt: Date.now(),
-        };
-        await db.put('markups', saved);
-        toast(ids.length > 1 ? `${what} añadidos al plano` : nv ? 'Vídeo añadido al plano' : 'Foto añadida al plano');
-      },
-    });
-    const obs = new MutationObserver(() => {
-      if (!el.isConnected) {
-        obs.disconnect();
-        previews.forEach((m) => URL.revokeObjectURL(m.url));
-        resolve(saved);
-      }
-    });
-    obs.observe(document.getElementById('modal-root'), { childList: true });
-  });
+  // Sin ventana de descripción (nº 198): las fotos se guardan al momento y se vuelve al plano; la descripción se añade
+  // después desde el visor de fotos (⋮)
+  const ids = await savePhotos(ctx.project.id, files);
+  if (!ids.length) {
+    toast('No se pudo leer ningún archivo (formato no compatible)', 'error');
+    return null;
+  }
+  if (ids.length < files.length) toast(`${files.length - ids.length} archivo(s) no se pudieron leer`, 'error');
+  const saved = {
+    id: uid(),
+    projectId: ctx.project.id,
+    sheetId: sheet.id,
+    type: 'photo',
+    points: [[point.x, point.y]],
+    photoIds: ids,
+    caption: '',
+    author: userName(),
+    createdAt: Date.now(),
+  };
+  await db.put('markups', saved);
+  toast(ids.length > 1 ? `${what} añadidos al plano` : nv ? 'Vídeo añadido al plano' : 'Foto añadida al plano');
+  return saved;
 }
 
 /**
@@ -167,8 +144,11 @@ export async function openPhotoViewer(ctx, pin, { canEdit, onChange, onCreateTas
             <button type="button" class="pv-item danger" role="menuitem" data-pv="delete-all">${icon('trash')}<span>Eliminar punto${n > 1 ? ` (${n})` : ''}</span></button>
           </div>` : ''}
         </div>
+        <div class="pv-menu-row">
+        ${canEdit ? `<button type="button" class="pv-add-btn" id="pv-add-btn" title="Añadir fotos o vídeos a este punto" aria-label="Añadir fotos o vídeos a este punto">${icon('camera')}<span>Añadir</span></button>` : ''}
         <button type="button" class="pv-menu-btn" id="pv-menu-btn" aria-expanded="${menuOpen}" aria-controls="pv-panel"
           title="${menuOpen ? 'Cerrar opciones' : 'Opciones e información'}" aria-label="Opciones e información">${icon(menuOpen ? 'chevronDown' : 'more')}</button>
+        </div>
       </div>`;
     // Foto con sus anotaciones
     mountAnnotatedPhoto(root.querySelector('#pv-photo'), ctx, pin.photoIds[index], { zoomable: true, onSwipe: (d) => go(d) }).then((v) => {
@@ -202,7 +182,7 @@ export async function openPhotoViewer(ctx, pin, { canEdit, onChange, onCreateTas
       await db.put('markups', pin);
       onChange?.();
     });
-    root.querySelector('[data-pv=add]')?.addEventListener('click', async () => {
+    const addMore = async () => {
       const files = await choosePhotos({ title: 'Añadir fotos o vídeos a este punto', video: true });
       if (!files.length) return;
       const ids = await savePhotos(ctx.project.id, files);
@@ -216,7 +196,9 @@ export async function openPhotoViewer(ctx, pin, { canEdit, onChange, onCreateTas
       toast(ids.length > 1 ? `${ids.length} archivos añadidos` : 'Añadido');
       onChange?.();
       draw();
-    });
+    };
+    root.querySelector('[data-pv=add]')?.addEventListener('click', addMore);
+    root.querySelector('#pv-add-btn')?.addEventListener('click', addMore);
     root.querySelector('[data-pv=task]')?.addEventListener('click', async () => {
       // La tarea recibe copias de las fotos: así cada una se puede borrar por separado
       const copies = [];

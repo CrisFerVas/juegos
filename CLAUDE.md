@@ -65,7 +65,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   (`model3d.test.mjs`, también la «Torre Mirador» de ejemplo) y las mediciones con la casa de prueba (`measure3d.test.mjs`).
   Desde la v137: verificación en dos pasos, citas a otros planos, nombres del cajetín, fecha y hora en las fotos y cámara.
   Desde la v146: equipos (`equipment.test.mjs`); v147: OCR (`ocr.test.mjs`); v162: mover y copiar planos (`plansmove.test.mjs`).
-  Total actual: 21 pruebas del servidor + 132 e2e (v202: estados marcados por separado). Desde la v153 los archivos e2e corren **3 a la vez**
+  Total actual: 21 pruebas del servidor + 134 e2e (v204: desplegables propios). Desde la v153 los archivos e2e corren **3 a la vez**
   (`--test-concurrency=3`, ~3 min en total con `npm test`; antes ~6,5 min): cada archivo tiene su propio servidor y navegador,
   así que una prueba nueva no debe depender de otro archivo. Si un archivo crece mucho, partirlo por tema (como `viewer.test.mjs`).
 - CI: `.github/workflows/ci.yml` (Node 22, `npm ci`, `playwright install --with-deps chromium`, check + servidor + e2e).
@@ -118,6 +118,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 | `vendor/`, `scripts/vendor.mjs` | Librerías externas copiadas de `node_modules` (`npm run vendor`): pdf.js, pdf-lib, three.js, web-ifc, qrcode, tesseract.js |
 | `android/`, `scripts/android.mjs` | App Android de demostración: WebView con la web dentro (assets), cámara, archivos y descargas (`npm run android`, nº 118) |
 | `js/backup/shareproject.js`, `js/views/receive.js` | Compartir un proyecto (copia .zip + enlace/QR) y «Recibir un proyecto» (`#/recibir`, share target de la app instalada, nº 128) |
+| `js/core/selectmenu.js` | Desplegables con el diseño de la app en lugar del selector del sistema (`startSelectMenus`, nº 198) |
 | `js/core/theme.js` | Temas (nº 51): modo claro/oscuro/sistema + 4 temas con paleta clara y oscura y degradado (`THEMES`), hoja `<style id="theme-vars">` |
 
 ## Funcionalidades hechas (en orden)
@@ -1879,8 +1880,24 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     «Estado» (marcados separados por comas), una columna por estado de la lista con «Sí»/«No» (`hasStatus`; Pendiente = sin marcas),
     para filtrar combinaciones. Prueba e2e del Excel ampliada.
 
+198. **Desplegables propios, «Añadir» en el visor de fotos y fotos sin ventana de descripción** (capturas del usuario).
+    (a) `js/core/selectmenu.js` → `startSelectMenus()` (desde `boot` de `app.js`): pone `html.sel-menus`, con lo que todo `<select>`
+    no múltiple, sin `size` ni `data-native` lleva `pointer-events: none` (el selector del sistema —la ventana gris de Android— no
+    se abre); un `click` en captura busca el `<select>` bajo el punto (`selectAt`: en su `<label>` o contenedor) y abre
+    `openSelectMenu(sel)`: `.sheet-picker-wrap.sel-wrap` > `.sheet-picker.sel-menu` (z 75, encima de las ventanas) bajo el campo o
+    encima si no cabe, opciones `.sel-item` con ✓ en la actual, grupos de `<optgroup>`, buscador si > 12. Elegir pone
+    `selectedIndex` y lanza `input` + `change` (la lógica de cada pantalla no cambia; `selectOption` de Playwright sigue valiendo).
+    Teclado: Espacio/Intro/F4/Alt+↓ abren; ↑↓ e Intro eligen; Esc (en captura, sin propagar) cierra solo el menú; Atrás también
+    (`trackOverlay`). (b) Visor de fotos del plano (`photopins.js`): `.pv-menu-row` con `#pv-add-btn` («Añadir», cámara) a la
+    izquierda del ⋮, mismo cristal; abre lo mismo que «Añadir fotos o vídeos» del menú (`addMore`); se oculta con el menú abierto.
+    (c) `addPhotoPin` ya no muestra la ventana «Nueva foto» con descripción: guarda el punto al volver de la cámara o la galería
+    (también con Atrás en la cámara, que conserva las fotos) y la descripción se escribe luego en el ⋮ del visor. Pruebas e2e:
+    «desplegables…» en `equipment.test.mjs`, botón en «fotos del plano… menú desplegable» (`viewer.test.mjs`) y la de vídeo de
+    `camera.test.mjs` (sin ventana). Solo abre si el toque **empezó** sobre el `<select>` (`downSel` en `pointerdown`): el clic fantasma de un toque que abrió la
+    ventana encima (tocar el plano para agregar un equipo) no lo abre. Ojo: varias `modal()` apiladas se cierran todas con Esc.
+
 ## Estado actual (para retomar)
-- Última versión publicada: **v203** (`CACHE` en `sw.js`; columna Sí/No por estado en el Excel de Equipos, nº 197), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v204** (`CACHE` en `sw.js`; desplegables propios, «Añadir» en el visor de fotos y fotos sin ventana de descripción, nº 198), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Antes de publicar**: recordar al usuario cambiar «Compartir proyecto» al modo cooperativo (ver ⚠️ en «Pendiente / ideas»).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en

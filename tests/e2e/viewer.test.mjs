@@ -324,6 +324,16 @@ for (const desktop of [false, true]) test(`fotos del plano: la información y la
   // No choca con el zoom de la foto
   const zoom = await page.locator('.pv .photo-zoom').boundingBox();
   assert.ok(zoom.x + zoom.width < btn.x, 'el zoom queda a la izquierda del botón');
+  // Botón «Añadir» junto al ⋮ (nº 198): entre el zoom y el menú, sin tapar los puntitos
+  const add = await page.locator('#pv-add-btn').boundingBox();
+  assert.ok(add && add.x + add.width <= btn.x && add.x >= zoom.x + zoom.width, `«Añadir» entre el zoom y el ⋮ ${JSON.stringify([zoom, add, btn])}`);
+  const dots = await page.locator('.pv .pv-dots span').last().boundingBox();
+  assert.ok(dots.x + dots.width <= add.x || dots.y + dots.height <= add.y, `los puntitos no quedan debajo ${JSON.stringify([dots, add])}`);
+  await page.click('#pv-add-btn');
+  await page.waitForSelector('.modal .photo-source [data-src=gallery]');
+  await page.locator('.modal:has(.photo-source) [data-close]').first().click();
+  await page.waitForSelector('.modal .photo-source', { state: 'detached' });
+  await page.waitForTimeout(300);
   // Desplegado hacia arriba con autor, fecha, descripción y acciones
   await page.click('#pv-menu-btn');
   await page.waitForSelector('#pv-panel', { state: 'visible' });

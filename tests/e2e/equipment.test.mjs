@@ -938,3 +938,63 @@ for (const desktop of [false, true]) {
     await context.close();
   });
 }
+
+for (const desktop of [false, true]) {
+  test(`desplegables (${desktop ? 'PC' : 'teléfono'}): la categoría se elige en un menú de la app, no en el del sistema (nº 198)`, async () => {
+    const { page, context, errors } = await newPhone(browser, { desktop });
+    await openApp(page, server.url);
+    const pid = await loadDemo(page);
+    await addPlans(page, pid);
+    await page.evaluate(async (p) => {
+      const m = await import('/js/plans/equipment.js');
+      await m.saveEquip(p, 'VE-SER', { display: 'VE-SER', cat: 'Equipo', scope: 'Estación 02/Ventilación', pins: [{ sheetId: 'eq-1', x: 0.5, y: 0.5 }] });
+    }, pid);
+    await page.goto(`${server.url}#/p/${pid}/equipment`);
+    await page.reload();
+    await page.waitForSelector('.eq-row', { timeout: 20000 });
+    await settle(page);
+    await rowOf(page, 'VE-SER').click();
+    await page.waitForSelector('.modal #eq-cat');
+    await page.waitForTimeout(400);
+    // El <select> no recibe el puntero: el toque abre el menú propio
+    assert.equal(await page.locator('#eq-cat').evaluate((s) => getComputedStyle(s).pointerEvents), 'none');
+    const box = await page.locator('#eq-cat').boundingBox();
+    await tap(page, desktop, box.x + box.width / 2, box.y + box.height / 2);
+    await page.waitForSelector('.sel-menu .sel-item');
+    assert.deepEqual(await page.locator('.sel-menu .sel-name').allInnerTexts(), ['Equipo', 'Tablero', '＋ Nueva categoría…']);
+    assert.match(await page.locator('.sel-menu .sel-item.current').innerText(), /Equipo/);
+    const menu = await page.locator('.sel-menu').boundingBox();
+    const vp = page.viewportSize();
+    assert.ok(menu.x >= 0 && menu.x + menu.width <= vp.width && menu.y >= 0 && menu.y + menu.height <= vp.height, 'el menú cabe en la pantalla');
+    await page.locator('.sel-menu .sel-item', { hasText: 'Tablero' }).click();
+    await page.waitForSelector('.sel-wrap', { state: 'detached' });
+    assert.equal(await page.locator('#eq-cat').inputValue(), 'Tablero');
+    await until(page, (p) => import('/js/core/db.js').then((m) => m.db.byProject('equipment', p)).then((l) => l[0]?.cat === 'Tablero'), pid);
+    assert.equal(await page.locator('.modal').count(), 1, 'la ficha sigue abierta');
+    if (desktop) {
+      // Teclado: Intro abre el menú, flechas y otra vez Intro eligen; Esc lo cierra sin cerrar la ficha
+      await page.focus('#eq-cat');
+      await page.keyboard.press('Enter');
+      await page.waitForSelector('.sel-menu .sel-item');
+      await page.waitForTimeout(100);
+      await page.keyboard.press('ArrowUp');
+      await page.keyboard.press('Enter');
+      await page.waitForSelector('.sel-wrap', { state: 'detached' });
+      assert.equal(await page.locator('#eq-cat').inputValue(), 'Equipo');
+      await page.keyboard.press('Enter');
+      await page.waitForSelector('.sel-menu .sel-item');
+      await page.keyboard.press('Escape');
+      await page.waitForSelector('.sel-wrap', { state: 'detached' });
+      assert.equal(await page.locator('.modal').count(), 1);
+    } else {
+      // Atrás cierra el menú sin cerrar la ficha
+      await tap(page, desktop, box.x + box.width / 2, box.y + box.height / 2);
+      await page.waitForSelector('.sel-menu .sel-item');
+      await page.goBack();
+      await page.waitForSelector('.sel-wrap', { state: 'detached' });
+      assert.equal(await page.locator('.modal').count(), 1);
+    }
+    await expectNoErrors(page, errors);
+    await context.close();
+  });
+}

@@ -3,6 +3,11 @@
 // `npm run check` lo comprueba, así que cada versión nueva añade aquí lo que cambió para el usuario.
 
 export const CHANGES = [
+  { v: 204, date: '2026-12-05', items: [
+    { id: 'select-menus', text: 'Los desplegables (categoría, carpeta, responsable…) se abren con un menú con el diseño de la app, no con la ventana gris del sistema.' },
+    { id: 'pv-add-btn', text: 'Visor de fotos del plano: botón «Añadir» junto al ⋮ para sumar fotos o vídeos a ese punto.' },
+    { id: 'photo-no-caption', text: 'Fotos en el plano: tras hacer las fotos (o pulsar Atrás en la cámara) se vuelve directamente al plano con el punto guardado, sin la ventana de descripción. La descripción se añade después desde el ⋮ del visor.' },
+  ] },
   { v: 203, date: '2026-12-05', items: [
     { id: 'equip-xlsx-status-cols', text: 'Equipos › Excel: además de «Estado», una columna por cada estado con «Sí» o «No», para filtrar fácilmente (p. ej. probados sin liberar).' },
   ] },
