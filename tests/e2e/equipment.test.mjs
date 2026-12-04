@@ -779,3 +779,81 @@ for (const desktop of [false, true]) {
     await context.close();
   });
 }
+
+for (const desktop of [false, true]) {
+  test(`equipos (${desktop ? 'PC' : 'teléfono'}): la etiqueta del plano tiene el color de su estado y los estados se configuran (nº 194)`, async () => {
+    const { page, context, errors } = await newPhone(browser, { desktop });
+    await openApp(page, server.url);
+    const pid = await loadDemo(page);
+    await addPlans(page, pid);
+    await openPlan(page, pid, 'eq-1');
+    await addOnPlan(page, desktop, { cat: 'Equipo', name: 'VE-TOP', fx: 0.4, fy: 0.5 });
+    const pinColor = () => page.locator('.equip-pin b').evaluate((b) => getComputedStyle(b).backgroundColor);
+    assert.equal(await pinColor(), 'rgb(148, 163, 184)', 'Pendiente = gris');
+    // Cambiar el estado desde la ficha (tocando la etiqueta): la etiqueta cambia de color
+    await page.waitForSelector('.toast', { state: 'detached', timeout: 10000 }).catch(() => {});
+    const tag = await page.locator('.equip-pin b').boundingBox();
+    await tap(page, desktop, tag.x + tag.width / 2, tag.y + tag.height / 2);
+    await page.waitForSelector('.modal [data-set="tested"]');
+    await page.click('.modal [data-set="tested"]');
+    await until(page, async () => (await import('/js/core/db.js')).db.all('equipment').then((d) => d.some((x) => x.status === 'tested')));
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('.modal', { state: 'detached' });
+    await until(page, () => getComputedStyle(document.querySelector('.equip-pin b')).backgroundColor === 'rgb(245, 158, 11)');
+
+    // Equipos › Estados: renombrar «Probado» y cambiarle el color; añadir uno
+    await page.goto(`${server.url}#/p/${pid}/equipment`);
+    await page.waitForSelector('.eq-row', { timeout: 20000 });
+    await page.click('#eq-states');
+    await page.waitForSelector('.modal .eq-status-row');
+    assert.equal(await page.locator('.modal .eq-status-row').count(), 4);
+    const row = page.locator('.modal .eq-status-row').nth(2);
+    await row.locator('[data-label]').fill('Probado OK');
+    await row.locator('[data-label]').press('Enter');
+    await row.locator('[data-color]').evaluate((i) => {
+      i.value = '#7c3aed';
+      i.dispatchEvent(new Event('input', { bubbles: true }));
+      i.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    await page.click('.modal [data-add]');
+    assert.equal(await page.locator('.modal .eq-status-row').count(), 5);
+    await page.locator('.modal .eq-status-row').nth(4).locator('[data-label]').fill('Observado');
+    await page.click('.modal [type=submit]');
+    await page.waitForSelector('.modal', { state: 'detached' });
+    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('obraplan.equipStatus')));
+    assert.deepEqual(saved.map((s) => s.label), ['Pendiente', 'Instalado', 'Probado OK', 'En marcha', 'Observado']);
+    assert.equal(saved[2].color, '#7c3aed');
+    // Filtros de la lista con los nombres nuevos
+    assert.match(await page.locator('.eq-filters').innerText(), /Probado OK[\s\S]*Observado/);
+    assert.match(await rowOf(page, 'VE-TOP').innerText(), /Probado OK/);
+
+    // En el plano la etiqueta toma el color nuevo (texto blanco sobre violeta)
+    await openPlan(page, pid, 'eq-1');
+    await until(page, () => getComputedStyle(document.querySelector('.equip-pin b')).backgroundColor === 'rgb(124, 58, 237)');
+    assert.equal(await page.locator('.equip-pin b').evaluate((b) => getComputedStyle(b).color), 'rgb(255, 255, 255)');
+
+    // Quitar el estado en uso: pide confirmación y el elemento se ve como el primero (Pendiente), sin borrar su estado
+    await page.goto(`${server.url}#/p/${pid}/equipment`);
+    await page.waitForSelector('.eq-row', { timeout: 20000 });
+    await page.click('#eq-states');
+    await page.waitForSelector('.modal .eq-status-row');
+    await page.locator('.modal .eq-status-row').nth(2).locator('[data-remove]').click();
+    await page.waitForSelector('.modal:has-text("¿Quitar el estado «Probado OK»?")');
+    await page.locator('.modal-backdrop:last-of-type .modal-foot .btn-primary, .modal-backdrop:last-of-type .modal-foot .btn-danger').last().click();
+    await until(page, () => document.querySelectorAll('.modal .eq-status-row').length === 4);
+    await page.click('.modal [type=submit]');
+    await page.waitForSelector('.modal', { state: 'detached' });
+    assert.match(await rowOf(page, 'VE-TOP').innerText(), /Pendiente/);
+    assert.equal((await equipDocs(page, pid))[0].status, 'tested', 'el dato se conserva');
+    // «Volver a los de siempre» lo recupera
+    await page.click('#eq-states');
+    await page.click('.modal [data-reset]');
+    await page.click('.modal [type=submit]');
+    await page.waitForSelector('.modal', { state: 'detached' });
+    assert.match(await rowOf(page, 'VE-TOP').innerText(), /Probado/);
+    // Viaja con las preferencias (copias y cuenta)
+    assert.ok(await page.evaluate(async () => 'equipStatus' in ((await (await import('/js/core/prefs.js')).exportPrefs()).local || {})));
+    await expectNoErrors(page, errors);
+    await context.close();
+  });
+}

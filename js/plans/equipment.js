@@ -6,14 +6,69 @@ import { db, uid } from '../core/db.js';
 import { userName } from '../core/ui.js';
 import { normPath } from './folders.js';
 
-/** Estados de un equipo en obra, en orden. */
-export const EQUIP_STATUS = [
+/** Estados de serie de un equipo en obra, en orden. Desde la v199 (nº 194) se pueden cambiar en Equipos › Estados. */
+export const DEFAULT_STATUS = [
   { id: 'pending', label: 'Pendiente', color: '#94a3b8' },
   { id: 'installed', label: 'Instalado', color: '#3b82f6' },
   { id: 'tested', label: 'Probado', color: '#f59e0b' },
   { id: 'running', label: 'En marcha', color: '#22c55e' },
 ];
-export const equipStatus = (id) => EQUIP_STATUS.find((s) => s.id === id) || EQUIP_STATUS[0];
+const STATUS_KEY = 'obraplan.equipStatus';
+const HEX = /^#[0-9a-f]{6}$/i;
+const cleanStatus = (s) => ({
+  id: String(s?.id || '').slice(0, 40),
+  label: String(s?.label || '').replace(/\s+/g, ' ').trim().slice(0, 30),
+  color: HEX.test(s?.color || '') ? s.color.toLowerCase() : '#94a3b8',
+});
+let statusMemo = { raw: undefined, list: DEFAULT_STATUS };
+/** Estados configurados (nombre y color comunes a todos los equipos; por usuario, se sincronizan con las preferencias). */
+export function equipStatuses() {
+  let raw = null;
+  try {
+    raw = localStorage.getItem(STATUS_KEY);
+  } catch {
+    /* sin almacenamiento */
+  }
+  if (raw === statusMemo.raw) return statusMemo.list;
+  let list = DEFAULT_STATUS;
+  try {
+    const saved = JSON.parse(raw);
+    if (Array.isArray(saved)) {
+      const clean = saved.map(cleanStatus).filter((s, i, all) => s.id && s.label && all.findIndex((x) => x.id === s.id) === i);
+      if (clean.length) list = clean;
+    }
+  } catch {
+    /* valor dañado */
+  }
+  statusMemo = { raw, list };
+  return list;
+}
+export function setEquipStatuses(list) {
+  const clean = (list || []).map(cleanStatus).filter((s, i, all) => s.id && s.label && all.findIndex((x) => x.id === s.id) === i);
+  try {
+    if (clean.length) localStorage.setItem(STATUS_KEY, JSON.stringify(clean));
+    else localStorage.removeItem(STATUS_KEY);
+  } catch {
+    /* sin almacenamiento */
+  }
+  return equipStatuses();
+}
+export const newStatusId = () => `st-${uid()}`;
+/** Estado de un equipo; uno que ya no existe (se quitó de la lista) cuenta como el primero. */
+export const equipStatus = (id) => {
+  const list = equipStatuses();
+  return list.find((s) => s.id === id) || list[0];
+};
+/** Texto legible sobre un color: oscuro si el fondo es claro, blanco si es oscuro. */
+export function inkOn(hex) {
+  const n = parseInt(String(hex).slice(1), 16);
+  const ch = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => {
+    const c = v / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  const L = 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
+  return L > 0.4 ? '#111827' : '#ffffff';
+}
 
 // ---------- Categorías (nº 181; por usuario, se sincronizan con las preferencias) ----------
 // Desde la v186 los equipos ya no se leen del texto de los planos: se agregan a mano en el visor con «+ Agregar», eligiendo una

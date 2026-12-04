@@ -3,6 +3,10 @@
 // `npm run check` lo comprueba, así que cada versión nueva añade aquí lo que cambió para el usuario.
 
 export const CHANGES = [
+  { v: 199, date: '2026-12-04', items: [
+    { id: 'equip-status-color', text: 'Equipos: la etiqueta de cada equipo en el plano tiene el color de su estado (gris Pendiente, azul Instalado…).' },
+    { id: 'equip-statuses', text: 'Equipos › Estados: cambia el nombre y el color de los estados, añade nuevos, ordénalos o quítalos; valen para todos los equipos y sus etiquetas.' },
+  ] },
   { v: 198, date: '2026-12-04', items: [
     { id: 'equip-photo-swipe', text: 'Equipos: en las fotos de un equipo se pasa a la siguiente o la anterior deslizando, con las flechas ‹ › o, en PC, con ← →.' },
   ] },

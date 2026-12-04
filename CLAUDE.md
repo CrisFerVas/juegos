@@ -65,7 +65,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   (`model3d.test.mjs`, también la «Torre Mirador» de ejemplo) y las mediciones con la casa de prueba (`measure3d.test.mjs`).
   Desde la v137: verificación en dos pasos, citas a otros planos, nombres del cajetín, fecha y hora en las fotos y cámara.
   Desde la v146: equipos (`equipment.test.mjs`); v147: OCR (`ocr.test.mjs`); v162: mover y copiar planos (`plansmove.test.mjs`).
-  Total actual: 21 pruebas del servidor + 128 e2e (v198: deslizar fotos de equipos). Desde la v153 los archivos e2e corren **3 a la vez**
+  Total actual: 21 pruebas del servidor + 130 e2e (v199: estados de equipos). Desde la v153 los archivos e2e corren **3 a la vez**
   (`--test-concurrency=3`, ~3 min en total con `npm test`; antes ~6,5 min): cada archivo tiene su propio servidor y navegador,
   así que una prueba nueva no debe depender de otro archivo. Si un archivo crece mucho, partirlo por tema (como `viewer.test.mjs`).
 - CI: `.github/workflows/ci.yml` (Node 22, `npm ci`, `playwright install --with-deps chromium`, check + servidor + e2e).
@@ -1850,8 +1850,18 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     encima). Descargar/Anotar actúan sobre la foto que se ve. Prueba e2e en `equipment.test.mjs` (teléfono con toques CDP y PC con
     arrastre, botones y teclado).
 
+194. **Etiqueta del plano con el color del estado y estados configurables** (petición del usuario con capturas). `plans/equipment.js`:
+    `DEFAULT_STATUS` (los 4 de siempre) y `equipStatuses()/setEquipStatuses(lista)` en `obraplan.equipStatus` (`[{ id, label,
+    color }]`, en `SYNCED` de `prefs.js`; sustituye a la constante `EQUIP_STATUS`); `equipStatus(id)` devuelve el primero si ese id
+    ya no existe; `inkOn(color)` = texto oscuro o blanco legible; `newStatusId()`. Equipos › **Estados** (`#eq-states`,
+    `statusesDialog` en `views/equipment.js`): por estado, color (`input[type=color]` dentro de una baldosa), nombre, vista previa
+    de la etiqueta, ▲ subir y ✕ quitar (mín. 1; si lo usan elementos, confirma: se ven como el primero, el dato `status` no se
+    toca y «Volver a los de siempre» lo recupera); «Añadir estado». Todo se guarda al momento. `mountEquipLayer` pone
+    `--c`/`--ink` en cada `.equip-pin` (CSS nº 194 al final de `styles.css`). Nombres de estado escapados con `esc` (los escribe el
+    usuario). Prueba e2e en `equipment.test.mjs` (teléfono y PC).
+
 ## Estado actual (para retomar)
-- Última versión publicada: **v198** (`CACHE` en `sw.js`; deslizar entre las fotos de un equipo, nº 193), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v199** (`CACHE` en `sw.js`; estados configurables y etiqueta con su color, nº 194), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Antes de publicar**: recordar al usuario cambiar «Compartir proyecto» al modo cooperativo (ver ⚠️ en «Pendiente / ideas»).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
