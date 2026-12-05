@@ -3,6 +3,9 @@
 // `npm run check` lo comprueba, así que cada versión nueva añade aquí lo que cambió para el usuario.
 
 export const CHANGES = [
+  { v: 211, date: '2026-12-05', items: [
+    { id: 'equip-split', text: 'Mantenimiento interno de Equipos y Tableros (el código se ordenó en partes). Todo debería funcionar igual: lista, ficha, fotos, Excel, estados y etiquetas en el plano. Si notas algo raro, márcalo aquí.' },
+  ] },
   { v: 210, date: '2026-12-05', items: [
     { id: 'audit-210', text: 'Mantenimiento interno: se quitaron restos de funciones anteriores (lectura automática de equipos y metrados) y se ordenó la documentación. No cambia nada de lo que ves; si algo dejó de funcionar, márcalo aquí.' },
   ] },

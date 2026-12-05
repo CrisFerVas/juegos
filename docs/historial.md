@@ -1845,3 +1845,17 @@ en el mismo commit que el cambio.
     scripts), para que no se acumulen restos al quitar funciones. **Pendiente de esta línea** (no se hizo por riesgo): reordenar
     `styles.css` (bloques añadidos al final que pisan reglas anteriores; hacerlo con comparación de capturas como en el nº 147) y
     partir `views/equipment.js` (1.200 líneas) y `views/viewer.js`.
+
+205. **Equipos y Tableros repartidos en módulos (v211)** (propuesta tras la auditoría del nº 204, aceptada por el usuario; sin cambios
+    visibles). `views/equipment.js` (1.213 líneas) queda solo con la pantalla (`renderEquipment`, ~300) y el resto pasa a:
+    `plans/equipitems.js` (carpetas `ROOT/inside/folderName`, `KINDS`, `itemOf/loadItems`, separar por carpeta del nº 182, estados
+    de un elemento, `folderTree`, `catOrder`), `views/equipdialogs.js` (nueva categoría, Categorías, Estados, «Agregar» con
+    `catOptions`/`noSpaceAfterDot`), `views/equipcard.js` (ficha, visor de fotos del equipo, abrir por id, elegir plano, ubicar y
+    quitar del plano), `views/equipexport.js` (Excel y fotos .zip; `pathSafe`, `MEDIA_EXT`) y `plans/equiplayer.js` (etiquetas
+    del visor y su menú). Sin dependencias circulares: items ← diálogos, exportar ← ficha ← pantalla; la capa del visor solo usa
+    items, así el visor ya no carga la pantalla de Equipos. Partición hecha con un script (bloques por declaración de primer nivel
+    e importaciones recalculadas); `viewer.js` importa de los módulos nuevos. `views/viewer.js` no se partió más: lo que queda
+    comparte el estado del visor (zoom, modo, selección) y el riesgo no compensa.
+    **Fallo encontrado por las pruebas** durante la partición: «Exportar a Excel» no descargaba porque `equipexport.js` no
+    importaba `equipStatuses` (solo se usaba tras `...` y el script, como `npm run check`, no reconocía ese uso). Arreglado, y
+    `check.mjs` ya cuenta `...nombre` como uso de una importación.

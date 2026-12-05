@@ -129,7 +129,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 | `js/core/fx.js` | Efectos de escritorio: inclinación 3D de tarjetas con reflejo que sigue al ratón |
 | `js/plans/plantext.js` | Índice del texto de los PDF (posición de cada palabra) y búsqueda en los planos (nº 70) |
 | `js/plans/autolinks.js` | Citas a otros planos dentro del dibujo («VER A-501») → zonas que abren ese plano (nº 132) |
-| `js/plans/equipment.js`, `js/views/equipment.js` | Equipos y, aparte, Tableros (`#/p/:id/boards`, nº 200), categorías propias agregados a mano en el plano («+ Agregar»): estado, ficha, lista por carpeta y categoría, capa del visor (nº 141, 181) |
+| `js/plans/equipment.js`, `js/plans/equipitems.js`, `js/views/equipment.js` | Equipos y, aparte, Tableros (`#/p/:id/boards`, nº 200), agregados a mano en el plano («+ Agregar») con categorías: configuración y guardado (`plans/equipment.js`), datos de la lista (`equipitems.js`) y pantalla (`views/equipment.js`); ventanas en `views/equipdialogs.js`, ficha en `views/equipcard.js`, Excel y fotos en `views/equipexport.js`, etiquetas del visor en `plans/equiplayer.js` (nº 141, 181, 205) |
 | `js/plans/ocr.js` | OCR del texto dibujado como líneas (Tesseract en `vendor/tesseract`): franjas, trozos en 2 orientaciones y varios lectores en paralelo (nº 142-143) |
 | `js/core/zip.js`, `js/core/xlsx.js` | Zip «store» común (copias, fotos de equipos y Excel; `blobZip` para archivos grandes) y libros de Excel .xlsx sin librerías: `buildXlsx(hojas)` (nº 164) |
 | `js/plans/sheetnav.js` | Plano siguiente/anterior del proyecto: carrusel al deslizar, ← → (`createSheetSwipe`, `goToSheet`; nº 160, 165, 180) |
@@ -149,12 +149,12 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 
 ## Historial
 
-El registro numerado de todo lo hecho (nº 1-204, con detalles, causas y pruebas) está en **`docs/historial.md`**. Los «nº N»
+El registro numerado de todo lo hecho (nº 1-205, con detalles, causas y pruebas) está en **`docs/historial.md`**. Los «nº N»
 de este archivo y del código remiten a él. Al terminar una funcionalidad, añadir ahí su entrada con el número siguiente
-(próximo: **nº 205**) y, si cambia la forma de trabajar, actualizar también este archivo.
+(próximo: **nº 206**) y, si cambia la forma de trabajar, actualizar también este archivo.
 
 ## Estado actual (para retomar)
-- Última versión publicada: **v210** (`CACHE` en `sw.js`; auditoría de código y procesos, nº 204), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v211** (`CACHE` en `sw.js`; Equipos repartidos en módulos, nº 205), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Antes de publicar**: recordar al usuario cambiar «Compartir proyecto» al modo cooperativo (ver ⚠️ en «Pendiente / ideas»).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en

@@ -87,7 +87,7 @@ for (const file of appScripts()) {
     const rest = src.slice(0, m.index) + src.slice(m.index + m[0].length);
     for (const part of m[1].split(',')) {
       const local = part.trim().split(/\s+as\s+/).pop().trim();
-      if (local && !new RegExp(`(^|[^\\w$.])${local.replace(/\$/g, '\\$')}(?![\\w$])`).test(rest)) fail(`Importación sin usar: ${file} importa «${local}» y no lo usa`);
+      if (local && !new RegExp(`(^|[^\\w$.]|\\.\\.\\.)${local.replace(/\$/g, '\\$')}(?![\\w$])`).test(rest)) fail(`Importación sin usar: ${file} importa «${local}» y no lo usa`);
     }
   }
 }
