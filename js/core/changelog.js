@@ -3,6 +3,9 @@
 // `npm run check` lo comprueba, así que cada versión nueva añade aquí lo que cambió para el usuario.
 
 export const CHANGES = [
+  { v: 209, date: '2026-12-05', items: [
+    { id: 'metrados-removed', text: 'Se quitó «Metrados» (la sección del menú y la regla del plano) porque no funcionaba bien. Los recorridos que hubieras trazado no se borran: quedan guardados sin mostrarse.' },
+  ] },
   { v: 208, date: '2026-12-05', items: [
     { id: 'models-no-limit', text: 'Modelos 3D sin límite de peso (antes, 400 MB). Solo se avisa si el archivo no cabe en el espacio libre del dispositivo.' },
   ] },

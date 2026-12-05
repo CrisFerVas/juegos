@@ -65,7 +65,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   (`model3d.test.mjs`, también la «Torre Mirador» de ejemplo) y las mediciones con la casa de prueba (`measure3d.test.mjs`).
   Desde la v137: verificación en dos pasos, citas a otros planos, nombres del cajetín, fecha y hora en las fotos y cámara.
   Desde la v146: equipos (`equipment.test.mjs`); v147: OCR (`ocr.test.mjs`); v162: mover y copiar planos (`plansmove.test.mjs`).
-  Total actual: 21 pruebas del servidor + 138 e2e (v207: metrados, `metrados.test.mjs`). Desde la v153 los archivos e2e corren **3 a la vez**
+  Total actual: 21 pruebas del servidor + 135 e2e (v209: sin las 3 de metrados). Desde la v153 los archivos e2e corren **3 a la vez**
   (`--test-concurrency=3`, ~3 min en total con `npm test`; antes ~6,5 min): cada archivo tiene su propio servidor y navegador,
   así que una prueba nueva no debe depender de otro archivo. Si un archivo crece mucho, partirlo por tema (como `viewer.test.mjs`).
 - CI: `.github/workflows/ci.yml` (Node 22, `npm ci`, `playwright install --with-deps chromium`, check + servidor + e2e).
@@ -119,7 +119,6 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 | `android/`, `scripts/android.mjs` | App Android de demostración: WebView con la web dentro (assets), cámara, archivos y descargas (`npm run android`, nº 118) |
 | `js/backup/shareproject.js`, `js/views/receive.js` | Compartir un proyecto (copia .zip + enlace/QR) y «Recibir un proyecto» (`#/recibir`, share target de la app instalada, nº 128) |
 | `js/core/selectmenu.js` | Desplegables con el diseño de la app en lugar del selector del sistema (`startSelectMenus`, nº 198) |
-| `js/plans/runs.js`, `js/plans/viewerruns.js`, `js/views/metrados.js` | Metrados (nº 201): partidas (almacén `quantities`) y recorridos (`markups` `type:'run'`) con su capa SVG, modos del visor para trazar y pintar el avance, y la pantalla `#/p/:id/metrados` con semana/mes y Excel |
 | `js/core/theme.js` | Temas (nº 51): modo claro/oscuro/sistema + 4 temas con paleta clara y oscura y degradado (`THEMES`), hoja `<style id="theme-vars">` |
 
 ## Funcionalidades hechas (en orden)
@@ -1912,7 +1911,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     dentro del mismo tipo. Visor: «+ Agregar» con apartado «Tableros»; etiqueta cuadrada `.equip-pin.is-board`; en 👁 chips
     `#filter-equip` y `#filter-board` (`obraplan.boardLinks`). Prueba e2e en `equipment.test.mjs` (teléfono y PC).
 
-201. **Metrados de instalaciones según el avance** (petición del usuario: no tiene el metrado; reporta el avance cada semana y cada mes,
+201. **(Quitado en la v209, nº 203.) Metrados de instalaciones según el avance** (petición del usuario: no tiene el metrado; reporta el avance cada semana y cada mes,
     solo metros lineales del recorrido, y prefiere «pintar» lo ejecutado). **Partidas** en el almacén nuevo **`quantities`**
     (IndexedDB **versión 8**, `SYNCED_STORES`, exportar/importar): `{ id, projectId, name, color, unit: 'm' }`; `partidaDialog` (nombre
     sin repetir + 10 colores `RUN_COLORS`), `deleteRunItem` borra también sus recorridos. **Recorridos** = markups `{ type: 'run', itemId,
@@ -1941,8 +1940,17 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     quedan: la memoria del teléfono al abrirlo (un modelo enorme puede no abrir o cerrar la pestaña), los zip sin zip64 (4 GB) y el
     espacio del dispositivo. Prueba e2e en `model3d.test.mjs` (teléfono y PC, espacio simulado).
 
+203. **Metrados quitados de la app** (el usuario: «no funciona muy bien, quítalo»; su captura mostraba además el nombre largo del plano
+    saliéndose de la tarjeta «Por plano» de la pantalla Metrados). Fuera `js/plans/runs.js`, `js/plans/viewerruns.js`,
+    `js/views/metrados.js`, `tests/e2e/metrados.test.mjs`, la entrada «Metrados» del menú y su ruta (`app.js`), la regla `#run-btn`,
+    `#run-bar` y el chip `#filter-runs` del visor (`viewertpl.js`, `viewer.js`), `--px` de `viewport.js` y todo el CSS del nº 201
+    (también la pastilla de ↶ ↷ en horizontal, que solo hacía falta por el botón de más). **Se conserva** a propósito: el almacén
+    `quantities` (IndexedDB v8 no se puede bajar; sigue en `STORES`, `SYNCED_STORES`, exportar/importar) y los markups
+    `type: 'run'` ya guardados, que `markup.js`, `exportplan.js` y copiar planos siguen ignorando (no se ven ni se pierden).
+    Si se rehace el metrado, partir del commit `0d42808` (v208) para recuperar el código.
+
 ## Estado actual (para retomar)
-- Última versión publicada: **v208** (`CACHE` en `sw.js`; metrados según el avance, nº 201), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v209** (`CACHE` en `sw.js`; metrados quitados, nº 203), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Antes de publicar**: recordar al usuario cambiar «Compartir proyecto» al modo cooperativo (ver ⚠️ en «Pendiente / ideas»).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en

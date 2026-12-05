@@ -14,7 +14,6 @@ export function createViewport({ state, stage, canvas, W, H, maxScale, onApply }
     // a la vista (no lo tapan aunque haya muchos) y crecen al ampliar hasta su tamaño normal.
     const pinScale = pinScaleFor(Math.max(W, H) * state.scale);
     stage.style.setProperty('--inv', pinScale / state.scale);
-    stage.style.setProperty('--px', 1 / state.scale); // 1 px de pantalla en px del plano (trazos de metrados, nº 201)
     stage.classList.toggle('pins-compact', pinScale < 0.7);
     onApply?.();
   };
