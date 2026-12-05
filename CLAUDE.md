@@ -34,8 +34,8 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 - **Servidor** (`server/`): Node ≥ 22.5, sin dependencias, SQLite integrado (`node:sqlite`).
   `npm start` (PORT, HOST, DATA_DIR=./data), `npm run test:server` (21 tests de la API: `api.test.js`, `account.test.js`),
   `npm run admin -- reset-password <email>` / `users` (`server/admin.js`). `Dockerfile` incluido (no probado).
-- **Datos** (`js/core/db.js`, IndexedDB versión 7). Almacenes sincronizados:
-  `projects, members, sheets, tasks, files, markups, forms, templates, folders, models, equipment`. Internos: `outbox`, `meta`.
+- **Datos** (`js/core/db.js`, IndexedDB versión 8). Almacenes sincronizados:
+  `projects, members, sheets, tasks, files, markups, forms, templates, folders, models, equipment, quantities`. Internos: `outbox`, `meta`.
   Al añadir un almacén: subir `VERSION` en `js/core/db.js`, añadirlo a `STORES`, a `SYNCED_STORES`
   en `server/store.js`, a exportar/importar en `db.js` y, si hace falta, a `sw.js`.
 - **Sincronización**: local primero. Cada `db.put/del` crea una entrada en `outbox`; `syncNow()` envía a
@@ -65,7 +65,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   (`model3d.test.mjs`, también la «Torre Mirador» de ejemplo) y las mediciones con la casa de prueba (`measure3d.test.mjs`).
   Desde la v137: verificación en dos pasos, citas a otros planos, nombres del cajetín, fecha y hora en las fotos y cámara.
   Desde la v146: equipos (`equipment.test.mjs`); v147: OCR (`ocr.test.mjs`); v162: mover y copiar planos (`plansmove.test.mjs`).
-  Total actual: 21 pruebas del servidor + 134 e2e (v206: tableros aparte). Desde la v153 los archivos e2e corren **3 a la vez**
+  Total actual: 21 pruebas del servidor + 137 e2e (v207: metrados, `metrados.test.mjs`). Desde la v153 los archivos e2e corren **3 a la vez**
   (`--test-concurrency=3`, ~3 min en total con `npm test`; antes ~6,5 min): cada archivo tiene su propio servidor y navegador,
   así que una prueba nueva no debe depender de otro archivo. Si un archivo crece mucho, partirlo por tema (como `viewer.test.mjs`).
 - CI: `.github/workflows/ci.yml` (Node 22, `npm ci`, `playwright install --with-deps chromium`, check + servidor + e2e).
@@ -119,6 +119,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 | `android/`, `scripts/android.mjs` | App Android de demostración: WebView con la web dentro (assets), cámara, archivos y descargas (`npm run android`, nº 118) |
 | `js/backup/shareproject.js`, `js/views/receive.js` | Compartir un proyecto (copia .zip + enlace/QR) y «Recibir un proyecto» (`#/recibir`, share target de la app instalada, nº 128) |
 | `js/core/selectmenu.js` | Desplegables con el diseño de la app en lugar del selector del sistema (`startSelectMenus`, nº 198) |
+| `js/plans/runs.js`, `js/plans/viewerruns.js`, `js/views/metrados.js` | Metrados (nº 201): partidas (almacén `quantities`) y recorridos (`markups` `type:'run'`) con su capa SVG, modos del visor para trazar y pintar el avance, y la pantalla `#/p/:id/metrados` con semana/mes y Excel |
 | `js/core/theme.js` | Temas (nº 51): modo claro/oscuro/sistema + 4 temas con paleta clara y oscura y degradado (`THEMES`), hoja `<style id="theme-vars">` |
 
 ## Funcionalidades hechas (en orden)
@@ -1911,8 +1912,31 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     dentro del mismo tipo. Visor: «+ Agregar» con apartado «Tableros»; etiqueta cuadrada `.equip-pin.is-board`; en 👁 chips
     `#filter-equip` y `#filter-board` (`obraplan.boardLinks`). Prueba e2e en `equipment.test.mjs` (teléfono y PC).
 
+201. **Metrados de instalaciones según el avance** (petición del usuario: no tiene el metrado; reporta el avance cada semana y cada mes,
+    solo metros lineales del recorrido, y prefiere «pintar» lo ejecutado). **Partidas** en el almacén nuevo **`quantities`**
+    (IndexedDB **versión 8**, `SYNCED_STORES`, exportar/importar): `{ id, projectId, name, color, unit: 'm' }`; `partidaDialog` (nombre
+    sin repetir + 10 colores `RUN_COLORS`), `deleteRunItem` borra también sus recorridos. **Recorridos** = markups `{ type: 'run', itemId,
+    points (0-1), done: [{ a, b, at, by }] }`: `done` son fracciones 0-1 de la longitud, sin solaparse (`addDone` añade solo lo que no
+    estaba, `removeDone` recorta), con fecha y autor para los informes. Metros = longitud en px × `metersPerPx(sheet)` (calibración del
+    plano; se recalculan solos si se corrige la escala). `markup.js`, `exportplan.js` y copiar planos los ignoran (no salen en el PDF ni
+    se copian); la importación reasigna `itemId`. **Capa** `svg.runs` (`mountRunLayer`, encima de las anotaciones y debajo de los pines):
+    trazo con el color de la partida y lo ejecutado en verde ancho semitransparente; grosores en px de pantalla con `--px` (lo pone
+    `viewport.js` = 1/escala). **Visor** (`viewerruns.js`, `bindViewerRuns`): botón de la regla `#run-btn` en `#view-rail` con
+    desplegable `#run-menu` (partidas, «Nueva partida…», «Pintar avance», «Quitar avance», «Ver metrados»); modos `run` (cada arrastre
+    añade un tramo desde el final del anterior; tramos < 4 px no cuentan), `runpaint` y `rununpaint` (arrastrar sobre el recorrido, a
+    ≤ 30 px; un toque marca el tramo entre dos vértices). Barra inferior `#run-bar` (partida, tramos y metros o aviso «Plano sin escala»,
+    ↶, Guardar/Listo, ✕); al salir con un recorrido a medias se guarda. En esos modos se oculta `#view-rail`. Un segundo dedo cancela el
+    tramo/pintado y pasa a pellizcar. Tocar un recorrido en modo normal → hoja con metros, ejecutado y %, Pintar/Quitar avance, «Marcar
+    todo como ejecutado», cambiar partida y eliminar (con «Deshacer»). PC: Intro guarda, Retroceso/Ctrl+Z deshace, Esc sale. 👁 › chip
+    «Metrados (N)» (`obraplan.runLinks`). **Pantalla** `#/p/:id/metrados` (menú lateral «Metrados», icono `ruler`): totales, avance por
+    partida, avance por **semana** (lunes-domingo) o **mes** con acumulado y % (filtro por partida; `sessionStorage
+    obraplan.metradoPeriod`), por plano (enlace) y aviso de recorridos en planos sin escala (no cuentan); «Partidas» (cambiar nombre/color,
+    eliminar). **Excel** `Metrados-<código>-fecha.xlsx`: Resumen, Por semana, Por mes, Por plano y Detalle avance (`buildXlsx` admite
+    `decimals: true` → formato `#,##0.00`). Prueba `tests/e2e/metrados.test.mjs` (teléfono y PC + plano sin escala). **Pendiente**: la
+    longitud vertical (montantes entre plantas) no se mide en el plano; se podría añadir como metros extra por recorrido.
+
 ## Estado actual (para retomar)
-- Última versión publicada: **v206** (`CACHE` en `sw.js`; tableros en una sección aparte, nº 200), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v207** (`CACHE` en `sw.js`; metrados según el avance, nº 201), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Antes de publicar**: recordar al usuario cambiar «Compartir proyecto» al modo cooperativo (ver ⚠️ en «Pendiente / ideas»).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en

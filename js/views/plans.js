@@ -441,7 +441,7 @@ async function copySheets(ctx, pages, folder, name, { markups = true } = {}) {
     out.push(copy);
     // Dibujos, mediciones y enlaces (no las fotos ni los adjuntos: sus archivos son del original)
     for (const m of all) {
-      if (m.sheetId !== p.id || m.trashedAt || m.type === 'photo' || m.type === 'attach') continue;
+      if (m.sheetId !== p.id || m.trashedAt || m.type === 'photo' || m.type === 'attach' || m.type === 'run') continue; // los recorridos de metrado no se duplican (nº 201)
       const { photoPinId: _pp, ...mm } = m;
       await db.put('markups', { ...structuredClone(mm), id: uid(), sheetId: copy.id });
     }

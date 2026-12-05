@@ -263,6 +263,7 @@ test('visor en horizontal (teléfono): la barra se despliega hacia arriba pegada
   await page.click('#rail-toggle');
   const btn2 = await page.locator('#rail-toggle').boundingBox();
   assert.ok(Math.abs(btn2.y - btn.y) < 2 && Math.abs(btn2.x - btn.x) < 2, 'el botón no se mueve');
+  await page.waitForTimeout(450); // fin de la animación de apertura (rail-up)
   // Las herramientas quedan en columna ENCIMA del botón, alineadas con él (no en fila hacia la izquierda)
   for (const id of ['#add-mode', '#markup-mode']) {
     const b = await page.locator(id).boundingBox();

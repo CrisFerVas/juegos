@@ -24,7 +24,8 @@ function sheetName(name, used) {
   return n;
 }
 
-// Estilos (índices de cellXfs): 0 normal, 1 cabecera, 2 fecha y hora, 3 texto con saltos de línea, 4 número entero
+// Estilos (índices de cellXfs): 0 normal, 1 cabecera, 2 fecha y hora, 3 texto con saltos de línea, 4 número entero,
+// 5 número con 2 decimales (columnas con `decimals: true`, p. ej. metros)
 const STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
 <numFmts count="1"><numFmt numFmtId="164" formatCode="dd/mm/yyyy hh:mm"/></numFmts>
@@ -32,20 +33,21 @@ const STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF1F4E79"/><bgColor indexed="64"/></patternFill></fill></fills>
 <borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left/><right/><top/><bottom style="thin"><color rgb="FFB4C6E7"/></bottom><diagonal/></border></borders>
 <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-<cellXfs count="5">
+<cellXfs count="6">
 <xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1"><alignment vertical="top"/></xf>
 <xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"><alignment vertical="center"/></xf>
 <xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"><alignment horizontal="left" vertical="top"/></xf>
 <xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>
 <xf numFmtId="1" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"><alignment horizontal="center" vertical="top"/></xf>
+<xf numFmtId="4" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"><alignment vertical="top"/></xf>
 </cellXfs>
 <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
 </styleSheet>`;
 
-function cell(ref, v, wrap) {
+function cell(ref, v, wrap, decimals) {
   if (v == null || v === '') return '';
   if (v instanceof Date) return Number.isNaN(v.getTime()) ? '' : `<c r="${ref}" s="2"><v>${serial(v)}</v></c>`;
-  if (typeof v === 'number') return Number.isFinite(v) ? `<c r="${ref}" s="4"><v>${v}</v></c>` : '';
+  if (typeof v === 'number') return Number.isFinite(v) ? `<c r="${ref}" s="${decimals ? 5 : 4}"><v>${decimals ? Math.round(v * 100) / 100 : v}</v></c>` : '';
   if (typeof v === 'boolean') return `<c r="${ref}" t="inlineStr"><is><t>${v ? 'Sí' : 'No'}</t></is></c>`;
   const s = String(v);
   return `<c r="${ref}" t="inlineStr" s="${wrap || s.includes('\n') ? 3 : 0}"><is><t xml:space="preserve">${xml(s)}</t></is></c>`;
@@ -54,7 +56,7 @@ function cell(ref, v, wrap) {
 function sheetXml({ columns, rows }) {
   const last = colName(columns.length - 1);
   const head = `<row r="1" ht="22" customHeight="1">${columns.map((c, i) => `<c r="${colName(i)}1" t="inlineStr" s="1"><is><t xml:space="preserve">${xml(c.header)}</t></is></c>`).join('')}</row>`;
-  const body = rows.map((r, ri) => `<row r="${ri + 2}">${columns.map((c, ci) => cell(`${colName(ci)}${ri + 2}`, r[ci], c.wrap)).join('')}</row>`).join('');
+  const body = rows.map((r, ri) => `<row r="${ri + 2}">${columns.map((c, ci) => cell(`${colName(ci)}${ri + 2}`, r[ci], c.wrap, c.decimals)).join('')}</row>`).join('');
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
 <dimension ref="A1:${last}${rows.length + 1}"/>
@@ -69,7 +71,7 @@ ${rows.length ? `<autoFilter ref="A1:${last}${rows.length + 1}"/>` : ''}
 }
 
 /**
- * Libro de Excel. `sheets` = [{ name, columns: [{ header, width?, wrap? }], rows: [[valor…]] }]; los valores pueden ser texto
+ * Libro de Excel. `sheets` = [{ name, columns: [{ header, width?, wrap?, decimals? }], rows: [[valor…]] }]; los valores pueden ser texto
  * (con saltos de línea), números, booleanos (Sí/No) o fechas (`Date`). Devuelve un Blob .xlsx.
  */
 export function buildXlsx(sheets, { title = '', author = 'PlanMark' } = {}) {

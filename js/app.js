@@ -16,6 +16,7 @@ import { renderSettings } from './views/settings.js';
 import { renderTrash } from './views/trash.js';
 import { renderModels, isOldSampleHouse, purgeModel } from './views/models.js';
 import { renderEquipment } from './views/equipment.js';
+import { renderMetrados } from './views/metrados.js';
 import { renderAppSettings, appMenuHTML } from './views/appsettings.js';
 import { renderReceive } from './views/receive.js';
 import { startPrefsSync } from './core/prefs.js';
@@ -38,6 +39,7 @@ const NAV = [
   { id: 'tasks', label: 'Tareas', icon: 'tasks' },
   { id: 'equipment', label: 'Equipos', icon: 'fan' },
   { id: 'boards', label: 'Tableros', icon: 'grid' },
+  { id: 'metrados', label: 'Metrados', icon: 'ruler' },
   { id: 'models', label: 'Modelos 3D', icon: 'cube' },
   { id: 'forms', label: 'Partes e inspecciones', short: 'Partes', icon: 'forms' },
   { id: 'team', label: 'Equipo', icon: 'team' },
@@ -332,6 +334,7 @@ async function route() {
     models: () => renderModels(view, ctx),
     equipment: () => renderEquipment(view, ctx, new URLSearchParams(query)),
     boards: () => renderEquipment(view, ctx, new URLSearchParams(query), 'board'),
+    metrados: () => renderMetrados(view, ctx),
   };
   const render = renderers[section] || renderers.plans;
   ctx.rerender = async () => {

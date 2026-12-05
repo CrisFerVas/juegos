@@ -19,6 +19,7 @@ import { equipCats, BOARD_CAT } from '../plans/equipment.js';
 import { ocrDialog } from '../plans/ocr.js';
 import { logError } from '../core/errors.js';
 import { bindViewerKeys } from '../plans/viewerkeys.js';
+import { bindViewerRuns, RUN_MODES } from '../plans/viewerruns.js';
 import { maybeTutorial, tutorialSeen, openTutorial } from '../core/tutorials.js';
 import { createLoupe } from '../plans/loupe.js';
 import { openSheetPicker, sheetLabel } from './sheetpicker.js';
@@ -95,6 +96,7 @@ export async function renderViewer(view, ctx, sheetId, params) {
   // ---------- Transformación (zoom y desplazamiento: viewport.js) ----------
   let pdfLayer = null;
   let markupRef = null;
+  let runsRef = null; // metrados (nº 201), se crea más abajo
   let compareRef = null;
   const { apply, fit, fitAnimated, fitScale, zoomAt, zoomCenter, centerOn, toPlan } = createViewport({
     state, stage, canvas, W, H, maxScale: MAX_SCALE,
@@ -197,6 +199,7 @@ export async function renderViewer(view, ctx, sheetId, params) {
       pinsEl.querySelector('.pin-moving')?.classList.remove('pin-moving');
     }
     state.mode = mode;
+    runsRef?.onMode(mode);
     if (mode !== 'draw') markupRef?.clipCancel();
     canvas.classList.toggle('mode-add', ['add', 'place', 'placeequip', 'moveequip', 'photo', 'movephoto', 'link', 'attach', 'movelink'].includes(mode));
     view.querySelector('#links-btn').classList.toggle('btn-active', mode === 'link' || mode === 'attach');
@@ -215,7 +218,7 @@ export async function renderViewer(view, ctx, sheetId, params) {
     }
     addBtn.classList.toggle('btn-active', mode === 'add');
     addBtn.title = mode === 'add' ? 'Cancelar' : 'Crear una tarea en el plano';
-    view.querySelector('#view-rail').classList.toggle('hidden', mode === 'draw');
+    view.querySelector('#view-rail').classList.toggle('hidden', mode === 'draw' || RUN_MODES.includes(mode));
     closeFlyouts();
     if (mode === 'add') showHint('Toca el plano donde quieres crear la tarea');
     else if (mode === 'photo') showHint('Toca el punto del plano donde tomas la foto');
@@ -644,6 +647,15 @@ export async function renderViewer(view, ctx, sheetId, params) {
         navigator.vibrate?.(15);
       }, LONG_PRESS_MS);
     }
+    // Metrados (nº 201): trazar un recorrido o pintar su avance; si el toque no empieza uno, el plano se mueve
+    if (RUN_MODES.includes(state.mode)) {
+      if (pointers.size === 1 && runsRef.gestures.down(toPlan(e.clientX, e.clientY))) {
+        gesture = { type: 'run' };
+        showLoupe(e);
+        return;
+      }
+      if (pointers.size === 2 && gesture?.type === 'run') runsRef.gestures.cancel();
+    }
     if (tool === 'clip') {
       // Herramienta de recorte: se arrastra el recuadro o sus tiradores; fuera de él, se mueve el plano
       const part = pointers.size === 1 ? markup.clipPick(toPlan(e.clientX, e.clientY)) : null;
@@ -690,6 +702,10 @@ export async function renderViewer(view, ctx, sheetId, params) {
     if (gesture.type === 'draw') {
       if (pointers.size === 1) showLoupe(e);
       return markup.move(toPlan(e.clientX, e.clientY));
+    }
+    if (gesture.type === 'run') {
+      if (pointers.size === 1) showLoupe(e);
+      return runsRef.gestures.move(toPlan(e.clientX, e.clientY));
     }
     if (gesture.type === 'erase') return void markup.eraseAt(toPlan(e.clientX, e.clientY)).then(syncMarkupBar);
     if (gesture.type === 'swipe') return swipe.move(e.clientX, e.timeStamp);
@@ -772,6 +788,11 @@ export async function renderViewer(view, ctx, sheetId, params) {
       gesture = pointers.size ? { type: 'pan', startX: 0, startY: 0, lastX: [...pointers.values()][0].x, lastY: [...pointers.values()][0].y, moved: true } : null;
       await markup.endEdit();
       return syncMarkupBar();
+    }
+    if (g?.type === 'run') {
+      gesture = null;
+      if (e.type === 'pointercancel') return runsRef.gestures.cancel();
+      return runsRef.gestures.up();
     }
     if (g?.type === 'swipe') {
       gesture = null;
@@ -893,6 +914,8 @@ export async function renderViewer(view, ctx, sheetId, params) {
         return fitAnimated();
       }
     } else lastTap = null;
+    const run = free ? runsRef.at(p) : null;
+    if (run) return runsRef.openRun(run.run); // recorrido de metrado: su avance y acciones (nº 201)
     const equip = free ? equipAt(p) : null;
     if (equip) {
       // Equipo, tablero… agregado en el plano (nº 181): se abre su ficha
@@ -959,7 +982,7 @@ export async function renderViewer(view, ctx, sheetId, params) {
     if (e.pointerType !== 'mouse' || pointers.size) return;
     const over = state.mode === 'view' && !e.target.closest('[data-pin], [data-photo-pin], [data-link-pin], [data-attach-pin]') && (() => {
       const q = toPlan(e.clientX, e.clientY);
-      return autoLinkAt(q) || equipAt(q);
+      return autoLinkAt(q) || equipAt(q) || runsRef.at(q);
     })();
     canvas.classList.toggle('over-auto-link', !!over);
   });
@@ -1074,6 +1097,8 @@ export async function renderViewer(view, ctx, sheetId, params) {
     e.currentTarget.classList.toggle('active', state.linksVisible);
     drawPins();
   };
+  // Metrados (nº 201): recorridos de cada partida y su avance pintado (viewerruns.js)
+  runsRef = bindViewerRuns({ view, ctx, sheet, stage, canvas, state, setMode, closeFlyouts, currentSheet });
   // Citas a otros planos (nº 132): códigos como «A-501» escritos en el plano que abren ese plano (autolinks.js)
   const autoLayer = mountAutoLinks(view, ctx, sheet, sheetLabel);
   autoLinkAt = (p) => autoLayer.at(p, [10 / (W * state.scale), 10 / (H * state.scale)]);

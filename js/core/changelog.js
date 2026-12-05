@@ -3,6 +3,11 @@
 // `npm run check` lo comprueba, así que cada versión nueva añade aquí lo que cambió para el usuario.
 
 export const CHANGES = [
+  { v: 207, date: '2026-12-05', items: [
+    { id: 'metrados-plan', text: 'Metrados en el plano: botón de la regla › «Nueva partida…» (p. ej. «Ducto de impulsión») y traza su recorrido tramo a tramo; los metros salen de la escala del plano.' },
+    { id: 'metrados-paint', text: 'Avance pintado: regla › «Pintar avance» y pasa el dedo (o el ratón) por lo ejecutado; un toque marca el tramo entero. «Quitar avance» por si se marcó de más, y ↶ deshace.' },
+    { id: 'metrados-section', text: 'Nueva sección «Metrados» en el menú: proyectado, ejecutado, % y saldo por partida, avance por semana o por mes y por plano, y Excel con todo el detalle.' },
+  ] },
   { v: 206, date: '2026-12-05', items: [
     { id: 'boards-section', text: 'Tableros aparte de los equipos: nueva sección «Tableros» en el menú, con la misma lista, ficha, estados, fotos, Excel y descarga de fotos que Equipos, pero sin mezclarse. Los tableros que ya tenías pasan solos a esta sección.' },
     { id: 'boards-plan', text: 'En el plano, «+ Agregar» tiene un apartado «Tableros»; su etiqueta es cuadrada (la de los equipos, redondeada) y en 👁 hay un interruptor para cada uno.' },

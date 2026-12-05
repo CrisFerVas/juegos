@@ -5,8 +5,8 @@
 import { currentUserId } from './sync.js'; // solo se usa al crear tareas (importación circular segura)
 
 let dbName = 'obraplan';
-const VERSION = 7;
-export const STORES = ['projects', 'members', 'sheets', 'tasks', 'files', 'markups', 'forms', 'templates', 'folders', 'models', 'equipment'];
+const VERSION = 8;
+export const STORES = ['projects', 'members', 'sheets', 'tasks', 'files', 'markups', 'forms', 'templates', 'folders', 'models', 'equipment', 'quantities'];
 
 let dbPromise;
 
@@ -420,7 +420,7 @@ function blobToDataURL(blob) {
 export async function exportProject(projectId) {
   const out = { format: 'obraplan-backup', version: 1, exportedAt: new Date().toISOString() };
   out.project = await db.get('projects', projectId);
-  for (const store of ['members', 'sheets', 'tasks', 'markups', 'forms', 'templates', 'folders', 'models', 'equipment']) out[store] = await db.byProject(store, projectId);
+  for (const store of ['members', 'sheets', 'tasks', 'markups', 'forms', 'templates', 'folders', 'models', 'equipment', 'quantities']) out[store] = await db.byProject(store, projectId);
   const files = await db.byProject('files', projectId);
   out.files = [];
   for (const f of files) {
@@ -460,13 +460,14 @@ export async function importProject(backup) {
     // Las anotaciones de fotos apuntan a la foto ('photo:<id>'), no a un plano
     const sheetId = String(m.sheetId || '').startsWith('photo:') ? `photo:${remap(m.sheetId.slice(6))}` : remap(m.sheetId);
     await db.put('markups', { ...m, id: remap(m.id), projectId: pid, sheetId, ...(m.photoIds ? { photoIds: m.photoIds.map(remap) } : {}),
-      ...(m.fileIds ? { fileIds: m.fileIds.map(remap) } : {}), ...(m.targetSheetId ? { targetSheetId: remap(m.targetSheetId) } : {}), ...(m.targetModelId ? { targetModelId: remap(m.targetModelId) } : {}) });
+      ...(m.fileIds ? { fileIds: m.fileIds.map(remap) } : {}), ...(m.targetSheetId ? { targetSheetId: remap(m.targetSheetId) } : {}), ...(m.targetModelId ? { targetModelId: remap(m.targetModelId) } : {}), ...(m.itemId ? { itemId: remap(m.itemId) } : {}) });
   }
   for (const f of backup.folders || []) await db.put('folders', { ...f, id: remap(f.id), projectId: pid });
   for (const m of backup.models || []) await db.put('models', { ...m, id: remap(m.id), projectId: pid, fileId: remap(m.fileId) });
   for (const e of backup.equipment || []) {
     await db.put('equipment', { ...e, id: remap(e.id), projectId: pid, photoIds: (e.photoIds || []).map(remap), ...(e.pins ? { pins: e.pins.map((x) => ({ ...x, sheetId: remap(x.sheetId) })) } : {}) });
   }
+  for (const q of backup.quantities || []) await db.put('quantities', { ...q, id: remap(q.id), projectId: pid });
   for (const t of backup.templates || []) await db.put('templates', { ...t, id: remap(t.id), projectId: pid });
   for (const fm of backup.forms || []) {
     // Las plantillas incluidas ('tpl-...') conservan su identificador
