@@ -1912,7 +1912,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     `#filter-equip` y `#filter-board` (`obraplan.boardLinks`). Prueba e2e en `equipment.test.mjs` (teléfono y PC).
 
 ## Estado actual (para retomar)
-- Última versión publicada: **v206** (`CACHE` en `sw.js`; «Descargar» y «Anotar» arriba en el visor de fotos del plano, nº 199), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v206** (`CACHE` en `sw.js`; tableros en una sección aparte, nº 200), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Antes de publicar**: recordar al usuario cambiar «Compartir proyecto» al modo cooperativo (ver ⚠️ en «Pendiente / ideas»).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
@@ -1968,14 +1968,14 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 - CI de GitHub Actions desde la v47 (la primera ejecución pasó en verde).
 
 ## Respaldos (puntos a los que volver)
-- **v185 = commit `207ce57769ad5f4e83829dc433b160673f00c718`** (03/12/2026; **sustituye a los respaldos anteriores** —v180
-  `809b200`, v179 `d6a8ce4` y v168 `8e4112c`— por petición del usuario: «reemplaza la copia de seguridad por la versión actual»).
-  Es la versión estable de referencia: si un experimento sale mal y el usuario pide volver, restaurar el código de ese commit
-  (`git checkout 207ce57 -- .` y quitar los archivos añadidos después, luego `npm run release`, novedades y publicar como versión
-  nueva; **no** reescribir el historial de la rama). Se le envió también un zip del código (`PlanMark-v185-codigo.zip`,
-  `git archive`; en el contenedor en `respaldos/`, carpeta ignorada por git). Las etiquetas de git no se pueden subir desde aquí
-  (el proxy solo deja subir a la rama). Cuando pida «reemplazar la copia de seguridad»: nuevo zip del último commit, borrar el
-  anterior y actualizar este apartado.
+- **v206 = commit `fc02085e2fdea4ba8cd83d1cf3973eec966c4143`** (05/12/2026; **sustituye al respaldo anterior** —v185
+  `207ce57`— por petición del usuario: «crea una copia de seguridad de esta versión»). Es la versión estable de referencia: si un
+  experimento sale mal y el usuario pide volver, restaurar el código de ese commit (`git checkout fc02085 -- .` y quitar los
+  archivos añadidos después, luego `npm run release`, novedades y publicar como versión nueva; **no** reescribir el historial de
+  la rama). Se le envió también un zip del código (`PlanMark-v206-codigo.zip`, `git archive`; en el contenedor en `respaldos/`,
+  carpeta ignorada por git; el zip de la v185 sigue ahí porque borrarlo no se permitió). Las etiquetas de git no se pueden subir
+  desde aquí (el proxy solo deja subir a la rama). Cuando pida «reemplazar la copia de seguridad»: nuevo zip del último commit y
+  actualizar este apartado.
 - Los datos del usuario (proyectos, planos…) no están en el repo: viven en su teléfono; para eso está ⚙ › Copia de seguridad.
 
 ## Pendiente / ideas
