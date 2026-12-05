@@ -22,7 +22,7 @@ function selectAt(target, x, y) {
 let openMenu = null;
 
 /** Abre el menú de opciones de un <select>. */
-export function openSelectMenu(sel) {
+function openSelectMenu(sel) {
   if (openMenu) return;
   const opts = [...sel.options];
   if (!opts.length) return;

@@ -3,7 +3,7 @@
 // { points: [[x, y]], photoIds: [...], caption, author, createdAt }  (coordenadas normalizadas 0-1)
 
 import { db, uid, fileUrl, fileBlob, saveFile, fileIsVideo } from '../core/db.js';
-import { esc, modal, toast, confirmDialog, choosePhotos, userName, fmtDateTime, ICON_PHOTO_PIN, listenWhile, download, logError } from '../core/ui.js';
+import { esc, modal, toast, confirmDialog, choosePhotos, userName, fmtDateTime, ICON_PHOTO_PIN, listenWhile, download, logError, fileSafe } from '../core/ui.js';
 import { isVideo } from '../media/video.js';
 import { icon } from '../core/icons.js';
 import { savePhotos } from '../media/media.js';
@@ -11,7 +11,6 @@ import { mountAnnotatedPhoto, openPhotoAnnotator, copyPhotoMarkups, flattenAnnot
 
 const MEDIA_EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/heic': 'heic', 'image/gif': 'gif', 'video/mp4': 'mp4', 'video/webm': 'webm', 'video/quicktime': 'mov' };
 // Nombre de descarga solo en ASCII (Chrome descarta los nombres con tildes en algunos casos)
-const fileSafe = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w-]+/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '');
 import { trashPin, trashPart } from '../project/trashitems.js';
 
 export async function loadPhotoPins(projectId, sheetId) {

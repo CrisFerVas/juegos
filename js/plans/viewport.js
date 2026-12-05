@@ -2,7 +2,7 @@
 // `state` es el estado del visor ({ scale, tx, ty }, se comparte con el resto del visor); `onApply` se llama tras cada cambio
 // (redibujado nítido del PDF, selección, comparación...).
 
-export const MIN_SCALE = 0.05;
+const MIN_SCALE = 0.05;
 
 /** Tamaño de los iconos del plano según su tamaño en pantalla (nº 52): 40 % con el plano pequeño, 100 % desde 1600 px. */
 export const pinScaleFor = (planPx) => Math.min(1, Math.max(0.4, planPx / 1600));

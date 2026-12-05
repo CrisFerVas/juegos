@@ -23,7 +23,7 @@ const MIN_CONF_CODE = 30;
  * propio hilo, así que varios a la vez aprovechan los núcleos del procesador. Se deja un núcleo para la pantalla y el dibujo
  * del plano, y cada lector ocupa memoria (~60-100 MB): con poca memoria, menos lectores.
  */
-export function ocrThreads() {
+function ocrThreads() {
   const cores = navigator.hardwareConcurrency || 4;
   const mem = navigator.deviceMemory || 4;
   const byMem = mem >= 6 ? 4 : mem >= 4 ? 3 : mem >= 2 ? 2 : 1;
@@ -145,7 +145,7 @@ function crop(src, sx, sy, w, h, rotate = false) {
  * y antes se repetía para cada trozo), mientras los lectores leen la franja anterior; dentro de una franja, todos los trozos
  * (en horizontal y girados) se leen a la vez repartidos entre los lectores. Solo hay dos franjas en memoria.
  */
-export async function ocrSheet(sheet, { onProgress = () => {}, isCancelled = () => false, onPartial = null } = {}) {
+async function ocrSheet(sheet, { onProgress = () => {}, isCancelled = () => false, onPartial = null } = {}) {
   const page = await (await openDoc(sheet.pdfFileId)).getPage(sheet.pdfPage || 1);
   const base = page.getViewport({ scale: 1 });
   const scale = scaleFor(base.width, base.height);
@@ -278,7 +278,7 @@ export async function queueOcr(sheets, { force = false } = {}) {
 }
 
 /** Procesa la cola (si ya se está haciendo, devuelve ese mismo trabajo). */
-export function processQueue() {
+function processQueue() {
   if (!running) running = drain().finally(() => (running = null));
   return running;
 }

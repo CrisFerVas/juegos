@@ -5,7 +5,7 @@
 //  3. La lista SHELL de sw.js coincide con los archivos reales (si no, falla el modo sin conexión).
 //  4. La versión de sw.js (CACHE), package.json, CLAUDE.md y la primera entrada de js/core/changelog.js coinciden.
 //  5. Lo que index.html carga existe.
-//  6. Ninguna importación queda sin usar.
+//  6. Ninguna importación queda sin usar y nada se exporta si no lo usa otro archivo (restos de funciones quitadas).
 import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, statSync } from 'node:fs';
 import { join, dirname, posix } from 'node:path';
@@ -88,6 +88,21 @@ for (const file of appScripts()) {
     for (const part of m[1].split(',')) {
       const local = part.trim().split(/\s+as\s+/).pop().trim();
       if (local && !new RegExp(`(^|[^\\w$.])${local.replace(/\$/g, '\\$')}(?![\\w$])`).test(rest)) fail(`Importación sin usar: ${file} importa «${local}» y no lo usa`);
+    }
+  }
+}
+
+// Exportaciones sin usar: un nombre exportado que ningún otro archivo (app, pruebas, scripts) menciona es un resto o
+// debería ser interno. Se revisa por nombre, así que una mención en otro archivo basta para darlo por usado.
+{
+  const others = new Map(jsFiles.filter((f) => f !== 'sw.js').map((f) => [f, read(f)]));
+  for (const file of appScripts()) {
+    const src = others.get(file) ?? read(file);
+    for (const m of src.matchAll(/^export\s+(?:async\s+)?(?:const|let|function\*?|class)\s+([A-Za-z_$][\w$]*)/gm)) {
+      const re = new RegExp(`(^|[^\\w$])${m[1].replace(/\$/g, '\\$')}(?![\\w$])`);
+      let used = false;
+      for (const [f, text] of others) if (f !== file && re.test(text)) { used = true; break; }
+      if (!used) fail(`Exportación sin usar: ${file} exporta «${m[1]}» y ningún otro archivo lo usa (quítalo o déjalo interno)`);
     }
   }
 }

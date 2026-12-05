@@ -95,7 +95,7 @@ function openDrawer() {
   trackOverlay(scrim, close);
 }
 
-export function navigate(hash) {
+function navigate(hash) {
   if (location.hash === hash) route();
   else location.hash = hash;
 }

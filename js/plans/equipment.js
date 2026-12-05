@@ -90,7 +90,7 @@ export function inkOn(hex) {
 // Desde la v186 los equipos ya no se leen del texto de los planos: se agregan a mano en el visor con «+ Agregar», eligiendo una
 // categoría (Equipo, Tablero… o una creada por el usuario).
 const CATS_KEY = 'obraplan.equipCats';
-export const DEFAULT_CATS = ['Equipo'];
+const DEFAULT_CATS = ['Equipo'];
 // Los tableros van aparte (nº 200): sección «Tableros», con los mismos estados que los equipos. Un elemento es un tablero si su
 // categoría es «Tablero»; esa categoría ya no sale en la lista de categorías de los equipos.
 export const BOARD_CAT = 'Tablero';
@@ -132,8 +132,6 @@ export function addEquipCat(name) {
 }
 /** Categoría de un documento. Los anteriores a la v186 no tienen: los tableros (TG, TD, TF, TC) son «Tablero»; el resto, «Equipo». */
 export const catOf = (doc) => cleanCat(doc?.cat) || (/^T[GDFC]-/.test(doc?.key || '') ? BOARD_CAT : 'Equipo');
-/** ¿Es un tablero (sección «Tableros», nº 200)? */
-export const isBoard = (doc) => isBoardCat(catOf(doc));
 /** Plural para los títulos de la lista: Equipo → Equipos, Sensor → Sensores, Luz → Luces. */
 export function catPlural(c) {
   const w = c.split(' ');
@@ -161,15 +159,10 @@ export async function equipDocs(projectId) {
 }
 
 /**
- * Cada carpeta tiene sus propios equipos (nº 172): «VE-SAN1» en «Estación 02/Ventilación» y en «Estación 03/Ventilación» son dos
- * equipos con estado, notas y fotos aparte. `scope` = ruta completa de la carpeta del plano donde se agregó ('/' = sin carpeta).
+ * Cada carpeta tiene sus propios equipos (nº 172, 182): el mismo nombre en dos carpetas son dos elementos distintos.
+ * `scope` = ruta completa de la carpeta del plano donde se agregó ('/' = sin carpeta).
  */
 export const scopeOf = (sheet) => normPath(sheet?.folder) || '/';
-export const equipId = (key, scope) => (scope ? `${key}@${scope}` : key);
-export const splitEquipId = (id) => {
-  const i = String(id).indexOf('@');
-  return i < 0 ? { key: id, scope: null } : { key: id.slice(0, i), scope: id.slice(i + 1) };
-};
 
 /** Guarda los cambios de un equipo (crea su documento la primera vez). */
 export async function saveEquip(projectId, key, patch, existing = null) {
@@ -184,7 +177,7 @@ export async function saveEquip(projectId, key, patch, existing = null) {
 const keyOf = (prefix, n, suffix, ext = '', sub = '') => `${prefix}-${sub}${parseInt(n, 10)}${suffix || ''}${ext}`;
 
 /** Código válido escrito a mano («uma 3» → { key: 'UMA-3', prefix: 'UMA', display: 'UMA-3' }; también «UI-3.11/2», «VE-SAN2») o null. */
-export function parseCode(text) {
+function parseCode(text) {
   // Espacios alrededor de los separadores no cuentan («UI-2. 04/1», «UI - 2 / 1» = «UI-2.04/1», «UI-2/1»)
   text = String(text || '').trim().replace(/\s*([./_\-‐‑–—])\s*/g, '$1').replace(/[‐‑–—]/g, '-');
   const m = /^\s*([A-Za-z]{1,5})(?:[-_]([A-Za-z]{1,6})-?|[-_ ]?)(\d{1,3})([A-Za-z]?)((?:[./-]\d{1,4}[A-Za-z]?)*)\s*$/.exec(text || '');

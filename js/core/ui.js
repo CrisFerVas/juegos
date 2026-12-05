@@ -5,6 +5,9 @@ export { logError } from './errors.js';
 export const fmtSize = (n = 0) => (n < 1048576 ? `${Math.max(1, Math.round(n / 1024))} KB` : n < 1073741824
   ? `${(n / 1048576).toLocaleString('es', { maximumFractionDigits: 1 })} MB` : `${(n / 1073741824).toLocaleString('es', { maximumFractionDigits: 2 })} GB`);
 
+/** Nombre de archivo en ASCII (sin tildes ni símbolos): Chrome descarta los nombres de descarga con tildes o rayas largas. */
+export const fileSafe = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w-]+/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '');
+
 export function esc(v) {
   return String(v ?? '')
     .replace(/&/g, '&amp;')

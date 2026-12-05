@@ -3,7 +3,7 @@
 // cabecera; cada hoja lleva la fila de títulos fija, filtro automático y anchos de columna.
 import { storeZip } from './zip.js';
 
-export const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
 // Caracteres que XML no admite (los de control salvo tabulador y saltos de línea)
 const BAD = /[\u0000-\u0008\u000B\u000C\u000E-\u001F￾￿]/g;

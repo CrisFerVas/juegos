@@ -22,7 +22,7 @@ function sheetCode(sheet) {
 }
 
 /** Código → plano, solo con los códigos que no se repiten (si dos planos tienen el mismo, no se enlaza ninguno). */
-export function sheetCodes(sheets) {
+function sheetCodes(sheets) {
   const map = new Map();
   const dup = new Set();
   for (const s of sheets) {
@@ -39,7 +39,7 @@ export function sheetCodes(sheets) {
  * Caja (0-1 de la hoja) de los caracteres `start`–`end` de un trozo de texto del índice, estimada por su posición.
  * Texto horizontal: se recorta a esa parte; vertical (girado): se usa todo el trozo.
  */
-export function spanBox(it, start, end) {
+function spanBox(it, start, end) {
   const [x0, y0, x1, y1] = it.b;
   const len = it.s.length || 1;
   if (x1 - x0 < y1 - y0) return [x0, y0, x1, y1];
@@ -50,7 +50,7 @@ export function spanBox(it, start, end) {
  * Citas de otros planos dentro del texto de `sheet`: [{ target, text, b: [x0, y0, x1, y1] }] en coordenadas 0-1 de la hoja.
  * La caja de cada cita se estima dentro de su trozo de texto por la posición de los caracteres.
  */
-export async function autoLinksFor(sheet, sheets, { max = 400 } = {}) {
+async function autoLinksFor(sheet, sheets, { max = 400 } = {}) {
   if (!hasText(sheet)) return [];
   const codes = sheetCodes(sheets);
   const own = sheetCode(sheet);

@@ -1,7 +1,7 @@
 // ZIP sin compresión (método «store»), común a la copia de seguridad (backup/devicebackup.js), a las fotos de los equipos
 // (views/equipment.js), que lo montan con trozos de Blob (`blobZip`), y a los libros de Excel (.xlsx, zip de XML; core/xlsx.js).
 
-export const CRC_TABLE = (() => {
+const CRC_TABLE = (() => {
   const t = new Uint32Array(256);
   for (let n = 0; n < 256; n++) {
     let c = n;
@@ -12,14 +12,14 @@ export const CRC_TABLE = (() => {
 })();
 
 /** CRC-32 de unos bytes en memoria. */
-export function crc32Bytes(bytes) {
+function crc32Bytes(bytes) {
   let crc = 0xffffffff;
   for (let i = 0; i < bytes.length; i++) crc = CRC_TABLE[(crc ^ bytes[i]) & 0xff] ^ (crc >>> 8);
   return (crc ^ 0xffffffff) >>> 0;
 }
 
 /** Fecha y hora en el formato de MS-DOS que usan las cabeceras del zip. */
-export function dosTime(d) {
+function dosTime(d) {
   return {
     time: (d.getHours() << 11) | (d.getMinutes() << 5) | Math.floor(d.getSeconds() / 2),
     date: ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate(),

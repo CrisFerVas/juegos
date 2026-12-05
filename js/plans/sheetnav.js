@@ -208,7 +208,7 @@ export function createSheetSwipe({ ctx, sheet, canvas, stage, onEdge }) {
 }
 
 /** Abre otro plano de la carpeta sin transición de pantalla (el deslizamiento ya lo llevó a su sitio). */
-export function goToSheet(ctx, target) {
+function goToSheet(ctx, target) {
   document.documentElement.dataset.navNext = 'sheet';
   const back = new URLSearchParams(location.hash.split('?')[1] || '').get('back');
   location.replace(`#/p/${ctx.project.id}/plans/${target.id}${back ? `?back=${encodeURIComponent(back)}` : ''}`);

@@ -3,7 +3,7 @@
 // con su estado en obra (pendiente, instalado, probado, en marcha), descripción, notas y fotos. Tocar uno abre su ficha; desde
 // ella se va a cada plano donde está ubicado. Ya no se leen del texto de los planos.
 
-import { esc, modal, toast, confirmDialog, choosePhotos, download, progressToast, fmtDateTime, logError, trackOverlay, listenWhile } from '../core/ui.js';
+import { esc, modal, toast, confirmDialog, choosePhotos, download, progressToast, fmtDateTime, logError, trackOverlay, listenWhile, fileSafe } from '../core/ui.js';
 import { icon } from '../core/icons.js';
 import { db, deleteFile, fileBlob, fileIsVideo } from '../core/db.js';
 import { canEdit } from '../core/sync.js';
@@ -30,7 +30,7 @@ export const KINDS = {
   equip: { route: 'equipment', title: 'Equipos', one: 'equipo', many: 'equipos', file: 'Equipos', icon: 'fan' },
   board: { route: 'boards', title: 'Tableros', one: 'tablero', many: 'tableros', file: 'Tableros', icon: 'grid' },
 };
-export const kindOfCat = (c) => (isBoardCat(c) ? 'board' : 'equip');
+const kindOfCat = (c) => (isBoardCat(c) ? 'board' : 'equip');
 const kindOf = (it) => kindOfCat(it.cat);
 
 /** Elemento de la lista a partir de su documento: { id, key, display, cat, scope, places: [{ sheet, pin }], doc }. */
@@ -40,7 +40,7 @@ function itemOf(ctx, doc) {
   return { id: doc.id, key: doc.key, display: doc.alias || doc.display || doc.key, cat: catOf(doc), scope, places, doc };
 }
 /** Elementos del proyecto (los descartados de la versión con lectura automática, nº 158, ya no salen). */
-export async function loadItems(ctx) {
+async function loadItems(ctx) {
   await separateByFolder(ctx);
   const docs = await equipDocs(ctx.project.id);
   return docs.filter((d) => !d.dismissed).map((d) => itemOf(ctx, d)).sort((a, b) => byCode(a.display, b.display));
@@ -143,7 +143,6 @@ function catOrder(a, b) {
   const ia = list.indexOf(a), ib = list.indexOf(b);
   return (ia < 0 ? 1e3 : ia) - (ib < 0 ? 1e3 : ib) || a.localeCompare(b, 'es');
 }
-const fileSafe = (t) => String(t).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w-]+/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '');
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 // Nombre de carpeta o archivo válido en Windows, Android y Mac (se conservan tildes y espacios)
 const pathSafe = (t) => String(t).replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '-').replace(/\s+/g, ' ').replace(/^[\s.]+|[\s.]+$/g, '') || 'sin nombre';
@@ -857,7 +856,7 @@ export async function renderEquipment(view, ctx, params = new URLSearchParams(),
 }
 
 /** Libro de Excel (nº 164): hoja «Equipos» (una fila por elemento), «Resumen» (categorías × estados) y «Por carpeta». */
-export function equipmentWorkbook(ctx, items, { folder = '', kind = 'equip' } = {}) {
+function equipmentWorkbook(ctx, items, { folder = '', kind = 'equip' } = {}) {
   const K = KINDS[kind];
   const when = (t) => (t ? new Date(t) : null);
   // Carpeta y subcarpetas en columnas separadas (nº 171): «Carpeta», «Subcarpeta», «Subcarpeta 2»… tantas como niveles haya
@@ -906,7 +905,7 @@ export function equipmentWorkbook(ctx, items, { folder = '', kind = 'equip' } = 
  * Ficha de un elemento: nombre, categoría, estado, descripción, notas, fotos y los planos donde está ubicado.
  * `onChange(doc, { regroup })` tras cada cambio (`regroup` si cambia su nombre, categoría o ubicación).
  */
-export async function openEquipDialog(ctx, item, { onChange = () => {}, onRemove = () => {} } = {}) {
+async function openEquipDialog(ctx, item, { onChange = () => {}, onRemove = () => {} } = {}) {
   const editable = canEdit(ctx.project.id);
   // Abierta desde la pantalla Equipos (no desde el visor): al ir a un plano, Atrás vuelve a esta ficha
   const K = KINDS[kindOf(item)];

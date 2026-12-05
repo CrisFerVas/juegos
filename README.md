@@ -33,15 +33,19 @@ Funciona en el navegador (escritorio, tablet y móvil) de dos maneras:
 | **Ajustes** | Datos del proyecto, categorías personalizadas, nombre del usuario, copia de seguridad completa (.json con planos y fotos) y borrado del proyecto. |
 | **Cuentas y accesos** | Registro con email y contraseña; acceso a cada proyecto como **Administrador**, **Miembro** o **Seguidor** (solo lectura). Invitación por email o con **enlace de invitación** (para WhatsApp/correo, con rol y caducidad). **Mi cuenta**: cambiar nombre, email y contraseña, ver los dispositivos con sesión abierta y cerrarlos, códigos de recuperación de un solo uso y eliminar la cuenta. «¿Olvidaste tu contraseña?» con un código de recuperación o uno que genere el administrador del servidor. Bloqueo temporal tras 8 intentos fallidos. |
 | **Sincronización** | Local primero: todo se guarda en el dispositivo y se sincroniza en segundo plano (cada 15 s, al volver la conexión y al editar). Indicador de estado y cambios pendientes. Los comentarios simultáneos se fusionan y los números de tarea duplicados se renumeran. |
-| **Interfaz** | Tema oscuro por defecto (claro o el del sistema en Ajustes › Apariencia). En el móvil, menú lateral **☰** con las secciones y accesos a tareas abiertas, vencidas, «mis tareas» y todas (con su número); botón flotante **+**. Planos en **carpetas desplegables** con miniaturas y menú ⋮ por carpeta. Visor con barra superior (plano, capas 👁, menú ⋮), **barra vertical de herramientas** a la derecha (tarea, foto, anotar, deshacer/rehacer; se puede plegar) y la versión del plano abajo a la izquierda (tócala para comparar). Al anotar, las herramientas se agrupan y despliegan a la izquierda (dibujo, formas, medición, color y grosor). |
+| **Interfaz** | En el móvil, menú lateral **☰** con las secciones y accesos a tareas abiertas, vencidas, «mis tareas» y todas (con su número); botón flotante **+**. Planos en **carpetas desplegables** con miniaturas y menú ⋮ por carpeta. Visor con barra superior (plano, capas 👁, menú ⋮), **barra vertical de herramientas** a la derecha (tarea, foto, anotar, deshacer/rehacer; se puede plegar) y la versión del plano abajo a la izquierda (tócala para comparar). Al anotar, las herramientas se agrupan y despliegan a la izquierda (dibujo, formas, medición, color y grosor). |
 | **PDF de varias páginas** | Al subir un PDF con varios planos, la app avisa y pregunta qué hacer con ese archivo: **separarlo** en planos individuales o **mantenerlo como un solo documento** (un elemento en la lista; en el visor se pasa de página con ‹ ›). Un documento se puede separar después desde su menú ⋮. |
 | **Enlaces y adjuntos** | Botón 🔗 del visor: **enlace a otro plano** (un punto con el nombre del plano; al tocarlo se abre) y **adjuntar videos o archivos** en un punto del plano (grabar con la cámara o elegir videos, PDF, documentos...). Los videos se reducen a **720p y 30 fps** antes de guardarlos para que pesen poco. Mantén pulsado un enlace o adjunto para moverlo, cambiarlo o eliminarlo. |
-| **Temas** | Ajustes › Apariencia (o el botón 🎨 en la lista de proyectos): modo oscuro, claro o el del sistema, 9 temas de color (algunos con fondo propio) y **Personalizado** para elegir el color principal, el de las barras y el del fondo. El texto se adapta solo para que siempre se lea. |
+| **Temas** | Configuración › Apariencia y temas: modo claro, oscuro o como el sistema (por defecto) y 4 temas (Sistema, Azul Acero —el de serie—, Naranja Obra y Verde Esmeralda), cada uno con paleta clara y oscura. |
 | **Copia en el dispositivo** | Configuración › Copia de seguridad: guarda un .zip con todo (proyectos, planos, fotos, videos y preferencias) en **Descargas** o en la **carpeta que elijas** (entonces cada copia reemplaza a la anterior). Se restaura desde la misma pantalla. Entra en el aviso diario y no gasta datos. |
 | **Copia en Google Drive** | Ajustes › Copia en Google Drive: cada día a la hora elegida (21:00 por defecto) la app avisa del tamaño de la copia y de si estás con WiFi o datos móviles, y tú decides: hacerla ahora, esperar a tener WiFi u omitirla hoy. Es incremental: solo sube lo nuevo y quita lo que borraste. Se puede restaurar en otro teléfono. |
 | **Configuración de la app** | Botón ⚙ arriba a la derecha: perfil, apariencia y temas, fotos y cámara, avisos, copia de seguridad, almacenamiento, versión y **Restablecer la app** (deja la configuración como recién instalada sin borrar proyectos). Con cuenta en el servidor, tus preferencias se aplican solas en cualquier dispositivo; sin servidor, viajan en la copia de Google Drive. |
 | **Papelera** | Al eliminar un plano o documento, la tarjeta se dobla como un papel y va a la **Papelera** (menú ☰ o botón 🗑 en Planos), con «Deshacer» al momento. Desde la Papelera se restaura o se elimina definitivamente; lo que lleva más de 30 días se borra solo. |
 | **PWA** | Instalable en el móvil como app y utilizable sin conexión. |
+| **Equipos y tableros** | Elementos agregados a mano en el plano («+ Agregar»), con categorías propias, estados configurables que se marcan por separado, ficha con notas y fotos, lista por carpeta, aviso de los que faltan ubicar, exportación a Excel y descarga de fotos en carpetas. Los tableros van en su propia sección. |
+| **Buscar texto y OCR** | Búsqueda del texto escrito dentro de los PDF y reconocimiento (OCR) del texto dibujado como líneas, automático al subir planos que lo necesiten; citas a otros planos («VER A-501») que se abren al tocarlas. |
+| **Modelos 3D** | Visor de FBX, IFC, GLB y OBJ (también comprimidos) con capas, cortes, vistas guardadas, propiedades IFC, mediciones al estilo Navisworks y un modelo de ejemplo generado en el teléfono. |
+| **Papelera** | Planos, tareas, fotos, adjuntos, enlaces y modelos eliminados se guardan 30 días con vista previa, para restaurarlos o eliminarlos para siempre. |
 
 ## Cómo ejecutarla
 
@@ -101,18 +105,23 @@ Pulsa **“Cargar proyecto de ejemplo”** para explorarla con datos.
 index.html              Punto de entrada
 manifest.webmanifest    Configuración PWA
 sw.js                   Service worker (uso sin conexión)
-css/styles.css          Estilos (modo claro/oscuro, adaptable a móvil)
+css/styles.css          Estilos (modo claro/oscuro, adaptable a móvil); css/model3d.css, los del visor 3D
 js/app.js               Enrutador, estructura principal y arranque (modo local / equipo)
 js/core/                Base común: datos (db), sincronización (sync), interfaz (ui, icons), temas, preferencias,
                         registro de errores, novedades y tutoriales
 js/plans/               Planos: anotaciones y mediciones (markup), PDF nítido (hires), comparación, fotos, enlaces y
-                        adjuntos en el plano, carpetas, búsqueda de texto, citas a otros planos, cajetín, exportar a PDF
+                        adjuntos en el plano, equipos y tableros, carpetas, búsqueda de texto, OCR, citas a otros planos,
+                        exportar a PDF
 js/media/               PDF → imagen (media), cámara, sello de fecha, anotar fotos, vídeos y firma
 js/models3d/            Visor 3D, carga de formatos (FBX, IFC, GLB, OBJ), mediciones, calidad y modelos de ejemplo
 js/backup/              Copias de seguridad (dispositivo y Google Drive) y compartir un proyecto
 js/project/             Papelera, acciones del proyecto, partes, avisos de tareas y gráfico de avance
 js/views/               Pantallas: inicio, panel, planos, visor, tareas, partes, equipo, ajustes, configuración…
-vendor/                 Librerías externas copiadas de node_modules (npm run vendor): pdf.js, pdf-lib, three.js, web-ifc
+vendor/                 Librerías externas copiadas de node_modules (npm run vendor): pdf.js, pdf-lib, three.js, web-ifc,
+                        qrcode, tesseract.js
+tests/e2e/              Pruebas de extremo a extremo con Playwright (teléfono y PC)
+scripts/                check (comprobaciones), release (versión), vendor, android y proyecto de prueba
+docs/historial.md       Historial numerado de todas las funcionalidades
 server/app.js           API HTTP (cuentas, permisos, sincronización, archivos) y servidor de la app
 server/store.js         Esquema y consultas SQLite
 server/test/            Pruebas de la API (node --test)
