@@ -15,7 +15,7 @@ const MIME = {
 };
 const SESSION_TTL = 30 * 86400000;
 const MAX_JSON = 25 * 1024 * 1024;
-const MAX_FILE = 500 * 1024 * 1024; // planos PDF de gran formato
+const MAX_FILE = 8 * 1024 * 1024 * 1024; // planos de gran formato y modelos 3D (se guarda en streaming)
 const ID_RE = /^[A-Za-z0-9_-]{1,80}$/;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -257,7 +257,7 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30 }) {
         if (size > MAX_FILE) {
           req.unpipe(out);
           req.resume();
-          fail(new HttpError(413, 'El archivo supera el tamaño máximo (500 MB)'));
+          fail(new HttpError(413, 'El archivo supera el tamaño máximo (8 GB)'));
         }
       });
       req.on('error', fail);

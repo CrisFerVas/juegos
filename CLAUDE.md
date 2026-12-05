@@ -41,7 +41,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 - **Sincronización**: local primero. Cada `db.put/del` crea una entrada en `outbox`; `syncNow()` envía a
   `POST /api/sync` con cursores por proyecto. Gana la versión más reciente (`_rev`); en tareas se fusionan
   comentarios e historial. El servidor renumera tareas y partes con número repetido.
-  Archivos aparte: `PUT/GET /api/files/:id` (máx. 500 MB, guardado en streaming).
+  Archivos aparte: `PUT/GET /api/files/:id` (máx. 8 GB desde la v208, guardado en streaming).
 - **Roles**: admin / miembro / seguidor (solo lectura, clase CSS `.readonly .write{display:none}`).
 - **Autoría de tareas**: solo quien crea una tarea puede modificarla o borrarla (`createdById`; ver nº 44); su estado lo
   pueden cambiar también el responsable y el administrador (nº 82).
@@ -65,7 +65,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   (`model3d.test.mjs`, también la «Torre Mirador» de ejemplo) y las mediciones con la casa de prueba (`measure3d.test.mjs`).
   Desde la v137: verificación en dos pasos, citas a otros planos, nombres del cajetín, fecha y hora en las fotos y cámara.
   Desde la v146: equipos (`equipment.test.mjs`); v147: OCR (`ocr.test.mjs`); v162: mover y copiar planos (`plansmove.test.mjs`).
-  Total actual: 21 pruebas del servidor + 137 e2e (v207: metrados, `metrados.test.mjs`). Desde la v153 los archivos e2e corren **3 a la vez**
+  Total actual: 21 pruebas del servidor + 138 e2e (v207: metrados, `metrados.test.mjs`). Desde la v153 los archivos e2e corren **3 a la vez**
   (`--test-concurrency=3`, ~3 min en total con `npm test`; antes ~6,5 min): cada archivo tiene su propio servidor y navegador,
   así que una prueba nueva no debe depender de otro archivo. Si un archivo crece mucho, partirlo por tema (como `viewer.test.mjs`).
 - CI: `.github/workflows/ci.yml` (Node 22, `npm ci`, `playwright install --with-deps chromium`, check + servidor + e2e).
@@ -735,7 +735,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 86. **Visor de modelos 3D** (el usuario pidió ver modelos de Navisworks; los .nwd/.nwc son un formato cerrado de Autodesk,
     así que se eligió un visor propio de formatos abiertos que se exportan desde sus programas). Sección **Modelos 3D**
     (`#/p/:id/models`, `js/views/models.js`, icono `cube`): subir **FBX** (Navisworks: Archivo › Exportar › FBX), **IFC**
-    (Revit), **GLB**/glTF de un archivo y **OBJ** (máx. 400 MB; un .nwd/.nwc se rechaza explicando cómo exportarlo; el
+    (Revit), **GLB**/glTF de un archivo y **OBJ** (sin límite de peso desde la v208, nº 202; un .nwd/.nwc se rechaza explicando cómo exportarlo; el
     selector usa `*/*` porque Android oculta .fbx/.ifc si se filtra), renombrar, descargar, papelera (apartado «Modelos 3D»,
     `trashModel/restoreModel/purgeModel`, 30 días). Almacén nuevo **`models`** (IndexedDB **versión 6**, `SYNCED_STORES`,
     exportar/importar con `fileId` y `targetModelId` reasignados; las copias .zip/Drive lo incluyen solas por `STORES`):
@@ -1935,8 +1935,14 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
     `decimals: true` → formato `#,##0.00`). Prueba `tests/e2e/metrados.test.mjs` (teléfono y PC + plano sin escala). **Pendiente**: la
     longitud vertical (montantes entre plantas) no se mide en el plano; se podría añadir como metros extra por recorrido.
 
+202. **Modelos 3D sin límite de peso** (petición del usuario). Fuera `MAX_SIZE` (400 MB) de `views/models.js`: `freeSpace()`
+    (`navigator.storage.estimate`, quota − usage) solo rechaza un archivo que no cabe («No hay espacio»); si el navegador no lo dice,
+    se intenta. El servidor (modo equipo) pasa de 500 MB a 8 GB por archivo (`MAX_FILE`, guardado en streaming). Límites que
+    quedan: la memoria del teléfono al abrirlo (un modelo enorme puede no abrir o cerrar la pestaña), los zip sin zip64 (4 GB) y el
+    espacio del dispositivo. Prueba e2e en `model3d.test.mjs` (teléfono y PC, espacio simulado).
+
 ## Estado actual (para retomar)
-- Última versión publicada: **v207** (`CACHE` en `sw.js`; metrados según el avance, nº 201), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v208** (`CACHE` en `sw.js`; metrados según el avance, nº 201), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Antes de publicar**: recordar al usuario cambiar «Compartir proyecto» al modo cooperativo (ver ⚠️ en «Pendiente / ideas»).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en

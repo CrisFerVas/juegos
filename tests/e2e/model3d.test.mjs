@@ -632,3 +632,31 @@ test('visor 3D en PC: «solo el modelo» y Esc para salir', async () => {
   await expectNoErrors(page, errors);
   await context.close();
 });
+
+test('modelos 3D sin límite de peso: solo se rechaza si no cabe en el espacio libre del dispositivo', async () => {
+  for (const desktop of [false, true]) {
+    const { page, context, errors } = await newPhone(browser, desktop ? { desktop: true } : {});
+    await openApp(page, server.url);
+    const pid = await loadDemo(page);
+    const ifc = await readFile(new URL('./fixtures/muro.ifc', import.meta.url));
+    await page.goto(`${server.url}#/p/${pid}/models`);
+    await page.waitForSelector('.model-empty');
+    const src = await readFile(new URL('../../js/views/models.js', import.meta.url), 'utf8');
+    assert.doesNotMatch(src, /MAX_SIZE|el máximo es/, 'ya no hay tope de tamaño');
+    // Espacio libre simulado menor que el archivo → «No hay espacio»
+    await page.evaluate((n) => { navigator.storage.estimate = async () => ({ quota: 1000 + n, usage: 1000 }); }, ifc.length - 1);
+    let chooser = page.waitForEvent('filechooser');
+    await page.locator(desktop ? '#add-model-empty' : '#models-fab').click();
+    await (await chooser).setFiles([{ name: 'Muro.ifc', mimeType: 'application/octet-stream', buffer: ifc }]);
+    await page.locator('.toast', { hasText: 'No hay espacio' }).waitFor();
+    assert.equal(await page.locator('.model-card').count(), 0);
+    // Con espacio, se sube
+    await page.evaluate(() => { navigator.storage.estimate = async () => ({ quota: 1e12, usage: 0 }); });
+    chooser = page.waitForEvent('filechooser');
+    await page.locator(desktop ? '#add-model-empty' : '#models-fab').click();
+    await (await chooser).setFiles([{ name: 'Muro.ifc', mimeType: 'application/octet-stream', buffer: ifc }]);
+    await page.waitForFunction(() => document.querySelectorAll('.model-card').length === 1);
+    await expectNoErrors(page, errors);
+    await context.close();
+  }
+});

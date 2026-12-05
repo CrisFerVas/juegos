@@ -9,7 +9,14 @@ import { openModelViewer } from '../models3d/model3d.js';
 import { modelFormat, packOf, zipModel, FORMAT_LABEL, MODEL_EXT } from '../models3d/modelload.js';
 import { maybeTutorial } from '../core/tutorials.js';
 
-const MAX_SIZE = 400 * 1048576;
+/** Espacio libre que el navegador deja a la app (bytes), o null si no se sabe. */
+async function freeSpace() {
+  try {
+    const { quota, usage } = await navigator.storage.estimate();
+    return quota ? Math.max(0, quota - (usage || 0)) : null;
+  } catch { return null; }
+}
+
 
 /** Abre un modelo del proyecto en el visor 3D. */
 export function openModel(ctx, model, onChange) {
@@ -33,8 +40,10 @@ async function uploadModels(ctx) {
         : `«${f.name}» no es un modelo 3D admitido (${MODEL_EXT.map((e) => e.toUpperCase()).join(', ')}, también comprimidos en .gz, .zip o .ifczip).`, 'error', { title: 'Formato no admitido', duration: 9000 });
       continue;
     }
-    if (f.size > MAX_SIZE) {
-      toast(`«${f.name}» pesa ${fmtSize(f.size)}: el máximo es ${fmtSize(MAX_SIZE)}. Exporta solo una parte del modelo.`, 'error');
+    // Sin límite de peso: solo se comprueba que quepa en el espacio libre del dispositivo
+    const free = await freeSpace();
+    if (free != null && f.size > free) {
+      toast(`«${f.name}» pesa ${fmtSize(f.size)} y en el dispositivo quedan ${fmtSize(free)} libres para la app.`, 'error', { title: 'No hay espacio' });
       continue;
     }
     const fileId = await saveFile(ctx.project.id, f, f.name);

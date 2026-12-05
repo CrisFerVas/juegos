@@ -3,6 +3,9 @@
 // `npm run check` lo comprueba, así que cada versión nueva añade aquí lo que cambió para el usuario.
 
 export const CHANGES = [
+  { v: 208, date: '2026-12-05', items: [
+    { id: 'models-no-limit', text: 'Modelos 3D sin límite de peso (antes, 400 MB). Solo se avisa si el archivo no cabe en el espacio libre del dispositivo.' },
+  ] },
   { v: 207, date: '2026-12-05', items: [
     { id: 'metrados-plan', text: 'Metrados en el plano: botón de la regla › «Nueva partida…» (p. ej. «Ducto de impulsión») y traza su recorrido tramo a tramo; los metros salen de la escala del plano.' },
     { id: 'metrados-paint', text: 'Avance pintado: regla › «Pintar avance» y pasa el dedo (o el ratón) por lo ejecutado; un toque marca el tramo entero. «Quitar avance» por si se marcó de más, y ↶ deshace.' },
