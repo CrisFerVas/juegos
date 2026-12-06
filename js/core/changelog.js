@@ -3,6 +3,9 @@
 // `npm run check` lo comprueba, así que cada versión nueva añade aquí lo que cambió para el usuario.
 
 export const CHANGES = [
+  { v: 214, date: '2026-12-06', items: [
+    { id: 'version-chip-text', text: 'La etiqueta de versión del plano (abajo a la derecha) ahora dice «V1 - Subido: 01 dic 2026».' },
+  ] },
   { v: 213, date: '2026-12-06', items: [
     { id: 'sheet-nav-buttons', text: 'En PC, botones ‹ › a los lados del nombre del plano (abajo) para pasar al plano anterior o siguiente del proyecto (también con las flechas ← → del teclado). En el móvil se sigue deslizando con el dedo.' },
   ] },

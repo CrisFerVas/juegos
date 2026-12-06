@@ -113,7 +113,7 @@ export function viewerHTML({ ctx, sheet, src, W, H, versions, docSiblings, pageI
             <button type="button" class="stc-nav stc-next" id="stc-next" aria-label="Plano siguiente">${icon('chevronRight', 20)}</button>
           </div>
           <button class="version-chip" id="version-chip" ${versions.length ? '' : 'disabled'} title="${versions.length ? 'Comparar con versiones anteriores' : 'Versión actual del plano'}">
-            <span>v${sheet.version || 1}${sheet.uploadedAt || sheet.createdAt ? ` · ${vDate.format(sheet.uploadedAt || sheet.createdAt)}` : ''}</span>${versions.length ? icon('chevronUp', 18) : ''}
+            <span>V${sheet.version || 1}${sheet.uploadedAt || sheet.createdAt ? ` - Subido: ${vDate.format(sheet.uploadedAt || sheet.createdAt)}` : ''}</span>${versions.length ? icon('chevronUp', 18) : ''}
           </button>
           ${versions.length ? `
           <div class="compare-bar hidden" id="compare-bar" role="toolbar" aria-label="Comparar versiones">

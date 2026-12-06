@@ -965,6 +965,7 @@ for (const desktop of [false, true]) {
     await waitAt(seq[1]);
     // Botones ‹ › junto al nombre del plano (nº 207): en PC pasan de plano; en el teléfono no se ven (se desliza)
     if (desktop) {
+      assert.match(await page.locator("#version-chip").innerText(), /^V1 - Subido: \d{2} \S+ \d{4}$/);
       assert.ok(await page.locator('#stc-next').isVisible());
       assert.match(await page.locator('#stc-next').getAttribute('title'), /Plano siguiente: Z-03/);
       await page.click('#stc-next');

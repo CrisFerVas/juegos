@@ -1878,3 +1878,7 @@ en el mismo commit que el cambio.
     primer/último plano y poner en el `title` el nombre del plano al que se va. Solo se muestran con ratón
     (`@media (hover: hover) and (pointer: fine)`); en el móvil el chip queda como estaba (se desliza con el dedo). Prueba ampliada en
     «visor: deslizar…» de `viewer.test.mjs` (PC: visibles, título y navegar adelante y atrás; teléfono: ocultos).
+
+208. **Texto de la etiqueta de versión del plano (v214)** (petición del usuario con captura: «V1 - Subido: 01 dic 2026, así es como quiero
+    que diga esa parte»). `#version-chip` (`viewertpl.js`) pasa de «v1 · 01 dic 2026» a «V1 - Subido: 01 dic 2026» (fecha de subida
+    del plano, o de creación si no la tiene). Comprobado en la prueba «visor: deslizar…» (PC).
