@@ -7,7 +7,7 @@
 
 import { db } from '../core/db.js';
 import { esc, modal, toast, progressToast, logError } from '../core/ui.js';
-import { openDoc } from './hires.js';
+import { withDoc } from './hires.js';
 import { hasText, ocrKeyOf, forgetTextMemo, fold, sheetTextIndex } from './plantext.js';
 import { loadPdfJs } from '../media/media.js';
 
@@ -145,8 +145,12 @@ function crop(src, sx, sy, w, h, rotate = false) {
  * y antes se repetía para cada trozo), mientras los lectores leen la franja anterior; dentro de una franja, todos los trozos
  * (en horizontal y girados) se leen a la vez repartidos entre los lectores. Solo hay dos franjas en memoria.
  */
-async function ocrSheet(sheet, { onProgress = () => {}, isCancelled = () => false, onPartial = null } = {}) {
-  const page = await (await openDoc(sheet.pdfFileId)).getPage(sheet.pdfPage || 1);
+async function ocrSheet(sheet, opts = {}) {
+  // El documento queda reservado mientras dura el reconocimiento (no lo cierra otra lectura en segundo plano, nº 206)
+  return withDoc(sheet.pdfFileId, (doc) => ocrPage(sheet, doc, opts));
+}
+async function ocrPage(sheet, doc, { onProgress = () => {}, isCancelled = () => false, onPartial = null }) {
+  const page = await doc.getPage(sheet.pdfPage || 1);
   const base = page.getViewport({ scale: 1 });
   const scale = scaleFor(base.width, base.height);
   const full = page.getViewport({ scale });
@@ -251,7 +255,7 @@ export async function needsOcr(sheet) {
   const text = (await sheetTextIndex(sheet)).length;
   if (text >= 200) return false;
   const { OPS } = await loadPdfJs();
-  const ops = await (await (await openDoc(sheet.pdfFileId)).getPage(sheet.pdfPage || 1)).getOperatorList();
+  const ops = await withDoc(sheet.pdfFileId, async (doc) => (await doc.getPage(sheet.pdfPage || 1)).getOperatorList());
   let segments = 0, images = 0;
   for (let i = 0; i < ops.fnArray.length; i++) {
     const f = ops.fnArray[i];

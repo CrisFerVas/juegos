@@ -72,7 +72,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   **o** entradas en el registro de errores. Un archivo por área: `app` (pantallas, ventanas, avisos), `viewer` (visor y
   anotaciones), `camera`, `equipment`, `ocr`, `model3d`, `measure3d`, `plansmove`, `projectmenu`, `share`, `feedback`, `offline`,
   `memory`, `diagnostics`. Las pruebas de una función se hacen en teléfono **y** en PC.
-  Total actual: 21 pruebas del servidor + 135 e2e. Desde la v153 los archivos e2e corren **3 a la vez**
+  Total actual: 21 pruebas del servidor + 136 e2e. Desde la v153 los archivos e2e corren **3 a la vez**
   (`--test-concurrency=3`, ~3 min en total con `npm test`; antes ~6,5 min): cada archivo tiene su propio servidor y navegador,
   así que una prueba nueva no debe depender de otro archivo. Si un archivo crece mucho, partirlo por tema (como `viewer.test.mjs`).
 - CI: `.github/workflows/ci.yml` (Node 22, `npm ci`, `playwright install --with-deps chromium`, check + servidor + e2e).
@@ -86,6 +86,8 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   verse siempre lleva `important: true`. Trabajos largos con `progressToast` (cuenta como «app ocupada»: no se recarga encima).
 - **Colores**: texto sobre superficie/cristal → `--text`/`--muted`; sobre `--bar` → `--bar-text`; sobre `--accent`/`--grad` →
   `--on-accent` (nº 85). Temas en `theme.js` (no variables en línea).
+- **PDF abiertos** (`plans/hires.js`): usar `withDoc(fileId, fn)` para cualquier lectura o dibujo de un PDF; la caché cierra
+  solo los que nadie usa (nº 206).
 - **Zoom del plano**: animarlo con `requestAnimationFrame` (`fitAnimated`), nunca con transición CSS del `transform` de `.stage`
   (nº 190). Al crear el visor, `fit()` antes de cualquier `await` (nº 166).
 - **Desplegables**: los `<select>` usan el menú propio (`selectmenu.js`); `data-native` para el del sistema.
@@ -149,12 +151,12 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 
 ## Historial
 
-El registro numerado de todo lo hecho (nº 1-205, con detalles, causas y pruebas) está en **`docs/historial.md`**. Los «nº N»
+El registro numerado de todo lo hecho (nº 1-206, con detalles, causas y pruebas) está en **`docs/historial.md`**. Los «nº N»
 de este archivo y del código remiten a él. Al terminar una funcionalidad, añadir ahí su entrada con el número siguiente
-(próximo: **nº 206**) y, si cambia la forma de trabajar, actualizar también este archivo.
+(próximo: **nº 207**) y, si cambia la forma de trabajar, actualizar también este archivo.
 
 ## Estado actual (para retomar)
-- Última versión publicada: **v211** (`CACHE` en `sw.js`; Equipos repartidos en módulos, nº 205), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v212** (`CACHE` en `sw.js`; PDF a la vista que se cerraba al ampliar, nº 206), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Antes de publicar**: recordar al usuario cambiar «Compartir proyecto» al modo cooperativo (ver ⚠️ en «Pendiente / ideas»).
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en

@@ -3,6 +3,9 @@
 // `npm run check` lo comprueba, así que cada versión nueva añade aquí lo que cambió para el usuario.
 
 export const CHANGES = [
+  { v: 212, date: '2026-12-06', items: [
+    { id: 'pdf-sharp-fix', text: 'Arreglado: con muchos planos, al ampliar un plano PDF podía dejar de verse nítido y salir «Algo ha fallado» (la búsqueda de texto en segundo plano cerraba el PDF que estabas viendo).' },
+  ] },
   { v: 211, date: '2026-12-05', items: [
     { id: 'equip-split', text: 'Mantenimiento interno de Equipos y Tableros (el código se ordenó en partes). Todo debería funcionar igual: lista, ficha, fotos, Excel, estados y etiquetas en el plano. Si notas algo raro, márcalo aquí.' },
   ] },

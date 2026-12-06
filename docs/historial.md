@@ -1859,3 +1859,14 @@ en el mismo commit que el cambio.
     **Fallo encontrado por las pruebas** durante la partición: «Exportar a Excel» no descargaba porque `equipexport.js` no
     importaba `equipStatuses` (solo se usaba tras `...` y el script, como `npm run check`, no reconocía ese uso). Arreglado, y
     `check.mjs` ya cuenta `...nombre` como uso de una importación.
+
+206. **El PDF a la vista ya no se cierra mientras se amplía** (informe de ⚙ › Diagnóstico del usuario, v211, PC con Edge, 1 proyecto con
+    47 planos: «Promesa sin controlar (×2) · Cannot read properties of null (reading 'sendWithPromise')» en `hires.js` al redibujar
+    nítido). Causa: `hires.js` guardaba como mucho 3 PDF abiertos y cerraba el más antiguo al abrir otro; con muchos planos, la lectura
+    del texto en segundo plano (`warmTextIndex`, citas, `needsOcr`, OCR) abría otros PDF y cerraba el del plano a la vista, cuya capa
+    nítida seguía usando su página. Ahora la caché lleva la cuenta de quién usa cada documento: `withDoc(fileId, fn)` lo reserva mientras
+    dura un trabajo (texto, OCR, comparar, exportar, ancho del papel) y la capa nítida lo retiene mientras su plano sigue en la página
+    (`holdDoc` con `alive()`); solo se cierran los que nadie usa (puede haber más de 3 abiertos un momento). Por seguridad, si el
+    documento se cerrara igualmente, la capa lo vuelve a abrir una vez y no deja una promesa sin controlar. `openDoc` desaparece (la
+    comprobación de exportaciones sin uso del nº 204 lo detectó). Prueba e2e en `viewer.test.mjs` (PC: 5 PDF, ampliar, leer el texto de
+    los otros 4 y volver a ampliar; falla sin el arreglo: la capa nítida no se vuelve a dibujar).

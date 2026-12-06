@@ -5,7 +5,7 @@
 // Usa pdf-lib (vendor/pdf-lib, va con la app; el service worker lo precarga).
 
 import { db, fileBlob, statusOf } from '../core/db.js';
-import { openDoc } from './hires.js';
+import { withDoc } from './hires.js';
 import { formatLength, formatArea } from './markup.js';
 import { esc, modal, toast, download } from '../core/ui.js';
 
@@ -378,9 +378,11 @@ export async function buildSheetsPdf(ctx, sheets, opts = { markups: true, tasks:
       } else page = out.addPage(copied.get(key));
       used.add(key);
       // Píxeles del plano -> espacio de la página: inversa de la transformación con la que se generó la imagen base
-      const pdfPage = await (await openDoc(s.pdfFileId)).getPage(s.pdfPage || 1);
-      const vp1 = pdfPage.getViewport({ scale: 1 });
-      toPdf = invert(pdfPage.getViewport({ scale: W / vp1.width }).transform);
+      toPdf = await withDoc(s.pdfFileId, async (doc) => {
+        const pdfPage = await doc.getPage(s.pdfPage || 1);
+        const vp1 = pdfPage.getViewport({ scale: 1 });
+        return invert(pdfPage.getViewport({ scale: W / vp1.width }).transform);
+      });
     } else {
       // Imagen: tamaño real si se conoce (plano rasterizado), si no a 150 ppp; como máximo 5 m de lado
       const blob = await fileBlob(s.fileId);

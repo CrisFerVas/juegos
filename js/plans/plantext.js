@@ -3,7 +3,7 @@
 // con su posición normalizada (0-1, igual que tareas y anotaciones). Los planos que son imágenes no tienen texto.
 
 import { db } from '../core/db.js';
-import { openDoc } from './hires.js';
+import { withDoc } from './hires.js';
 import { loadPdfJs } from '../media/media.js';
 
 const KEY = 'plantext:v1:';
@@ -41,9 +41,10 @@ async function pdfText(sheet, key) {
   const saved = await db.metaGet(key).catch(() => null);
   if (Array.isArray(saved)) return saved;
   const pdfjs = await loadPdfJs();
-  const page = await (await openDoc(sheet.pdfFileId)).getPage(sheet.pdfPage || 1);
-  const vp = page.getViewport({ scale: 1 });
-  const content = await page.getTextContent();
+  const { vp, content } = await withDoc(sheet.pdfFileId, async (doc) => {
+    const page = await doc.getPage(sheet.pdfPage || 1);
+    return { vp: page.getViewport({ scale: 1 }), content: await page.getTextContent() };
+  });
   const r4 = (v) => Math.round(v * 1e4) / 1e4;
   const items = [];
   for (const it of content.items) {

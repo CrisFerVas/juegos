@@ -1078,3 +1078,56 @@ for (const desktop of [false, true]) {
     await context.close();
   });
 }
+
+test('visor: el PDF a la vista sigue nítido aunque se lean otros PDF en segundo plano (nº 206)', async () => {
+  // Informe del usuario (v211, 47 planos): «Cannot read properties of null (reading 'sendWithPromise')» en hires.js. La caché
+  // guardaba 3 PDF abiertos y, al leer el texto de otros planos, cerraba el del plano que se estaba ampliando.
+  const { PDFDocument, StandardFonts } = await import('pdf-lib');
+  const files = [];
+  for (let i = 1; i <= 5; i++) {
+    const pdf = await PDFDocument.create();
+    const font = await pdf.embedFont(StandardFonts.Helvetica);
+    const pg = pdf.addPage([842, 595]);
+    pg.drawText(`Plano ${i} UMA-0${i}`, { x: 80, y: 300, size: 18, font });
+    for (let k = 0; k < 40; k++) pg.drawLine({ start: { x: 20 + k * 20, y: 20 }, end: { x: 20 + k * 20, y: 575 }, thickness: 0.5 });
+    files.push(Buffer.from(await pdf.save()).toString('base64'));
+  }
+  const { page, context, errors } = await newPhone(browser, { desktop: true });
+  await openApp(page, server.url);
+  const pid = await loadDemo(page);
+  await page.evaluate(async ({ p, files }) => {
+    const { db, saveFile } = await import('/js/core/db.js');
+    const { fileToSheets } = await import('/js/media/media.js');
+    for (const [i, b64] of files.entries()) {
+      const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+      const file = new File([bytes], `p${i + 1}.pdf`, { type: 'application/pdf' });
+      const { pdf, sheets: [s] } = await fileToSheets(file, () => {});
+      const pdfFileId = await saveFile(p, pdf, file.name);
+      await db.put('sheets', { id: `pdf-${i + 1}`, projectId: p, name: `P-0${i + 1} Plano`, folder: 'PDF', version: 1,
+        fileId: await saveFile(p, s.blob, s.name), thumbId: await saveFile(p, s.thumb, s.name), width: s.width, height: s.height,
+        pdfFileId, pdfPage: 1, createdAt: Date.now() });
+    }
+  }, { p: pid, files });
+  await page.goto(`${server.url}#/p/${pid}/plans/pdf-1`);
+  await page.reload();
+  await page.waitForSelector('#stage img', { timeout: 15000 });
+  await settle(page);
+  const c = await page.locator('#canvas').boundingBox();
+  await page.mouse.move(c.x + c.width / 2, c.y + c.height / 2);
+  for (let i = 0; i < 9; i++) await page.mouse.wheel(0, -200);
+  await page.waitForSelector('#stage canvas.hires', { timeout: 15000 });
+  // Se leen los otros 4 PDF (como hace la búsqueda de texto en segundo plano): antes cerraban el del plano a la vista
+  await page.evaluate(async () => {
+    const { db } = await import('/js/core/db.js');
+    const { sheetTextIndex } = await import('/js/plans/plantext.js');
+    for (const id of ['pdf-2', 'pdf-3', 'pdf-4', 'pdf-5']) await sheetTextIndex(await db.get('sheets', id));
+  });
+  // Más zoom y desplazamiento: la capa nítida se vuelve a dibujar sin errores
+  await page.evaluate(() => document.querySelector('#stage canvas.hires')?.setAttribute('data-old', '1'));
+  for (let i = 0; i < 3; i++) await page.mouse.wheel(0, -200);
+  await page.mouse.wheel(120, 0);
+  await page.waitForSelector('#stage canvas.hires:not([data-old])', { timeout: 15000 });
+  await page.waitForTimeout(500);
+  await expectNoErrors(page, errors);
+  await context.close();
+});

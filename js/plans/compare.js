@@ -4,7 +4,7 @@
 // - Cortina: una línea vertical que se desliza; a la izquierda la versión actual, a la derecha la anterior.
 
 import { fileBlob, fileUrl } from '../core/db.js';
-import { openDoc, createPdfLayer } from './hires.js';
+import { withDoc, createPdfLayer } from './hires.js';
 
 // Píxeles máximos de la imagen de superposición (memoria razonable también en móviles)
 const MAX_OVERLAY_PIXELS = 7_000_000;
@@ -38,9 +38,11 @@ async function drawRegion(v, g, { x0, y0, k, W, H, cw, ch }) {
   g.fillRect(0, 0, cw, ch);
   if (v.pdfFileId) {
     try {
-      const page = await (await openDoc(v.pdfFileId)).getPage(v.pdfPage || 1);
-      const vp1 = page.getViewport({ scale: 1 });
-      await page.render({ canvasContext: g, viewport: page.getViewport({ scale: (W / vp1.width) * k }), transform: [1, 0, 0, 1, -x0 * k, -y0 * k] }).promise;
+      await withDoc(v.pdfFileId, async (doc) => {
+        const page = await doc.getPage(v.pdfPage || 1);
+        const vp1 = page.getViewport({ scale: 1 });
+        await page.render({ canvasContext: g, viewport: page.getViewport({ scale: (W / vp1.width) * k }), transform: [1, 0, 0, 1, -x0 * k, -y0 * k] }).promise;
+      });
       return;
     } catch {
       /* sin lector de PDF: se usa la imagen */

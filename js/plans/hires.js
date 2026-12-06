@@ -7,26 +7,61 @@ import { loadPdfJs } from '../media/media.js';
 import { fileBlob } from '../core/db.js';
 
 const MAX_CANVAS_PIXELS = 16_000_000; // límite de lienzo en navegadores móviles
-const docs = new Map(); // fileId -> Promise<PDFDocumentProxy>  (caché pequeña)
+// Documentos PDF abiertos (caché pequeña, nº 206). Un documento que se está usando no se cierra nunca: antes, con muchos
+// planos, la lectura del texto en segundo plano abría otros PDF y cerraba el del plano a la vista en plena nitidez
+// («Cannot read properties of null (reading 'sendWithPromise')»). `users` = trabajos en curso (`withDoc`); `holders` = capas
+// que lo necesitan mientras sigan en pantalla (`holdDoc`).
+const MAX_OPEN = 3;
+const docs = new Map(); // fileId -> { promise, users, holders: Set<() => boolean> }
 
-export function openDoc(fileId) {
-  if (!docs.has(fileId)) {
-    const p = (async () => {
-      const blob = await fileBlob(fileId);
-      if (!blob) throw new Error('PDF no disponible');
-      const pdfjs = await loadPdfJs();
-      return pdfjs.getDocument({ data: new Uint8Array(await blob.arrayBuffer()), isEvalSupported: false }).promise;
-    })();
-    p.catch(() => docs.delete(fileId));
-    docs.set(fileId, p);
-    // Mantener como mucho 3 documentos abiertos
-    while (docs.size > 3) {
-      const [oldId, oldDoc] = docs.entries().next().value;
-      docs.delete(oldId);
-      oldDoc.then((d) => d.destroy()).catch(() => {});
-    }
+function entry(fileId) {
+  let e = docs.get(fileId);
+  if (e) {
+    docs.delete(fileId); // al final: el más reciente
+    docs.set(fileId, e);
+    return e;
   }
-  return docs.get(fileId);
+  const promise = (async () => {
+    const blob = await fileBlob(fileId);
+    if (!blob) throw new Error('PDF no disponible');
+    const pdfjs = await loadPdfJs();
+    return pdfjs.getDocument({ data: new Uint8Array(await blob.arrayBuffer()), isEvalSupported: false }).promise;
+  })();
+  e = { promise, users: 0, holders: new Set() };
+  promise.catch(() => docs.get(fileId) === e && docs.delete(fileId));
+  docs.set(fileId, e);
+  prune();
+  return e;
+}
+
+/** Cierra los documentos más antiguos que nadie usa hasta quedar en `MAX_OPEN` (los que se usan se quedan aunque haya más). */
+function prune() {
+  for (const [id, e] of docs) {
+    if (docs.size <= MAX_OPEN) break;
+    for (const alive of [...e.holders]) if (!alive()) e.holders.delete(alive);
+    if (e.users || e.holders.size) continue;
+    docs.delete(id);
+    e.promise.then((d) => d.destroy()).catch(() => {});
+  }
+}
+
+/** Usa un documento PDF sin que se cierre mientras dura `fn(doc)`. */
+export async function withDoc(fileId, fn) {
+  const e = entry(fileId);
+  e.users++;
+  try {
+    return await fn(await e.promise);
+  } finally {
+    e.users--;
+    prune();
+  }
+}
+
+/** Mantiene abierto un documento mientras `alive()` sea verdadero (p. ej. mientras su capa siga en la página). */
+function holdDoc(fileId, alive) {
+  const e = entry(fileId);
+  e.holders.add(alive);
+  return e.promise;
 }
 
 /** Ancho real del papel en mm de un plano PDF (para planos subidos antes de guardarse este dato). */
@@ -34,8 +69,10 @@ export async function pdfPageWidthMm(sheet) {
   if (sheet.pageWidthMm) return sheet.pageWidthMm;
   if (!sheet.pdfFileId) return null;
   try {
-    const page = await (await openDoc(sheet.pdfFileId)).getPage(sheet.pdfPage || 1);
-    return Math.round((page.getViewport({ scale: 1 }).width / 72) * 25.4 * 10) / 10;
+    return await withDoc(sheet.pdfFileId, async (doc) => {
+      const page = await doc.getPage(sheet.pdfPage || 1);
+      return Math.round((page.getViewport({ scale: 1 }).width / 72) * 25.4 * 10) / 10;
+    });
   } catch {
     return null;
   }
@@ -57,8 +94,12 @@ export function createPdfLayer({ sheet, stage, container, getState }) {
   let current = null; // lienzo mostrado
   let generation = 0;
   let enabled = true;
+  let retries = 0;
+  // El documento sigue abierto mientras la capa esté en la página (o recién creada, antes de colocarse)
+  const born = Date.now();
+  const alive = () => stage.isConnected || Date.now() - born < 5000;
 
-  const ready = openDoc(sheet.pdfFileId)
+  const load = () => holdDoc(sheet.pdfFileId, alive)
     .then((doc) => doc.getPage(sheet.pdfPage || 1))
     .then((p) => {
       page = p;
@@ -66,10 +107,11 @@ export function createPdfLayer({ sheet, stage, container, getState }) {
       return true;
     })
     .catch(() => false);
+  const ready = load();
 
   function schedule(delay = 200) {
     clearTimeout(timer);
-    timer = setTimeout(render, delay);
+    timer = setTimeout(() => render().catch(() => {}), delay);
   }
 
   function clear() {
@@ -111,16 +153,23 @@ export function createPdfLayer({ sheet, stage, container, getState }) {
 
     task?.cancel();
     const gen = ++generation;
-    task = page.render({
-      canvasContext: canvas.getContext('2d'),
-      viewport,
-      transform: [1, 0, 0, 1, -x0 * k, -y0 * k],
-    });
     try {
+      task = page.render({
+        canvasContext: canvas.getContext('2d'),
+        viewport,
+        transform: [1, 0, 0, 1, -x0 * k, -y0 * k],
+      });
       await task.promise;
-    } catch {
-      return; // cancelado por un nuevo zoom/desplazamiento
+    } catch (err) {
+      if (err?.name === 'RenderingCancelledException') return; // cancelado por un nuevo zoom/desplazamiento
+      // El documento se cerró (no debería pasar): se vuelve a abrir una vez y se redibuja; mientras, se ve la imagen base
+      if (retries++ < 1 && stage.isConnected) {
+        page = null;
+        load();
+      }
+      return;
     }
+    retries = 0;
     if (gen !== generation || !stage.isConnected) return;
     clear();
     current = canvas;
