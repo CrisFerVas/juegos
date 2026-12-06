@@ -1870,3 +1870,11 @@ en el mismo commit que el cambio.
     documento se cerrara igualmente, la capa lo vuelve a abrir una vez y no deja una promesa sin controlar. `openDoc` desaparece (la
     comprobación de exportaciones sin uso del nº 204 lo detectó). Prueba e2e en `viewer.test.mjs` (PC: 5 PDF, ampliar, leer el texto de
     los otros 4 y volver a ampliar; falla sin el arreglo: la capa nítida no se vuelve a dibujar).
+
+207. **Botones ‹ › para cambiar de plano en PC (v213)** (petición del usuario con captura del visor en Windows: «botones en la parte
+    inferior al lado del nombre para cambiar de plano»). En el chip del nombre del plano (abajo, `#sheet-title-chip` de `viewertpl.js`)
+    hay ahora `#stc-prev` y `#stc-next` a cada lado; usan el mismo carrusel que deslizar y las flechas (`swipeSheet(dir)`, nº 160/165)
+    y siguen el orden de todo el proyecto (`projectSequence`). `createSheetSwipe` expone `neighbor(dir)` para desactivarlos en el
+    primer/último plano y poner en el `title` el nombre del plano al que se va. Solo se muestran con ratón
+    (`@media (hover: hover) and (pointer: fine)`); en el móvil el chip queda como estaba (se desliza con el dedo). Prueba ampliada en
+    «visor: deslizar…» de `viewer.test.mjs` (PC: visibles, título y navegar adelante y atrás; teléfono: ocultos).

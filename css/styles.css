@@ -3236,3 +3236,20 @@ html.sel-menus label:has(> select:not([multiple]):not([size]):not([data-native])
 .equip-links.hide-equip .equip-pin:not(.is-board), .equip-links.hide-board .equip-pin.is-board { display: none; }
 .flyout-title-sep { margin-top: 10px; }
 
+/* nº 207 · PC: botones ‹ › a los lados del nombre del plano para pasar al anterior o al siguiente del proyecto. En el teléfono
+   no se ven (se pasa deslizando). */
+.stc-nav { display: none; }
+@media (hover: hover) and (pointer: fine) {
+  .sheet-title-chip { padding-left: 4px; }
+  .stc-nav {
+    flex: none; width: 36px; height: 36px; display: grid; place-items: center; border: 0; border-radius: 9px;
+    background: transparent; color: inherit; cursor: pointer; opacity: .9;
+  }
+  .stc-prev svg { transform: rotate(180deg); }
+  .stc-nav:hover:not(:disabled), .stc-nav:focus-visible { background: rgba(255, 255, 255, .14); opacity: 1; outline: none; }
+  .stc-nav:active:not(:disabled) { transform: scale(.92); }
+  .stc-nav:disabled { opacity: .3; cursor: default; }
+  .stc-name { padding: 0 6px; }
+  .readonly .sheet-title-chip { padding-right: 4px; }
+}
+

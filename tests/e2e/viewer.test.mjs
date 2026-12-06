@@ -963,6 +963,18 @@ for (const desktop of [false, true]) {
     await waitAt(seq[0]);
     await go(1);
     await waitAt(seq[1]);
+    // Botones ‹ › junto al nombre del plano (nº 207): en PC pasan de plano; en el teléfono no se ven (se desliza)
+    if (desktop) {
+      assert.ok(await page.locator('#stc-next').isVisible());
+      assert.match(await page.locator('#stc-next').getAttribute('title'), /Plano siguiente: Z-03/);
+      await page.click('#stc-next');
+      await waitAt(seq[2]);
+      await page.click('#stc-prev');
+      await waitAt(seq[1]);
+    } else {
+      assert.equal(await page.locator('#stc-prev').isVisible(), false);
+      assert.equal(await page.locator('#stc-next').isVisible(), false);
+    }
     // No se acumulan en el historial: Atrás vuelve a la lista de Planos
     assert.equal(await page.evaluate(() => history.length), lenBefore);
     if (!desktop) {

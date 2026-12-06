@@ -120,6 +120,8 @@ export function createSheetSwipe({ ctx, sheet, canvas, stage, onEdge }) {
 
   return {
     available: list.length > 1,
+    /** Plano anterior (dir = -1) o siguiente (dir = 1) del proyecto, o null en los extremos. */
+    neighbor: (dir) => (i < 0 ? null : list[i + dir] || null),
     isBusy: () => committing,
     begin(x, t = performance.now()) {
       if (committing) return;

@@ -755,6 +755,14 @@ export async function renderViewer(view, ctx, sheetId, params) {
     swipeSheet(dir);
   };
   listenWhile(canvas, document, 'keydown', sheetKeys); // #view sigue en la página: se ata al lienzo de este plano (nº 177)
+  // Botones ‹ › a los lados del nombre del plano (PC, nº 207): el mismo paso que deslizar o las flechas del teclado
+  for (const [sel, dir] of [['#stc-prev', -1], ['#stc-next', 1]]) {
+    const btn = view.querySelector(sel);
+    const next = swipe.neighbor(dir);
+    btn.disabled = !next;
+    btn.title = next ? `${dir < 0 ? 'Plano anterior' : 'Plano siguiente'}: ${sheetLabel(next)} (${dir < 0 ? '←' : '→'})` : dir < 0 ? 'Es el primer plano del proyecto' : 'Es el último plano del proyecto';
+    btn.onclick = () => swipeSheet(dir);
+  }
 
   let lastTap = null;
   const DOUBLE_TAP_MS = 350;
