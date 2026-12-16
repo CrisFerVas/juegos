@@ -3,6 +3,10 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import zlib from 'node:zlib';
+import { promisify } from 'node:util';
+import { Transform } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
 import { openStore, SYNCED_STORES, ROLES } from './store.js';
 
@@ -15,9 +19,26 @@ const MIME = {
 };
 const SESSION_TTL = 30 * 86400000;
 const MAX_JSON = 25 * 1024 * 1024;
+const MAX_BACKUP_JSON = 200 * 1024 * 1024; // datos.json de una copia en la nube (sin los archivos)
+const SYNC_PAGE = 2000; // documentos como máximo por respuesta de /sync (nº 209): un dispositivo nuevo baja todo en varias
+const BACKUPS_KEPT = 10; // copias en la nube que se guardan por usuario (las más antiguas se borran)
+const BLOB_GRACE = 3600000; // un archivo subido sin copia que lo use se borra pasada una hora
 const MAX_FILE = 8 * 1024 * 1024 * 1024; // planos de gran formato y modelos 3D (se guarda en streaming)
 const ID_RE = /^[A-Za-z0-9_-]{1,80}$/;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/** Tipo de un archivo subido (dato del usuario): solo «tipo/subtipo» simple; lo demás como binario genérico. */
+const safeType = (t) => (/^[\w.+-]+\/[\w.+-]+$/.test(String(t || '')) ? t : 'application/octet-stream');
+/** Borra los «.part» de subidas a medias (el servidor se apagó mientras alguien subía un archivo). */
+function removePartials(dir) {
+  for (const sub of ['files', 'backups']) {
+    const root = path.join(dir, sub);
+    if (!fs.existsSync(root)) continue;
+    for (const e of fs.readdirSync(root, { recursive: true, withFileTypes: true })) {
+      if (e.isFile() && e.name.endsWith('.part')) fs.rmSync(path.join(e.parentPath ?? e.path, e.name), { force: true });
+    }
+  }
+}
 
 class HttpError extends Error {
   constructor(status, message) {
@@ -27,16 +48,24 @@ class HttpError extends Error {
 }
 
 // ---------- Contraseñas ----------
-function hashPassword(password) {
+// scrypt asíncrono (nº 209): la versión síncrona bloqueaba todo el servidor ~15 ms por cada inicio de sesión; con 200 a la vez,
+// nadie recibía respuesta durante casi 3 s. Así el cálculo va a los hilos de Node y el servidor sigue atendiendo.
+const scrypt = promisify(crypto.scrypt);
+async function hashPassword(password) {
   const salt = crypto.randomBytes(16);
-  const hash = crypto.scryptSync(password, salt, 64);
+  const hash = await scrypt(password, salt, 64);
   return `scrypt$${salt.toString('hex')}$${hash.toString('hex')}`;
 }
-function verifyPassword(password, stored) {
-  const [, saltHex, hashHex] = stored.split('$');
-  const expected = Buffer.from(hashHex, 'hex');
-  const actual = crypto.scryptSync(password, Buffer.from(saltHex, 'hex'), expected.length);
-  return crypto.timingSafeEqual(expected, actual);
+// Para un email que no existe se comprueba igualmente contra esta clave: así tarda lo mismo y no se puede averiguar qué
+// emails tienen cuenta midiendo el tiempo de respuesta.
+const DUMMY_HASH = `scrypt$${'0'.repeat(32)}$${'0'.repeat(128)}`;
+async function verifyPassword(password, stored) {
+  const known = !!stored;
+  const [, saltHex, hashHex] = (known ? String(stored) : DUMMY_HASH).split('$');
+  const expected = Buffer.from(hashHex || '', 'hex');
+  if (!expected.length) return false;
+  const actual = await scrypt(String(password), Buffer.from(saltHex, 'hex'), expected.length);
+  return known && crypto.timingSafeEqual(expected, actual);
 }
 function checkNewPassword(password) {
   if (password.length < 8) throw new HttpError(400, 'La contraseña debe tener al menos 8 caracteres');
@@ -56,6 +85,7 @@ export const normalizeCode = (code) => String(code || '').toUpperCase().replace(
 export const hashCode = (code) => sha256(normalizeCode(code));
 /** Identificador público de una sesión (nunca se devuelve el token). */
 const sessionId = (token) => sha256(token).slice(0, 16);
+const fmtGB = (n) => `${Math.round(n / 1024 ** 3)} GB`;
 
 /** «Chrome · Android» a partir del User-Agent, para reconocer cada dispositivo. */
 export function describeAgent(ua = '') {
@@ -95,14 +125,25 @@ function mergeTask(winner, other) {
   return out;
 }
 
-export function createApp({ dataDir, log = () => {}, ipLimit = 30 }) {
+/**
+ * Crea el servidor. Opciones (también por variables de entorno en `index.js`):
+ * - `trustProxy`: detrás de un proxy (Render, Fly.io, nginx…) la IP real llega en X-Forwarded-For; sin esto todos los usuarios
+ *   compartían la IP del proxy y el límite de intentos de acceso (30 cada 10 min) bloqueaba a todos a la vez (nº 209).
+ * - `corsOrigins`: orígenes que pueden usar la API desde otra web (la app en GitHub Pages, para la copia en la nube); '*' = todos.
+ * - `backupQuota`: bytes de archivos de copia por usuario (por defecto 20 GB).
+ */
+export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = false, corsOrigins = '*', backupQuota = 20 * 1024 ** 3, apiLimit = 1200 }) {
   fs.mkdirSync(path.join(dataDir, 'files'), { recursive: true });
+  fs.mkdirSync(path.join(dataDir, 'backups'), { recursive: true });
+  removePartials(dataDir); // subidas que quedaron a medias si el servidor se apagó
   const store = openStore(path.join(dataDir, 'obraplan.db'));
   const { q } = store;
   const attempts = new Map(); // límite de intentos de acceso por IP
   const failures = new Map(); // intentos fallidos por cuenta (email) → [instantes]
+  const traffic = new Map(); // peticiones a la API por IP en el último minuto (límite general contra abusos)
   const LOCK_WINDOW = 15 * 60000;
   const LOCK_AFTER = 8;
+  const origins = corsOrigins === '*' ? '*' : new Set(String(corsOrigins).split(',').map((o) => o.trim()).filter(Boolean));
 
   // ---------- Utilidades HTTP ----------
   const send = (res, status, body, headers = {}) => {
@@ -137,8 +178,12 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30 }) {
     }
   }
 
+  /** IP del cliente (la primera de X-Forwarded-For si el servidor está detrás de un proxy de confianza). */
+  const clientIp = (req) =>
+    (trustProxy && String(req.headers['x-forwarded-for'] || '').split(',')[0].trim()) || req.socket.remoteAddress || 'unknown';
+
   function throttle(req) {
-    const ip = req.socket.remoteAddress || 'unknown';
+    const ip = clientIp(req);
     const now = Date.now();
     const list = (attempts.get(ip) || []).filter((t) => now - t < 10 * 60000);
     if (list.length >= ipLimit) throw new HttpError(429, 'Demasiados intentos. Espera unos minutos.');
@@ -156,6 +201,22 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30 }) {
     }
   }
   const failed = (email) => failures.set(email, [...(failures.get(email) || []), Date.now()]);
+
+  /** Límite general por IP (peticiones por minuto): una oficina entera tras la misma IP queda muy por debajo. */
+  function rateLimit(req) {
+    const ip = clientIp(req);
+    const now = Date.now();
+    const t = traffic.get(ip);
+    if (!t || now - t.start > 60000) return traffic.set(ip, { start: now, n: 1 });
+    if (++t.n > apiLimit) throw new HttpError(429, 'Demasiadas peticiones seguidas. Espera un momento.');
+  }
+  /** Quita de memoria los contadores antiguos (antes crecían sin límite: una entrada por cada IP o email que se hubiera visto). */
+  function pruneCounters() {
+    const now = Date.now();
+    for (const [ip, list] of attempts) if (!list.some((t) => now - t < 10 * 60000)) attempts.delete(ip);
+    for (const [email, list] of failures) if (!list.some((t) => now - t < LOCK_WINDOW)) failures.delete(email);
+    for (const [ip, t] of traffic) if (now - t.start > 60000) traffic.delete(ip);
+  }
 
   function authenticate(req) {
     const header = req.headers.authorization || '';
@@ -240,38 +301,159 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30 }) {
     role === 'admin' || (role === 'miembro' && store !== 'projects');
 
   // ---------- Archivos ----------
-  /** Guarda la subida directamente en disco (sin cargarla en memoria) y la mueve a su sitio al terminar. */
-  function saveUpload(req, dest) {
+  /**
+   * Guarda la subida directamente en disco (sin cargarla en memoria) y la mueve a su sitio al terminar.
+   * Con `pipeline` (nº 209): si el teléfono pierde la señal a media subida, la petición se cancela, se cierra el archivo y se
+   * borra el trozo; antes la promesa se quedaba esperando para siempre con el archivo abierto y el «.part» en disco.
+   */
+  async function saveUpload(req, dest, max = MAX_FILE) {
     fs.mkdirSync(path.dirname(dest), { recursive: true });
     const tmp = `${dest}.${crypto.randomBytes(6).toString('hex')}.part`;
-    return new Promise((resolve, reject) => {
-      let size = 0;
-      const out = fs.createWriteStream(tmp);
-      const fail = (err) => {
-        out.destroy();
-        fs.rmSync(tmp, { force: true });
-        reject(err);
-      };
-      req.on('data', (chunk) => {
+    let size = 0;
+    const limit = new Transform({
+      transform(chunk, _enc, cb) {
         size += chunk.length;
-        if (size > MAX_FILE) {
-          req.unpipe(out);
-          req.resume();
-          fail(new HttpError(413, 'El archivo supera el tamaño máximo (8 GB)'));
-        }
-      });
-      req.on('error', fail);
-      out.on('error', fail);
-      out.on('finish', () => {
-        if (size > MAX_FILE) return;
-        fs.renameSync(tmp, dest);
-        resolve(size);
-      });
-      req.pipe(out);
+        if (size > max) cb(new HttpError(413, `El archivo supera el tamaño máximo (${Math.round(max / 1024 ** 3)} GB)`));
+        else cb(null, chunk);
+      },
+    });
+    try {
+      await pipeline(req, limit, fs.createWriteStream(tmp));
+      fs.renameSync(tmp, dest);
+      return size;
+    } catch (err) {
+      fs.rmSync(tmp, { force: true });
+      if (err.status) {
+        req.resume(); // se descarta el resto para poder contestar con el error
+        throw err;
+      }
+      throw new HttpError(400, 'La subida se interrumpió');
+    }
+  }
+  /** Envía un archivo del disco; si falla al leerlo, cierra la respuesta sin tumbar el servidor (antes: error sin controlar). */
+  function sendFile(res, file, headers) {
+    res.writeHead(200, headers);
+    pipeline(fs.createReadStream(file), res).catch((err) => {
+      if (err.code !== 'ERR_STREAM_PREMATURE_CLOSE') log(`error al enviar ${path.basename(file)}: ${err.message}`);
     });
   }
 
   const filePath = (projectId, id) => path.join(dataDir, 'files', projectId, id);
+
+  // ---------- Copias de seguridad en la nube (nº 209) ----------
+  // Cada usuario tiene sus copias (las últimas BACKUPS_KEPT). Los datos (datos.json, lo mismo que la copia .zip y la de Drive)
+  // van comprimidos en la base de datos; los archivos (planos, fotos…) en disco, uno por id, compartidos entre sus copias:
+  // cada copia nueva solo sube los archivos que el servidor aún no tiene.
+  const blobPath = (userId, fileId) => path.join(dataDir, 'backups', userId, fileId);
+  let backupBusy = 0; // copias guardándose ahora (se limita para no llenar la memoria si llegan muchas a la vez)
+  const MAX_BACKUP_BUSY = 4;
+  /** Borra las copias que sobran (las más antiguas) y los archivos que ya no usa ninguna. */
+  function pruneBackups(userId, grace = BLOB_GRACE) {
+    const list = q.backupsOf.all(userId);
+    store.transaction(() => {
+      for (const b of list.slice(BACKUPS_KEPT)) {
+        q.deleteRefs.run(b.id);
+        q.deleteBackup.run(b.id, userId);
+      }
+    });
+    for (const { file_id: fileId } of q.orphanBlobs.all(userId, Date.now() - grace)) {
+      fs.rmSync(blobPath(userId, fileId), { force: true });
+      q.deleteBlob.run(userId, fileId);
+    }
+  }
+  function removeUserBackups(userId) {
+    q.deleteRefsOf.run(userId);
+    q.deleteBackupsOf.run(userId);
+    q.deleteBlobsOf.run(userId);
+    fs.rmSync(path.join(dataDir, 'backups', userId), { recursive: true, force: true });
+  }
+  const backupInfo = (b) => ({ id: b.id, createdAt: b.created_at, device: b.device || '', projects: b.projects, files: b.files, filesBytes: b.files_bytes, dataBytes: b.data_bytes });
+
+  async function backupRoutes(req, res, parts, user) {
+    const method = req.method;
+    // GET /backups → lista de copias y espacio usado
+    if (parts.length === 1 && method === 'GET') {
+      return send(res, 200, { backups: q.backupsOf.all(user.id).map(backupInfo), used: q.blobBytes.get(user.id).n, quota: backupQuota, kept: BACKUPS_KEPT });
+    }
+    // POST /backups/check { files: [{ id, size }] } → cuáles hay que subir
+    if (parts[1] === 'check' && parts.length === 2 && method === 'POST') {
+      const body = await readJSON(req);
+      const files = Array.isArray(body.files) ? body.files.slice(0, 200000) : [];
+      const missing = files.filter((f) => ID_RE.test(f?.id || '') && q.blob.get(user.id, f.id)?.size !== Number(f.size)).map((f) => f.id);
+      return send(res, 200, { missing });
+    }
+    // PUT/GET /backups/files/:id → contenido de un archivo
+    if (parts[1] === 'files' && parts.length === 3 && ID_RE.test(parts[2])) {
+      const fileId = parts[2];
+      if (method === 'PUT') {
+        const used = q.blobBytes.get(user.id).n - (q.blob.get(user.id, fileId)?.size || 0);
+        const room = backupQuota - used;
+        if (Number(req.headers['content-length'] || 0) > room || room <= 0) {
+          req.resume();
+          throw new HttpError(507, `No queda espacio para tus copias en el servidor (máximo ${fmtGB(backupQuota)}).`);
+        }
+        const size = await saveUpload(req, blobPath(user.id, fileId), Math.min(MAX_FILE, room));
+        q.upsertBlob.run(user.id, fileId, size, Date.now());
+        return send(res, 200, { ok: true, size });
+      }
+      if (method === 'GET') {
+        const fp = blobPath(user.id, fileId);
+        if (!q.blob.get(user.id, fileId) || !fs.existsSync(fp)) throw new HttpError(404, 'Ese archivo no está en tus copias');
+        return sendFile(res, fp, { 'Content-Type': 'application/octet-stream', 'Cache-Control': 'private, no-store' });
+      }
+    }
+    // POST /backups (cuerpo = datos.json) → guarda una copia nueva
+    if (parts.length === 1 && method === 'POST') {
+      if (backupBusy >= MAX_BACKUP_BUSY) throw new HttpError(503, 'El servidor está guardando muchas copias ahora mismo. Se reintentará en un momento.');
+      backupBusy++;
+      try {
+        const buf = await readBody(req, MAX_BACKUP_JSON);
+        let snap;
+        try {
+          snap = JSON.parse(buf.toString('utf8'));
+        } catch {
+          throw new HttpError(400, 'Los datos de la copia no son válidos');
+        }
+        if (snap?.format !== 'obraplan-drive' || !snap.stores || typeof snap.stores !== 'object') throw new HttpError(400, 'Los datos de la copia no son válidos');
+        const metas = (Array.isArray(snap.stores.files) ? snap.stores.files : []).filter((f) => f?.hasBlob && ID_RE.test(f.id || ''));
+        // Todos los archivos de la copia tienen que estar ya en el servidor (si no, la copia no se podría restaurar entera)
+        const missing = metas.filter((f) => !q.blob.get(user.id, f.id)).map((f) => f.id);
+        if (missing.length) return send(res, 409, { error: 'Faltan archivos por subir', missing });
+        const gz = await promisify(zlib.gzip)(buf, { level: 6 });
+        const id = crypto.randomUUID();
+        const now = Date.now();
+        const filesBytes = metas.reduce((a, f) => a + (q.blob.get(user.id, f.id)?.size || 0), 0);
+        const projects = Array.isArray(snap.stores.projects) ? snap.stores.projects.length : 0;
+        store.transaction(() => {
+          q.insertBackup.run(id, user.id, now, describeAgent(String(req.headers['user-agent'] || '')), projects, metas.length, filesBytes, buf.length, gz);
+          for (const f of metas) q.insertRef.run(id, user.id, f.id);
+        });
+        pruneBackups(user.id);
+        log(`copia en la nube: ${user.email} · ${projects} proyecto(s), ${metas.length} archivo(s)`);
+        return send(res, 201, { backup: backupInfo(q.backup.get(id, user.id)) });
+      } finally {
+        backupBusy--;
+      }
+    }
+    if (parts.length === 2 && ID_RE.test(parts[1])) {
+      const b = q.backup.get(parts[1], user.id);
+      if (!b) throw new HttpError(404, 'Esa copia no existe');
+      // GET /backups/:id → datos.json (comprimido; el navegador lo descomprime solo)
+      if (method === 'GET') {
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Content-Encoding': 'gzip', 'Cache-Control': 'no-store', 'Content-Length': b.data.length });
+        return res.end(Buffer.from(b.data));
+      }
+      if (method === 'DELETE') {
+        store.transaction(() => {
+          q.deleteRefs.run(b.id);
+          q.deleteBackup.run(b.id, user.id);
+        });
+        pruneBackups(user.id, 0);
+        return send(res, 200, { ok: true });
+      }
+    }
+    throw new HttpError(404, 'Ruta no encontrada');
+  }
   function removeProjectFiles(projectId) {
     fs.rmSync(path.join(dataDir, 'files', projectId), { recursive: true, force: true });
   }
@@ -389,7 +571,9 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30 }) {
       }
     });
 
-    // Cambios a devolver: todo lo posterior al cursor de cada proyecto del usuario.
+    // Cambios a devolver: lo posterior al cursor de cada proyecto del usuario, como mucho SYNC_PAGE documentos por respuesta
+    // (nº 209). Antes un dispositivo nuevo recibía todo de golpe: con proyectos grandes, cientos de MB en memoria del servidor.
+    // Si no cabe todo, ese proyecto avanza su cursor hasta lo enviado y la respuesta lleva `more: true` (el cliente repite).
     const out = [];
     const seen = new Set();
     const pushDoc = (d) => {
@@ -398,9 +582,24 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30 }) {
       seen.add(k);
       out.push({ store: d.store, id: d.id, projectId: d.project_id, rev: d.rev, deleted: !!d.deleted, data: d.deleted ? null : JSON.parse(d.data) });
     };
+    const seqNow = store.currentSeq();
+    const newCursors = {};
+    let more = false;
     for (const [projectId] of roles) {
       const since = Number(cursors[projectId]) || 0;
-      for (const d of q.changesSince.all(projectId, since)) pushDoc(d);
+      const room = SYNC_PAGE - out.length;
+      if (room <= 0) {
+        newCursors[projectId] = since;
+        more = true;
+        continue;
+      }
+      const rows = q.changesPage.all(projectId, since, room + 1);
+      const page = rows.slice(0, room);
+      for (const d of page) pushDoc(d);
+      if (rows.length > room) {
+        newCursors[projectId] = page[page.length - 1].seq;
+        more = true;
+      } else newCursors[projectId] = seqNow;
     }
     for (const k of echo) {
       const [s, id] = [k.slice(0, k.indexOf(':')), k.slice(k.indexOf(':') + 1)];
@@ -412,10 +611,8 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30 }) {
       if (!seen.has(`${r.store}:${r.id}`) && !q.doc.get(r.store, r.id)) out.push({ store: r.store, id: r.id, deleted: true, data: null });
     }
 
-    const seqNow = store.currentSeq();
-    const newCursors = Object.fromEntries([...roles.keys()].map((p) => [p, seqNow]));
     const removed = Object.keys(cursors).filter((p) => !roles.has(p));
-    return { changes: out, cursors: newCursors, rejected, removed, projects: projectsList(user.id) };
+    return { changes: out, cursors: newCursors, rejected, removed, projects: projectsList(user.id), ...(more ? { more: true } : {}) };
   }
 
   // ---------- Rutas de la API ----------
@@ -424,7 +621,10 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30 }) {
     const p = url.pathname.replace(/^\/api/, '');
     const parts = p.split('/').filter(Boolean);
 
-    if (method === 'GET' && p === '/health') return send(res, 200, { ok: true, app: 'obraplan', version: 2 });
+    if (method === 'GET' && p === '/health') {
+      store.db.prepare('SELECT 1').get(); // si la base de datos no responde, contesta 500 (lo ve el vigilante del alojamiento)
+      return send(res, 200, { ok: true, app: 'obraplan', version: 3, backups: true });
+    }
 
     if (method === 'POST' && p === '/register') {
       throttle(req);
@@ -438,8 +638,10 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30 }) {
       if (q.userByEmail.get(email)) throw new HttpError(409, 'Ya existe una cuenta con ese email. Inicia sesión o recupera la contraseña.');
       const link = body.invite ? validInvite(String(body.invite)) : null;
       const user = { id: crypto.randomUUID(), email, name, created_at: Date.now() };
+      const pass = await hashPassword(password);
+      if (q.userByEmail.get(email)) throw new HttpError(409, 'Ya existe una cuenta con ese email. Inicia sesión o recupera la contraseña.');
       store.transaction(() => {
-        q.insertUser.run(user.id, email, name, hashPassword(password), user.created_at);
+        q.insertUser.run(user.id, email, name, pass, user.created_at);
         // Las invitaciones pendientes se convierten en acceso al registrarse.
         for (const inv of q.invitationsForEmail.all(email)) {
           q.setMembership.run(inv.project_id, user.id, inv.role, Date.now());
@@ -457,7 +659,7 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30 }) {
       const email = String(body.email || '').trim().toLowerCase();
       checkLocked(email);
       const user = q.userByEmail.get(email);
-      if (!user || !verifyPassword(String(body.password || ''), user.pass)) {
+      if (!(await verifyPassword(String(body.password || ''), user?.pass))) {
         failed(email);
         throw new HttpError(401, 'Email o contraseña incorrectos');
       }
@@ -482,10 +684,11 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30 }) {
         throw new HttpError(401, 'El email o el código no son correctos (o el código ya se usó o ha caducado)');
       }
       checkNewPassword(password);
+      const pass = await hashPassword(password);
       store.transaction(() => {
         if (viaReset) q.deleteResetCode.run(hash);
         else q.deleteRecovery.run(user.id, hash);
-        q.updateUserPass.run(hashPassword(password), user.id);
+        q.updateUserPass.run(pass, user.id);
         q.deleteSessionsOf.run(user.id); // se cierran todas las sesiones abiertas
       });
       failures.delete(email);
@@ -519,7 +722,7 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30 }) {
     if (p === '/me/email' && method === 'POST') {
       const body = await readJSON(req);
       const email = String(body.email || '').trim().toLowerCase();
-      if (!verifyPassword(String(body.password || ''), q.userPass.get(user.id).pass)) throw new HttpError(403, 'La contraseña no es correcta');
+      if (!(await verifyPassword(String(body.password || ''), q.userPass.get(user.id).pass))) throw new HttpError(403, 'La contraseña no es correcta');
       if (!EMAIL_RE.test(email) || email.length > 200) throw new HttpError(400, 'Introduce un email válido');
       const other = q.userByEmail.get(email);
       if (other && other.id !== user.id) throw new HttpError(409, 'Ya existe otra cuenta con ese email');
@@ -536,11 +739,12 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30 }) {
     }
     if (p === '/me/password' && method === 'POST') {
       const body = await readJSON(req);
-      if (!verifyPassword(String(body.current || ''), q.userPass.get(user.id).pass)) throw new HttpError(403, 'La contraseña actual no es correcta');
+      if (!(await verifyPassword(String(body.current || ''), q.userPass.get(user.id).pass))) throw new HttpError(403, 'La contraseña actual no es correcta');
       const next = String(body.password || '');
       checkNewPassword(next);
+      const pass = await hashPassword(next);
       store.transaction(() => {
-        q.updateUserPass.run(hashPassword(next), user.id);
+        q.updateUserPass.run(pass, user.id);
         q.deleteOtherSessions.run(user.id, token); // por seguridad, se cierran los demás dispositivos
         q.deleteResetCodesOf.run(user.id);
       });
@@ -565,7 +769,7 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30 }) {
     }
     if (p === '/me/recovery-codes' && method === 'POST') {
       const body = await readJSON(req);
-      if (!verifyPassword(String(body.password || ''), q.userPass.get(user.id).pass)) throw new HttpError(403, 'La contraseña no es correcta');
+      if (!(await verifyPassword(String(body.password || ''), q.userPass.get(user.id).pass))) throw new HttpError(403, 'La contraseña no es correcta');
       const codes = Array.from({ length: 8 }, () => makeCode(2));
       store.transaction(() => {
         q.deleteRecoveryOf.run(user.id); // los anteriores dejan de valer
@@ -575,7 +779,7 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30 }) {
     }
     if (p === '/me' && method === 'DELETE') {
       const body = await readJSON(req);
-      if (!verifyPassword(String(body.password || ''), q.userPass.get(user.id).pass)) throw new HttpError(403, 'La contraseña no es correcta');
+      if (!(await verifyPassword(String(body.password || ''), q.userPass.get(user.id).pass))) throw new HttpError(403, 'La contraseña no es correcta');
       const blocking = blockingProjects(user.id);
       if (blocking.length) {
         throw new HttpError(409, `Eres el único administrador de: ${blocking.join(', ')}. Nombra a otro administrador (Equipo › Acceso) o elimina el proyecto antes de borrar tu cuenta.`);
@@ -591,6 +795,7 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30 }) {
         q.deleteResetCodesOf.run(user.id);
         q.deleteUser.run(user.id);
       });
+      removeUserBackups(user.id); // sus copias en la nube también se borran
       log(`cuenta eliminada: ${user.email}`);
       return send(res, 200, { ok: true });
     }
@@ -620,6 +825,8 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30 }) {
     }
     if (method === 'POST' && p === '/sync') return send(res, 200, handleSync(user, await readJSON(req)));
 
+    if (parts[0] === 'backups') return backupRoutes(req, res, parts, user);
+
     // /files/:id
     if (parts[0] === 'files' && parts.length === 2 && ID_RE.test(parts[1])) {
       const id = parts[1];
@@ -640,9 +847,9 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30 }) {
         const fp = filePath(d.project_id, id);
         if (!fs.existsSync(fp)) throw new HttpError(404, 'Archivo no disponible todavía');
         const meta = JSON.parse(d.data);
-        res.writeHead(200, { 'Content-Type': meta.type || 'application/octet-stream', 'Cache-Control': 'private, max-age=31536000, immutable' });
-        fs.createReadStream(fp).pipe(res);
-        return;
+        return sendFile(res, fp, { 'Content-Type': safeType(meta.type), 'Cache-Control': 'private, max-age=31536000, immutable', 'X-Content-Type-Options': 'nosniff',
+          // Un adjunto subido por otra persona (p. ej. un .html) abierto directamente no puede ejecutar nada en esta web
+          'Content-Security-Policy': "sandbox; default-src 'none'; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'unsafe-inline'" });
       }
     }
 
@@ -725,18 +932,42 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30 }) {
       res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
       return res.end('No encontrado');
     }
-    res.writeHead(200, {
+    sendFile(res, full, {
       'Content-Type': MIME[path.extname(full)] || 'application/octet-stream',
       'Cache-Control': 'no-cache',
       'X-Content-Type-Options': 'nosniff',
     });
-    fs.createReadStream(full).pipe(res);
+  }
+
+  /** Permite usar la API desde la app servida en otra dirección (GitHub Pages → copia en la nube). Con token, sin cookies. */
+  function cors(req, res) {
+    const origin = req.headers.origin;
+    if (!origin || (origins !== '*' && !origins.has(origin))) return;
+    res.setHeader('Access-Control-Allow-Origin', origins === '*' ? '*' : origin);
+    res.setHeader('Vary', 'Origin');
+    res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type, X-Project-Id');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
+    res.setHeader('Access-Control-Max-Age', '86400');
   }
 
   const server = http.createServer(async (req, res) => {
-    const url = new URL(req.url, 'http://localhost');
+    let url;
     try {
-      if (url.pathname.startsWith('/api/')) await api(req, res, url);
+      url = new URL(req.url, 'http://localhost');
+    } catch {
+      res.writeHead(400);
+      return res.end();
+    }
+    try {
+      if (url.pathname.startsWith('/api/')) {
+        cors(req, res);
+        if (req.method === 'OPTIONS') {
+          res.writeHead(204);
+          return res.end();
+        }
+        rateLimit(req);
+        await api(req, res, url);
+      }
       else if (req.method === 'GET' || req.method === 'HEAD') serveStatic(req, res, url);
       else throw new HttpError(405, 'Método no permitido');
     } catch (err) {
@@ -747,14 +978,32 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30 }) {
     }
   });
 
-  const cleanup = setInterval(() => {
+  // Tiempos de espera (nº 209): Node corta por defecto cualquier petición que dure más de 5 min, y eso partía la subida de un plano
+  // grande con mala cobertura. Ahora no hay límite total, pero sí se corta una conexión que lleve 2 min sin enviar nada y unas
+  // cabeceras que tarden más de 1 min (conexiones colgadas o lentas a propósito no se quedan ocupando el servidor).
+  server.requestTimeout = 0;
+  server.headersTimeout = 60000;
+  server.setTimeout(120000);
+
+  const tidy = (fn) => () => {
+    try {
+      fn();
+    } catch (err) {
+      log(`limpieza: ${err.message}`);
+    }
+  };
+  const cleanup = setInterval(tidy(() => {
     q.deleteOldSessions.run(Date.now() - SESSION_TTL);
     q.deleteOldResetCodes.run(Date.now());
     q.deleteOldInviteLinks.run(Date.now());
-  }, 3600000);
+    for (const { user_id: u } of q.backupUsers.all()) pruneBackups(u);
+  }), 3600000);
+  const counters = setInterval(tidy(pruneCounters), 10 * 60000);
   cleanup.unref();
+  counters.unref();
   server.on('close', () => {
     clearInterval(cleanup);
+    clearInterval(counters);
     store.close();
   });
   return server;

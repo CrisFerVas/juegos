@@ -7,6 +7,7 @@ export const ROLES = ['admin', 'miembro', 'seguidor'];
 const SCHEMA = `
   PRAGMA journal_mode = WAL;
   PRAGMA busy_timeout = 5000;
+  PRAGMA synchronous = NORMAL;
   CREATE TABLE IF NOT EXISTS users (
     id TEXT PRIMARY KEY,
     email TEXT UNIQUE NOT NULL,
@@ -67,6 +68,40 @@ const SCHEMA = `
     expires_at INTEGER NOT NULL,
     uses INTEGER NOT NULL DEFAULT 0
   );
+  -- Índices para que las consultas frecuentes no recorran toda la tabla con muchos usuarios (nº 209)
+  CREATE INDEX IF NOT EXISTS memberships_user ON memberships (user_id);
+  CREATE INDEX IF NOT EXISTS sessions_user ON sessions (user_id);
+  CREATE INDEX IF NOT EXISTS sessions_seen ON sessions (last_seen);
+  CREATE INDEX IF NOT EXISTS invitations_email ON invitations (email);
+  CREATE INDEX IF NOT EXISTS docs_number ON docs (store, project_id, json_extract(data, '$.number')) WHERE deleted = 0;
+  -- Copias de seguridad en la nube (nº 209): cada copia guarda sus datos comprimidos aquí y la lista de archivos que usa;
+  -- el contenido de los archivos va en disco (DATA_DIR/backups/<usuario>/), una sola vez aunque esté en varias copias.
+  CREATE TABLE IF NOT EXISTS backups (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    device TEXT,
+    projects INTEGER NOT NULL DEFAULT 0,
+    files INTEGER NOT NULL DEFAULT 0,
+    files_bytes INTEGER NOT NULL DEFAULT 0,
+    data_bytes INTEGER NOT NULL DEFAULT 0,
+    data BLOB NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS backups_user ON backups (user_id, created_at);
+  CREATE TABLE IF NOT EXISTS backup_blobs (
+    user_id TEXT NOT NULL,
+    file_id TEXT NOT NULL,
+    size INTEGER NOT NULL,
+    created_at INTEGER NOT NULL,
+    PRIMARY KEY (user_id, file_id)
+  );
+  CREATE TABLE IF NOT EXISTS backup_refs (
+    backup_id TEXT NOT NULL,
+    user_id TEXT NOT NULL,
+    file_id TEXT NOT NULL,
+    PRIMARY KEY (backup_id, file_id)
+  );
+  CREATE INDEX IF NOT EXISTS backup_refs_file ON backup_refs (user_id, file_id);
 `;
 
 /** Columnas añadidas después de la primera versión (las bases de datos antiguas se amplían al abrir). */
@@ -136,7 +171,7 @@ export function openStore(file) {
     upsertDoc: db.prepare(`INSERT INTO docs (store, id, project_id, data, rev, deleted, seq, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT (store, id) DO UPDATE SET data = excluded.data, rev = excluded.rev, deleted = excluded.deleted,
       seq = excluded.seq, updated_by = excluded.updated_by`),
-    changesSince: db.prepare('SELECT * FROM docs WHERE project_id = ? AND seq > ? ORDER BY seq'),
+    changesPage: db.prepare('SELECT * FROM docs WHERE project_id = ? AND seq > ? ORDER BY seq LIMIT ?'),
     // Números consecutivos por proyecto (tareas y partes)
     numberTaken: db.prepare(`SELECT 1 FROM docs WHERE store = ? AND project_id = ? AND deleted = 0 AND id <> ?
       AND json_extract(data, '$.number') = ? LIMIT 1`),
@@ -146,6 +181,26 @@ export function openStore(file) {
     deleteProjectMemberships: db.prepare('DELETE FROM memberships WHERE project_id = ?'),
     deleteProjectInvitations: db.prepare('DELETE FROM invitations WHERE project_id = ?'),
     deleteOldSessions: db.prepare('DELETE FROM sessions WHERE last_seen < ?'),
+    // Copias en la nube (nº 209)
+    backupsOf: db.prepare('SELECT id, created_at, device, projects, files, files_bytes, data_bytes FROM backups WHERE user_id = ? ORDER BY created_at DESC'),
+    backup: db.prepare('SELECT * FROM backups WHERE id = ? AND user_id = ?'),
+    insertBackup: db.prepare(`INSERT INTO backups (id, user_id, created_at, device, projects, files, files_bytes, data_bytes, data)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`),
+    deleteBackup: db.prepare('DELETE FROM backups WHERE id = ? AND user_id = ?'),
+    deleteBackupsOf: db.prepare('DELETE FROM backups WHERE user_id = ?'),
+    blob: db.prepare('SELECT size FROM backup_blobs WHERE user_id = ? AND file_id = ?'),
+    upsertBlob: db.prepare(`INSERT INTO backup_blobs (user_id, file_id, size, created_at) VALUES (?, ?, ?, ?)
+      ON CONFLICT (user_id, file_id) DO UPDATE SET size = excluded.size, created_at = excluded.created_at`),
+    blobBytes: db.prepare('SELECT COALESCE(SUM(size), 0) AS n FROM backup_blobs WHERE user_id = ?'),
+    insertRef: db.prepare('INSERT OR IGNORE INTO backup_refs (backup_id, user_id, file_id) VALUES (?, ?, ?)'),
+    deleteRefs: db.prepare('DELETE FROM backup_refs WHERE backup_id = ?'),
+    deleteRefsOf: db.prepare('DELETE FROM backup_refs WHERE user_id = ?'),
+    // Archivos que ninguna copia usa (subidos hace más de una hora: los recientes pueden ser de una copia que aún se está subiendo)
+    orphanBlobs: db.prepare(`SELECT b.file_id FROM backup_blobs b WHERE b.user_id = ? AND b.created_at < ?
+      AND NOT EXISTS (SELECT 1 FROM backup_refs r WHERE r.user_id = b.user_id AND r.file_id = b.file_id)`),
+    deleteBlob: db.prepare('DELETE FROM backup_blobs WHERE user_id = ? AND file_id = ?'),
+    deleteBlobsOf: db.prepare('DELETE FROM backup_blobs WHERE user_id = ?'),
+    backupUsers: db.prepare('SELECT DISTINCT user_id FROM backup_blobs'),
   };
 
   return {

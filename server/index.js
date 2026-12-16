@@ -1,16 +1,36 @@
-// Arranque del servidor: `npm start`  (variables: PORT, HOST, DATA_DIR)
+// Arranque del servidor: `npm start`
+// Variables: PORT, HOST, DATA_DIR, TRUST_PROXY=1 (detrás de Render, Fly.io, nginx…), CORS_ORIGINS (p. ej.
+// «https://crisfervas.github.io»; por defecto cualquiera), BACKUP_QUOTA_GB (espacio de copias por usuario, 20 por defecto).
 import path from 'node:path';
 import { createApp } from './app.js';
 
 const port = Number(process.env.PORT) || 3000;
 const host = process.env.HOST || '0.0.0.0';
 const dataDir = path.resolve(process.env.DATA_DIR || 'data');
+const log = (m) => console.log(`[${new Date().toISOString()}] ${m}`);
 
-const server = createApp({ dataDir, log: (m) => console.log(`[${new Date().toISOString()}] ${m}`) });
+const server = createApp({
+  dataDir,
+  log,
+  trustProxy: /^(1|true|yes|si|sí)$/i.test(process.env.TRUST_PROXY || ''),
+  corsOrigins: process.env.CORS_ORIGINS || '*',
+  backupQuota: (Number(process.env.BACKUP_QUOTA_GB) || 20) * 1024 ** 3,
+});
 server.listen(port, host, () => {
   console.log(`PlanMark escuchando en http://localhost:${port}  (datos en ${dataDir})`);
 });
 
-for (const sig of ['SIGINT', 'SIGTERM']) {
-  process.on(sig, () => server.close(() => process.exit(0)));
+// Un fallo inesperado queda registrado; si fuera grave, se apaga para que el alojamiento lo reinicie limpio
+process.on('unhandledRejection', (err) => log(`promesa sin controlar: ${err?.stack || err}`));
+process.on('uncaughtException', (err) => {
+  log(`error sin controlar: ${err?.stack || err}`);
+  shutdown(1);
+});
+
+// Apagado ordenado: deja de aceptar conexiones, cierra las inactivas y, si alguna tarda más de 10 s, sale igualmente
+function shutdown(code = 0) {
+  server.close(() => process.exit(code));
+  server.closeIdleConnections?.();
+  setTimeout(() => process.exit(code), 10000).unref();
 }
+for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => shutdown(0));

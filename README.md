@@ -58,7 +58,22 @@ npm start            # http://localhost:3000
 npm test             # todo: comprobaciones + pruebas de la API + pruebas de la app (Playwright)
 ```
 
-Variables de entorno: `PORT` (3000), `HOST` (0.0.0.0) y `DATA_DIR` (`./data`: base de datos SQLite y archivos subidos).
+Variables de entorno:
+
+| Variable | Por defecto | Para qué |
+| --- | --- | --- |
+| `PORT`, `HOST` | 3000, 0.0.0.0 | Dónde escucha |
+| `DATA_DIR` | `./data` | Base de datos SQLite, archivos subidos y copias en la nube |
+| `TRUST_PROXY` | (no) | Ponlo a `1` detrás de Render, Fly.io, nginx…: así el límite de intentos de acceso es por la IP real de cada persona y no bloquea a todos a la vez |
+| `CORS_ORIGINS` | `*` | Webs que pueden usar la API (la app en GitHub Pages para la copia en la nube), p. ej. `https://crisfervas.github.io` |
+| `BACKUP_QUOTA_GB` | 20 | Espacio de copias en la nube por usuario |
+
+**Copia en la nube**: desde la app (⚙ › Copia de seguridad › En la nube) cada usuario guarda copias completas en el servidor; se
+suben solo los archivos nuevos y se conservan las últimas 10 por usuario (datos comprimidos en la base de datos y archivos en
+`DATA_DIR/backups/`). Funciona también desde la app en modo local (GitHub Pages) indicando la dirección del servidor, que debe
+tener HTTPS.
+
+Prueba de carga (servidor temporal, no toca `./data`): `npm run carga -- 200 100` (200 usuarios, 100 tareas cada uno).
 La primera persona que crea un proyecto es su administradora; desde **Equipo → Acceso a la aplicación** da acceso a las demás.
 
 Si alguien olvida la contraseña y no guardó sus códigos de recuperación, quien gestiona el servidor puede darle un código

@@ -184,6 +184,10 @@ numeradas y dime en qué orden van. Todo el texto de la interfaz y los comentari
 -----------------------
 - EN EL DISPOSITIVO: un .zip con todos los datos, archivos y preferencias. Ruta por defecto: Descargas; si el
   navegador lo permite, "Elegir carpeta" (y entonces cada copia REEMPLAZA a la anterior). Restaurar desde archivo.
+- EN LA NUBE (servidor propio de la app, incremental): con cuenta del servidor (o, sin modo equipo, escribiendo su
+  dirección https + email y contraseña); solo se suben los archivos que el servidor aún no tiene, guarda las últimas
+  10 copias por usuario (datos comprimidos en la base de datos, archivos en disco, límite de espacio por usuario),
+  lista de copias con fecha, dispositivo y tamaño, restaurar cualquiera en un teléfono nuevo y borrarlas.
 - EN GOOGLE DRIVE (incremental): carpeta propia en el Drive del usuario con permiso mínimo (solo los archivos que
   crea la app); cada copia sube solo lo nuevo y quita lo borrado; restaurar en otro teléfono.
 - COPIA DIARIA a una hora configurable (21:00 por defecto): antes de hacerla, mostrar el TAMAÑO y si el

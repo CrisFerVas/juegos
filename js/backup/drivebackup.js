@@ -262,11 +262,11 @@ export async function restoreBackup(onProgress = () => {}) {
 
 // ---------- Programación diaria ----------
 export const dayKey = (d = new Date()) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
-/** ¿Toca preguntar ahora? (pasada la hora de hoy y sin copia hecha ni aplazada hoy). */
-export function backupDue(now = new Date()) {
+/** ¿Toca preguntar ahora? (pasada la hora de hoy y sin copia hecha ni aplazada hoy). `cloud`: la copia en la nube está activa. */
+export function backupDue(now = new Date(), cloud = false) {
   const st = loadState();
-  // Copia diaria activada y algún destino: el dispositivo y/o Google Drive (si está conectado)
-  if (!st.enabled || !(st.device || (GOOGLE_CLIENT_ID && st.connected))) return false;
+  // Copia diaria activada y algún destino: el dispositivo, la nube y/o Google Drive (si está conectado)
+  if (!st.enabled || !(st.device || cloud || (GOOGLE_CLIENT_ID && st.connected))) return false;
   if (st.lastDay === dayKey(now) || st.skipDay === dayKey(now)) return false;
   if (st.snoozeUntil && Date.now() < st.snoozeUntil) return false;
   return now.getHours() * 60 + now.getMinutes() >= st.hour * 60 + st.minute;

@@ -24,5 +24,7 @@ jobs:
         run: npm run check
       - name: Pruebas del servidor
         run: npm run test:server
+      - name: Prueba de carga (100 usuarios a la vez)
+        run: npm run carga -- 100 50
       - name: Pruebas de la app (Playwright)
         run: npm run test:e2e

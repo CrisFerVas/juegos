@@ -3,6 +3,10 @@
 // `npm run check` lo comprueba, así que cada versión nueva añade aquí lo que cambió para el usuario.
 
 export const CHANGES = [
+  { v: 215, date: '2026-12-16', items: [
+    { id: 'cloud-backup', text: 'Nueva copia de seguridad en la nube (⚙ › Copia de seguridad › En la nube): se guarda en el servidor de PlanMark con tu cuenta, solo sube los archivos nuevos y conserva tus últimas 10 copias para recuperarlas en otro teléfono. Se activará cuando el servidor esté publicado.' },
+    { id: 'audit-215', text: 'Auditoría interna para muchos usuarios a la vez: el servidor ya no se bloquea con muchos inicios de sesión, las subidas cortadas por mala señal no dejan restos, y la sincronización baja los proyectos grandes por partes y espera más si el servidor está saturado.' },
+  ] },
   { v: 214, date: '2026-12-06', items: [
     { id: 'version-chip-text', text: 'La etiqueta de versión del plano (abajo a la derecha) ahora dice «V1 - Subido: 01 dic 2026».' },
   ] },

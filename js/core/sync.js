@@ -191,6 +191,11 @@ let running = false;
 let again = false;
 let timer = null;
 let debounce = null;
+// Si el servidor falla o está saturado, la sincronización periódica espera cada vez más (15 s, 30 s, 1 min… hasta 5 min, con un
+// poco de azar para que no vuelvan todos a la vez, nº 209). Al conseguirlo vuelve a cada 15 s. Los cambios del usuario y volver a
+// la app siguen sincronizando al momento.
+let failures = 0;
+let retryAt = 0;
 
 function setStatus(status) {
   session.status = status;
@@ -213,7 +218,7 @@ function startSync() {
     scheduleSync();
   });
   setRemoteFileFetcher((id) => api(`/files/${encodeURIComponent(id)}`));
-  timer = setInterval(syncNow, SYNC_INTERVAL);
+  timer = setInterval(() => Date.now() >= retryAt && syncNow(), SYNC_INTERVAL);
   window.addEventListener('online', () => syncNow());
   document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && syncNow());
   syncNow();
@@ -298,6 +303,9 @@ export async function syncNow() {
     session.lastSync = Date.now();
     session.pending = await db.outboxCount();
     if (session.pending > 0 && entries.length === BATCH) again = true;
+    if (res.more) again = true; // el servidor envía los cambios por páginas: quedan más (nº 209)
+    failures = 0;
+    retryAt = 0;
     setStatus('ok');
   } catch (err) {
     session.pending = await db.outboxCount().catch(() => session.pending);
@@ -306,6 +314,10 @@ export async function syncNow() {
       persist();
       clearInterval(timer);
       emit('auth-expired');
+    }
+    if (err.status && err.status !== 401) {
+      failures++;
+      retryAt = Date.now() + Math.min(300000, SYNC_INTERVAL * 2 ** Math.min(failures, 5)) * (0.75 + Math.random() * 0.5);
     }
     setStatus(err.status ? 'error' : 'offline');
   } finally {

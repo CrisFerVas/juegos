@@ -1882,3 +1882,40 @@ en el mismo commit que el cambio.
 208. **Texto de la etiqueta de versión del plano (v214)** (petición del usuario con captura: «V1 - Subido: 01 dic 2026, así es como quiero
     que diga esa parte»). `#version-chip` (`viewertpl.js`) pasa de «v1 · 01 dic 2026» a «V1 - Subido: 01 dic 2026» (fecha de subida
     del plano, o de creación si no la tiene). Comprobado en la prueba «visor: deslizar…» (PC).
+
+209. **Auditoría para uso masivo y copia de seguridad en la nube (v215)** (petición del usuario: «auditoría interna de la arquitectura,
+    el código y los procesos, sin errores cuando se use masivamente, y deja implementada la copia de seguridad en la base de datos en
+    la nube»). Medido con una prueba de carga nueva (`scripts/carga.mjs`, `npm run carga`): 200 usuarios a la vez registrándose,
+    iniciando sesión, subiendo 100 tareas, bajando todo en un dispositivo nuevo y sincronizando.
+    **Fallos encontrados y arreglados en el servidor** (cada uno con prueba en `server/test/robust.test.js`, que falla con el código anterior):
+    (1) las contraseñas usaban `scryptSync`: cada inicio de sesión bloqueaba el servidor; con 200 a la vez nadie recibía respuesta durante
+    **2,9 s** (ahora `scrypt` asíncrono: bloqueo máximo 0,25 s, total de la prueba 13,1 s → 3,8 s; además, un email que no existe tarda
+    lo mismo, para no revelar qué cuentas hay). (2) Tras un proxy (Render, Fly.io…) todos los usuarios tenían la IP del proxy y el
+    límite de 30 intentos de acceso cada 10 min bloqueaba a **todos** a la vez: `TRUST_PROXY=1` usa X-Forwarded-For. (3) Los contadores
+    de intentos por IP y por email crecían sin límite en memoria: se limpian cada 10 min. (4) Una subida cortada (teléfono sin señal)
+    dejaba la petición esperando para siempre con el archivo abierto y el «.part» en disco: ahora `pipeline` la cancela y lo borra, y al
+    arrancar se borran los restos. (5) Un error al leer un archivo al enviarlo (`createReadStream().pipe` sin control) **tumbaba el
+    servidor**: ahora se cierra esa respuesta y nada más. (6) Node corta toda petición de más de 5 min: partía la subida de planos grandes
+    con mala cobertura (ahora sin límite total, pero se corta una conexión 2 min inactiva y unas cabeceras de más de 1 min).
+    (7) `/sync` enviaba de golpe todo lo pendiente a un dispositivo nuevo (cientos de MB con proyectos grandes): ahora por páginas de 2000
+    documentos con `more: true` (la app pide el resto enseguida; las versiones viejas de la app lo bajan en varias rondas sin perder nada).
+    (8) Consultas sin índice que recorrían tablas enteras en cada petición: proyectos de un usuario, sesiones, invitaciones por email y,
+    sobre todo, el número de tarea/parte (`json_extract` sobre todas las tareas de todos los proyectos en cada tarea nueva): índices nuevos,
+    subir 100 tareas pasa de 0,78 s a 0,33 s con 200 usuarios. (9) Límite general de 1200 peticiones/min por IP (429). (10) El tipo de un
+    archivo subido (dato del usuario) iba tal cual en la cabecera; ahora se valida, y los archivos se sirven con `CSP sandbox` (un .html
+    adjunto no puede ejecutar nada en la web de la app). (11) `/api/health` comprueba la base de datos; `index.js` registra errores sin
+    controlar y apaga de forma ordenada; `PRAGMA synchronous = NORMAL` (WAL). **En la app**: la sincronización periódica espera cada vez
+    más si el servidor falla (15 s → 5 min con azar, para que miles de teléfonos no lo saturen al volver) y sigue pidiendo páginas con `more`.
+    **Copia en la nube**: `js/backup/cloudbackup.js` + API `/api/backups` (tablas `backups`, `backup_blobs`, `backup_refs`): incremental (el
+    servidor dice qué archivos le faltan; cada archivo se guarda una vez aunque esté en varias copias), datos.json comprimido en la base de
+    datos, últimas 10 copias por usuario, límite de espacio (`BACKUP_QUOTA_GB`, 20), los archivos sin copia se borran (tras 1 h de margen),
+    al borrar la cuenta se borran sus copias, hasta 4 copias guardándose a la vez (si no, 503 y la app reintenta). En modo local (GitHub
+    Pages) se conecta a la dirección del servidor con email y contraseña (o crea la cuenta): la API admite CORS (`CORS_ORIGINS`) con
+    token, sin cookies; exige https salvo localhost. Tarjeta «En la nube (servidor PlanMark)» en ⚙ › Copia de seguridad (incluir en la
+    copia diaria, subir ahora, ver copias y restaurar, borrar, desconectar); entra en el aviso diario junto al dispositivo y Drive (con
+    «Esperar a tener WiFi»); en un teléfono sin proyectos no propone subir una copia vacía sino restaurar. Diagnóstico muestra su estado.
+    Pruebas: `server/test/backup.test.js` (incremental, aislamiento entre usuarios, 10 copias, limpieza, espacio, datos no válidos,
+    borrar cuenta) y `tests/e2e/cloudbackup.test.mjs` (teléfono y PC: app en modo local + servidor en otra dirección, copia, segunda
+    copia sin archivos nuevos y restaurar en otro dispositivo vacío). **Procesos**: la CI ejecuta la prueba de carga (100 usuarios);
+    README con las variables nuevas; Dockerfile con HEALTHCHECK. **Pendiente** (bajo riesgo): tokens de sesión con hash en la base de datos
+    y copia automática de `DATA_DIR` en el alojamiento.
