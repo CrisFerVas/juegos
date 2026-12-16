@@ -1,20 +1,24 @@
-// Copia de seguridad en el dispositivo: un archivo .zip con datos.json (todo menos los archivos, + preferencias)
-// y archivos/<id> (planos, fotos, videos, adjuntos), igual que la estructura de la copia de Google Drive.
+// Copia de seguridad en el dispositivo, acumulativa (nº 210): la primera vez se guarda todo y después solo lo que cambió.
 //
-// Destino: por defecto se descarga (carpeta Descargas del teléfono). Si el navegador permite elegir una carpeta
-// (File System Access: showDirectoryPicker, Chrome de escritorio y Chrome para Android reciente), la app guarda
-// siempre el mismo archivo ahí, reemplazando la copia anterior. El acceso a la carpeta se recuerda (IndexedDB).
+// - Con una carpeta elegida (File System Access: showDirectoryPicker, Chrome/Edge de PC): la carpeta «PlanMark-copia» dentro de
+//   ella es un espejo de la app: datos.json (todo menos los archivos, + preferencias) y archivos/<id> (planos, fotos, videos,
+//   adjuntos). Cada copia solo escribe los archivos nuevos, quita los que ya no existen y reescribe datos.json si algo cambió.
+// - Sin carpeta (Chrome de Android: el navegador no deja elegirla): descargas en Descargas. La primera es la copia completa
+//   (PlanMark-copia-completa-AAAA-MM-DD.zip: datos.json + archivos/) y las siguientes solo traen los cambios
+//   (PlanMark-cambios-AAAA-MM-DD-NN.zip: cambios.json + los archivos nuevos). Para restaurar se eligen todos a la vez. Cada
+//   CHAIN_MAX copias de cambios (o si ya pesan más que la completa) se empieza una completa nueva.
 //
-// ZIP sin compresión (las fotos, videos y PDF ya van comprimidos): se monta con trozos de Blob, sin cargar todo
-// en memoria, y se calcula el CRC32 leyendo cada archivo por partes.
+// ZIP sin compresión (las fotos, videos y PDF ya van comprimidos): se monta con trozos de Blob, sin cargar todo en memoria.
 
 import { blobZip } from '../core/zip.js';
 import { db, STORES } from '../core/db.js';
 import { exportPrefs, importPrefs } from '../core/prefs.js';
 import { logError } from '../core/errors.js';
+import { diffSnapshot, applyDelta, loadTarget, saveTarget } from './delta.js';
 
 const FOLDER_KEY = 'backupFolder';
-export const FIXED_NAME = 'PlanMark-copia-de-seguridad.zip';
+export const MIRROR = 'PlanMark-copia';
+const CHAIN_MAX = 30;
 export const canPickFolder = () => typeof window.showDirectoryPicker === 'function';
 
 // ---------- Carpeta elegida ----------
@@ -33,13 +37,14 @@ export const forgetFolder = () => {
 /** Comprueba (y si hace falta pide, tras un toque) el permiso de escritura en la carpeta. */
 async function writable(dir, ask) {
   const opts = { mode: 'readwrite' };
-  if ((await dir.queryPermission?.(opts)) === 'granted') return true;
+  if (!dir.queryPermission) return true; // carpetas sin permisos que pedir (p. ej. el almacenamiento privado del navegador)
+  if ((await dir.queryPermission(opts)) === 'granted') return true;
   if (!ask) return false;
   return (await dir.requestPermission?.(opts)) === 'granted';
 }
 
 // ---------- Contenido ----------
-export async function snapshot({ projectId = null } = {}) {
+export async function snapshot({ projectId = null, extra = null } = {}) {
   const stores = {};
   // Con `projectId`: solo ese proyecto (copia de un proyecto, nº 116), sin las preferencias de la app
   const mine = (s, r) => !projectId || (s === 'projects' ? r.id === projectId : r.projectId === projectId);
@@ -47,23 +52,15 @@ export async function snapshot({ projectId = null } = {}) {
     const rows = (await db.all(s)).filter((r) => mine(s, r));
     stores[s] = s === 'files' ? rows.map(({ blob, ...meta }) => ({ ...meta, size: meta.size ?? blob?.size ?? 0, hasBlob: !!blob })) : rows;
   }
-  return { format: 'obraplan-drive', version: 1, exportedAt: new Date().toISOString(), stores, prefs: projectId ? null : await exportPrefs().catch(() => null), ...(projectId ? { projectId } : {}) };
-}
-
-/** Tamaño aproximado del archivo de copia. */
-export async function estimateDeviceBackup() {
-  const files = (await db.all('files')).filter((f) => f.blob);
-  const snap = await snapshot();
-  const data = new Blob([JSON.stringify(snap)]).size;
-  return { bytes: data + files.reduce((a, f) => a + (f.blob.size || 0) + 100, 0), files: files.length };
+  return { format: 'obraplan-drive', version: 1, exportedAt: new Date().toISOString(), stores, prefs: projectId ? null : await exportPrefs().catch(() => null), ...(projectId ? { projectId } : {}), ...(extra || {}) };
 }
 
 // ---------- ZIP (método «store», `blobZip` de core/zip.js) ----------
 /** Monta el .zip. `onProgress(texto, fracción)`. */
-export async function buildBackupZip(onProgress = () => {}, { projectId = null } = {}) {
+export async function buildBackupZip(onProgress = () => {}, { projectId = null, snap = null } = {}) {
   onProgress('Preparando los datos...', 0);
   const files = (await db.all('files')).filter((f) => f.blob && (!projectId || f.projectId === projectId));
-  const data = new Blob([JSON.stringify(await snapshot({ projectId }))], { type: 'application/json' });
+  const data = new Blob([JSON.stringify(snap || (await snapshot({ projectId })))], { type: 'application/json' });
   const entries = [{ name: 'datos.json', blob: data }, ...files.map((f) => ({ name: `archivos/${f.id}`, blob: f.blob }))];
   const total = entries.reduce((a, e) => a + e.blob.size, 0) || 1;
   if (total > 3.9 * 1024 ** 3) throw new Error('La copia supera 4 GB: usa Google Drive o el servidor');
@@ -99,18 +96,20 @@ async function readZip(file) {
   return out;
 }
 
-/** Restaura una copia .zip: escribe datos y archivos con sus mismos ids (actualiza lo que ya exista). */
-export async function restoreFromZip(file, onProgress = () => {}) {
-  onProgress('Leyendo la copia...', undefined);
-  const entries = await readZip(file);
-  const dataBlob = entries.get('datos.json');
-  if (!dataBlob) throw new Error('El archivo no es una copia de PlanMark válida');
-  const snap = JSON.parse(await dataBlob.text());
-  if (snap?.format !== 'obraplan-drive') throw new Error('El archivo no es una copia de PlanMark válida');
+const parseJson = async (blob) => {
+  try {
+    return JSON.parse(await blob.text());
+  } catch {
+    return null;
+  }
+};
+
+/** Escribe una copia completa en este dispositivo (actualiza lo que ya exista). `blobOf(id)` da el contenido de cada archivo. */
+async function restoreSnapshot(snap, blobOf, onProgress) {
   const metas = snap.stores.files || [];
   let restoredFiles = 0;
   for (const [i, meta] of metas.entries()) {
-    const part = entries.get(`archivos/${meta.id}`);
+    const part = await blobOf(meta.id);
     if (!part) continue;
     onProgress(`Restaurando archivos (${i + 1} de ${metas.length})...`, i / metas.length);
     const { hasBlob, ...rest } = meta;
@@ -123,8 +122,68 @@ export async function restoreFromZip(file, onProgress = () => {}) {
     if (s === 'files') continue;
     for (const row of snap.stores[s] || []) await db.put(s, row);
   }
-  if (snap.prefs) await importPrefs(snap.prefs).catch(logError('Restaurar preferencias (zip)'));
+  if (snap.prefs) await importPrefs(snap.prefs).catch(logError('Restaurar preferencias'));
   return { projects: (snap.stores.projects || []).length, projectIds: (snap.stores.projects || []).map((p) => p.id), files: restoredFiles, date: snap.exportedAt };
+}
+
+const INVALID = 'El archivo no es una copia de PlanMark válida';
+/**
+ * Restaura una o varias copias .zip a la vez: la completa más reciente y, encima, sus copias de cambios en orden.
+ * Devuelve { projects, files, date, changes, gap } (`gap`: falta alguna copia de cambios intermedia; se restaura hasta ahí).
+ */
+export async function restoreFromZips(list, onProgress = () => {}) {
+  onProgress('Leyendo la copia...', undefined);
+  const fulls = [];
+  const deltas = [];
+  for (const file of list) {
+    const entries = await readZip(file).catch(() => null);
+    if (!entries) continue;
+    if (entries.has('datos.json')) {
+      const snap = await parseJson(entries.get('datos.json'));
+      if (snap?.format === 'obraplan-drive') fulls.push({ snap, entries });
+    } else if (entries.has('cambios.json')) {
+      const delta = await parseJson(entries.get('cambios.json'));
+      if (delta?.format === 'obraplan-delta') deltas.push({ delta, entries });
+    }
+  }
+  // Error del usuario (archivo equivocado), no de la app: no va al registro de errores
+  if (!fulls.length) throw Object.assign(new Error(deltas.length ? 'Falta la copia completa (PlanMark-copia-completa-….zip): elígela junto con las de cambios' : INVALID), { expected: true });
+  fulls.sort((a, b) => String(b.snap.exportedAt).localeCompare(String(a.snap.exportedAt)));
+  const base = fulls[0];
+  const chain = base.snap.chain?.id;
+  const mine = chain ? deltas.filter((d) => d.delta.chain === chain).sort((a, b) => a.delta.seq - b.delta.seq) : [];
+  let snap = base.snap;
+  const sources = [base.entries];
+  let seq = 0;
+  let gap = false;
+  for (const d of mine) {
+    if (d.delta.seq <= seq) continue; // repetida
+    if (d.delta.seq !== seq + 1) {
+      gap = true;
+      break;
+    }
+    snap = applyDelta(snap, d.delta);
+    sources.unshift(d.entries); // la más reciente primero
+    seq = d.delta.seq;
+  }
+  const blobOf = (id) => sources.map((e) => e.get(`archivos/${id}`)).find(Boolean);
+  const r = await restoreSnapshot(snap, blobOf, onProgress);
+  return { ...r, changes: seq, gap };
+}
+
+/** Restaura una copia .zip (completa). */
+export const restoreFromZip = (file, onProgress) => restoreFromZips([file], onProgress);
+
+/** Restaura desde la carpeta espejo (la propia «PlanMark-copia» o la carpeta que la contiene). */
+export async function restoreFromFolder(dir, onProgress = () => {}) {
+  onProgress('Leyendo la copia...', undefined);
+  const root = await dir.getDirectoryHandle(MIRROR).catch(() => dir);
+  const dataFile = await root.getFileHandle('datos.json').then((h) => h.getFile()).catch(() => null);
+  const snap = dataFile && (await parseJson(dataFile));
+  if (snap?.format !== 'obraplan-drive') throw Object.assign(new Error('En esa carpeta no hay una copia de PlanMark'), { expected: true });
+  const filesDir = await root.getDirectoryHandle('archivos').catch(() => null);
+  const blobOf = (id) => filesDir?.getFileHandle(id).then((h) => h.getFile()).catch(() => null);
+  return restoreSnapshot(snap, blobOf, onProgress);
 }
 
 /** Qué proyectos trae una copia .zip, sin restaurar nada (para «Recibir un proyecto», nº 128). */
@@ -143,28 +202,100 @@ export async function zipProjects(file) {
 }
 
 const stamp = () => new Date().toISOString().slice(0, 10);
-/**
- * Guarda la copia en el dispositivo. `ask`: se puede pedir permiso (hay un toque del usuario).
- * Devuelve { where, name, bytes }.
- */
-export async function saveToDevice({ ask = true, onProgress = () => {} } = {}) {
-  const zip = await buildBackupZip(onProgress);
-  const dir = canPickFolder() ? await savedFolder() : null;
-  if (dir && (await writable(dir, ask))) {
-    // Carpeta elegida: siempre el mismo archivo (la copia nueva reemplaza a la anterior)
-    const fh = await dir.getFileHandle(FIXED_NAME, { create: true });
-    const w = await fh.createWritable();
-    await w.write(zip);
-    await w.close();
-    return { where: dir.name, name: FIXED_NAME, bytes: zip.size };
-  }
-  // Por defecto: descarga (carpeta Descargas). El navegador no deja borrar copias anteriores desde la web.
-  const name = `PlanMark-copia-${stamp()}.zip`;
-  const url = URL.createObjectURL(zip);
+const pad2 = (n) => String(n).padStart(2, '0');
+const localFiles = async () => (await db.all('files')).filter((f) => f.blob);
+
+function download(blob, name) {
+  const url = URL.createObjectURL(blob);
   const a = Object.assign(document.createElement('a'), { href: url, download: name });
   document.body.append(a);
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
-  return { where: 'Descargas', name, bytes: zip.size };
 }
+
+/** Copia en la carpeta elegida: espejo con solo lo que cambió. */
+async function saveToFolder(dir, onProgress) {
+  onProgress('Comprobando qué ha cambiado...', undefined);
+  const root = await dir.getDirectoryHandle(MIRROR, { create: true });
+  const filesDir = await root.getDirectoryHandle('archivos', { create: true });
+  const hasData = await root.getFileHandle('datos.json').then(() => true, () => false);
+  const prev = hasData ? await loadTarget('device-folder') : null;
+  const snap = await snapshot();
+  const { count, print } = diffSnapshot(snap, prev?.print);
+  // Lo que ya hay en la carpeta (la verdad es el disco: si alguien borró algo, se vuelve a escribir)
+  const existing = new Map();
+  for await (const [name, h] of filesDir.entries()) if (h.kind === 'file') existing.set(name, (await h.getFile()).size);
+  const files = await localFiles();
+  const ids = new Set(files.map((f) => f.id));
+  const toWrite = files.filter((f) => existing.get(f.id) !== f.blob.size);
+  const toRemove = [...existing.keys()].filter((n) => !ids.has(n));
+  if (prev && !count && !toWrite.length && !toRemove.length) return { skipped: true, where: dir.name, name: MIRROR };
+  const total = toWrite.reduce((a, f) => a + f.blob.size, 0) || 1;
+  let bytes = 0;
+  for (const [i, f] of toWrite.entries()) {
+    onProgress(`Guardando ${i + 1} de ${toWrite.length}: ${f.name || 'archivo'}`, bytes / total);
+    const w = await (await filesDir.getFileHandle(f.id, { create: true })).createWritable();
+    await w.write(f.blob);
+    await w.close();
+    bytes += f.blob.size;
+  }
+  for (const name of toRemove) await filesDir.removeEntry(name).catch(() => {});
+  onProgress('Guardando los datos...', 1);
+  const data = new Blob([JSON.stringify(snap)], { type: 'application/json' });
+  const w = await (await root.getFileHandle('datos.json', { create: true })).createWritable();
+  await w.write(data);
+  await w.close();
+  await saveTarget('device-folder', { print });
+  return { where: dir.name, name: MIRROR, bytes: bytes + data.size, files: toWrite.length, changes: prev ? count : null };
+}
+
+/** Copia en Descargas: la completa la primera vez y luego un .zip pequeño solo con los cambios. */
+async function saveToDownloads(onProgress, full) {
+  const prev = full ? null : await loadTarget('device-chain');
+  const files = await localFiles();
+  if (!prev?.chain || prev.seq >= CHAIN_MAX || prev.deltaBytes > prev.fullBytes) {
+    const chain = crypto.randomUUID();
+    const snap = await snapshot({ extra: { chain: { id: chain, seq: 0 } } });
+    const zip = await buildBackupZip(onProgress, { snap });
+    const name = `PlanMark-copia-completa-${stamp()}.zip`;
+    download(zip, name);
+    const { print } = diffSnapshot(snap, null);
+    await saveTarget('device-chain', { print, chain, seq: 0, fullBytes: zip.size, deltaBytes: 0, blobs: Object.fromEntries(files.map((f) => [f.id, f.blob.size])) });
+    return { where: 'Descargas', name, bytes: zip.size, files: files.length, changes: null, full: true };
+  }
+  onProgress('Comprobando qué ha cambiado...', undefined);
+  const snap = await snapshot();
+  const { delta, count, print } = diffSnapshot(snap, prev.print);
+  const fresh = files.filter((f) => prev.blobs?.[f.id] !== f.blob.size);
+  if (!count && !fresh.length) return { skipped: true, where: 'Descargas' };
+  const seq = prev.seq + 1;
+  const body = new Blob([JSON.stringify({ ...delta, chain: prev.chain, seq })], { type: 'application/json' });
+  const zip = await blobZip([{ name: 'cambios.json', blob: body }, ...fresh.map((f) => ({ name: `archivos/${f.id}`, blob: f.blob }))], (i, n, frac) => onProgress('Preparando los cambios...', frac));
+  const name = `PlanMark-cambios-${stamp()}-${pad2(seq)}.zip`;
+  download(zip, name);
+  const blobs = { ...prev.blobs };
+  for (const f of fresh) blobs[f.id] = f.blob.size;
+  await saveTarget('device-chain', { ...prev, print, seq, deltaBytes: prev.deltaBytes + zip.size, blobs });
+  return { where: 'Descargas', name, bytes: zip.size, files: fresh.length, changes: count };
+}
+
+/**
+ * Guarda la copia en el dispositivo (solo lo que cambió desde la anterior). `ask`: se puede pedir permiso de la carpeta (hay un
+ * toque del usuario); `full`: en Descargas, empieza con una copia completa. Devuelve { where, name, bytes, files, changes } o
+ * { skipped } si no había cambios, o { needsPermission } si la carpeta necesita un toque para volver a dar permiso.
+ */
+export async function saveToDevice({ ask = true, full = false, onProgress = () => {} } = {}) {
+  const dir = canPickFolder() ? await savedFolder() : null;
+  if (dir) {
+    if (await writable(dir, ask)) return saveToFolder(dir, onProgress);
+    if (!ask) return { needsPermission: true, where: dir.name };
+  }
+  return saveToDownloads(onProgress, full);
+}
+
+/** ¿Cuántas copias de cambios lleva la serie actual de Descargas? (para la tarjeta) */
+export const deviceChainInfo = async () => {
+  const t = await loadTarget('device-chain');
+  return t?.chain ? { seq: t.seq, max: CHAIN_MAX } : null;
+};

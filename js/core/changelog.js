@@ -3,6 +3,10 @@
 // `npm run check` lo comprueba, así que cada versión nueva añade aquí lo que cambió para el usuario.
 
 export const CHANGES = [
+  { v: 216, date: '2026-12-16', items: [
+    { id: 'backup-auto', text: 'Copias de seguridad automáticas: ya no se pregunta cada día. La del dispositivo se guarda sola una vez al día (a partir de la hora elegida, o al abrir la app si ya pasó) y la de la nube cada 2 horas mientras usas la app.' },
+    { id: 'backup-incremental', text: 'Copias acumulativas: la primera guarda todo y las siguientes solo lo que cambió; si no cambió nada, no se guarda nada. En Descargas verás una copia completa y después archivos pequeños «PlanMark-cambios-…zip»: guárdalos todos y, para restaurar, elígelos juntos. En PC, con una carpeta elegida, la copia se mantiene al día dentro de ella.' },
+  ] },
   { v: 215, date: '2026-12-16', items: [
     { id: 'cloud-backup', text: 'Nueva copia de seguridad en la nube (⚙ › Copia de seguridad › En la nube): se guarda en el servidor de PlanMark con tu cuenta, solo sube los archivos nuevos y conserva tus últimas 10 copias para recuperarlas en otro teléfono. Se activará cuando el servidor esté publicado.' },
     { id: 'audit-215', text: 'Auditoría interna para muchos usuarios a la vez: el servidor ya no se bloquea con muchos inicios de sesión, las subidas cortadas por mala señal no dejan restos, y la sincronización baja los proyectos grandes por partes y espera más si el servidor está saturado.' },

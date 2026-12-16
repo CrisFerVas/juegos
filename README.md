@@ -37,8 +37,8 @@ Funciona en el navegador (escritorio, tablet y móvil) de dos maneras:
 | **PDF de varias páginas** | Al subir un PDF con varios planos, la app avisa y pregunta qué hacer con ese archivo: **separarlo** en planos individuales o **mantenerlo como un solo documento** (un elemento en la lista; en el visor se pasa de página con ‹ ›). Un documento se puede separar después desde su menú ⋮. |
 | **Enlaces y adjuntos** | Botón 🔗 del visor: **enlace a otro plano** (un punto con el nombre del plano; al tocarlo se abre) y **adjuntar videos o archivos** en un punto del plano (grabar con la cámara o elegir videos, PDF, documentos...). Los videos se reducen a **720p y 30 fps** antes de guardarlos para que pesen poco. Mantén pulsado un enlace o adjunto para moverlo, cambiarlo o eliminarlo. |
 | **Temas** | Configuración › Apariencia y temas: modo claro, oscuro o como el sistema (por defecto) y 4 temas (Sistema, Azul Acero —el de serie—, Naranja Obra y Verde Esmeralda), cada uno con paleta clara y oscura. |
-| **Copia en el dispositivo** | Configuración › Copia de seguridad: guarda un .zip con todo (proyectos, planos, fotos, videos y preferencias) en **Descargas** o en la **carpeta que elijas** (entonces cada copia reemplaza a la anterior). Se restaura desde la misma pantalla. Entra en el aviso diario y no gasta datos. |
-| **Copia en Google Drive** | Ajustes › Copia en Google Drive: cada día a la hora elegida (21:00 por defecto) la app avisa del tamaño de la copia y de si estás con WiFi o datos móviles, y tú decides: hacerla ahora, esperar a tener WiFi u omitirla hoy. Es incremental: solo sube lo nuevo y quita lo que borraste. Se puede restaurar en otro teléfono. |
+| **Copia en el dispositivo** | Configuración › Copia de seguridad. **Automática y acumulativa**: se guarda sola cada día a partir de la hora elegida (21:00 por defecto, o al abrir la app si ya pasó); la primera lleva todo y las siguientes solo lo que cambió (si no cambió nada, no se guarda nada). En **Descargas**: `PlanMark-copia-completa-….zip` y luego `PlanMark-cambios-….zip` pequeños (se restauran eligiéndolos todos juntos; cada 30 se empieza otra completa). En la **carpeta que elijas** (PC): la subcarpeta `PlanMark-copia` se mantiene al día escribiendo solo los archivos nuevos. |
+| **Copia en Google Drive** | Ajustes › Copia en Google Drive: entra en la copia automática diaria. Es incremental: solo sube lo nuevo y quita lo que borraste. Se puede restaurar en otro teléfono. |
 | **Configuración de la app** | Botón ⚙ arriba a la derecha: perfil, apariencia y temas, fotos y cámara, avisos, copia de seguridad, almacenamiento, versión y **Restablecer la app** (deja la configuración como recién instalada sin borrar proyectos). Con cuenta en el servidor, tus preferencias se aplican solas en cualquier dispositivo; sin servidor, viajan en la copia de Google Drive. |
 | **Papelera** | Al eliminar un plano o documento, la tarjeta se dobla como un papel y va a la **Papelera** (menú ☰ o botón 🗑 en Planos), con «Deshacer» al momento. Desde la Papelera se restaura o se elimina definitivamente; lo que lleva más de 30 días se borra solo. |
 | **PWA** | Instalable en el móvil como app y utilizable sin conexión. |
@@ -68,9 +68,10 @@ Variables de entorno:
 | `CORS_ORIGINS` | `*` | Webs que pueden usar la API (la app en GitHub Pages para la copia en la nube), p. ej. `https://crisfervas.github.io` |
 | `BACKUP_QUOTA_GB` | 20 | Espacio de copias en la nube por usuario |
 
-**Copia en la nube**: desde la app (⚙ › Copia de seguridad › En la nube) cada usuario guarda copias completas en el servidor; se
-suben solo los archivos nuevos y se conservan las últimas 10 por usuario (datos comprimidos en la base de datos y archivos en
-`DATA_DIR/backups/`). Funciona también desde la app en modo local (GitHub Pages) indicando la dirección del servidor, que debe
+**Copia en la nube**: desde la app (⚙ › Copia de seguridad › En la nube) cada usuario guarda copias en el servidor, solas cada 2 h
+mientras usa la app y solo si hay cambios: se suben solo los archivos nuevos y las filas de datos que cambiaron, y el servidor las
+aplica sobre la copia anterior y guarda cada versión completa (las últimas 10 y la última de cada día del último mes; datos
+comprimidos en la base de datos y archivos en `DATA_DIR/backups/`). Funciona también desde la app en modo local (GitHub Pages) indicando la dirección del servidor, que debe
 tener HTTPS.
 
 Prueba de carga (servidor temporal, no toca `./data`): `npm run carga -- 200 100` (200 usuarios, 100 tareas cada uno).

@@ -105,7 +105,7 @@ const SCHEMA = `
 `;
 
 /** Columnas añadidas después de la primera versión (las bases de datos antiguas se amplían al abrir). */
-const MIGRATIONS = [['sessions', 'agent', 'TEXT'], ['users', 'prefs', 'TEXT']];
+const MIGRATIONS = [['sessions', 'agent', 'TEXT'], ['users', 'prefs', 'TEXT'], ['backups', 'changes', 'INTEGER']];
 
 export function openStore(file) {
   const db = new DatabaseSync(file);
@@ -182,10 +182,10 @@ export function openStore(file) {
     deleteProjectInvitations: db.prepare('DELETE FROM invitations WHERE project_id = ?'),
     deleteOldSessions: db.prepare('DELETE FROM sessions WHERE last_seen < ?'),
     // Copias en la nube (nº 209)
-    backupsOf: db.prepare('SELECT id, created_at, device, projects, files, files_bytes, data_bytes FROM backups WHERE user_id = ? ORDER BY created_at DESC'),
+    backupsOf: db.prepare('SELECT id, created_at, device, projects, files, files_bytes, data_bytes, changes FROM backups WHERE user_id = ? ORDER BY created_at DESC'),
     backup: db.prepare('SELECT * FROM backups WHERE id = ? AND user_id = ?'),
-    insertBackup: db.prepare(`INSERT INTO backups (id, user_id, created_at, device, projects, files, files_bytes, data_bytes, data)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`),
+    insertBackup: db.prepare(`INSERT INTO backups (id, user_id, created_at, device, projects, files, files_bytes, data_bytes, data, changes)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`),
     deleteBackup: db.prepare('DELETE FROM backups WHERE id = ? AND user_id = ?'),
     deleteBackupsOf: db.prepare('DELETE FROM backups WHERE user_id = ?'),
     blob: db.prepare('SELECT size FROM backup_blobs WHERE user_id = ? AND file_id = ?'),

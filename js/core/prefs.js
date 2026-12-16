@@ -56,8 +56,10 @@ export async function exportPrefs() {
   const local = Object.fromEntries(Object.entries(SYNCED).map(([name, key]) => [name, ls.get(key)]));
   let backup = null;
   try {
-    const b = JSON.parse(ls.get(BACKUP_KEY) || 'null');
-    if (b) backup = { hour: b.hour, minute: b.minute, enabled: b.enabled };
+    // Con los valores por defecto de drivebackup.js: así no «cambian» las preferencias la primera vez que se guarda ese estado
+    // (la copia acumulativa lo contaría como un cambio, nº 210)
+    const b = JSON.parse(ls.get(BACKUP_KEY) || '{}') || {};
+    backup = { hour: b.hour ?? 21, minute: b.minute ?? 0, enabled: b.enabled ?? true };
   } catch {
     /* sin datos */
   }

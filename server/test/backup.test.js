@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { createApp } from '../app.js';
 
 let server, base, dataDir;
@@ -113,4 +114,62 @@ test('datos no válidos y borrar la cuenta borra sus copias', async () => {
   assert.equal(fs.existsSync(path.join(dataDir, 'backups', 'ben')), false);
   const left = fs.readdirSync(path.join(dataDir, 'backups'));
   for (const u of left) assert.deepEqual(fs.readdirSync(path.join(dataDir, 'backups', u)), []);
+});
+
+test('copias con solo los cambios (nº 210): el servidor las aplica sobre la anterior y guarda la versión completa', async () => {
+  const cara = await register('cara@x.test');
+  const otro = await register('otro@x.test');
+  await call('PUT', '/api/backups/files/h1', { token: cara, raw: Buffer.from('12345') });
+  const full = snap([['h1', 5]]);
+  full.stores.tasks.push({ id: 't2', projectId: 'p1', title: 'Otra' });
+  const first = (await call('POST', '/api/backups', { token: cara, body: full })).body.backup;
+  assert.equal(first.changes, null, 'la primera es completa');
+  const delta = { format: 'obraplan-delta', version: 1, base: first.id, exportedAt: new Date().toISOString(),
+    put: { tasks: [{ id: 't1', projectId: 'p1', title: 'Cambiada' }, { id: 't3', projectId: 'p1', title: 'Nueva' }] }, del: { tasks: ['t2'] }, prefs: { version: 1, local: {} } };
+  const made = await call('POST', '/api/backups', { token: cara, body: delta });
+  assert.equal(made.status, 201);
+  assert.equal(made.body.backup.changes, 4);
+  assert.equal(made.body.backup.files, 1, 'los archivos de la anterior siguen en la copia');
+  const data = (await call('GET', `/api/backups/${made.body.backup.id}`, { token: cara })).body;
+  assert.equal(data.format, 'obraplan-drive');
+  assert.deepEqual(data.stores.tasks.map((t) => `${t.id}:${t.title}`).sort(), ['t1:Cambiada', 't3:Nueva']);
+  assert.equal(data.stores.projects[0].name, 'Obra');
+  assert.deepEqual(data.prefs, { version: 1, local: {} });
+  // La anterior sigue intacta (cada versión se restaura sola)
+  assert.equal((await call('GET', `/api/backups/${first.id}`, { token: cara })).body.stores.tasks.length, 2);
+  // Base que no existe o de otro usuario: hay que mandar la copia completa
+  for (const [token, base] of [[cara, '00000000-0000-4000-8000-000000000000'], [otro, first.id]]) {
+    const r = await call('POST', '/api/backups', { token, body: { ...delta, base } });
+    assert.equal(r.status, 409);
+    assert.equal(r.body.needFull, true);
+  }
+  // Un archivo nuevo que aún no se subió
+  const withFile = await call('POST', '/api/backups', { token: cara, body: { ...delta, base: first.id, put: { files: [{ id: 'h2', projectId: 'p1', size: 3, hasBlob: true }] }, del: {} } });
+  assert.equal(withFile.status, 409);
+  assert.deepEqual(withFile.body.missing, ['h2']);
+  // Almacenes con nombres raros se ignoran
+  const odd = await call('POST', '/api/backups', { token: cara, body: { ...delta, base: first.id, put: { __proto__x: [{ id: 'a' }], 'Malo!': [{ id: 'b' }] }, del: {} } });
+  assert.equal(odd.status, 201);
+});
+
+test('historial: se guardan las 10 últimas y la última de cada día del último mes', async () => {
+  const dan = await register('dan@x.test');
+  for (let i = 0; i < 4; i++) assert.equal((await call('POST', '/api/backups', { token: dan, body: snap([], `Obra ${i}`) })).status, 201);
+  // Estas 4 pasan a ser de otros días: hace 40 días, dos del mismo día hace 20 y una de hace 5
+  const day = Math.floor(Date.now() / 86400000);
+  const at = (d, h) => (day - d) * 86400000 + h * 3600000;
+  const db = new DatabaseSync(path.join(dataDir, 'obraplan.db'));
+  const user = db.prepare('SELECT id FROM users WHERE email = ?').get('dan@x.test').id;
+  const oldest = db.prepare('SELECT id FROM backups WHERE user_id = ? ORDER BY created_at ASC LIMIT 4').all(user).map((r) => r.id);
+  const times = [at(40, 12), at(20, 11), at(20, 12), at(5, 12)];
+  oldest.forEach((id, i) => db.prepare('UPDATE backups SET created_at = ? WHERE id = ?').run(times[i], id));
+  db.close();
+  // 11 copias de hoy (cada copia nueva poda el historial)
+  for (let i = 0; i < 11; i++) assert.equal((await call('POST', '/api/backups', { token: dan, body: snap([], `Hoy ${i}`) })).status, 201);
+  const list = (await call('GET', '/api/backups', { token: dan })).body;
+  assert.equal(list.days, 30);
+  const kept = list.backups.map((b) => b.createdAt);
+  assert.equal(kept.length, 12, '10 recientes + la de hace 5 días + la última del día de hace 20');
+  assert.ok(kept.includes(times[3]) && kept.includes(times[2]));
+  assert.ok(!kept.includes(times[1]) && !kept.includes(times[0]));
 });

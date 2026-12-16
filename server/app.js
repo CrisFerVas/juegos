@@ -21,7 +21,8 @@ const SESSION_TTL = 30 * 86400000;
 const MAX_JSON = 25 * 1024 * 1024;
 const MAX_BACKUP_JSON = 200 * 1024 * 1024; // datos.json de una copia en la nube (sin los archivos)
 const SYNC_PAGE = 2000; // documentos como máximo por respuesta de /sync (nº 209): un dispositivo nuevo baja todo en varias
-const BACKUPS_KEPT = 10; // copias en la nube que se guardan por usuario (las más antiguas se borran)
+const BACKUPS_KEPT = 10; // copias en la nube más recientes que se guardan por usuario
+const BACKUP_DAYS = 30; // además, la última copia de cada día durante este número de días (nº 210)
 const BLOB_GRACE = 3600000; // un archivo subido sin copia que lo use se borra pasada una hora
 const MAX_FILE = 8 * 1024 * 1024 * 1024; // planos de gran formato y modelos 3D (se guarda en streaming)
 const ID_RE = /^[A-Za-z0-9_-]{1,80}$/;
@@ -123,6 +124,31 @@ function mergeTask(winner, other) {
   for (const a of [...(other.activity || []), ...(winner.activity || [])]) activity.set(`${a.at}|${a.text}`, a);
   out.activity = [...activity.values()].sort((a, b) => a.at - b.at);
   return out;
+}
+
+// ---------- Copias con solo los cambios (nº 210) ----------
+const STORE_RE = /^[a-z][a-z0-9]{0,40}$/;
+/** Número de filas cambiadas o borradas que trae una copia «delta». */
+export function deltaCount(delta) {
+  let n = 0;
+  for (const part of [delta.put, delta.del]) for (const [s, list] of Object.entries(part && typeof part === 'object' ? part : {})) if (STORE_RE.test(s) && Array.isArray(list)) n += list.length;
+  return n + ('prefs' in delta ? 1 : 0);
+}
+/** Aplica una copia «delta» ({ put: {almacén: [filas]}, del: {almacén: [ids]}, prefs? }) sobre una copia completa. */
+export function applyDelta(snap, delta) {
+  const stores = { ...(snap.stores || {}) };
+  for (const [s, ids] of Object.entries(delta.del && typeof delta.del === 'object' ? delta.del : {})) {
+    if (!STORE_RE.test(s) || !Array.isArray(ids) || !Array.isArray(stores[s])) continue;
+    const gone = new Set(ids);
+    stores[s] = stores[s].filter((r) => !gone.has(r?.id));
+  }
+  for (const [s, rows] of Object.entries(delta.put && typeof delta.put === 'object' ? delta.put : {})) {
+    if (!STORE_RE.test(s) || !Array.isArray(rows)) continue;
+    const byId = new Map((Array.isArray(stores[s]) ? stores[s] : []).map((r) => [r?.id, r]));
+    for (const r of rows) if (r && typeof r.id === 'string') byId.set(r.id, r);
+    stores[s] = [...byId.values()];
+  }
+  return { ...snap, format: 'obraplan-drive', exportedAt: delta.exportedAt || new Date().toISOString(), stores, prefs: 'prefs' in delta ? delta.prefs : snap.prefs ?? null };
 }
 
 /**
@@ -349,9 +375,19 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = 
   const MAX_BACKUP_BUSY = 4;
   /** Borra las copias que sobran (las más antiguas) y los archivos que ya no usa ninguna. */
   function pruneBackups(userId, grace = BLOB_GRACE) {
+    // Se quedan las BACKUPS_KEPT más recientes y la última de cada día de los últimos BACKUP_DAYS días (la copia automática
+    // puede hacerse varias veces al día: así hay historial reciente y también de semanas atrás)
     const list = q.backupsOf.all(userId);
+    const days = new Set();
+    const since = Date.now() - BACKUP_DAYS * 86400000;
+    const drop = list.filter((b, i) => {
+      const day = Math.floor(b.created_at / 86400000);
+      const firstOfDay = !days.has(day);
+      days.add(day);
+      return !(i < BACKUPS_KEPT || (firstOfDay && b.created_at >= since));
+    });
     store.transaction(() => {
-      for (const b of list.slice(BACKUPS_KEPT)) {
+      for (const b of drop) {
         q.deleteRefs.run(b.id);
         q.deleteBackup.run(b.id, userId);
       }
@@ -367,13 +403,14 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = 
     q.deleteBlobsOf.run(userId);
     fs.rmSync(path.join(dataDir, 'backups', userId), { recursive: true, force: true });
   }
-  const backupInfo = (b) => ({ id: b.id, createdAt: b.created_at, device: b.device || '', projects: b.projects, files: b.files, filesBytes: b.files_bytes, dataBytes: b.data_bytes });
+  const backupInfo = (b) => ({ id: b.id, createdAt: b.created_at, device: b.device || '', projects: b.projects, files: b.files, filesBytes: b.files_bytes, dataBytes: b.data_bytes, changes: b.changes ?? null });
+  const gunzip = promisify(zlib.gunzip);
 
   async function backupRoutes(req, res, parts, user) {
     const method = req.method;
     // GET /backups → lista de copias y espacio usado
     if (parts.length === 1 && method === 'GET') {
-      return send(res, 200, { backups: q.backupsOf.all(user.id).map(backupInfo), used: q.blobBytes.get(user.id).n, quota: backupQuota, kept: BACKUPS_KEPT });
+      return send(res, 200, { backups: q.backupsOf.all(user.id).map(backupInfo), used: q.blobBytes.get(user.id).n, quota: backupQuota, kept: BACKUPS_KEPT, days: BACKUP_DAYS });
     }
     // POST /backups/check { files: [{ id, size }] } → cuáles hay que subir
     if (parts[1] === 'check' && parts.length === 2 && method === 'POST') {
@@ -402,17 +439,34 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = 
         return sendFile(res, fp, { 'Content-Type': 'application/octet-stream', 'Cache-Control': 'private, no-store' });
       }
     }
-    // POST /backups (cuerpo = datos.json) → guarda una copia nueva
+    // POST /backups → guarda una copia nueva. Cuerpo: datos.json completo (format «obraplan-drive») o solo los cambios desde
+    // una copia anterior (format «obraplan-delta», nº 210): el servidor los aplica sobre esa copia y guarda el resultado completo,
+    // así cada copia se puede restaurar sola y borrar las antiguas no rompe nada.
     if (parts.length === 1 && method === 'POST') {
       if (backupBusy >= MAX_BACKUP_BUSY) throw new HttpError(503, 'El servidor está guardando muchas copias ahora mismo. Se reintentará en un momento.');
       backupBusy++;
       try {
-        const buf = await readBody(req, MAX_BACKUP_JSON);
+        let buf = await readBody(req, MAX_BACKUP_JSON);
         let snap;
         try {
           snap = JSON.parse(buf.toString('utf8'));
         } catch {
           throw new HttpError(400, 'Los datos de la copia no son válidos');
+        }
+        let changes = null;
+        if (snap?.format === 'obraplan-delta') {
+          const prev = typeof snap.base === 'string' && ID_RE.test(snap.base) ? q.backup.get(snap.base, user.id) : null;
+          if (!prev) return send(res, 409, { error: 'La copia anterior ya no está en el servidor', needFull: true });
+          let baseSnap;
+          try {
+            baseSnap = JSON.parse((await gunzip(prev.data)).toString('utf8'));
+          } catch {
+            return send(res, 409, { error: 'La copia anterior no se pudo leer', needFull: true });
+          }
+          changes = deltaCount(snap);
+          snap = applyDelta(baseSnap, snap);
+          buf = Buffer.from(JSON.stringify(snap));
+          if (buf.length > MAX_BACKUP_JSON) throw new HttpError(413, 'La copia es demasiado grande');
         }
         if (snap?.format !== 'obraplan-drive' || !snap.stores || typeof snap.stores !== 'object') throw new HttpError(400, 'Los datos de la copia no son válidos');
         const metas = (Array.isArray(snap.stores.files) ? snap.stores.files : []).filter((f) => f?.hasBlob && ID_RE.test(f.id || ''));
@@ -425,11 +479,11 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = 
         const filesBytes = metas.reduce((a, f) => a + (q.blob.get(user.id, f.id)?.size || 0), 0);
         const projects = Array.isArray(snap.stores.projects) ? snap.stores.projects.length : 0;
         store.transaction(() => {
-          q.insertBackup.run(id, user.id, now, describeAgent(String(req.headers['user-agent'] || '')), projects, metas.length, filesBytes, buf.length, gz);
+          q.insertBackup.run(id, user.id, now, describeAgent(String(req.headers['user-agent'] || '')), projects, metas.length, filesBytes, buf.length, gz, changes);
           for (const f of metas) q.insertRef.run(id, user.id, f.id);
         });
         pruneBackups(user.id);
-        log(`copia en la nube: ${user.email} · ${projects} proyecto(s), ${metas.length} archivo(s)`);
+        log(`copia en la nube: ${user.email} · ${projects} proyecto(s), ${metas.length} archivo(s)${changes == null ? '' : ` · ${changes} cambio(s)`}`);
         return send(res, 201, { backup: backupInfo(q.backup.get(id, user.id)) });
       } finally {
         backupBusy--;

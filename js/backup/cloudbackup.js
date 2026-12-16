@@ -2,8 +2,10 @@
 //
 // - Con cuenta de equipo (modo servidor) usa esa misma sesión. En modo local (GitHub Pages) se conecta a la dirección del
 //   servidor con email y contraseña (la API permite llamadas desde otra web: CORS, solo con el token, sin cookies).
-// - Incremental: el servidor dice qué archivos (planos, fotos, videos…) aún no tiene y solo se suben esos; datos.json (todo lo
-//   demás, igual que la copia .zip y la de Drive) se guarda completo en cada copia. El servidor conserva las últimas 10.
+// - Acumulativa (nº 210): la primera copia sube todo; después, solo los archivos (planos, fotos, videos…) que el servidor aún no
+//   tiene y solo las filas de datos que cambiaron desde la copia anterior (delta.js). El servidor las aplica sobre la copia
+//   anterior y guarda cada versión completa: conserva las 10 últimas y la última de cada día del último mes.
+// - Automática: backupui.js la lanza sola cuando hay cambios (como mucho cada CLOUD_EVERY); si no cambió nada, no sube nada.
 // - Restaurar: datos de la copia elegida + los archivos que falten en este dispositivo (sirve para un teléfono nuevo).
 
 import { db, STORES } from '../core/db.js';
@@ -11,6 +13,7 @@ import { session } from '../core/sync.js';
 import { importPrefs } from '../core/prefs.js';
 import { logError } from '../core/errors.js';
 import { snapshot } from './devicebackup.js';
+import { diffSnapshot, loadTarget, saveTarget } from './delta.js';
 
 const KEY = 'obraplan.cloudBackup';
 const load = () => {
@@ -36,8 +39,8 @@ export const setCloudState = save;
 const teamMode = () => session.mode === 'server' && !!session.token;
 /** ¿Hay un servidor conectado para la copia en la nube? */
 export const cloudReady = () => teamMode() || !!(load().url && load().token);
-/** ¿Entra en la copia diaria? */
-export const cloudDaily = () => cloudReady() && load().daily !== false;
+/** ¿Se hace sola (copia automática)? */
+export const cloudAuto = () => cloudReady() && load().daily !== false;
 /** Texto del destino: «planmark.ejemplo.com · ana@correo.com». */
 export function cloudLabel() {
   if (teamMode()) return `${location.host} · ${session.user?.email || ''}`;
@@ -139,23 +142,32 @@ async function localFiles() {
   return (await db.all('files')).filter((f) => f.blob).map((f) => ({ id: f.id, size: f.blob.size, blob: f.blob, name: f.name }));
 }
 
-/** Lo que se subiría ahora: { newFiles, newBytes, totalFiles, totalBytes } (pregunta al servidor qué le falta). */
-export async function estimateCloud() {
-  const files = await localFiles();
-  const { missing } = await call('/backups/check', { method: 'POST', body: { files: files.map(({ id, size }) => ({ id, size })) } });
-  const set = new Set(missing);
-  const pending = files.filter((f) => set.has(f.id));
-  return { newFiles: pending.length, newBytes: pending.reduce((a, f) => a + f.size, 0), totalFiles: files.length, totalBytes: files.reduce((a, f) => a + f.size, 0) };
-}
+/** Identifica el destino (servidor + cuenta): las huellas de la copia anterior son de ese destino. */
+const targetKey = () => (teamMode() ? `cloud:team:${session.user?.id || ''}` : `cloud:${load().url}:${load().email}`);
 
-/** Hace una copia. `onProgress(texto, fracción)`. Devuelve { uploaded, bytes, backup }. */
-export async function runCloudBackup(onProgress = () => {}) {
-  onProgress('Comprobando qué falta en el servidor...', undefined);
+/**
+ * Hace una copia. `onProgress(texto, fracción)`.
+ * - `full`: manda todos los datos aunque haya una copia anterior.
+ * - `maxUpload`: si hay que subir más bytes de archivos que esto (datos móviles), no sube nada y devuelve { waiting, newBytes }.
+ * Devuelve { uploaded, bytes, changes, backup } o { skipped: true } si no había nada nuevo.
+ */
+export async function runCloudBackup(onProgress = () => {}, { full = false, maxUpload = Infinity } = {}) {
+  onProgress('Comprobando qué ha cambiado...', undefined);
+  const key = targetKey();
+  const prev = full ? null : await loadTarget(key);
+  const snap = await snapshot();
+  const { delta, count, print } = diffSnapshot(snap, prev?.backupId ? prev.print : null);
   const files = await localFiles();
   const byId = new Map(files.map((f) => [f.id, f]));
   const { missing } = await retry(() => call('/backups/check', { method: 'POST', body: { files: files.map(({ id, size }) => ({ id, size })) } }));
+  const newBytes = missing.reduce((a, id) => a + (byId.get(id)?.size || 0), 0);
+  if (prev?.backupId && !count && !missing.length) {
+    save({ lastCheck: Date.now() });
+    return { skipped: true, uploaded: 0, bytes: 0, changes: 0 };
+  }
+  if (newBytes > maxUpload) return { waiting: true, newBytes };
   let done = 0;
-  let count = 0;
+  let uploaded = 0;
   const upload = async (ids) => {
     const list = ids.map((id) => byId.get(id)).filter(Boolean);
     const total = list.reduce((a, f) => a + f.size, 0) || 1;
@@ -163,24 +175,30 @@ export async function runCloudBackup(onProgress = () => {}) {
       onProgress(`Subiendo ${i + 1} de ${list.length}: ${f.name || 'archivo'}`, done / total);
       await retry(() => call(`/backups/files/${encodeURIComponent(f.id)}`, { method: 'PUT', raw: f.blob }));
       done += f.size;
-      count++;
+      uploaded++;
     }
   };
   await upload(missing);
-  onProgress('Guardando los datos...', 1);
-  const data = new Blob([JSON.stringify(await snapshot())], { type: 'application/json' });
-  const post = () => retry(() => call('/backups', { method: 'POST', raw: data }));
+  onProgress(prev?.backupId ? `Guardando ${count} cambio(s)...` : 'Guardando los datos...', 1);
+  const blobOf = (obj) => new Blob([JSON.stringify(obj)], { type: 'application/json' });
+  let body = prev?.backupId ? blobOf({ ...delta, base: prev.backupId }) : blobOf(snap);
+  const post = () => retry(() => call('/backups', { method: 'POST', raw: body }));
   let r;
-  try {
-    r = await post();
-  } catch (err) {
-    // Algún archivo cambió mientras se subía la copia: se sube lo que falta y se intenta una vez más
-    if (err.status !== 409 || !err.data?.missing?.length) throw err;
-    await upload(err.data.missing);
-    r = await post();
+  for (let attempt = 0; ; attempt++) {
+    try {
+      r = await post();
+      break;
+    } catch (err) {
+      if (err.status !== 409 || attempt >= 2) throw err;
+      if (err.data?.needFull) body = blobOf(snap); // la copia anterior ya no está en el servidor: se mandan todos los datos
+      else if (err.data?.missing?.length) await upload(err.data.missing); // algún archivo cambió mientras se subía la copia
+      else throw err;
+    }
   }
-  save({ lastBackup: Date.now(), lastBytes: done + data.size });
-  return { uploaded: count, bytes: done + data.size, backup: r.backup };
+  await saveTarget(key, { print, backupId: r.backup.id });
+  const bytes = done + body.size;
+  save({ lastBackup: Date.now(), lastCheck: Date.now(), lastBytes: bytes, lastChanges: prev?.backupId ? count : null });
+  return { uploaded, bytes, changes: prev?.backupId ? count : null, backup: r.backup };
 }
 
 /** Copias guardadas en el servidor: { backups: [...], used, quota, kept }. */

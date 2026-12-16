@@ -182,17 +182,24 @@ numeradas y dime en qué orden van. Todo el texto de la interfaz y los comentari
 
 10. COPIAS DE SEGURIDAD
 -----------------------
-- EN EL DISPOSITIVO: un .zip con todos los datos, archivos y preferencias. Ruta por defecto: Descargas; si el
-  navegador lo permite, "Elegir carpeta" (y entonces cada copia REEMPLAZA a la anterior). Restaurar desde archivo.
-- EN LA NUBE (servidor propio de la app, incremental): con cuenta del servidor (o, sin modo equipo, escribiendo su
-  dirección https + email y contraseña); solo se suben los archivos que el servidor aún no tiene, guarda las últimas
-  10 copias por usuario (datos comprimidos en la base de datos, archivos en disco, límite de espacio por usuario),
-  lista de copias con fecha, dispositivo y tamaño, restaurar cualquiera en un teléfono nuevo y borrarlas.
+- AUTOMÁTICAS Y ACUMULATIVAS: la primera copia guarda todo y las siguientes SOLO LO QUE CAMBIÓ (filas de datos nuevas,
+  cambiadas o borradas, comparando una huella de cada fila con la copia anterior, y solo los archivos nuevos); si no
+  cambió nada no se guarda nada. Sin preguntar: la del dispositivo y Drive una vez al día a partir de una hora
+  configurable (21:00 por defecto, o al abrir la app si ya pasó) y la de la nube cada 2 h mientras se usa la app.
+  Los fallos de una copia automática se avisan como mucho una vez al día.
+- EN EL DISPOSITIVO: sin poder elegir carpeta (Android), en Descargas una copia completa .zip (datos.json + archivos/)
+  y después .zip pequeños solo con los cambios (cambios.json + archivos nuevos), numerados; para restaurar se eligen
+  todos juntos (la completa más reciente + sus cambios en orden); cada 30 se empieza otra completa. Con carpeta
+  elegida (PC): una subcarpeta espejo que se mantiene al día escribiendo solo los archivos nuevos. Restaurar desde
+  archivos o desde la carpeta.
+- EN LA NUBE (servidor propio de la app): con cuenta del servidor (o, sin modo equipo, escribiendo su dirección https
+  + email y contraseña); sube solo los archivos que el servidor no tiene y solo los cambios de datos; el servidor los
+  aplica sobre la copia anterior y guarda cada versión completa (las últimas 10 y una por día del último mes; datos
+  comprimidos en la base de datos, archivos en disco, límite de espacio por usuario); lista de copias con fecha,
+  dispositivo, número de cambios y tamaño; restaurar cualquiera en un teléfono nuevo y borrarlas. Con datos móviles,
+  si hay muchos archivos nuevos (> 20 MB) espera al WiFi.
 - EN GOOGLE DRIVE (incremental): carpeta propia en el Drive del usuario con permiso mínimo (solo los archivos que
   crea la app); cada copia sube solo lo nuevo y quita lo borrado; restaurar en otro teléfono.
-- COPIA DIARIA a una hora configurable (21:00 por defecto): antes de hacerla, mostrar el TAMAÑO y si el
-  teléfono está con WiFi o datos móviles, y dejar elegir: "Hacer copia ahora", "Esperar a tener WiFi",
-  "Hoy no".
 - Exportar/importar un proyecto suelto (archivo).
 
 

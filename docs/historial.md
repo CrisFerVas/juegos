@@ -1919,3 +1919,30 @@ en el mismo commit que el cambio.
     copia sin archivos nuevos y restaurar en otro dispositivo vacío). **Procesos**: la CI ejecuta la prueba de carga (100 usuarios);
     README con las variables nuevas; Dockerfile con HEALTHCHECK. **Pendiente** (bajo riesgo): tokens de sesión con hash en la base de datos
     y copia automática de `DATA_DIR` en el alojamiento.
+
+210. **Copias de seguridad automáticas y acumulativas (v216)** (petición del usuario: «las copias deben ser automáticas tanto en
+    el servidor como en el dispositivo, acumulativas: la primera vez todo y después solo los cambios»). **Antes**: cada día a las 21:00
+    salía una ventana preguntando; la copia del dispositivo era siempre un .zip con todo (cientos de MB cada día) y la de la nube subía
+    datos.json completo en cada copia. **Ahora**: `js/backup/delta.js` guarda por destino una huella (hash cyrb53) de cada fila de la
+    última copia (en IndexedDB `meta`, `backupTarget:<destino>`) y calcula qué filas se crearon, cambiaron o borraron (+ preferencias);
+    una copia de cambios es `{ format: 'obraplan-delta', put, del, prefs? }`. **Nube**: sube solo los archivos que faltan y la copia de
+    cambios con `base` = id de la copia anterior; el servidor (`applyDelta` en `server/app.js`) la aplica sobre esa copia y guarda la
+    versión completa (cada una se restaura sola; columna nueva `backups.changes`); si la base ya no existe responde 409 `needFull` y la
+    app manda todo. Conservación: las 10 últimas **y** la última de cada día de los últimos 30 días (con copias cada 2 h, solo 10 serían
+    menos de un día de historial). **Dispositivo**: con carpeta elegida (PC), espejo `PlanMark-copia/` (datos.json + archivos/<id>) que
+    solo escribe los archivos nuevos y quita los borrados (lo que hay en disco manda: si falta algo se vuelve a escribir); sin carpeta
+    (Chrome de Android no deja elegirla), una serie en Descargas: `PlanMark-copia-completa-AAAA-MM-DD.zip` (con `chain`) y luego
+    `PlanMark-cambios-AAAA-MM-DD-NN.zip` (cambios.json + solo los archivos nuevos); cada 30 o si ya pesan más que la completa, otra
+    completa. «Restaurar desde archivos» admite varios .zip: toma la completa más reciente y aplica sus cambios en orden (si falta uno
+    intermedio, restaura hasta ahí y avisa); sin la completa, error claro (no va al registro de errores). «Restaurar desde carpeta» en
+    PC. **Automática**: ya no hay ventana; `backupui.js` hace la del dispositivo y Drive una vez al día pasada la hora (o al abrir la app)
+    y la de la nube cada 2 h si hay cambios; con datos móviles y más de 20 MB de archivos nuevos espera al WiFi; el progreso solo se ve
+    si tarda más de 1,5 s; los fallos automáticos se avisan como mucho una vez al día por destino; si la carpeta perdió el permiso, aviso
+    con botón «Permitir». `exportPrefs` usa los valores por defecto de la copia diaria (si no, la primera copia contaba un cambio falso).
+    Se quitaron el aviso diario (`promptBackup`), `estimateBackup`/`estimateDeviceBackup`, `backupDue` y sus estilos. Pruebas: servidor
+    (copia de cambios aplicada, base ajena o inexistente → `needFull`, archivo sin subir, almacenes con nombres raros; conservación por
+    días) y e2e nuevo `devicebackup.test.mjs` (Descargas en teléfono y PC: completa → «sin cambios» sin descarga → cambios de < 5 KB →
+    cambios con una foto → restaurar en otro teléfono eligiendo todas, y error con solo las de cambios; automática al abrir la app sin
+    ventana; carpeta en PC con el almacenamiento privado del navegador: no reescribe lo que no cambió, quita lo borrado, restaura);
+    `cloudbackup.test.mjs` comprueba que la primera copia empieza sola, «Subir ahora» sin cambios no sube nada y la de un cambio pesa
+    < 5 KB y llega a otro dispositivo.

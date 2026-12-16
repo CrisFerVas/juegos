@@ -1,5 +1,5 @@
-// Copia de seguridad en la nube (nº 209): la app en modo local (como en GitHub Pages) se conecta a un servidor de PlanMark en
-// OTRA dirección (CORS), sube la copia (solo los archivos que faltan) y otro teléfono vacío la restaura.
+// Copia de seguridad en la nube (nº 209-210): la app en modo local (como en GitHub Pages) se conecta a un servidor de PlanMark en
+// OTRA dirección (CORS), sube sola la primera copia (completa), las siguientes solo llevan los cambios y otro teléfono vacío restaura.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -53,39 +53,54 @@ for (const desktop of [false, true]) {
     const localFiles = await a.page.evaluate(async () => (await (await import('/js/core/db.js')).db.all('files')).filter((f) => f.blob).length);
     assert.ok(localFiles > 0, 'el proyecto de ejemplo tiene archivos');
 
-    // Conectar creando la cuenta: como hay proyectos, propone la copia con lo que hay que subir
+    // Conectar creando la cuenta: la primera copia (completa) empieza sola, sin preguntar
     await openBackupCard(a.page);
     await connect(a.page, email, { create: true });
-    await a.page.waitForSelector('.backup-prompt');
-    assert.match(await a.page.locator('.backup-prompt').innerText(), new RegExp(`En la nube · .* por subir[\\s\\S]*${localFiles} archivo\\(s\\) nuevo\\(s\\)`));
-    await a.page.click('.backup-prompt [data-act=now]');
     await until(a.page, () => JSON.parse(localStorage.getItem('obraplan.cloudBackup') || '{}').lastBackup > 0, null, { timeout: 30000 });
     let list = await serverBackups(email);
     assert.equal(list.backups.length, 1);
     assert.equal(list.backups[0].files, localFiles);
     assert.equal(list.backups[0].projects, 1);
+    assert.equal(list.backups[0].changes, null, 'la primera es completa');
     await a.page.waitForSelector('#bk-cloud-now');
-    assert.match(await a.page.locator('#bk-cloud').innerText(), /Conectado · 127\.0\.0\.1:\d+ · nube-/);
+    await settle(a.page);
+    assert.match(await a.page.locator('#bk-cloud').innerText(), /Conectado · 127\.0\.0\.1:\d+ · nube-[\s\S]*completa/);
 
-    // Segunda copia: ya no hay archivos nuevos que subir
+    // Sin cambios: «Subir ahora» no guarda nada nuevo
+    const sent = [];
+    a.page.on('request', (r) => r.method() === 'POST' && r.url().endsWith('/api/backups') && sent.push(r.postData()?.length || 0));
     await a.page.click('#bk-cloud-now');
-    await a.page.waitForSelector('.backup-prompt');
-    assert.match(await a.page.locator('.backup-prompt').innerText(), /Solo los datos del día/);
+    await a.page.waitForSelector('.toast:has-text("No hay cambios")');
+    assert.equal((await serverBackups(email)).backups.length, 1);
+    assert.equal(sent.length, 0);
+
+    // Un cambio: la copia lleva solo esa tarea (unos cientos de bytes, no todo el proyecto)
     const first = await a.page.evaluate(() => JSON.parse(localStorage.getItem('obraplan.cloudBackup')).lastBackup);
-    await a.page.click('.backup-prompt [data-act=now]');
+    await a.page.evaluate(async () => {
+      const { db } = await import('/js/core/db.js');
+      const t = (await db.all('tasks'))[0];
+      await db.put('tasks', { ...t, title: 'Tarea cambiada para la copia' });
+    });
+    await a.page.click('#bk-cloud-now');
     await until(a.page, (t) => JSON.parse(localStorage.getItem('obraplan.cloudBackup')).lastBackup > t, first, { timeout: 30000 });
     list = await serverBackups(email);
     assert.equal(list.backups.length, 2);
+    assert.equal(list.backups[0].changes, 1);
+    assert.equal(sent.length, 1);
+    assert.ok(sent[0] < 5000, `la copia de cambios es pequeña (${sent[0]} bytes)`);
     await expectNoErrors(a.page, a.errors);
     await a.context.close();
 
-    // Otro dispositivo vacío: conectar (no propone subir una copia vacía) y restaurar la última
+    // Otro dispositivo vacío: conectar (no sube una copia vacía) y restaurar la última, que tiene el cambio
     const b = await newPhone(browser, { desktop });
     await openApp(b.page, web.url);
     await openBackupCard(b.page);
     await connect(b.page, email);
     await b.page.waitForSelector('#bk-cloud-list');
-    assert.equal(await b.page.locator('.backup-prompt').count(), 0);
+    await b.page.waitForSelector('.toast:has-text("Ver copias y restaurar")');
+    assert.equal((await serverBackups(email)).backups.length, 2);
+    // El formulario de conexión termina de cerrarse (un toque mientras se cierra no llega a lo de debajo, nº 185)
+    await b.page.waitForFunction(() => !document.querySelector('#modal-root > *'));
     await b.page.click('#bk-cloud-list');
     await b.page.waitForSelector('.cloud-item');
     assert.equal(await b.page.locator('.cloud-item').count(), 2);
@@ -97,6 +112,7 @@ for (const desktop of [false, true]) {
     assert.equal(await countStore(b.page, 'projects'), 1);
     const restored = await b.page.evaluate(async () => (await (await import('/js/core/db.js')).db.all('files')).filter((f) => f.blob).length);
     assert.equal(restored, localFiles);
+    assert.ok(await b.page.evaluate(async () => (await (await import('/js/core/db.js')).db.all('tasks')).some((t) => t.title === 'Tarea cambiada para la copia')));
     // El plano restaurado se abre con su imagen
     await b.page.goto(`${web.url}#/`);
     await b.page.waitForSelector('.project-card');

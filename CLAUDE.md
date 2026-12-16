@@ -37,10 +37,11 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   - *Equipo*: si responde `api/health`, pide login; sincroniza con el servidor.
 - **Servidor** (`server/`): Node ≥ 22.5, sin dependencias, SQLite integrado (`node:sqlite`).
   `npm start` (PORT, HOST, DATA_DIR=./data; TRUST_PROXY=1 tras un proxy, CORS_ORIGINS, BACKUP_QUOTA_GB, nº 209),
-  `npm run test:server` (33 tests: `api.test.js`, `account.test.js`, `robust.test.js`, `backup.test.js`), `npm run carga -- 200 100`
+  `npm run test:server` (35 tests: `api.test.js`, `account.test.js`, `robust.test.js`, `backup.test.js`), `npm run carga -- 200 100`
   (prueba de carga, también en la CI), `npm run admin -- reset-password <email>` / `users` (`server/admin.js`). `Dockerfile` incluido
   (no probado; con HEALTHCHECK). **Copia en la nube** (nº 209): `/api/backups` (lista, `check`, `files/:id`, guardar, restaurar,
-  borrar); datos.json comprimido en la tabla `backups`, archivos en `DATA_DIR/backups/<usuario>/` una vez por id, últimas 10 copias.
+  borrar); datos.json comprimido en la tabla `backups`, archivos en `DATA_DIR/backups/<usuario>/` una vez por id; admite copias de solo
+  cambios (`obraplan-delta`, `applyDelta`) y guarda la versión completa; conserva las 10 últimas y una por día del último mes (nº 210).
 - **Datos** (`js/core/db.js`, IndexedDB versión 8). Almacenes sincronizados:
   `projects, members, sheets, tasks, files, markups, forms, templates, folders, models, equipment, quantities`. Internos: `outbox`, `meta`.
   `quantities` y los markups `type: 'run'` son de los metrados quitados (nº 203): se conservan para no perder datos (la versión
@@ -74,8 +75,8 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   `{ desktop: true }` PC 1440×900), **bloquea** los CDN (todo va en `vendor/`) y `expectNoErrors` falla si hubo errores de JS
   **o** entradas en el registro de errores. Un archivo por área: `app` (pantallas, ventanas, avisos), `viewer` (visor y
   anotaciones), `camera`, `equipment`, `ocr`, `model3d`, `measure3d`, `plansmove`, `projectmenu`, `share`, `feedback`, `offline`,
-  `memory`, `diagnostics`, `cloudbackup`. Las pruebas de una función se hacen en teléfono **y** en PC.
-  Total actual: 33 pruebas del servidor + 138 e2e. Desde la v153 los archivos e2e corren **3 a la vez**
+  `memory`, `diagnostics`, `cloudbackup`, `devicebackup`. Las pruebas de una función se hacen en teléfono **y** en PC.
+  Total actual: 35 pruebas del servidor + 142 e2e. Desde la v153 los archivos e2e corren **3 a la vez**
   (`--test-concurrency=3`, ~3 min en total con `npm test`; antes ~6,5 min): cada archivo tiene su propio servidor y navegador,
   así que una prueba nueva no debe depender de otro archivo. Si un archivo crece mucho, partirlo por tema (como `viewer.test.mjs`).
 - CI: `.github/workflows/ci.yml` (Node 22, `npm ci`, `playwright install --with-deps chromium`, check + servidor + e2e).
@@ -129,8 +130,8 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 | `js/plans/linkpins.js` | Enlaces a otros planos (`type:'link'`) y archivos adjuntos (`type:'attach'`) en el plano |
 | `js/media/video.js` | Reducir videos a 720p / 30 fps (canvas + MediaRecorder) |
 | `js/backup/drivebackup.js`, `js/backup/backupui.js` | Copia incremental en Google Drive (API REST + Google Identity Services) y su aviso diario |
-| `js/backup/cloudbackup.js` | Copia en la nube en el servidor de PlanMark (nº 209): conectar (misma sesión en modo equipo, o dirección + cuenta en modo local, CORS), incremental (`/backups/check`), lista, restaurar y borrar; su tarjeta y la copia diaria en `backupui.js` |
-| `js/backup/devicebackup.js` | Copia en el dispositivo: .zip (datos.json + archivos/) en Descargas o en una carpeta elegida; restaurar |
+| `js/backup/cloudbackup.js` | Copia en la nube en el servidor de PlanMark (nº 209): conectar (misma sesión en modo equipo, o dirección + cuenta en modo local, CORS), solo archivos nuevos (`/backups/check`) y solo los cambios de datos (nº 210), lista, restaurar y borrar; su tarjeta y la programación en `backupui.js` |
+| `js/backup/devicebackup.js`, `js/backup/delta.js` | Copia en el dispositivo acumulativa (nº 210): carpeta espejo `PlanMark-copia` o serie en Descargas (completa + .zip de cambios); restaurar varios .zip o una carpeta. `delta.js`: huellas por fila y destino y copias de solo cambios (`diffSnapshot`, `applyDelta`) |
 | `js/views/appsettings.js`, `js/core/prefs.js` | Configuración de la app (`#/config/<sección>`, menú ⚙) y preferencias del usuario (sincronizar, restablecer) |
 | `js/views/trash.js`, `js/project/trashitems.js`, `js/project/trashpreview.js` | Papelera del proyecto (`#/p/:id/trash`): planos, tareas, fotos, adjuntos, enlaces y modelos; vista previa, restaurar, eliminar definitivamente, vaciar, caducidad 30 días |
 | `js/core/errorlog.js` | Registro de errores (script clásico, antes que la app): `self.ObraErrors` (`log/list/clear/report/onError`), localStorage `obraplan.errorLog` (60), pantalla de rescate |
@@ -159,14 +160,17 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 
 ## Historial
 
-El registro numerado de todo lo hecho (nº 1-209, con detalles, causas y pruebas) está en **`docs/historial.md`**. Los «nº N»
+El registro numerado de todo lo hecho (nº 1-210, con detalles, causas y pruebas) está en **`docs/historial.md`**. Los «nº N»
 de este archivo y del código remiten a él. Al terminar una funcionalidad, añadir ahí su entrada con el número siguiente
-(próximo: **nº 210**) y, si cambia la forma de trabajar, actualizar también este archivo.
+(próximo: **nº 211**) y, si cambia la forma de trabajar, actualizar también este archivo.
 
 ## Estado actual (para retomar)
-- Última versión publicada: **v215** (`CACHE` en `sw.js`; auditoría para uso masivo y copia en la nube, nº 209), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v216** (`CACHE` en `sw.js`; copias automáticas y acumulativas, nº 210), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Antes de publicar**: recordar al usuario cambiar «Compartir proyecto» al modo cooperativo (ver ⚠️ en «Pendiente / ideas»).
+- **Copias automáticas y acumulativas (nº 210)**: sin ventana diaria; la primera copia es completa y las siguientes solo llevan los cambios.
+  En Android (sin elegir carpeta) son .zip en Descargas: completa + cambios numerados, y se restauran eligiéndolos juntos. Pendiente de
+  confirmar en su teléfono: que Chrome deje descargar la copia sola sin pedir permiso (en Chromium sí) y que entienda los archivos de cambios.
 - **Copia en la nube (nº 209)**: hecha y probada (servidor en otra dirección, teléfono y PC), pero el usuario no podrá usarla hasta
   **publicar el servidor** (con HTTPS, `TRUST_PROXY=1` y `CORS_ORIGINS=https://crisfervas.github.io` o su dominio). Pendiente del
   servidor (riesgo bajo, no hecho): guardar los tokens de sesión con hash (hoy en claro en la base de datos; cambiarlo cierra las
