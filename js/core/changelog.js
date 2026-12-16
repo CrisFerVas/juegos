@@ -3,6 +3,9 @@
 // `npm run check` lo comprueba, así que cada versión nueva añade aquí lo que cambió para el usuario.
 
 export const CHANGES = [
+  { v: 217, date: '2026-12-16', items: [
+    { id: 'server-hardening-217', text: 'Servidor más seguro para cuando se publique: las sesiones se guardan cifradas (una copia robada de la base de datos no sirve para entrar) y la base de datos se copia sola cada día. En la app no cambia nada de lo que ves.' },
+  ] },
   { v: 216, date: '2026-12-16', items: [
     { id: 'backup-auto', text: 'Copias de seguridad automáticas: ya no se pregunta cada día. La del dispositivo se guarda sola una vez al día (a partir de la hora elegida, o al abrir la app si ya pasó) y la de la nube cada 2 horas mientras usas la app.' },
     { id: 'backup-incremental', text: 'Copias acumulativas: la primera guarda todo y las siguientes solo lo que cambió; si no cambió nada, no se guarda nada. En Descargas verás una copia completa y después archivos pequeños «PlanMark-cambios-…zip»: guárdalos todos y, para restaurar, elígelos juntos. En PC, con una carpeta elegida, la copia se mantiene al día dentro de ella.' },

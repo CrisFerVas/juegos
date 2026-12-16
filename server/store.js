@@ -1,5 +1,6 @@
 // Persistencia del servidor con SQLite (módulo integrado en Node >= 22.5).
 import { DatabaseSync } from 'node:sqlite';
+import crypto from 'node:crypto';
 
 export const SYNCED_STORES = ['projects', 'members', 'sheets', 'tasks', 'files', 'markups', 'forms', 'templates', 'folders', 'models', 'equipment', 'quantities'];
 export const ROLES = ['admin', 'miembro', 'seguidor'];
@@ -113,6 +114,17 @@ export function openStore(file) {
   for (const [table, col, type] of MIGRATIONS) {
     const cols = db.prepare(`PRAGMA table_info(${table})`).all().map((c) => c.name);
     if (!cols.includes(col)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${type}`);
+  }
+  // Versión 1 (nº 211): la tabla de sesiones guarda el hash SHA-256 del token, no el token. Las bases de datos anteriores se
+  // convierten una vez al abrir, sin cerrar ninguna sesión (quien robe una copia de la base de datos no puede entrar con ella).
+  if (db.prepare('PRAGMA user_version').get().user_version < 1) {
+    const hash = (t) => crypto.createHash('sha256').update(t).digest('hex');
+    const rows = db.prepare('SELECT token FROM sessions').all();
+    const upd = db.prepare('UPDATE sessions SET token = ? WHERE token = ?');
+    db.exec('BEGIN');
+    for (const r of rows) upd.run(hash(r.token), r.token);
+    db.exec('PRAGMA user_version = 1');
+    db.exec('COMMIT');
   }
   let seq = db.prepare('SELECT COALESCE(MAX(seq), 0) AS s FROM docs').get().s;
 

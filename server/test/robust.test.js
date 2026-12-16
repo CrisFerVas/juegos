@@ -139,3 +139,62 @@ test('límite general de peticiones por IP', async () => {
   await new Promise((r) => small.close(r));
   assert.deepEqual(codes, [200, 200, 200, 429]);
 });
+
+test('las sesiones se guardan con hash (nº 211): una base de datos robada no sirve para entrar', async () => {
+  const { DatabaseSync } = await import('node:sqlite');
+  const login = await call('POST', '/api/register', { body: { email: 'hash@x.test', name: 'Hash', password: 'contraseña-segura' } });
+  const token = login.body.token;
+  const db = new DatabaseSync(path.join(dataDir, 'obraplan.db'));
+  const stored = db.prepare("SELECT s.token FROM sessions s JOIN users u ON u.id = s.user_id WHERE u.email = 'hash@x.test'").all().map((r) => r.token);
+  db.close();
+  assert.equal(stored.length, 1);
+  assert.notEqual(stored[0], token, 'no se guarda el token');
+  assert.equal((await call('GET', '/api/me', { token })).status, 200);
+  assert.equal((await call('GET', '/api/me', { token: stored[0] })).status, 401, 'con el valor guardado no se entra');
+  // La lista de sesiones y cerrar las demás siguen funcionando
+  const second = (await call('POST', '/api/login', { body: { email: 'hash@x.test', password: 'contraseña-segura' } })).body.token;
+  const list = (await call('GET', '/api/me/sessions', { token })).body.sessions;
+  assert.equal(list.length, 2);
+  assert.equal(list.filter((s) => s.current).length, 1);
+  assert.equal((await call('DELETE', '/api/me/sessions/others', { token })).status, 200);
+  assert.equal((await call('GET', '/api/me', { token: second })).status, 401);
+  assert.equal((await call('GET', '/api/me', { token })).status, 200);
+});
+
+test('una base de datos antigua (tokens sin hash) se convierte al abrir sin cerrar las sesiones', async () => {
+  const { DatabaseSync } = await import('node:sqlite');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'obraplan-old-'));
+  const old = createApp({ dataDir: dir });
+  await new Promise((r) => old.listen(0, '127.0.0.1', r));
+  const url = `http://127.0.0.1:${old.address().port}`;
+  const reg = await (await fetch(`${url}/api/register`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: 'vieja@x.test', name: 'V', password: 'contraseña-segura' }) })).json();
+  await new Promise((r) => old.close(r));
+  // Como la dejaba la versión anterior: el token tal cual y user_version 0
+  const db = new DatabaseSync(path.join(dir, 'obraplan.db'));
+  db.prepare('UPDATE sessions SET token = ?').run(reg.token);
+  db.exec('PRAGMA user_version = 0');
+  db.close();
+  const again = createApp({ dataDir: dir });
+  await new Promise((r) => again.listen(0, '127.0.0.1', r));
+  const me = await fetch(`http://127.0.0.1:${again.address().port}/api/me`, { headers: { Authorization: `Bearer ${reg.token}` } });
+  assert.equal(me.status, 200, 'la sesión sigue abierta');
+  await new Promise((r) => again.close(r));
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('copia diaria de la base de datos en un hilo aparte (nº 211)', async () => {
+  const { DatabaseSync } = await import('node:sqlite');
+  const { snapshotNow } = await import('../snapshot.js');
+  const dest = await snapshotNow(dataDir, { keep: 2 });
+  assert.ok(dest && fs.existsSync(dest));
+  const copy = new DatabaseSync(dest);
+  assert.ok(copy.prepare("SELECT COUNT(*) AS n FROM users WHERE email = 'hash@x.test'").get().n === 1, 'la copia tiene los datos');
+  copy.close();
+  assert.equal(await snapshotNow(dataDir, { keep: 2 }), null, 'una sola por día');
+  // Se guardan solo las últimas `keep`
+  const dir = path.dirname(dest);
+  for (const d of ['2020-01-01', '2020-01-02', '2020-01-03']) fs.writeFileSync(path.join(dir, `obraplan-${d}.db`), '');
+  fs.rmSync(dest);
+  await snapshotNow(dataDir, { keep: 2 });
+  assert.deepEqual(fs.readdirSync(dir).sort(), ['obraplan-2020-01-03.db', path.basename(dest)]);
+});

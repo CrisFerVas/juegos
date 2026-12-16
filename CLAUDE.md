@@ -36,8 +36,8 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   - *Local*: sin servidor (GitHub Pages, vista previa). Datos solo en IndexedDB del navegador.
   - *Equipo*: si responde `api/health`, pide login; sincroniza con el servidor.
 - **Servidor** (`server/`): Node ≥ 22.5, sin dependencias, SQLite integrado (`node:sqlite`).
-  `npm start` (PORT, HOST, DATA_DIR=./data; TRUST_PROXY=1 tras un proxy, CORS_ORIGINS, BACKUP_QUOTA_GB, nº 209),
-  `npm run test:server` (35 tests: `api.test.js`, `account.test.js`, `robust.test.js`, `backup.test.js`), `npm run carga -- 200 100`
+  `npm start` (PORT, HOST, DATA_DIR=./data; TRUST_PROXY=1 tras un proxy, CORS_ORIGINS, BACKUP_QUOTA_GB, nº 209; SNAPSHOT_DAYS, nº 211),
+  `npm run test:server` (38 tests: `api.test.js`, `account.test.js`, `robust.test.js`, `backup.test.js`), `npm run carga -- 200 100`
   (prueba de carga, también en la CI), `npm run admin -- reset-password <email>` / `users` (`server/admin.js`). `Dockerfile` incluido
   (no probado; con HEALTHCHECK). **Copia en la nube** (nº 209): `/api/backups` (lista, `check`, `files/:id`, guardar, restaurar,
   borrar); datos.json comprimido en la tabla `backups`, archivos en `DATA_DIR/backups/<usuario>/` una vez por id; admite copias de solo
@@ -76,7 +76,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   **o** entradas en el registro de errores. Un archivo por área: `app` (pantallas, ventanas, avisos), `viewer` (visor y
   anotaciones), `camera`, `equipment`, `ocr`, `model3d`, `measure3d`, `plansmove`, `projectmenu`, `share`, `feedback`, `offline`,
   `memory`, `diagnostics`, `cloudbackup`, `devicebackup`. Las pruebas de una función se hacen en teléfono **y** en PC.
-  Total actual: 35 pruebas del servidor + 142 e2e. Desde la v153 los archivos e2e corren **3 a la vez**
+  Total actual: 38 pruebas del servidor + 142 e2e. Desde la v153 los archivos e2e corren **3 a la vez**
   (`--test-concurrency=3`, ~3 min en total con `npm test`; antes ~6,5 min): cada archivo tiene su propio servidor y navegador,
   así que una prueba nueva no debe depender de otro archivo. Si un archivo crece mucho, partirlo por tema (como `viewer.test.mjs`).
 - CI: `.github/workflows/ci.yml` (Node 22, `npm ci`, `playwright install --with-deps chromium`, check + servidor + e2e).
@@ -129,7 +129,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 | `js/core/icons.js` | Iconos SVG de línea por nombre (`icon('pin')`) para menú, barras y visor |
 | `js/plans/linkpins.js` | Enlaces a otros planos (`type:'link'`) y archivos adjuntos (`type:'attach'`) en el plano |
 | `js/media/video.js` | Reducir videos a 720p / 30 fps (canvas + MediaRecorder) |
-| `js/backup/drivebackup.js`, `js/backup/backupui.js` | Copia incremental en Google Drive (API REST + Google Identity Services) y su aviso diario |
+| `js/backup/drivebackup.js`, `js/backup/backupui.js` | Copia incremental en Google Drive (API REST + Google Identity Services); `backupui.js`: tarjeta ⚙ › Copia de seguridad y programación de las copias automáticas (nº 210) |
 | `js/backup/cloudbackup.js` | Copia en la nube en el servidor de PlanMark (nº 209): conectar (misma sesión en modo equipo, o dirección + cuenta en modo local, CORS), solo archivos nuevos (`/backups/check`) y solo los cambios de datos (nº 210), lista, restaurar y borrar; su tarjeta y la programación en `backupui.js` |
 | `js/backup/devicebackup.js`, `js/backup/delta.js` | Copia en el dispositivo acumulativa (nº 210): carpeta espejo `PlanMark-copia` o serie en Descargas (completa + .zip de cambios); restaurar varios .zip o una carpeta. `delta.js`: huellas por fila y destino y copias de solo cambios (`diffSnapshot`, `applyDelta`) |
 | `js/views/appsettings.js`, `js/core/prefs.js` | Configuración de la app (`#/config/<sección>`, menú ⚙) y preferencias del usuario (sincronizar, restablecer) |
@@ -160,21 +160,21 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 
 ## Historial
 
-El registro numerado de todo lo hecho (nº 1-210, con detalles, causas y pruebas) está en **`docs/historial.md`**. Los «nº N»
+El registro numerado de todo lo hecho (nº 1-211, con detalles, causas y pruebas) está en **`docs/historial.md`**. Los «nº N»
 de este archivo y del código remiten a él. Al terminar una funcionalidad, añadir ahí su entrada con el número siguiente
-(próximo: **nº 211**) y, si cambia la forma de trabajar, actualizar también este archivo.
+(próximo: **nº 212**) y, si cambia la forma de trabajar, actualizar también este archivo.
 
 ## Estado actual (para retomar)
-- Última versión publicada: **v216** (`CACHE` en `sw.js`; copias automáticas y acumulativas, nº 210), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v217** (`CACHE` en `sw.js`; arquitectura en PDF, sesiones con hash y copia diaria de la base de datos, nº 211), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Antes de publicar**: recordar al usuario cambiar «Compartir proyecto» al modo cooperativo (ver ⚠️ en «Pendiente / ideas»).
 - **Copias automáticas y acumulativas (nº 210)**: sin ventana diaria; la primera copia es completa y las siguientes solo llevan los cambios.
   En Android (sin elegir carpeta) son .zip en Descargas: completa + cambios numerados, y se restauran eligiéndolos juntos. Pendiente de
   confirmar en su teléfono: que Chrome deje descargar la copia sola sin pedir permiso (en Chromium sí) y que entienda los archivos de cambios.
 - **Copia en la nube (nº 209)**: hecha y probada (servidor en otra dirección, teléfono y PC), pero el usuario no podrá usarla hasta
-  **publicar el servidor** (con HTTPS, `TRUST_PROXY=1` y `CORS_ORIGINS=https://crisfervas.github.io` o su dominio). Pendiente del
-  servidor (riesgo bajo, no hecho): guardar los tokens de sesión con hash (hoy en claro en la base de datos; cambiarlo cierra las
-  sesiones una vez) y copias del propio `DATA_DIR` (la del alojamiento o un `sqlite3 .backup` diario).
+  **publicar el servidor** (con HTTPS, `TRUST_PROXY=1` y `CORS_ORIGINS=https://crisfervas.github.io` o su dominio). Hecho en el
+  nº 211: tokens de sesión con hash (sin cerrar sesiones) y copia diaria de la base de datos (`server/snapshot.js`, `DATA_DIR/snapshots`,
+  7 días). Los archivos de `DATA_DIR/files` y `DATA_DIR/backups` siguen necesitando la copia del disco del alojamiento.
 - **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
   `GOOGLE_CLIENT_ID` de `js/backup/drivebackup.js`, subir `CACHE`, publicar y explicarle «Conectar Google Drive»).
 - **Pendiente de confirmar en su teléfono** (en las pruebas solo se pudo simular): flash de la cámara, grabación y
@@ -311,9 +311,9 @@ de este archivo y del código remiten a él. Al terminar una funcionalidad, aña
   zoom de página en Android no se pueden reproducir en las pruebas; hay que confirmarlos en el teléfono.
 - Pruebas de pellizco en Playwright: usar CDP `Input.dispatchTouchEvent` con varios `touchPoints`
   (genera eventos pointer reales; los `PointerEvent` sintéticos fallan en `setPointerCapture`).
-- **Pruebas e2e y la hora**: el aviso diario de copia (`promptBackup`, 21:00 de la hora del navegador; en el contenedor,
-  UTC) salía encima de la pantalla y rompía 11 pruebas si se ejecutaban después de las 21:00. `quietBackupPrompt(context)` de
-  `helpers.mjs` (ya incluido en `newPhone`) lo aplaza con `obraplan.driveBackup.snoozeUntil`; usarlo en contextos propios.
+- **Pruebas e2e y la hora**: la copia automática diaria (21:00 de la hora del navegador; en el contenedor, UTC) descargaría un
+  .zip en medio de las pruebas que se ejecutan después de esa hora (antes era una ventana que rompía 11 pruebas). `quietBackupPrompt(context)`
+  de `helpers.mjs` (ya incluido en `newPhone`) la aplaza con `obraplan.driveBackup.snoozeUntil`; usarlo en contextos propios.
 - `page.waitForFunction` de Playwright **no espera a las promesas** (las da por verdaderas): para esperar a IndexedDB usar
   `until(page, fn)` de `tests/e2e/helpers.mjs`.
 - Con View Transitions, `startViewTransition` aplica el cambio de forma asíncrona: tras `saveThemeConfig` o un cambio de

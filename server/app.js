@@ -84,8 +84,8 @@ export function makeCode(groups = 2) {
 }
 export const normalizeCode = (code) => String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 export const hashCode = (code) => sha256(normalizeCode(code));
-/** Identificador público de una sesión (nunca se devuelve el token). */
-const sessionId = (token) => sha256(token).slice(0, 16);
+/** Identificador público de una sesión a partir de su hash guardado (nunca se devuelve el token). */
+const sessionId = (hash) => hash.slice(0, 16);
 const fmtGB = (n) => `${Math.round(n / 1024 ** 3)} GB`;
 
 /** «Chrome · Android» a partir del User-Agent, para reconocer cada dispositivo. */
@@ -246,8 +246,10 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = 
 
   function authenticate(req) {
     const header = req.headers.authorization || '';
-    const token = header.startsWith('Bearer ') ? header.slice(7) : '';
-    if (!token) throw new HttpError(401, 'Inicia sesión para continuar');
+    const raw = header.startsWith('Bearer ') ? header.slice(7) : '';
+    if (!raw) throw new HttpError(401, 'Inicia sesión para continuar');
+    // En la base de datos solo está el hash del token (nº 211); `token` es ese hash de aquí en adelante
+    const token = sha256(raw);
     const s = q.session.get(token);
     if (!s || Date.now() - s.last_seen > SESSION_TTL) throw new HttpError(401, 'La sesión ha caducado');
     if (Date.now() - s.last_seen > 60000) q.touchSession.run(Date.now(), token);
@@ -270,7 +272,7 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = 
   function newSession(user, req) {
     const token = crypto.randomBytes(32).toString('hex');
     const agent = String(req.headers['user-agent'] || '').slice(0, 300);
-    q.insertSession.run(token, user.id, Date.now(), Date.now(), agent);
+    q.insertSession.run(sha256(token), user.id, Date.now(), Date.now(), agent);
     return { token, user: publicUser({ ...user, created_at: user.created_at ?? Date.now() }), projects: projectsList(user.id) };
   }
 

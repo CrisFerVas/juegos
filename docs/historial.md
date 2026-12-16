@@ -1946,3 +1946,17 @@ en el mismo commit que el cambio.
     ventana; carpeta en PC con el almacenamiento privado del navegador: no reescribe lo que no cambió, quita lo borrado, restaura);
     `cloudbackup.test.mjs` comprueba que la primera copia empieza sola, «Subir ahora» sin cambios no sube nada y la de un cambio pesa
     < 5 KB y llega a otro dispositivo.
+
+211. **Arquitectura explicada en PDF y dos mejoras del servidor (v217)** (petición del usuario: «dame la arquitectura del sistema en un
+    PDF explicado, no soy ingeniero; si ves que algo se puede mejorar, hazlo y vuelve a replantear la arquitectura»). Se escribió
+    `docs/arquitectura.html` → `docs/PlanMark-arquitectura.pdf` (lenguaje sencillo, diagramas, glosario; generado con Chromium de
+    Playwright: `node scripts/arquitectura-pdf.mjs`). Mejoras hechas en la revisión (los dos pendientes del nº 209): (1) **sesiones con
+    hash**: la tabla `sessions` guarda el SHA-256 del token, no el token (quien obtuviera una copia de la base de datos no podría entrar
+    con ella); las bases de datos anteriores se convierten al abrir (`PRAGMA user_version` 0 → 1) **sin cerrar ninguna sesión**; los ids
+    públicos de sesión siguen siendo los mismos (16 primeros caracteres del hash). (2) **Copia diaria de la base de datos**
+    (`server/snapshot.js`): `VACUUM INTO` en un hilo aparte (`worker_threads`, para no bloquear el servidor con bases grandes) a
+    `DATA_DIR/snapshots/obraplan-AAAA-MM-DD.db`, se guardan `SNAPSHOT_DAYS` (7); al arrancar y cada hora comprueba si falta la de hoy.
+    No incluye los archivos (planos, fotos): eso sigue siendo la copia del disco del alojamiento. Documentación interna al día (módulo
+    `backupui.js` y la trampa de las pruebas a las 21:00 ya no hablaban de la ventana diaria). Pruebas: 3 nuevas en
+    `server/test/robust.test.js` (el token no está en la base de datos y el valor guardado no sirve para entrar; una base de datos con
+    tokens sin hash se convierte sin cerrar la sesión; la copia diaria tiene los datos, una por día, se guardan solo las últimas).

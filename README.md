@@ -67,6 +67,7 @@ Variables de entorno:
 | `TRUST_PROXY` | (no) | Ponlo a `1` detrás de Render, Fly.io, nginx…: así el límite de intentos de acceso es por la IP real de cada persona y no bloquea a todos a la vez |
 | `CORS_ORIGINS` | `*` | Webs que pueden usar la API (la app en GitHub Pages para la copia en la nube), p. ej. `https://crisfervas.github.io` |
 | `BACKUP_QUOTA_GB` | 20 | Espacio de copias en la nube por usuario |
+| `SNAPSHOT_DAYS` | 7 | Copias diarias de la base de datos en `DATA_DIR/snapshots` (0 = ninguna). Los archivos (planos, fotos) necesitan la copia del disco del alojamiento |
 
 **Copia en la nube**: desde la app (⚙ › Copia de seguridad › En la nube) cada usuario guarda copias en el servidor, solas cada 2 h
 mientras usa la app y solo si hay cambios: se suben solo los archivos nuevos y las filas de datos que cambiaron, y el servidor las

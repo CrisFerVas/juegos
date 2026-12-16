@@ -1,8 +1,10 @@
 // Arranque del servidor: `npm start`
 // Variables: PORT, HOST, DATA_DIR, TRUST_PROXY=1 (detrás de Render, Fly.io, nginx…), CORS_ORIGINS (p. ej.
-// «https://crisfervas.github.io»; por defecto cualquiera), BACKUP_QUOTA_GB (espacio de copias por usuario, 20 por defecto).
+// «https://crisfervas.github.io»; por defecto cualquiera), BACKUP_QUOTA_GB (espacio de copias por usuario, 20 por defecto),
+// SNAPSHOT_DAYS (copias diarias de la base de datos que se guardan en DATA_DIR/snapshots, 7 por defecto; 0 = ninguna).
 import path from 'node:path';
 import { createApp } from './app.js';
+import { startSnapshots } from './snapshot.js';
 
 const port = Number(process.env.PORT) || 3000;
 const host = process.env.HOST || '0.0.0.0';
@@ -18,6 +20,8 @@ const server = createApp({
 });
 server.listen(port, host, () => {
   console.log(`PlanMark escuchando en http://localhost:${port}  (datos en ${dataDir})`);
+  const days = process.env.SNAPSHOT_DAYS;
+  startSnapshots(dataDir, { keep: days === undefined || days === '' ? 7 : Math.max(0, Number(days) || 0), log });
 });
 
 // Un fallo inesperado queda registrado; si fuera grave, se apaga para que el alojamiento lo reinicie limpio
