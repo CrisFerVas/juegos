@@ -1,8 +1,9 @@
-import { STATUSES, statusOf, isOverdue, saveTask, fileUrl, fileIsVideo, applyStatus } from '../core/db.js';
+import { STATUSES, statusOf, isOverdue, saveTask, applyStatus } from '../core/db.js';
 import { esc, avatar, fmtDate, download, toast, confirmDialog, userName } from '../core/ui.js';
 import { openTaskDrawer, newTaskForm, canChangeTaskStatus, canVerifyTask } from './taskDetail.js';
 import { canEdit, isTaskOwner } from '../core/sync.js';
 import { trashTask, restoreTask } from '../project/trashitems.js';
+import { openPhotoReport } from '../project/photoreport.js';
 
 // Los filtros se mantienen mientras la sesión esté abierta.
 const filters = { q: '', status: 'open', category: '', assignee: '', sheet: '', overdue: false, sort: 'number', mode: 'list', expanded: false };
@@ -122,7 +123,7 @@ export function renderTasks(view, ctx, params) {
 
   view.querySelector('#new').addEventListener('click', () => newTaskForm(ctx));
   view.querySelector('#csv').addEventListener('click', () => exportCSV(ctx, list));
-  view.querySelector('#report').addEventListener('click', () => printReport(ctx, list));
+  view.querySelector('#report').addEventListener('click', () => openPhotoReport(ctx, { tasks: list, sheetId: filters.sheet }));
 
   view.querySelectorAll('[data-open]').forEach((el) =>
     el.addEventListener('click', (e) => {
@@ -285,43 +286,3 @@ function exportCSV(ctx, list) {
 }
 
 const slug = (s) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-
-async function printReport(ctx, list) {
-  const w = window.open('', '_blank');
-  if (!w) return toast('Permite las ventanas emergentes para generar el informe', 'error');
-  const photos = {};
-  for (const t of list) {
-    const onlyPhotos = (await Promise.all(t.photoIds.map(async (id) => ((await fileIsVideo(id)) ? null : id)))).filter(Boolean); // los vídeos no se imprimen
-    photos[t.id] = await Promise.all(onlyPhotos.slice(0, 4).map(fileUrl));
-  }
-  const now = new Date().toLocaleString('es');
-  w.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Informe de tareas · ${esc(ctx.project.name)}</title>
-  <style>
-    body{font:13px/1.45 system-ui,sans-serif;color:#0f172a;margin:32px}
-    h1{margin:0 0 4px;font-size:22px} .muted{color:#64748b}
-    .task{border:1px solid #e2e8f0;border-left:5px solid var(--c);border-radius:6px;padding:10px 14px;margin:12px 0;break-inside:avoid}
-    .task h3{margin:0 0 4px;font-size:15px} .meta{display:flex;flex-wrap:wrap;gap:4px 16px;color:#475569;font-size:12px}
-    .photos{display:flex;gap:6px;margin-top:8px} .photos img{width:120px;height:90px;object-fit:cover;border-radius:4px}
-    ul{margin:6px 0;padding-left:18px} @media print{body{margin:12mm}}
-  </style></head><body>
-  <h1>Informe de tareas</h1>
-  <div class="muted">${esc(ctx.project.name)}${ctx.project.address ? ' · ' + esc(ctx.project.address) : ''} · Generado ${esc(now)} · ${list.length} tarea(s)</div>
-  ${list.map((t) => {
-    const st = statusOf(t.status);
-    const m = ctx.member(t.assigneeId);
-    return `<div class="task" style="--c:${st.color}">
-      <h3>#${t.number} · ${esc(t.title)}</h3>
-      <div class="meta"><span><b>Estado:</b> ${st.label}</span><span><b>Categoría:</b> ${esc(t.category)}</span>
-      <span><b>Responsable:</b> ${esc(m ? `${m.name}${m.company ? ' (' + m.company + ')' : ''}` : 'Sin asignar')}</span>
-      ${t.dueDate ? `<span><b>Vence:</b> ${esc(fmtDate(t.dueDate))}</span>` : ''}
-      ${t.location ? `<span><b>Ubicación:</b> ${esc(t.location)}</span>` : ''}
-      ${ctx.sheet(t.sheetId) ? `<span><b>Plano:</b> ${esc(ctx.sheet(t.sheetId).name)}</span>` : ''}</div>
-      ${t.description ? `<p>${esc(t.description)}</p>` : ''}
-      ${t.checklist.length ? `<ul>${t.checklist.map((c) => `<li>${c.done ? '☑' : '☐'} ${esc(c.text)}</li>`).join('')}</ul>` : ''}
-      ${photos[t.id].length ? `<div class="photos">${photos[t.id].map((u) => `<img src="${u}" alt="Foto de la tarea">`).join('')}</div>` : ''}
-    </div>`;
-  }).join('')}
-  <script>window.onload=()=>setTimeout(()=>window.print(),300)<\/script>
-  </body></html>`);
-  w.document.close();
-}

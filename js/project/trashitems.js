@@ -26,6 +26,7 @@ export async function purgeTask(ctx, task) {
     await deleteFile(id);
     await deletePhotoMarkups(ctx.project.id, id);
   }
+  for (const c of task.comments || []) if (c.audioId) await deleteFile(c.audioId); // notas de voz (nº 212)
   await db.del('tasks', task.id);
 }
 

@@ -3249,3 +3249,22 @@ html.sel-menus label:has(> select:not([multiple]):not([size]):not([data-native])
 /* Copias automáticas (nº 210): las casillas de la tarjeta pueden ocupar dos líneas en el móvil */
 .backup-block .check-label { white-space: normal; align-items: flex-start; }
 .backup-block .check-label input { margin-top: 2px; }
+
+/* Notas de voz en las tareas (nº 212) */
+.comment-form { align-items: center; }
+.voice-btn { flex: none; width: 40px; height: 40px; border-radius: 50%; color: var(--accent); }
+.voice-rec { display: flex; align-items: center; gap: 10px; margin-top: 8px; padding: 6px 6px 6px 4px; border-radius: 12px;
+  background: var(--danger-soft); color: var(--danger-text); }
+.voice-rec .voice-cancel { color: var(--danger-text); }
+.voice-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--danger); animation: pulse 1.1s infinite; flex: none; }
+.voice-time { font-weight: 700; font-variant-numeric: tabular-nums; min-width: 3ch; }
+.voice-hint { flex: 1; color: inherit; }
+.voice-send { flex: none; }
+.voice-note { display: flex; align-items: center; gap: 10px; margin-top: 4px; max-width: 320px; }
+.voice-play { flex: none; width: 38px; height: 38px; border-radius: 50%; border: 0; display: grid; place-items: center; cursor: pointer;
+  background: var(--accent); color: var(--on-accent, #fff); }
+.voice-play svg { fill: currentColor; }
+.voice-track { flex: 1; height: 4px; border-radius: 2px; background: var(--border); overflow: hidden; }
+.voice-track span { display: block; height: 100%; width: 0; background: var(--accent); transition: width .25s linear; }
+.voice-len { font-size: .8rem; color: var(--muted); font-variant-numeric: tabular-nums; min-width: 3ch; }
+@media (hover: hover) { .voice-play:hover { filter: brightness(1.1); } .voice-btn:hover { background: var(--surface-2); } }

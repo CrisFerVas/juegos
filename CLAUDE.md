@@ -75,8 +75,8 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   `{ desktop: true }` PC 1440×900), **bloquea** los CDN (todo va en `vendor/`) y `expectNoErrors` falla si hubo errores de JS
   **o** entradas en el registro de errores. Un archivo por área: `app` (pantallas, ventanas, avisos), `viewer` (visor y
   anotaciones), `camera`, `equipment`, `ocr`, `model3d`, `measure3d`, `plansmove`, `projectmenu`, `share`, `feedback`, `offline`,
-  `memory`, `diagnostics`, `cloudbackup`, `devicebackup`. Las pruebas de una función se hacen en teléfono **y** en PC.
-  Total actual: 38 pruebas del servidor + 142 e2e. Desde la v153 los archivos e2e corren **3 a la vez**
+  `memory`, `diagnostics`, `cloudbackup`, `devicebackup`, `photoreport`. Las pruebas de una función se hacen en teléfono **y** en PC.
+  Total actual: 38 pruebas del servidor + 146 e2e. Desde la v153 los archivos e2e corren **3 a la vez**
   (`--test-concurrency=3`, ~3 min en total con `npm test`; antes ~6,5 min): cada archivo tiene su propio servidor y navegador,
   así que una prueba nueva no debe depender de otro archivo. Si un archivo crece mucho, partirlo por tema (como `viewer.test.mjs`).
 - CI: `.github/workflows/ci.yml` (Node 22, `npm ci`, `playwright install --with-deps chromium`, check + servidor + e2e).
@@ -155,17 +155,19 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 | `vendor/`, `scripts/vendor.mjs` | Librerías externas copiadas de `node_modules` (`npm run vendor`): pdf.js, pdf-lib, three.js, web-ifc, qrcode, tesseract.js |
 | `android/`, `scripts/android.mjs` | App Android de demostración: WebView con la web dentro (assets), cámara, archivos y descargas (`npm run android`, nº 118) |
 | `js/backup/shareproject.js`, `js/views/receive.js` | Compartir un proyecto (copia .zip + enlace/QR) y «Recibir un proyecto» (`#/recibir`, share target de la app instalada, nº 128) |
+| `js/project/photoreport.js`, `reportpdf.js`, `reportdocx.js` | Informe fotográfico (Tareas › Informe, nº 212): ventana y preparación (fotos anotadas reducidas, recortes del plano), PDF con pdf-lib y Word .docx sin librerías |
+| `js/media/voicenote.js` | Notas de voz en los comentarios de las tareas (`audioId`, `dur`; grabar y reproducir, nº 212) |
 | `js/core/selectmenu.js` | Desplegables con el diseño de la app en lugar del selector del sistema (`startSelectMenus`, nº 198) |
 | `js/core/theme.js` | Temas (nº 51): modo claro/oscuro/sistema + 4 temas con paleta clara y oscura y degradado (`THEMES`), hoja `<style id="theme-vars">` |
 
 ## Historial
 
-El registro numerado de todo lo hecho (nº 1-211, con detalles, causas y pruebas) está en **`docs/historial.md`**. Los «nº N»
+El registro numerado de todo lo hecho (nº 1-212, con detalles, causas y pruebas) está en **`docs/historial.md`**. Los «nº N»
 de este archivo y del código remiten a él. Al terminar una funcionalidad, añadir ahí su entrada con el número siguiente
-(próximo: **nº 212**) y, si cambia la forma de trabajar, actualizar también este archivo.
+(próximo: **nº 213**) y, si cambia la forma de trabajar, actualizar también este archivo.
 
 ## Estado actual (para retomar)
-- Última versión publicada: **v217** (`CACHE` en `sw.js`; arquitectura en PDF, sesiones con hash y copia diaria de la base de datos, nº 211), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v218** (`CACHE` en `sw.js`; informe fotográfico en PDF o Word y notas de voz, nº 212), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Antes de publicar**: recordar al usuario cambiar «Compartir proyecto» al modo cooperativo (ver ⚠️ en «Pendiente / ideas»).
 - **Copias automáticas y acumulativas (nº 210)**: sin ventana diaria; la primera copia es completa y las siguientes solo llevan los cambios.
@@ -249,17 +251,23 @@ de este archivo y del código remiten a él. Al terminar una funcionalidad, aña
   El usuario compartió un plano real para probarlo (`1.- ANDÉN ESTACIÓN 02`, A0 girado 270°); **no está en el
   repo** (pedírselo de nuevo si hace falta).
 - **Ideas nuevas dadas al usuario (01/12/2026)**, por hacer: (2) escala automática leída del cajetín («ESC. 1:50»; la siguiente
-  propuesta, el usuario no ha dicho aún); (3) avance por zonas pintado en el plano con % por estado; (4) informe fotográfico en PDF;
+  propuesta, el usuario no ha dicho aún); (3) avance por zonas pintado en el plano con % por estado;
   (5) qué cambió entre versiones de un plano (texto añadido/quitado); (6) fotos antes/después en una tarea. Hechas: (1) equipos
-  (nº 141, 144, 145) y, a petición suya, el OCR del texto dibujado (nº 142-144).
+  (nº 141, 144, 145) y, a petición suya, el OCR del texto dibujado (nº 142-144); (4) informe fotográfico en PDF o Word (nº 212).
 - **OCR, posibles mejoras** si sigue pareciendo lento: reconocer solo la pasada girada en los trozos donde haya rótulos verticales,
   bajar la escala en hojas A0, o un OCR con WebGPU (no sirve en su Android 10). El modelo `tessdata_fast` se probó y lee peor (nº 143).
   Imágenes sueltas (planos subidos como foto) aún no se pueden reconocer: `hasText` exige PDF.
 - **Lista de mejoras del sector dada al usuario (30/11/2026)**, lo que queda: **código QR por zona o equipo** (el usuario dijo
   «todavía no»); **parte diario más completo** (clima automático, personal por empresa y horas, equipos, incidencias, informe
   semanal en PDF); **exportar mediciones a Excel** (metrados de ducto, tubería y áreas; reutilizar `buildXlsx` de `js/core/xlsx.js`); **protocolos
-  de puesta en marcha** (climatización); RFI; notas de voz; resumen con IA. Hechos: registro de equipos con OCR, ubicación en planos, exportación a Excel y lista por carpeta (nº 141-169), verificación en dos pasos (nº 131), citas a
+  de puesta en marcha** (climatización; ver «Protocolos desde Excel» abajo); RFI; resumen con IA. Hechas también las notas de voz (nº 212). Hechos: registro de equipos con OCR, ubicación en planos, exportación a Excel y lista por carpeta (nº 141-169), verificación en dos pasos (nº 131), citas a
   otros planos (nº 132), nombres del cajetín (nº 133) y fecha/hora en las fotos (nº 136).
+- **Protocolos desde Excel (propuesta explicada al usuario el 16/12/2026, esperando su visto bueno; no hecho)**: subir su formato
+  .xlsx tal cual; la app lo lee (sin librerías: un .xlsx es un zip de XML) y detecta las celdas a llenar (vacías junto a una etiqueta,
+  columnas de tabla, casillas Sí/No/OK/✓, celdas con fórmula = calculadas, no se piden); el usuario revisa y corrige esa propuesta una
+  vez y queda como plantilla; llenarlo en el móvil como un formulario (por equipo, con fotos y firma opcionales); al descargar se
+  escribe cada valor en su celda del Excel original conservando formato, logos y fórmulas. Necesita descomprimir (DecompressionStream
+  'deflate-raw') y un zip con compresión o «store». Le pedimos 1-2 formatos reales para probar.
 - RFI, presupuestos y horas por tarea; diagrama de Gantt.
 - Avisos fiables con la app cerrada: Web Push desde el servidor (VAPID) cuando se publique; envío de email (SMTP) para
   recuperar la contraseña e invitaciones; inicio de sesión con Google; verificación del email.

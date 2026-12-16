@@ -3,6 +3,10 @@
 // `npm run check` lo comprueba, así que cada versión nueva añade aquí lo que cambió para el usuario.
 
 export const CHANGES = [
+  { v: 218, date: '2026-12-16', items: [
+    { id: 'photo-report', text: 'Informe fotográfico en PDF o Word (Tareas › Informe): elige el formato, qué fotos incluir (de las tareas de la lista y las colocadas en los planos) y de qué fechas. Cada foto sale con sus anotaciones, la fecha y hora y un recorte del plano con la marca de dónde se tomó; también van los datos de la tarea, su lista de verificación y los comentarios. El de Word se puede editar antes de enviarlo.' },
+    { id: 'voice-notes', text: 'Notas de voz en las tareas: toca el micrófono junto a «Enviar» en los comentarios, habla y pulsa «Enviar» (la papelera la descarta). Se escuchan en la propia tarea y se sincronizan y guardan en las copias como las fotos.' },
+  ] },
   { v: 217, date: '2026-12-16', items: [
     { id: 'server-hardening-217', text: 'Servidor más seguro para cuando se publique: las sesiones se guardan cifradas (una copia robada de la base de datos no sirve para entrar) y la base de datos se copia sola cada día. En la app no cambia nada de lo que ves.' },
   ] },

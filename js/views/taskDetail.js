@@ -1,10 +1,11 @@
-import { db, STATUSES, statusOf, createTask, saveTask, fileUrl, deleteFile, isOverdue, uid, applyStatus, rejectTask } from '../core/db.js';
+import { db, STATUSES, statusOf, createTask, saveTask, fileUrl, deleteFile, isOverdue, uid, applyStatus, rejectTask, saveFile } from '../core/db.js';
 import { esc, modal, toast, confirmDialog, fmtDateTime, fmtDate, choosePhotos, userName, trackOverlay, MEMBER_COLORS, avatar } from '../core/ui.js';
 import { savePhotos } from '../media/media.js';
 import { mountAnnotatedPhoto, openPhotoAnnotator, deletePhotoMarkups, mediaList, mediaThumb } from '../media/photoannotate.js';
 import { canEdit, isTaskOwner, isAdmin, currentUserEmail } from '../core/sync.js';
 import { trashTask, restoreTask } from '../project/trashitems.js';
 import { icon } from '../core/icons.js';
+import { voiceSupported, recordVoice, voiceNoteHTML, bindVoiceNotes } from '../media/voicenote.js';
 
 let drawer = null;
 
@@ -253,6 +254,38 @@ function rejectDialog(ctx, task, after) {
   });
 }
 
+/** Lista de comentarios: texto y notas de voz (nº 212). */
+const commentsHTML = (task) =>
+  task.comments.map((c) => `<li${c.audioId ? ' class="has-voice"' : ''}><div class="comment-head"><strong>${esc(c.by)}</strong> <span class="muted small">${esc(fmtDateTime(c.at))}</span></div>${c.audioId ? voiceNoteHTML(c) : ''}${c.text ? `<p>${esc(c.text)}</p>` : ''}</li>`).join('') ||
+  '<li class="muted small">Sin comentarios todavía.</li>';
+/** Campo para comentar, con el micrófono para dejar una nota de voz. */
+const commentForm = (me) => `<form class="inline-form comment-form" data-form="comment"><input name="text" placeholder="Escribe un comentario como ${esc(me)}..." />${voiceSupported()
+  ? `<button type="button" class="icon-btn voice-btn" data-act="voice" title="Grabar una nota de voz" aria-label="Grabar una nota de voz">${icon('mic', 20)}</button>` : ''}<button class="btn btn-sm btn-primary">Enviar</button></form>`;
+/** Comentar por escrito o con una nota de voz; `after()` vuelve a pintar la ficha. */
+function bindComments(ctx, task, me, after) {
+  bindVoiceNotes(drawer);
+  const form = drawer.querySelector('[data-form=comment]');
+  if (!form) return;
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const text = e.target.text.value.trim();
+    if (!text) return;
+    task.comments.push({ id: uid(), by: me, at: Date.now(), text });
+    await saveTask(task, 'Comentario añadido', me);
+    notify(ctx, task);
+    await after();
+  });
+  form.querySelector('[data-act=voice]')?.addEventListener('click', () =>
+    recordVoice(form, async (blob, dur) => {
+      const audioId = await saveFile(ctx.project.id, blob, `nota-de-voz-${task.number}.${/mp4/.test(blob.type) ? 'm4a' : /ogg/.test(blob.type) ? 'ogg' : 'webm'}`);
+      task.comments.push({ id: uid(), by: me, at: Date.now(), text: '', audioId, dur });
+      await saveTask(task, 'Nota de voz añadida', me);
+      notify(ctx, task);
+      if (drawer?.dataset.task === task.id) await after();
+    })
+  );
+}
+
 async function renderDrawer(ctx, task) {
   if (drawer.dataset.mode === 'edit' && canModifyTask(ctx, task)) return renderEdit(ctx, task);
   return renderView(ctx, task);
@@ -327,10 +360,8 @@ async function renderView(ctx, task) {
 
       <section class="drawer-section">
         <h4>Comentarios <span class="muted small">${task.comments.length || ''}</span></h4>
-        <ul class="comments">
-          ${task.comments.map((c) => `<li><div class="comment-head"><strong>${esc(c.by)}</strong> <span class="muted small">${esc(fmtDateTime(c.at))}</span></div><p>${esc(c.text)}</p></li>`).join('') || '<li class="muted small">Sin comentarios todavía.</li>'}
-        </ul>
-        ${canComment ? `<form class="inline-form" data-form="comment"><input name="text" placeholder="Escribe un comentario como ${esc(me)}..." /><button class="btn btn-sm btn-primary">Enviar</button></form>` : ''}
+        <ul class="comments">${commentsHTML(task)}</ul>
+        ${canComment ? commentForm(me) : ''}
       </section>
 
       <details class="drawer-section tv-history">
@@ -363,15 +394,7 @@ async function renderView(ctx, task) {
     await renderDrawer(ctx, task);
   });
   drawer.querySelector('[data-verify=reject]')?.addEventListener('click', () => rejectDialog(ctx, task, () => renderDrawer(ctx, task)));
-  drawer.querySelector('[data-form=comment]')?.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const text = e.target.text.value.trim();
-    if (!text) return;
-    task.comments.push({ id: uid(), by: me, at: Date.now(), text });
-    await saveTask(task, 'Comentario añadido', me);
-    notify(ctx, task);
-    await renderDrawer(ctx, task);
-  });
+  bindComments(ctx, task, me, () => renderDrawer(ctx, task));
 }
 
 /** Al tocar una foto de la tarea: verla con zoom (y anotarla si se puede modificar la tarea). */
@@ -489,11 +512,8 @@ async function renderEdit(ctx, task) {
 
       <section class="drawer-section">
         <h4>Comentarios</h4>
-        <ul class="comments">
-          ${task.comments.map((c) => `
-            <li><div class="comment-head"><strong>${esc(c.by)}</strong> <span class="muted small">${esc(fmtDateTime(c.at))}</span></div><p>${esc(c.text)}</p></li>`).join('') || '<li class="muted small">Sin comentarios todavía.</li>'}
-        </ul>
-        <form class="inline-form" data-form="comment"><input name="text" placeholder="Escribe un comentario como ${esc(me)}..." /><button class="btn btn-sm btn-primary">Enviar</button></form>
+        <ul class="comments">${commentsHTML(task)}</ul>
+        ${commentForm(me)}
       </section>
 
       <section class="drawer-section">
@@ -603,12 +623,6 @@ async function renderEdit(ctx, task) {
     })
   );
 
-  drawer.querySelector('[data-form=comment]').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const text = e.target.text.value.trim();
-    if (!text) return;
-    task.comments.push({ id: uid(), by: me, at: Date.now(), text });
-    await save('Comentario añadido');
-  });
+  bindComments(ctx, task, me, () => renderDrawer(ctx, task));
 }
 

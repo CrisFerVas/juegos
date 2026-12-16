@@ -133,9 +133,12 @@ numeradas y dime en qué orden van. Todo el texto de la interfaz y los comentari
 ---------
 - Campos: número consecutivo por proyecto, título, prioridad/estado (Alta, Media, Baja, Completada, Verificada),
   responsable, categoría, inicio, vencimiento, ubicación, etiquetas, descripción, lista de verificación, fotos,
-  comentarios e historial automático de cambios; plano y posición (opcional).
+  comentarios (escritos o NOTAS DE VOZ grabadas con el micrófono, con reproductor en la ficha) e historial automático
+  de cambios; plano y posición (opcional).
 - Vistas: lista (en móvil como tarjetas) y tablero por estado; filtros (estado, categoría, responsable, plano,
-  vencidas), búsqueda, acciones en bloque, exportar CSV e informe imprimible.
+  vencidas), búsqueda, acciones en bloque, exportar CSV e INFORME FOTOGRÁFICO en PDF o Word (.docx) a elegir:
+  fotos de las tareas de la lista y de los puntos de fotos de los planos, filtradas por fecha, cada una con sus
+  anotaciones, fecha y hora y un recorte del plano con la marca de dónde se tomó; datos, lista y comentarios de la tarea.
 - RESPONSABLE: además de elegir del equipo, opción "＋ Añadir persona…" en el propio desplegable (nombre,
   empresa, cargo, teléfono) que la guarda en el equipo y la asigna.
 - FICHA DE LA TAREA en modo INFORMATIVO al abrirla (no como formulario): estado, responsable, fechas, ubicación,

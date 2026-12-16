@@ -12,7 +12,8 @@ import { esc, modal, toast, download } from '../core/ui.js';
 const PDFLIB_URL = new URL('../../vendor/pdf-lib/pdf-lib.min.js', import.meta.url).href;
 let pdfLibPromise;
 
-function loadPdfLib() {
+/** pdf-lib bajo demanda (también lo usa el informe fotográfico, project/reportpdf.js). */
+export function loadPdfLib() {
   if (window.PDFLib) return Promise.resolve(window.PDFLib);
   if (pdfLibPromise) return pdfLibPromise;
   pdfLibPromise = new Promise((resolve, reject) => {

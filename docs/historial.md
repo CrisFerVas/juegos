@@ -1960,3 +1960,26 @@ en el mismo commit que el cambio.
     `backupui.js` y la trampa de las pruebas a las 21:00 ya no hablaban de la ventana diaria). Pruebas: 3 nuevas en
     `server/test/robust.test.js` (el token no está en la base de datos y el valor guardado no sirve para entrar; una base de datos con
     tokens sin hash se convierte sin cerrar la sesión; la copia diaria tiene los datos, una por día, se guardan solo las últimas).
+
+212. **Informe fotográfico en PDF o Word y notas de voz (v218)** (petición del usuario, tras la lista de ideas: «empieza por las
+    fotografías y su informe en Word o PDF (elección del usuario) y también lo de las notas de voz»). **Informe**
+    (`js/project/photoreport.js`, `reportpdf.js`, `reportdocx.js`): sustituye al «Informe» imprimible de Tareas (abría una ventana
+    emergente e imprimía: en Android no servía y la vista previa lo bloquea). Ventana: formato PDF / Word (se recuerda en
+    `obraplan.photoReport`), fotos de las tareas de la lista actual (con sus filtros), fotos de los puntos de fotos de los planos (si la
+    lista filtra por plano, solo de ese plano), también tareas sin fotos, y periodo (todas, hoy, 7 días, 30 días o fechas elegidas; por la
+    fecha de guardado del archivo de cada foto). Cada foto lleva sus anotaciones (se monta fuera de la pantalla con
+    `mountAnnotatedPhoto` y se aplana con `flattenAnnotatedPhoto`), se reduce a 1600 px en JPEG (el informe se puede mandar por correo)
+    y lleva «Foto N · fecha hora»; cada tarea o punto lleva un recorte 3:2 del plano base con una marca (número de la tarea en el color
+    de su estado, o punto azul) y los datos, descripción, lista de verificación y comentarios (las notas de voz como «Nota de voz (0:12)»).
+    Los vídeos no caben en un documento: se cuentan. PDF con pdf-lib (`loadPdfLib` ahora exportado de `exportplan.js`), A4, Helvetica
+    (caracteres fuera de WinAnsi sustituidos), fotos de dos en dos, pie «Página N de M». Word sin librerías: zip (`blobZip`) con
+    document.xml, estilos, pie con número de página y las fotos en `word/media`, en tablas sin bordes de dos columnas (se puede editar
+    antes de enviar; probado abriéndolo con LibreOffice). **Notas de voz** (`js/media/voicenote.js`): micrófono junto a «Enviar» en los
+    comentarios (ficha informativa y edición): barra roja con tiempo, papelera (descarta) y «Enviar»; Opus a 32 kbit/s, máximo 5 min; si
+    se apaga la pantalla o se cierra la ficha a mitad, se guarda lo grabado. Se guarda como archivo del proyecto (`saveFile`) y el
+    comentario lleva `audioId` y `dur` (el servidor ya fusiona los comentarios por id; sin cambios en el servidor). Reproductor propio
+    (▶/❚❚, barra, tiempo; una nota a la vez). Borrar la tarea definitivamente borra sus audios; `importProject` reasigna `audioId`.
+    Iconos nuevos `mic`, `play`, `pause`, `stop`. Pruebas: `tests/e2e/photoreport.test.mjs` (4, teléfono y PC): informe PDF (6
+    imágenes: 4 fotos + 2 recortes; páginas con pdf-lib) y Word (contenido, «Fotos en los planos», 6 fotos), formato recordado; nota de
+    voz con el micrófono simulado de Chromium: grabar ≥ 2 s, se guarda como audio, se reproduce y pausa, descartar no guarda nada.
+    **Protocolos desde Excel** (pedido a la vez): solo se explicó la propuesta al usuario; no se ha hecho.

@@ -491,6 +491,7 @@ export async function importProject(backup) {
       sheetId: remap(t.sheetId),
       assigneeId: remap(t.assigneeId),
       photoIds: (t.photoIds || []).map(remap),
+      comments: (t.comments || []).map((c) => (c.audioId ? { ...c, audioId: remap(c.audioId) } : c)), // notas de voz (nº 212)
       ...(t.photoPinId ? { photoPinId: remap(t.photoPinId) } : {}),
     });
   }
