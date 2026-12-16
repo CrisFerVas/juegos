@@ -3,6 +3,9 @@
 // `npm run check` lo comprueba, así que cada versión nueva añade aquí lo que cambió para el usuario.
 
 export const CHANGES = [
+  { v: 219, date: '2026-12-16', items: [
+    { id: 'excel-protocols', text: 'Protocolos desde tu Excel (Partes › Plantillas › «Importar formato Excel»): sube tu formato tal cual y la app encuentra los datos a llenar (casillas, SI / NO / N/A, opciones con casilla, tablas, comentarios y firmas). Revísalo una vez (con «Ver en la hoja» ves dónde va cada dato y puedes añadir los que falten), llénalo en el móvil y pulsa «Descargar Excel»: sale el mismo archivo, con su logo y formato, con todo escrito.' },
+  ] },
   { v: 218, date: '2026-12-16', items: [
     { id: 'photo-report', text: 'Informe fotográfico en PDF o Word (Tareas › Informe): elige el formato, qué fotos incluir (de las tareas de la lista y las colocadas en los planos) y de qué fechas. Cada foto sale con sus anotaciones, la fecha y hora y un recorte del plano con la marca de dónde se tomó; también van los datos de la tarea, su lista de verificación y los comentarios. El de Word se puede editar antes de enviarlo.' },
     { id: 'voice-notes', text: 'Notas de voz en las tareas: toca el micrófono junto a «Enviar» en los comentarios, habla y pulsa «Enviar» (la papelera la descarta). Se escuchan en la propia tarea y se sincronizan y guardan en las copias como las fotos.' },

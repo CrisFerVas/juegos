@@ -140,3 +140,33 @@ export async function blobZip(entries, onProgress = () => {}) {
   onProgress(entries.length, entries.length, 1);
   return new Blob([...parts, ...central, end.buffer], { type: 'application/zip' });
 }
+
+/**
+ * Lee un .zip entero (pequeño, p. ej. un libro de Excel) y descomprime cada entrada: Map nombre → Uint8Array.
+ * Admite «store» y «deflate» (DecompressionStream 'deflate-raw' del navegador). Sin zip64.
+ */
+export async function unzipAll(blob) {
+  const buf = new Uint8Array(await blob.arrayBuffer());
+  const v = new DataView(buf.buffer);
+  let eocd = -1;
+  for (let i = buf.length - 22; i >= Math.max(0, buf.length - 65557); i--) if (v.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+  if (eocd < 0) throw new Error('El archivo no es un .zip válido');
+  const count = v.getUint16(eocd + 10, true);
+  let p = v.getUint32(eocd + 16, true);
+  const dec = new TextDecoder();
+  const out = new Map();
+  for (let i = 0; i < count && v.getUint32(p, true) === 0x02014b50; i++) {
+    const method = v.getUint16(p + 10, true), csize = v.getUint32(p + 20, true);
+    const nl = v.getUint16(p + 28, true), xl = v.getUint16(p + 30, true), cl = v.getUint16(p + 32, true), off = v.getUint32(p + 42, true);
+    const name = dec.decode(buf.subarray(p + 46, p + 46 + nl));
+    const start = off + 30 + v.getUint16(off + 26, true) + v.getUint16(off + 28, true);
+    const data = buf.subarray(start, start + csize);
+    if (!name.endsWith('/')) {
+      if (method === 0) out.set(name, data.slice());
+      else if (method === 8) out.set(name, new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()));
+      else throw new Error('El archivo usa una compresión que no se puede leer');
+    }
+    p += 46 + nl + xl + cl;
+  }
+  return out;
+}

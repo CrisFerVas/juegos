@@ -1983,3 +1983,34 @@ en el mismo commit que el cambio.
     imágenes: 4 fotos + 2 recortes; páginas con pdf-lib) y Word (contenido, «Fotos en los planos», 6 fotos), formato recordado; nota de
     voz con el micrófono simulado de Chromium: grabar ≥ 2 s, se guarda como audio, se reproduce y pausa, descartar no guarda nada.
     **Protocolos desde Excel** (pedido a la vez): solo se explicó la propuesta al usuario; no se ha hecho.
+
+213. **Protocolos desde Excel (v219)** (propuesta explicada en el nº 212; el usuario dio el visto bueno enviando su formato real
+    `PTC-CA-0224_Rev.01.xlsx`, protocolo SAT de presurización de escaleras con dos hojas; **no está en el repo**: el repo es público y es
+    un formato de su empresa). Partes › Plantillas › **«Importar formato Excel»**: el archivo se guarda tal cual en el proyecto
+    (`saveFile`) y se crea una plantilla `kind: 'excel'` con `source: { fileId, name, sheets }` y campos con `x` (dónde se escriben:
+    `{ sheet, mode, ref | refs | rows | cols, prefix, mark, chars }`). **Lectura** (`js/project/excelform.js`, sin librerías): `unzipAll`
+    nuevo en `core/zip.js` (store y deflate con `DecompressionStream('deflate-raw')`), DOMParser de sharedStrings, workbook (+ rels,
+    área de impresión), estilos (bordes, rellenos, fuente, alineación y sangría), celdas combinadas y anchos. **Detección**: cada fila se
+    parte en tramos por bordes verticales y combinaciones; casilla = tramo vacío con borde a ambos lados (sin color, salvo tras «Etiqueta:»);
+    el texto que no cabe y se sale a la celda vacía de al lado (si no está alineado a la derecha) es parte de la etiqueta; «Etiqueta:» o
+    Nombre/Firma/Fecha sin casilla = se escribe a continuación (`append`, conserva lo que ya traía, p. ej. el nombre del proyecto, como valor
+    por defecto); fila con SI/NO/N/A = puntos de inspección (`check`, X centrada); casillas Wingdings (£) con su texto delante = opciones
+    (`mark`: Wingdings 2 → «R», Wingdings → «þ»); títulos de columna apilados (P. Cerrada → Proyecto/Real) se añaden al nombre; filas solo de
+    casillas bajo títulos = tabla (`grid`); título + ≥ 3 filas vacías a todo lo ancho = texto largo (`lines`, repartido por filas, con las
+    observaciones de los no conformes al final); mayúsculas sin casilla = sección; etiquetas repetidas = bloques numerados («Equipos para
+    pruebas 1…4»); el encabezado (combinaciones de la primera fila) no se pide; unidades entre paréntesis → número. Con su formato salen
+    106 datos en 14 secciones, todos en su celda (comprobado contra la hoja dibujada con LibreOffice). **Revisión**: el editor de plantillas
+    muestra dónde va cada dato (hoja · celda), deja cambiar nombre y tipo (texto/número/fecha donde tiene sentido), quitar y mover;
+    «Ver en la hoja» (`js/views/excelsheet.js`) dibuja la hoja como tabla con las celdas de cada dato resaltadas y numeradas (tocar una dice
+    cuál es); «Añadir dato de la hoja» = tocar una celda vacía (propone como nombre el texto de su izquierda y lo coloca en su orden).
+    **Llenado**: la pantalla de partes de siempre con dos tipos nuevos: `grid` (tabla con desplazamiento lateral) y `sign` (firma con el
+    dedo dentro del formato; al firmar se llenan solos el nombre y la fecha de esa persona si están vacíos); con firmas en el formato no se
+    muestra la firma general del parte. **«Descargar Excel»** (`js/project/excelfill.js`): edita solo las celdas de los campos (texto en
+    línea o número, mismo estilo; las X de SI/NO/N/A con un estilo centrado añadido a styles.xml), firmas como imágenes PNG en el dibujo de la
+    hoja (el existente, con el logo, o uno nuevo; `oneCellAnchor` dentro de su celda), `fullCalcOnLoad` y sin calcChain; el resto del libro se
+    copia tal cual (`storeZip`). `createForm` copia `source`; `importProject` reasigna `source.fileId` y los `fileId` de las firmas; borrar el
+    parte borra sus firmas; la impresión muestra tablas y firmas. Prueba: `tests/e2e/excelprotocol.test.mjs` (2, teléfono y PC) con un formato
+    propio generado con openpyxl (`fixtures/protocolo-prueba.xlsx`): detección (15 datos, celdas exactas, tipos), revisión en la hoja, añadir un
+    dato tocando su celda, llenar (SI/NO con observación, opción con casilla, firma dibujada, número, tabla, comentarios) y comprobar el .xlsx
+    descargado celda por celda (firma en `xl/media`, dibujo en la fila de «Firma:», combinaciones intactas). Trampa vista en la prueba del
+    teléfono: abrir otra ventana mientras la anterior aún se cierra (0,19 s) la cerraba (el `history.back()` llega después); la prueba espera.

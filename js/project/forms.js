@@ -94,13 +94,13 @@ export async function createForm(project, template) {
   const existing = await db.byProject('forms', project.id);
   const number = existing.reduce((m, x) => Math.max(m, x.number || 0), 0) + 1;
   const now = Date.now();
-  const { id: templateId, name, kind, sections } = template;
+  const { id: templateId, name, kind, sections, source } = template;
   const form = {
     id: uid(),
     projectId: project.id,
     number,
     templateId,
-    template: structuredClone({ name, kind, sections }),
+    template: structuredClone({ name, kind, sections, ...(source ? { source } : {}) }),
     title: name,
     date: todayISO(),
     values: {},
@@ -144,7 +144,7 @@ export function missingRequired(form) {
   return missing;
 }
 
-export const KIND_LABEL = { daily: 'Parte diario', quality: 'Calidad', safety: 'Seguridad', custom: 'Personalizado' };
+export const KIND_LABEL = { daily: 'Parte diario', quality: 'Calidad', safety: 'Seguridad', custom: 'Personalizado', excel: 'Protocolo Excel' };
 
 /** Informe imprimible (o para guardar como PDF) de un parte. */
 export async function printForm(form, project, members = []) {
@@ -153,6 +153,8 @@ export async function printForm(form, project, members = []) {
   const photoIds = (await Promise.all(form.photoIds.map(async (id) => ((await fileIsVideo(id)) ? null : id)))).filter(Boolean); // los vídeos no se imprimen
   const photos = await Promise.all(photoIds.map(fileUrl));
   const signature = form.signature?.fileId ? await fileUrl(form.signature.fileId) : '';
+  const signs = {};
+  for (const fd of form.template.sections.flatMap((s) => s.fields)) if (fd.type === 'sign' && form.values[fd.id]?.fileId) signs[fd.id] = await fileUrl(form.values[fd.id].fileId);
   const valueHTML = (fd) => {
     const v = form.values[fd.id];
     if (fd.type === 'check') {
@@ -167,6 +169,13 @@ export async function printForm(form, project, members = []) {
         .map((r) => `<tr><td>${esc(r.company)}</td><td>${esc(r.trade)}</td><td>${esc(r.workers)}</td><td>${esc(r.hours)}</td></tr>`)
         .join('')}<tr><td colspan="2"><b>Total</b></td><td><b>${total}</b></td><td></td></tr></table>`;
     }
+    if (fd.type === 'grid') {
+      const rows = Array.isArray(v) ? v.filter((r) => r?.some((x) => x !== '' && x != null)) : [];
+      if (!rows.length) return '<span class="muted">—</span>';
+      const cols = fd.x?.cols || [];
+      return `<table class="crew"><tr>${cols.map((c) => `<th>${esc(c)}</th>`).join('')}</tr>${rows.map((r) => `<tr>${cols.map((_, i) => `<td>${esc(r[i] ?? '')}</td>`).join('')}</tr>`).join('')}</table>`;
+    }
+    if (fd.type === 'sign') return v?.fileId ? `<div class="sign"><img src="${signs[fd.id] || ''}" alt="Firma"><div>${esc(v.name || '')}</div></div>` : v?.name ? esc(v.name) : '<span class="muted">Sin firmar</span>';
     if (fd.type === 'yesno') return v === true ? 'Sí' : v === false ? 'No' : '<span class="muted">—</span>';
     if (fd.type === 'date') return v ? esc(fmtDate(v)) : '<span class="muted">—</span>';
     return v ? esc(v).replace(/\n/g, '<br>') : '<span class="muted">—</span>';

@@ -468,15 +468,18 @@ export async function importProject(backup) {
     await db.put('equipment', { ...e, id: remap(e.id), projectId: pid, photoIds: (e.photoIds || []).map(remap), ...(e.pins ? { pins: e.pins.map((x) => ({ ...x, sheetId: remap(x.sheetId) })) } : {}) });
   }
   for (const q of backup.quantities || []) await db.put('quantities', { ...q, id: remap(q.id), projectId: pid });
-  for (const t of backup.templates || []) await db.put('templates', { ...t, id: remap(t.id), projectId: pid });
+  // Protocolos de Excel (nº 213): el formato original y las firmas son archivos
+  const remapSource = (s) => (s?.fileId ? { ...s, fileId: remap(s.fileId) } : s);
+  for (const t of backup.templates || []) await db.put('templates', { ...t, id: remap(t.id), projectId: pid, ...(t.source ? { source: remapSource(t.source) } : {}) });
   for (const fm of backup.forms || []) {
     // Las plantillas incluidas ('tpl-...') conservan su identificador
-    const values = Object.fromEntries(Object.entries(fm.values || {}).map(([k, v]) => [k, v && typeof v === 'object' && v.taskId ? { ...v, taskId: remap(v.taskId) } : v]));
+    const values = Object.fromEntries(Object.entries(fm.values || {}).map(([k, v]) => [k, v && typeof v === 'object' && (v.taskId || v.fileId) ? { ...v, ...(v.taskId ? { taskId: remap(v.taskId) } : {}), ...(v.fileId ? { fileId: remap(v.fileId) } : {}) } : v]));
     await db.put('forms', {
       ...fm,
       id: remap(fm.id),
       projectId: pid,
       templateId: String(fm.templateId).startsWith('tpl-') ? fm.templateId : remap(fm.templateId),
+      ...(fm.template?.source ? { template: { ...fm.template, source: remapSource(fm.template.source) } } : {}),
       values,
       photoIds: (fm.photoIds || []).map(remap),
       signature: fm.signature ? { ...fm.signature, fileId: remap(fm.signature.fileId) } : null,

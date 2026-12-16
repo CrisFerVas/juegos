@@ -1,5 +1,5 @@
-import { db, fileUrl, saveFile, deleteFile, createTask } from '../core/db.js';
-import { esc, toast, confirmDialog, choosePhotos, modal, userName, fmtDateTime } from '../core/ui.js';
+import { db, fileUrl, saveFile, deleteFile, createTask, todayISO } from '../core/db.js';
+import { esc, toast, confirmDialog, choosePhotos, modal, userName, fmtDateTime, download, fileSafe, progressToast } from '../core/ui.js';
 import { canEdit, isAdmin } from '../core/sync.js';
 import { savePhotos } from '../media/media.js';
 import { CHECK_RESULTS, checkSummary, missingRequired, printForm, KIND_LABEL } from '../project/forms.js';
@@ -18,6 +18,11 @@ export async function renderFormDetail(view, ctx, formId) {
   const editable = canEdit(pid) && form.status !== 'closed';
   const media = await mediaList(form.photoIds);
   const signUrl = form.signature?.fileId ? await fileUrl(form.signature.fileId) : '';
+  // Protocolos de Excel (nº 213): firmas dentro del formato y descarga del Excel lleno
+  const allFields = form.template.sections.flatMap((x) => x.fields);
+  const signFields = allFields.filter((x) => x.type === 'sign');
+  const signUrls = Object.fromEntries(await Promise.all(signFields.filter((x) => form.values[x.id]?.fileId).map(async (x) => [x.id, await fileUrl(form.values[x.id].fileId)])));
+  const isExcel = !!form.template.source;
   const s = checkSummary(form);
   const taskNum = (id) => ctx.tasks.find((t) => t.id === id)?.number;
 
@@ -66,8 +71,21 @@ export async function renderFormDetail(view, ctx, formId) {
             <div class="crew-foot"><button type="button" class="btn btn-sm write-form" data-crewadd="${esc(fd.id)}">＋ Añadir empresa</button><span class="muted small">Total: <strong>${total}</strong> trabajadores</span></div>
           </div></div>`;
       }
+      case 'grid': {
+        const cols = fd.x?.cols || [];
+        const rows = fd.x?.rows || [];
+        return `<div class="field"><span>${esc(fd.label)}${req}</span>
+          <div class="xl-grid-wrap"><table class="xl-grid">
+            <thead><tr><th>#</th>${cols.map((c) => `<th>${esc(c)}</th>`).join('')}</tr></thead>
+            <tbody>${rows.map((_, ri) => `<tr><th>${ri + 1}</th>${cols.map((c, ci) => `<td><input data-grid="${esc(fd.id)}" data-r="${ri}" data-c="${ci}" aria-label="${esc(c)} fila ${ri + 1}" value="${esc(v?.[ri]?.[ci] ?? '')}" /></td>`).join('')}</tr>`).join('')}</tbody>
+          </table></div></div>`;
+      }
+      case 'sign':
+        return `<div class="field xl-sign"><span>${esc(fd.label)}${req}</span>
+          ${v?.fileId ? `<div class="sign-view"><img src="${signUrls[fd.id] || ''}" alt="Firma" /><div><strong>${esc(v.name || '')}</strong><br><span class="muted small">${esc(fmtDateTime(v.at))}</span></div></div>` : ''}
+          <button type="button" class="btn btn-sm write-form" data-sign="${esc(fd.id)}">✍ ${v?.fileId ? 'Volver a firmar' : 'Firmar'}</button></div>`;
       default:
-        return `<label class="field"><span>${esc(fd.label)}${req}</span><input ${name} value="${esc(v || '')}" /></label>`;
+        return `<label class="field"><span>${esc(fd.label)}${req}</span><input ${name} value="${esc(v || '')}"${fd.default ? ` placeholder="${esc(fd.default)}"` : ''} /></label>`;
     }
   };
 
@@ -104,12 +122,13 @@ export async function renderFormDetail(view, ctx, formId) {
           </div>
         </section>
       </fieldset>
-      <section class="card form-section">
+      ${signFields.length ? '' : `<section class="card form-section">
         <h3>Firma</h3>
         ${form.signature ? `<div class="sign-view"><img src="${signUrl}" alt="Firma" /><div><strong>${esc(form.signature.name)}</strong><br><span class="muted small">${esc(fmtDateTime(form.signature.at))}</span></div></div>` : '<p class="muted small">Sin firmar.</p>'}
         ${editable ? `<button type="button" class="btn" id="f-sign">✍ ${form.signature ? 'Volver a firmar' : 'Firmar'}</button>` : ''}
-      </section>
+      </section>`}
       <div class="form-actions">
+        ${isExcel ? '<button type="button" class="btn btn-primary" id="f-xlsx">⬇ Descargar Excel</button>' : ''}
         <button type="button" class="btn" id="f-print">🖨 Imprimir / PDF</button>
         ${canEdit(pid) && form.status !== 'closed' ? '<button type="button" class="btn btn-primary" id="f-close">Cerrar parte</button>' : ''}
         ${canEdit(pid) && form.status === 'closed' ? '<button type="button" class="btn" id="f-reopen">Reabrir</button>' : ''}
@@ -187,6 +206,55 @@ export async function renderFormDetail(view, ctx, formId) {
       save(true);
     })
   );
+
+  // Tabla de un formato de Excel
+  view.querySelectorAll('[data-grid]').forEach((inp) =>
+    inp.addEventListener('input', () => {
+      const id = inp.dataset.grid;
+      const rows = Array.isArray(form.values[id]) ? form.values[id] : [];
+      const r = Number(inp.dataset.r);
+      rows[r] = Array.isArray(rows[r]) ? rows[r] : [];
+      rows[r][Number(inp.dataset.c)] = inp.value;
+      form.values[id] = Array.from(rows, (x) => x || []);
+      saveSoon();
+    })
+  );
+  // Firmas dentro del formato
+  view.querySelectorAll('[data-sign]').forEach((b) =>
+    (b.onclick = async () => {
+      const id = b.dataset.sign;
+      const old = form.values[id];
+      const sig = await captureSignature({ defaultName: old?.name || userName() });
+      if (!sig) return;
+      if (old?.fileId) await deleteFile(old.fileId);
+      form.values[id] = { fileId: await saveFile(pid, sig.blob, 'firma.png'), name: sig.name, at: Date.now() };
+      // El nombre y la fecha de esa misma persona (p. ej. «Supervisor · Nombre»), si están vacíos, se llenan solos
+      const who = allFields.find((x) => x.id === id).label.replace(/(^|\s·\s)firma.*$/i, '');
+      for (const x of allFields) {
+        const cut = x.label.lastIndexOf(' · ');
+        const base = cut < 0 ? '' : x.label.slice(0, cut);
+        const last = x.label.slice(cut < 0 ? 0 : cut + 3);
+        if (base !== who || form.values[x.id]) continue;
+        if (/^nombre/i.test(last) && x.type === 'text') form.values[x.id] = sig.name;
+        if (/^fecha/i.test(last) && x.type === 'date') form.values[x.id] = todayISO();
+      }
+      await save(true);
+      toast('Firma guardada');
+    })
+  );
+  view.querySelector('#f-xlsx')?.addEventListener('click', async () => {
+    clearTimeout(pending);
+    await save();
+    const job = progressToast('Preparando el Excel', form.title);
+    try {
+      const { buildFilledExcel } = await import('../project/excelfill.js');
+      const blob = await buildFilledExcel(form);
+      download(`${fileSafe(form.title) || 'Protocolo'}_${form.number}.xlsx`, blob);
+      job.done('Excel descargado con los datos del protocolo');
+    } catch (e) {
+      job.fail(e.message || String(e), 'No se pudo crear el Excel');
+    }
+  });
 
   // ---------- No conformidad → tarea ----------
   view.querySelectorAll('[data-mktask]').forEach((b) =>
@@ -266,7 +334,7 @@ export async function renderFormDetail(view, ctx, formId) {
   view.querySelector('#f-close')?.addEventListener('click', async () => {
     const missing = missingRequired(form);
     if (missing.length) return toast(`Faltan campos obligatorios: ${missing.join(', ')}`, 'error');
-    if (!form.signature && !(await confirmDialog('El parte no está firmado. ¿Cerrarlo igualmente?', { okLabel: 'Cerrar sin firma', danger: false }))) return;
+    if (!form.signature && !signFields.some((x) => form.values[x.id]?.fileId) && !(await confirmDialog('El parte no está firmado. ¿Cerrarlo igualmente?', { okLabel: 'Cerrar sin firma', danger: false }))) return;
     form.status = 'closed';
     form.closedAt = Date.now();
     await save(true);
@@ -289,6 +357,7 @@ export async function renderFormDetail(view, ctx, formId) {
       await deletePhotoMarkups(pid, id);
     }
     if (form.signature?.fileId) await deleteFile(form.signature.fileId);
+    for (const fd of signFields) if (form.values[fd.id]?.fileId) await deleteFile(form.values[fd.id].fileId);
     await db.del('forms', form.id);
     toast('Parte eliminado');
     location.hash = `#/p/${pid}/forms`;
