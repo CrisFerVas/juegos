@@ -75,8 +75,8 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   `{ desktop: true }` PC 1440×900), **bloquea** los CDN (todo va en `vendor/`) y `expectNoErrors` falla si hubo errores de JS
   **o** entradas en el registro de errores. Un archivo por área: `app` (pantallas, ventanas, avisos), `viewer` (visor y
   anotaciones), `camera`, `equipment`, `ocr`, `model3d`, `measure3d`, `plansmove`, `projectmenu`, `share`, `feedback`, `offline`,
-  `memory`, `diagnostics`, `cloudbackup`, `devicebackup`, `photoreport`, `excelprotocol`. Las pruebas de una función se hacen en teléfono **y** en PC.
-  Total actual: 38 pruebas del servidor + 148 e2e. Desde la v153 los archivos e2e corren **3 a la vez**
+  `memory`, `diagnostics`, `cloudbackup`, `devicebackup`, `photoreport`. Las pruebas de una función se hacen en teléfono **y** en PC.
+  Total actual: 38 pruebas del servidor + 146 e2e. Desde la v153 los archivos e2e corren **3 a la vez**
   (`--test-concurrency=3`, ~3 min en total con `npm test`; antes ~6,5 min): cada archivo tiene su propio servidor y navegador,
   así que una prueba nueva no debe depender de otro archivo. Si un archivo crece mucho, partirlo por tema (como `viewer.test.mjs`).
 - CI: `.github/workflows/ci.yml` (Node 22, `npm ci`, `playwright install --with-deps chromium`, check + servidor + e2e).
@@ -156,19 +156,18 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 | `android/`, `scripts/android.mjs` | App Android de demostración: WebView con la web dentro (assets), cámara, archivos y descargas (`npm run android`, nº 118) |
 | `js/backup/shareproject.js`, `js/views/receive.js` | Compartir un proyecto (copia .zip + enlace/QR) y «Recibir un proyecto» (`#/recibir`, share target de la app instalada, nº 128) |
 | `js/project/photoreport.js`, `reportpdf.js`, `reportdocx.js` | Informe fotográfico (Tareas › Informe, nº 212): ventana y preparación (fotos anotadas reducidas, recortes del plano), PDF con pdf-lib y Word .docx sin librerías |
-| `js/project/excelform.js`, `excelfill.js`, `js/views/excelsheet.js` | Protocolos desde Excel (nº 213): leer el .xlsx y detectar los datos a llenar (`importExcelTemplate`, campos con `x` = dónde se escriben), escribir el parte en el Excel original (`buildFilledExcel`) y la hoja dibujada para revisar (`openExcelSheet`) |
 | `js/media/voicenote.js` | Notas de voz en los comentarios de las tareas (`audioId`, `dur`; grabar y reproducir, nº 212) |
 | `js/core/selectmenu.js` | Desplegables con el diseño de la app en lugar del selector del sistema (`startSelectMenus`, nº 198) |
 | `js/core/theme.js` | Temas (nº 51): modo claro/oscuro/sistema + 4 temas con paleta clara y oscura y degradado (`THEMES`), hoja `<style id="theme-vars">` |
 
 ## Historial
 
-El registro numerado de todo lo hecho (nº 1-213, con detalles, causas y pruebas) está en **`docs/historial.md`**. Los «nº N»
+El registro numerado de todo lo hecho (nº 1-214, con detalles, causas y pruebas) está en **`docs/historial.md`**. Los «nº N»
 de este archivo y del código remiten a él. Al terminar una funcionalidad, añadir ahí su entrada con el número siguiente
-(próximo: **nº 214**) y, si cambia la forma de trabajar, actualizar también este archivo.
+(próximo: **nº 215**) y, si cambia la forma de trabajar, actualizar también este archivo.
 
 ## Estado actual (para retomar)
-- Última versión publicada: **v219** (`CACHE` en `sw.js`; protocolos desde Excel, nº 213), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v220** (`CACHE` en `sw.js`; se quitaron los protocolos desde Excel, nº 214), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Antes de publicar**: recordar al usuario cambiar «Compartir proyecto» al modo cooperativo (ver ⚠️ en «Pendiente / ideas»).
 - **Copias automáticas y acumulativas (nº 210)**: sin ventana diaria; la primera copia es completa y las siguientes solo llevan los cambios.
@@ -260,12 +259,8 @@ de este archivo y del código remiten a él. Al terminar una funcionalidad, aña
   Imágenes sueltas (planos subidos como foto) aún no se pueden reconocer: `hasText` exige PDF.
 - **Lista de mejoras del sector dada al usuario (30/11/2026)**, lo que queda: **código QR por zona o equipo** (el usuario dijo
   «todavía no»); **parte diario más completo** (clima automático, personal por empresa y horas, equipos, incidencias, informe
-  semanal en PDF); **exportar mediciones a Excel** (metrados de ducto, tubería y áreas; reutilizar `buildXlsx` de `js/core/xlsx.js`); RFI; resumen con IA. Hechas también las notas de voz (nº 212) y los protocolos desde Excel (nº 213). Hechos: registro de equipos con OCR, ubicación en planos, exportación a Excel y lista por carpeta (nº 141-169), verificación en dos pasos (nº 131), citas a
+  semanal en PDF); **exportar mediciones a Excel** (metrados de ducto, tubería y áreas; reutilizar `buildXlsx` de `js/core/xlsx.js`); RFI; resumen con IA. Hechas también las notas de voz (nº 212). Los protocolos desde Excel se hicieron (nº 213) y el usuario los quitó por poco prácticos (nº 214): no volver a proponerlos. Hechos: registro de equipos con OCR, ubicación en planos, exportación a Excel y lista por carpeta (nº 141-169), verificación en dos pasos (nº 131), citas a
   otros planos (nº 132), nombres del cajetín (nº 133) y fecha/hora en las fotos (nº 136).
-- **Protocolos desde Excel: hechos en la v219 (nº 213)** con su formato `PTC-CA-0224` (sobrepresión; no está en el repo). Pendiente de
-  confirmar en su teléfono: que el .xlsx descargado se abra bien en Excel (probado con LibreOffice y openpyxl, no con Excel), que la
-  detección acierte con sus otros formatos (pedirle más si falla alguno) y que la firma se vea bien de tamaño. Ideas si lo pide: varios
-  equipos en un mismo protocolo (repetir la hoja), fotos dentro del Excel, PDF del Excel lleno.
 - RFI, presupuestos y horas por tarea; diagrama de Gantt.
 - Avisos fiables con la app cerrada: Web Push desde el servidor (VAPID) cuando se publique; envío de email (SMTP) para
   recuperar la contraseña e invitaciones; inicio de sesión con Google; verificación del email.

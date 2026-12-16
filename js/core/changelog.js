@@ -3,6 +3,9 @@
 // `npm run check` lo comprueba, así que cada versión nueva añade aquí lo que cambió para el usuario.
 
 export const CHANGES = [
+  { v: 220, date: '2026-12-16', items: [
+    { id: 'excel-protocols-removed', text: 'Se quitó «Importar formato Excel» de Partes › Plantillas (protocolos desde Excel). Las plantillas y partes que hubieras creado con él no se borran: quedan como plantillas normales.' },
+  ] },
   { v: 219, date: '2026-12-16', items: [
     { id: 'excel-protocols', text: 'Protocolos desde tu Excel (Partes › Plantillas › «Importar formato Excel»): sube tu formato tal cual y la app encuentra los datos a llenar (casillas, SI / NO / N/A, opciones con casilla, tablas, comentarios y firmas). Revísalo una vez (con «Ver en la hoja» ves dónde va cada dato y puedes añadir los que falten), llénalo en el móvil y pulsa «Descargar Excel»: sale el mismo archivo, con su logo y formato, con todo escrito.' },
   ] },

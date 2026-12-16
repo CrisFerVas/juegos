@@ -2014,3 +2014,10 @@ en el mismo commit que el cambio.
     dato tocando su celda, llenar (SI/NO con observación, opción con casilla, firma dibujada, número, tabla, comentarios) y comprobar el .xlsx
     descargado celda por celda (firma en `xl/media`, dibujo en la fila de «Firma:», combinaciones intactas). Trampa vista en la prueba del
     teléfono: abrir otra ventana mientras la anterior aún se cierra (0,19 s) la cerraba (el `history.back()` llega después); la prueba espera.
+
+214. **Se quitan los protocolos desde Excel (v220)** (el usuario, tras verlos: «no es muy práctico eso que acabamos de implementar,
+    mejor quítalo»). Se restauró el código de la v218 en los archivos que tocó el nº 213 (`styles.css`, `db.js`, `icons.js`, `zip.js`,
+    `project/forms.js`, `views/forms.js`, `formDetail.js`, `templateEditor.js`, README y prompt) y se borraron `excelform.js`,
+    `excelfill.js`, `views/excelsheet.js`, su prueba e2e y el formato de prueba. Datos: las plantillas `kind: 'excel'` y sus partes que se
+    hubieran creado en la v219 se conservan y se ven como plantillas normales (los campos de tabla y firma se muestran como texto). No
+    volver a proponer esta función.

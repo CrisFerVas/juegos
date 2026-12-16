@@ -3268,33 +3268,3 @@ html.sel-menus label:has(> select:not([multiple]):not([size]):not([data-native])
 .voice-track span { display: block; height: 100%; width: 0; background: var(--accent); transition: width .25s linear; }
 .voice-len { font-size: .8rem; color: var(--muted); font-variant-numeric: tabular-nums; min-width: 3ch; }
 @media (hover: hover) { .voice-play:hover { filter: brightness(1.1); } .voice-btn:hover { background: var(--surface-2); } }
-
-/* ---------- Protocolos desde Excel (nº 213) ---------- */
-.template-add { display: flex; flex-wrap: wrap; gap: 8px; }
-.form-kind.kind-excel { background: #dcfce7; color: #166534; }
-.xl-intro p { margin: 0 0 10px; }
-.xl-intro .btn svg { width: 18px; height: 18px; }
-.tpl-cell { font-size: .75rem; color: var(--muted); font-variant-numeric: tabular-nums; }
-.xl-grid-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--border); border-radius: 10px; }
-.xl-grid { border-collapse: collapse; min-width: 100%; font-size: .85rem; }
-.xl-grid th { background: var(--surface-2); color: var(--muted); font-weight: 600; padding: 6px 8px; text-align: left; white-space: nowrap; border-bottom: 1px solid var(--border); }
-.xl-grid tbody th { text-align: center; width: 1%; }
-.xl-grid td { padding: 2px; border-bottom: 1px solid var(--border); min-width: 92px; }
-.xl-grid input { width: 100%; min-height: 40px; padding: 6px 8px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--text); font: inherit; }
-.xl-grid input:focus { border-color: var(--accent); outline: none; background: var(--surface); }
-.xl-sign .sign-view { margin: 4px 0 8px; }
-/* Vista de la hoja: el formato tal cual, con fondo claro siempre (como en Excel) */
-.xs { display: flex; flex-direction: column; gap: 8px; height: 100%; min-height: 0; }
-.xs-hint { margin: 0; }
-.xs-scroll { flex: 1; min-height: 240px; overflow: auto; -webkit-overflow-scrolling: touch; background: #fff; border-radius: 10px; border: 1px solid var(--border); padding: 8px; }
-.xs-table { border-collapse: collapse; table-layout: fixed; color: #111; font: 10px/1.2 Calibri, Arial, sans-serif; background: #fff; }
-.xs-table td { padding: 1px 3px; overflow: hidden; white-space: pre-wrap; word-break: break-word; vertical-align: middle; position: relative; cursor: pointer; }
-.xs-table td.bl { border-left: 1px solid #555; } .xs-table td.br { border-right: 1px solid #555; }
-.xs-table td.bt { border-top: 1px solid #555; } .xs-table td.bb { border-bottom: 1px solid #555; }
-.xs-table td.fill { background: #dbe7f5; font-weight: 600; }
-.xs-table td.ac { text-align: center; } .xs-table td.ar { text-align: right; }
-.xs-table td.xs-field { background: color-mix(in srgb, var(--accent) 22%, #fff); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 55%, #fff); }
-.xs-table td.xs-on { background: color-mix(in srgb, var(--accent) 45%, #fff); }
-.xs-badge { position: absolute; top: 0; left: 1px; font: 600 8px/1 system-ui, sans-serif; font-style: normal; color: color-mix(in srgb, var(--accent) 80%, #000); pointer-events: none; }
-.xs-info { min-height: 1.4em; }
-@media (hover: hover) { .xs-table td:hover { outline: 2px solid var(--accent); outline-offset: -2px; } }

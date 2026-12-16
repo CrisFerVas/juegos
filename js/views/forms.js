@@ -1,5 +1,5 @@
-import { db, uid, saveFile } from '../core/db.js';
-import { esc, modal, toast, confirmDialog, fmtDate, pickFiles, progressToast } from '../core/ui.js';
+import { db, uid } from '../core/db.js';
+import { esc, modal, toast, confirmDialog, fmtDate } from '../core/ui.js';
 import { listTemplates, createForm, checkSummary, KIND_LABEL } from '../project/forms.js';
 
 const state = { tab: 'forms', q: '', template: '', status: '' };
@@ -53,11 +53,7 @@ export async function renderForms(view, ctx) {
                 <button class="icon-btn write" data-deltpl="${t.id}" aria-label="Eliminar plantilla" title="Eliminar plantilla">🗑</button>`}
             </div>
           </article>`).join('')}
-        <div class="template-add">
-          <button class="btn btn-primary write" id="import-xlsx">+ Importar formato Excel</button>
-          <button class="btn write" id="new-template">+ Nueva plantilla en blanco</button>
-        </div>
-        <p class="muted small write">¿Tus protocolos vienen en Excel? Importa el formato tal cual: la app encuentra los datos que hay que llenar y, al terminar, descargas el mismo Excel con todo escrito.</p>
+        <button class="btn write" id="new-template">+ Nueva plantilla en blanco</button>
       </div>`}`;
 
   view.querySelectorAll('[data-tab]').forEach((b) => (b.onclick = () => { state.tab = b.dataset.tab; renderForms(view, ctx); }));
@@ -76,7 +72,7 @@ export async function renderForms(view, ctx) {
       sheet: true,
       body: `<div class="photo-source">${templates.map((t) => `
         <button type="button" class="source-btn" data-tpl="${t.id}">
-          <span class="tpl-icon" aria-hidden="true">${t.kind === 'daily' ? '📅' : t.kind === 'quality' ? '✅' : t.kind === 'safety' ? '⛑️' : t.kind === 'excel' ? '📊' : '📝'}</span>
+          <span class="tpl-icon" aria-hidden="true">${t.kind === 'daily' ? '📅' : t.kind === 'quality' ? '✅' : t.kind === 'safety' ? '⛑️' : '📝'}</span>
           <span><strong>${esc(t.name)}</strong><small>${esc(t.description || `${t.sections.length} secciones`)}</small></span>
         </button>`).join('')}</div>`,
     });
@@ -95,29 +91,6 @@ export async function renderForms(view, ctx) {
     const t = { id: uid(), projectId: pid, name: 'Nueva plantilla', kind: 'custom', description: '', sections: [{ title: 'Sección 1', fields: [{ id: uid().slice(0, 8), label: 'Nuevo campo', type: 'text' }] }], createdAt: Date.now() };
     await db.put('templates', t);
     location.hash = `#/p/${pid}/forms/templates/${t.id}`;
-  });
-  // Protocolos desde Excel (nº 213)
-  view.querySelector('#import-xlsx')?.addEventListener('click', async () => {
-    const [file] = await pickFiles({ accept: '.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
-    if (!file) return;
-    if (!/\.xlsx$/i.test(file.name)) return toast('Elige un archivo de Excel .xlsx (los .xls antiguos: ábrelo en Excel y guárdalo como .xlsx)', 'error');
-    const job = progressToast('Leyendo el formato', file.name);
-    try {
-      const { importExcelTemplate } = await import('../project/excelform.js');
-      const r = await importExcelTemplate(file, file.name);
-      const n = r.sections.reduce((k, x) => k + x.fields.length, 0);
-      if (!n) throw new Error('No se encontraron celdas para llenar en el formato');
-      const fileId = await saveFile(pid, file, file.name);
-      const t = {
-        id: uid(), projectId: pid, kind: 'excel', name: r.title || r.name, description: `Formato Excel: ${file.name}.`,
-        source: { fileId, name: file.name, sheets: r.sheets }, sections: r.sections, createdAt: Date.now(),
-      };
-      await db.put('templates', t);
-      job.done(`${n} datos encontrados. Revísalos antes de usarlo.`, 'Formato importado');
-      location.hash = `#/p/${pid}/forms/templates/${t.id}`;
-    } catch (e) {
-      job.fail(e.message || String(e), 'No se pudo leer el formato');
-    }
   });
   view.querySelectorAll('[data-deltpl]').forEach((b) =>
     (b.onclick = async () => {

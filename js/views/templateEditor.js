@@ -1,13 +1,6 @@
 import { db, uid } from '../core/db.js';
 import { esc, toast, confirmDialog } from '../core/ui.js';
-import { icon } from '../core/icons.js';
-import { openExcelSheet } from './excelsheet.js';
 import { FIELD_TYPES } from '../project/forms.js';
-import { fieldCells, parseRef } from '../project/excelform.js';
-
-// Plantillas de Excel (nº 213): tipos que se pueden elegir según cómo se escribe el campo en la hoja
-const EXCEL_TYPES = { set: ['text', 'number', 'date'], append: ['text', 'number', 'date'] };
-const EXCEL_FIXED = { check: 'Punto SI / NO / N/A', mark: 'Casillas de opciones', lines: 'Texto largo (varias filas)', grid: 'Tabla', sign: 'Firma' };
 
 const newField = () => ({ id: uid().slice(0, 8), label: 'Nuevo campo', type: 'text' });
 
@@ -19,29 +12,10 @@ export async function renderTemplateEditor(view, ctx, templateId) {
     view.innerHTML = `<div class="empty"><h2>Plantilla no encontrada</h2><a class="btn" href="#/p/${pid}/forms">Volver</a></div>`;
     return;
   }
-  const excel = !!t.source;
-  const sheetName = (i) => t.source?.sheets?.[i] || `Hoja ${i + 1}`;
-  const where = (fd) => {
-    const cells = fieldCells(fd);
-    if (!cells.length) return '';
-    const n = cells.length > 1 ? `${cells[0]}…${cells[cells.length - 1]}` : cells[0];
-    return `<span class="tpl-cell" title="Dónde se escribe en el Excel">${esc(sheetName(fd.x.sheet || 0))} · ${esc(n)}</span>`;
-  };
-  const typeControl = (fd, si, fi) => {
-    if (!excel || !fd.x) return `<select data-type="${si}:${fi}" aria-label="Tipo de campo">${FIELD_TYPES.map((ft) => `<option value="${ft.id}" ${ft.id === fd.type ? 'selected' : ''}>${esc(ft.n)}</option>`).join('')}</select>`;
-    const allowed = EXCEL_TYPES[fd.x.mode];
-    if (!allowed) return `<span class="muted small">${esc(EXCEL_FIXED[fd.x.mode] || '')}</span>`;
-    return `<select data-type="${si}:${fi}" aria-label="Tipo de campo">${FIELD_TYPES.filter((ft) => allowed.includes(ft.id)).map((ft) => `<option value="${ft.id}" ${ft.id === fd.type ? 'selected' : ''}>${esc(ft.n)}</option>`).join('')}</select>`;
-  };
   const draw = () => {
-    const total = t.sections.reduce((n, s) => n + s.fields.length, 0);
     view.innerHTML = `
       <a href="#/p/${pid}/forms" class="muted small">← Partes</a>
-      <div class="page-head"><div><h1>${excel ? 'Revisar protocolo de Excel' : 'Editar plantilla'}</h1><p class="muted small">Los cambios se guardan solos. Los partes ya creados no cambian. <span id="tpl-state"></span></p></div></div>
-      ${excel ? `<section class="card form-section xl-intro">
-        <p><b>${total} datos</b> encontrados en <b>${esc(t.source.name || 'el Excel')}</b>. Revisa los nombres y quita lo que no haga falta; al llenar un protocolo, cada dato se escribe en su celda del Excel original.</p>
-        <button type="button" class="btn" id="tpl-sheet">${icon('sheet')} Ver en la hoja</button>
-      </section>` : ''}
+      <div class="page-head"><div><h1>Editar plantilla</h1><p class="muted small">Los cambios se guardan solos. Los partes ya creados no cambian. <span id="tpl-state"></span></p></div></div>
       <section class="card form-section">
         <label class="field"><span>Nombre *</span><input id="tpl-name" value="${esc(t.name)}" /></label>
         <label class="field"><span>Descripción</span><input id="tpl-desc" value="${esc(t.description || '')}" placeholder="Para qué sirve esta plantilla" /></label>
@@ -57,8 +31,8 @@ export async function renderTemplateEditor(view, ctx, templateId) {
           ${s.fields.map((fd, fi) => `
             <div class="tpl-field">
               <input data-label="${si}:${fi}" value="${esc(fd.label)}" aria-label="Nombre del campo" />
-              ${typeControl(fd, si, fi)} ${where(fd)}
-              ${fd.type === 'select' && !fd.x ? `<input class="tpl-options" data-options="${si}:${fi}" value="${esc((fd.options || []).join(', '))}" placeholder="Opciones separadas por comas" aria-label="Opciones" />` : ''}
+              <select data-type="${si}:${fi}" aria-label="Tipo de campo">${FIELD_TYPES.map((ft) => `<option value="${ft.id}" ${ft.id === fd.type ? 'selected' : ''}>${esc(ft.n)}</option>`).join('')}</select>
+              ${fd.type === 'select' ? `<input class="tpl-options" data-options="${si}:${fi}" value="${esc((fd.options || []).join(', '))}" placeholder="Opciones separadas por comas" aria-label="Opciones" />` : ''}
               <div class="tpl-field-actions">
                 <label class="check-label small"><input type="checkbox" data-req="${si}:${fi}" ${fd.required ? 'checked' : ''} /> Obligatorio</label>
                 <span class="spacer"></span>
@@ -67,10 +41,10 @@ export async function renderTemplateEditor(view, ctx, templateId) {
                 <button type="button" class="icon-btn icon-btn-sm" data-fdel="${si}:${fi}" aria-label="Eliminar campo">✕</button>
               </div>
             </div>`).join('')}
-          <button type="button" class="btn btn-sm" data-fadd="${si}">＋ Añadir ${excel ? 'dato de la hoja' : 'campo'}</button>
+          <button type="button" class="btn btn-sm" data-fadd="${si}">＋ Añadir campo</button>
         </section>`).join('')}
       <div class="form-actions">
-        ${excel ? '' : '<button type="button" class="btn" id="tpl-addsec">＋ Añadir sección</button>'}
+        <button type="button" class="btn" id="tpl-addsec">＋ Añadir sección</button>
         <a class="btn btn-primary" href="#/p/${pid}/forms">Listo</a>
       </div>`;
     bind();
@@ -97,24 +71,7 @@ export async function renderTemplateEditor(view, ctx, templateId) {
     view.querySelectorAll('[data-type]').forEach((i) => (i.onchange = () => { const [s, f] = at(i.dataset.type); t.sections[s].fields[f].type = i.value; save(true); }));
     view.querySelectorAll('[data-options]').forEach((i) => (i.oninput = () => { const [s, f] = at(i.dataset.options); t.sections[s].fields[f].options = i.value.split(',').map((x) => x.trim()).filter(Boolean); save(); }));
     view.querySelectorAll('[data-req]').forEach((i) => (i.onchange = () => { const [s, f] = at(i.dataset.req); t.sections[s].fields[f].required = i.checked; save(); }));
-    const addFromSheet = (section) => openExcelSheet(t, {
-      section,
-      onAdd: ({ sheet, ref, label, section: si, type }) => {
-        // En su sitio según la hoja (antes del primer dato que esté más abajo)
-        const pos = (f) => { const p = parseRef(fieldCells(f)[0] || ''); return p ? (f.x.sheet || 0) * 1e6 + p.r * 100 + p.c : Infinity; };
-        const field = { id: uid().slice(0, 8), label, type, x: { sheet, mode: 'set', ref } };
-        const list = t.sections[si].fields;
-        const at = list.findIndex((f) => pos(f) > pos(field));
-        list.splice(at < 0 ? list.length : at, 0, field);
-        save(true);
-      },
-    });
-    view.querySelector('#tpl-sheet')?.addEventListener('click', () => openExcelSheet(t));
-    view.querySelectorAll('[data-fadd]').forEach((b) => (b.onclick = () => {
-      if (excel) return addFromSheet(Number(b.dataset.fadd));
-      t.sections[b.dataset.fadd].fields.push(newField());
-      save(true);
-    }));
+    view.querySelectorAll('[data-fadd]').forEach((b) => (b.onclick = () => { t.sections[b.dataset.fadd].fields.push(newField()); save(true); }));
     view.querySelectorAll('[data-fdel]').forEach((b) => (b.onclick = () => { const [s, f] = at(b.dataset.fdel); t.sections[s].fields.splice(f, 1); save(true); }));
     view.querySelectorAll('[data-fmove]').forEach((b) => (b.onclick = () => {
       const [s, f] = at(b.dataset.fmove); const d = Number(b.dataset.dir); const arr = t.sections[s].fields;
@@ -129,7 +86,6 @@ export async function renderTemplateEditor(view, ctx, templateId) {
       if (!(await confirmDialog('¿Eliminar esta sección y sus campos?'))) return;
       t.sections.splice(Number(b.dataset.secdel), 1); save(true);
     }));
-    if (excel) return;
     view.querySelector('#tpl-addsec').onclick = () => { t.sections.push({ title: `Sección ${t.sections.length + 1}`, fields: [newField()] }); save(true); };
   };
   draw();

@@ -156,11 +156,6 @@ numeradas y dime en qué orden van. Todo el texto de la interfaz y los comentari
 - Parte diario, inspección de calidad y de seguridad, y plantillas propias (editor de plantillas con secciones
   y campos: texto, número, sí/no/NA, lista, fecha, cuadrillas con trabajadores y horas, fotos).
 - Firma con el dedo, cierre del parte, descarga en PDF y crear una tarea desde una no conformidad.
-- Protocolos desde Excel: importar el formato .xlsx de la empresa tal cual; la app lee el libro (es un zip de XML) y detecta
-  los datos a llenar (casillas con borde junto a su etiqueta, «Etiqueta:» que se completa, columnas SI / NO / N/A, casillas
-  de Wingdings, títulos de columna, tablas, comentarios en varias filas y bloques de firmas con Nombre / Firma / Fecha). El
-  usuario revisa la propuesta (vista de la hoja con las celdas resaltadas; añadir un dato tocando su celda), lo llena en el
-  móvil y descarga el mismo Excel con cada dato en su celda, conservando formato, logos y fórmulas; firmas como imagen.
 
 8b. MODELOS 3D
 --------------
