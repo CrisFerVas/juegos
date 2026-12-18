@@ -2039,3 +2039,18 @@ en el mismo commit que el cambio.
     En la siguiente pasada de la CI falló una vez «planos: mover y copiar a otra carpeta (PC)» (pasaba en todas las anteriores): `modal()`
     enfoca su primer campo a los 30 ms y en la CI lenta eso llegaba después del `fill`, así que Enter caía en el desplegable. La prueba
     pulsa ahora Enter en el propio campo (`page.press`). Para una persona no pasa (nadie escribe en 30 ms).
+
+216. **Prueba de 1000 usuarios a la vez e informe en PDF** (petición del usuario: «realiza una prueba con 1000 usuarios a la vez usando la
+    app y muéstrame las gráficas en un informe breve en PDF con los parámetros necesarios para que un ingeniero senior pueda validarla»).
+    `scripts/carga1000.mjs`: servidor en su propio proceso (`carga1000/servidor.mjs`, envía cada segundo CPU, RSS, retardo del bucle de
+    eventos y conexiones), 1000 usuarios en 3 procesos (`carga1000/usuarios.mjs`, las mismas peticiones que `js/core/sync.js`), 50 proyectos
+    de 20 personas con 100 tareas y 5 fotos; entrada en 60 s, 5 min de trabajo (sync cada 15 s, cambio en el 25 % de las vueltas: comentario
+    en tarea ajena, tarea nueva o estado propio; foto de 250 KB cada ~4 min; abre el 20 % de las fotos nuevas), 2 ráfagas de los 1000 a la vez
+    y sincronización final; 3 teléfonos Chromium con la app real en modo equipo (sesión en `obraplan.session`). Comprueba al final que cada
+    copia local coincide con el servidor (huella SHA-1) y que no se pierde ningún comentario concurrente. `scripts/carga1000-informe.mjs`
+    genera el PDF (gráficas SVG propias, Chromium) a partir de `docs/carga1000-resultados.json`. Resultado (contenedor de 4 núcleos):
+    33 654 peticiones, 0 errores; sync p50/p95/p99 1/2/4 ms en trabajo normal; ráfaga de 1000 a la vez resuelta en ~0,27 s (p99 250 ms);
+    CPU del servidor ~7 % de un núcleo (55-75 % durante la entrada, por scrypt), 209 MB de RAM, bloqueo p99 ~11 ms (104 ms en la ráfaga);
+    1000/1000 copias idénticas, 0 de 2668 comentarios perdidos, 1652/1652 fotos en disco; los teléfonos arrancan en 0,6 s y tienen el
+    proyecto en 0,9 s, y ven las tareas de los demás en p50 8 s (lo marca el intervalo de 15 s de la app). Límites por IP desactivados en la
+    prueba (todos salen de 127.0.0.1); no incluye latencia de internet ni TLS.

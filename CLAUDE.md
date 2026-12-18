@@ -38,7 +38,8 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 - **Servidor** (`server/`): Node ≥ 22.5, sin dependencias, SQLite integrado (`node:sqlite`).
   `npm start` (PORT, HOST, DATA_DIR=./data; TRUST_PROXY=1 tras un proxy, CORS_ORIGINS, BACKUP_QUOTA_GB, nº 209; SNAPSHOT_DAYS, nº 211),
   `npm run test:server` (38 tests: `api.test.js`, `account.test.js`, `robust.test.js`, `backup.test.js`), `npm run carga -- 200 100`
-  (prueba de carga, también en la CI), `npm run admin -- reset-password <email>` / `users` (`server/admin.js`). `Dockerfile` incluido
+  (prueba de carga, también en la CI), `node scripts/carga1000.mjs 1000 5` + `node scripts/carga1000-informe.mjs` (prueba de 1000 usuarios con
+  la app real en 3 teléfonos e informe PDF `docs/PlanMark-prueba-1000-usuarios.pdf`, nº 216; ~9 min), `npm run admin -- reset-password <email>` / `users` (`server/admin.js`). `Dockerfile` incluido
   (no probado; con HEALTHCHECK). **Copia en la nube** (nº 209): `/api/backups` (lista, `check`, `files/:id`, guardar, restaurar,
   borrar); datos.json comprimido en la tabla `backups`, archivos en `DATA_DIR/backups/<usuario>/` una vez por id; admite copias de solo
   cambios (`obraplan-delta`, `applyDelta`) y guarda la versión completa; conserva las 10 últimas y una por día del último mes (nº 210).
@@ -162,9 +163,9 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 
 ## Historial
 
-El registro numerado de todo lo hecho (nº 1-215, con detalles, causas y pruebas) está en **`docs/historial.md`**. Los «nº N»
+El registro numerado de todo lo hecho (nº 1-216, con detalles, causas y pruebas) está en **`docs/historial.md`**. Los «nº N»
 de este archivo y del código remiten a él. Al terminar una funcionalidad, añadir ahí su entrada con el número siguiente
-(próximo: **nº 216**) y, si cambia la forma de trabajar, actualizar también este archivo.
+(próximo: **nº 217**) y, si cambia la forma de trabajar, actualizar también este archivo.
 
 ## Estado actual (para retomar)
 - Última versión publicada: **v221** (`CACHE` en `sw.js`; puntitos del visor de fotos encima de los botones y diagnóstico de la CI, nº 215), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
