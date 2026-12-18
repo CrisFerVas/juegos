@@ -187,11 +187,11 @@ test('copia en una carpeta (PC): espejo que solo escribe lo nuevo, quita lo borr
       const t = (await db.all('tasks'))[0];
       await db.put('tasks', { ...t, title: 'Perdido' });
     });
-    const reloaded = a.page.waitForEvent('load', { timeout: 30000 });
+    // Se comprueba antes de la recarga que hace la app 1,5 s después: en la CI de GitHub, recargar tras leer del almacenamiento
+    // privado (la «carpeta» de esta prueba) tumba el navegador entero (nº 215); las demás restauraciones sí prueban la recarga.
     await a.page.click('#bk-folder-restore');
     await a.page.click('#modal-root > .modal-backdrop:last-child [type=submit]');
-    await reloaded;
-    await a.page.waitForFunction(() => window.__obraplanBooted);
+    await a.page.waitForSelector('text=Copia restaurada', { timeout: 20000 });
     const titles = await a.page.evaluate(async () => (await (await import('/js/core/db.js')).db.all('tasks')).map((t) => t.title));
     assert.ok(titles.includes('Cambio en carpeta') && !titles.includes('Perdido'));
     await expectNoErrors(a.page, a.errors);

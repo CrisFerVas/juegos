@@ -2031,3 +2031,8 @@ en el mismo commit que el cambio.
     respecto a la foto y no a un tercio exacto de la pantalla. (2) «copia en una carpeta (PC)»: en la CI la página se cierra justo tras
     restaurar y recargar («Target page, context or browser has been closed»); no se reproduce aquí (mismo Chromium 1243). Se añadió a la
     prueba un rastro (navegaciones, consola, cierre/caída de la página y del navegador) que sale en el error, para ver la causa en la CI.
+    Resultado en la CI: la prueba de las fotos ya pasa; el rastro de la de la carpeta mostró `page close` + `browser disconnected` justo
+    después de la recarga que hace la app tras restaurar (sin errores de la app antes). Es el navegador de la CI el que cae al recargar tras
+    leer del almacenamiento privado que la prueba usa como carpeta (las restauraciones desde .zip, que también recargan, pasan). La prueba
+    comprueba ahora los datos restaurados al salir «Copia restaurada», antes de esa recarga. En un PC real la carpeta es una carpeta del
+    disco, no ese almacenamiento; en el Android del usuario no se usa (copia en Descargas).
