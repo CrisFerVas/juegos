@@ -2036,3 +2036,6 @@ en el mismo commit que el cambio.
     leer del almacenamiento privado que la prueba usa como carpeta (las restauraciones desde .zip, que también recargan, pasan). La prueba
     comprueba ahora los datos restaurados al salir «Copia restaurada», antes de esa recarga. En un PC real la carpeta es una carpeta del
     disco, no ese almacenamiento; en el Android del usuario no se usa (copia en Descargas).
+    En la siguiente pasada de la CI falló una vez «planos: mover y copiar a otra carpeta (PC)» (pasaba en todas las anteriores): `modal()`
+    enfoca su primer campo a los 30 ms y en la CI lenta eso llegaba después del `fill`, así que Enter caía en el desplegable. La prueba
+    pulsa ahora Enter en el propio campo (`page.press`). Para una persona no pasa (nadie escribe en 30 ms).

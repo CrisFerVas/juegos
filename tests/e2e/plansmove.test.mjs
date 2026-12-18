@@ -41,7 +41,8 @@ for (const desktop of [false, true]) {
     await sheetAction(page, sheet.id, 'Mover a otra carpeta');
     await page.selectOption('.modal-backdrop:not(.closing) select[name=folder]', '');
     await page.fill('.modal-backdrop:not(.closing) input[name=newFolder]', 'Destino');
-    if (desktop) await page.keyboard.press('Enter');
+    // Enter dentro del campo: la ventana enfoca su primer campo a los 30 ms y en la CI lenta eso llegaba después del fill (nº 215)
+    if (desktop) await page.press('.modal-backdrop:not(.closing) input[name=newFolder]', 'Enter');
     else await page.click('.modal-backdrop:not(.closing) button[type=submit]');
     await until(page, ({ p, id }) => import('/js/core/db.js').then((m) => m.db.get('sheets', id)).then((s) => s.folder === 'Destino'), { p: pid, id: sheet.id });
     await inFolder(page, 'Destino', sheet.id).waitFor();
