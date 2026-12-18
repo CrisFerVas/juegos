@@ -132,60 +132,71 @@ test('copia en una carpeta (PC): espejo que solo escribe lo nuevo, quita lo borr
   await a.context.addInitScript(() => {
     window.showDirectoryPicker = () => navigator.storage.getDirectory();
   });
-  await openApp(a.page, web.url);
-  await loadDemo(a.page);
-  const files = await blobFiles(a.page);
-  await openBackupCard(a.page);
-  await a.page.click('#bk-folder');
-  await a.page.waitForSelector('text=PlanMark-copia');
-  const mirror = () => a.page.evaluate(async () => {
-    const root = await (await navigator.storage.getDirectory()).getDirectoryHandle('PlanMark-copia');
-    const out = {};
-    for await (const [name, h] of (await root.getDirectoryHandle('archivos')).entries()) out[name] = (await h.getFile()).lastModified;
-    const data = await (await root.getFileHandle('datos.json')).getFile();
-    return { files: out, data: JSON.parse(await data.text()), dataAt: data.lastModified };
-  });
+  // Diagnóstico: en la CI de GitHub esta prueba acaba con «Target page, context or browser has been closed» al restaurar
+  const trace = [];
+  a.page.on('crash', () => trace.push('page crash'));
+  a.page.on('close', () => trace.push('page close'));
+  a.page.on('framenavigated', (f) => f === a.page.mainFrame() && trace.push(`nav ${f.url()}`));
+  a.page.on('console', (m) => trace.push(`console.${m.type()}: ${m.text().slice(0, 200)}`));
+  browser.once('disconnected', () => trace.push('browser disconnected'));
+  try {
+    await openApp(a.page, web.url);
+    await loadDemo(a.page);
+    const files = await blobFiles(a.page);
+    await openBackupCard(a.page);
+    await a.page.click('#bk-folder');
+    await a.page.waitForSelector('text=PlanMark-copia');
+    const mirror = () => a.page.evaluate(async () => {
+      const root = await (await navigator.storage.getDirectory()).getDirectoryHandle('PlanMark-copia');
+      const out = {};
+      for await (const [name, h] of (await root.getDirectoryHandle('archivos')).entries()) out[name] = (await h.getFile()).lastModified;
+      const data = await (await root.getFileHandle('datos.json')).getFile();
+      return { files: out, data: JSON.parse(await data.text()), dataAt: data.lastModified };
+    });
 
-  await a.page.click('#bk-device-now');
-  await until(a.page, () => JSON.parse(localStorage.getItem('obraplan.driveBackup')).lastDevice > 0, null, { timeout: 20000 });
-  const first = await mirror();
-  assert.equal(Object.keys(first.files).length, files);
+    await a.page.click('#bk-device-now');
+    await until(a.page, () => JSON.parse(localStorage.getItem('obraplan.driveBackup')).lastDevice > 0, null, { timeout: 20000 });
+    const first = await mirror();
+    assert.equal(Object.keys(first.files).length, files);
 
-  // Sin cambios: no se reescribe nada
-  await a.page.click('#bk-device-now');
-  await a.page.waitForSelector('.toast:has-text("No hay cambios")');
-  assert.equal((await mirror()).dataAt, first.dataAt);
+    // Sin cambios: no se reescribe nada
+    await a.page.click('#bk-device-now');
+    await a.page.waitForSelector('.toast:has-text("No hay cambios")');
+    assert.equal((await mirror()).dataAt, first.dataAt);
 
-  // Un cambio y un archivo borrado: los demás archivos no se tocan
-  await editTask(a.page, 'Cambio en carpeta');
-  const gone = await a.page.evaluate(async () => {
-    const { db } = await import('/js/core/db.js');
-    const f = (await db.all('files')).find((x) => x.blob);
-    await db.del('files', f.id);
-    return f.id;
-  });
-  const before = JSON.parse(await a.page.evaluate(() => localStorage.getItem('obraplan.driveBackup'))).lastDevice;
-  await a.page.click('#bk-device-now');
-  await until(a.page, (t) => JSON.parse(localStorage.getItem('obraplan.driveBackup')).lastDevice > t, before, { timeout: 20000 });
-  const second = await mirror();
-  assert.equal(Object.keys(second.files).length, files - 1);
-  assert.ok(!(gone in second.files));
-  for (const [id, at] of Object.entries(second.files)) assert.equal(at, first.files[id], `no se reescribe ${id}`);
-  assert.ok(second.data.stores.tasks.some((t) => t.title === 'Cambio en carpeta'));
+    // Un cambio y un archivo borrado: los demás archivos no se tocan
+    await editTask(a.page, 'Cambio en carpeta');
+    const gone = await a.page.evaluate(async () => {
+      const { db } = await import('/js/core/db.js');
+      const f = (await db.all('files')).find((x) => x.blob);
+      await db.del('files', f.id);
+      return f.id;
+    });
+    const before = JSON.parse(await a.page.evaluate(() => localStorage.getItem('obraplan.driveBackup'))).lastDevice;
+    await a.page.click('#bk-device-now');
+    await until(a.page, (t) => JSON.parse(localStorage.getItem('obraplan.driveBackup')).lastDevice > t, before, { timeout: 20000 });
+    const second = await mirror();
+    assert.equal(Object.keys(second.files).length, files - 1);
+    assert.ok(!(gone in second.files));
+    for (const [id, at] of Object.entries(second.files)) assert.equal(at, first.files[id], `no se reescribe ${id}`);
+    assert.ok(second.data.stores.tasks.some((t) => t.title === 'Cambio en carpeta'));
 
-  // Restaurar desde la carpeta
-  await a.page.evaluate(async () => {
-    const { db } = await import('/js/core/db.js');
-    const t = (await db.all('tasks'))[0];
-    await db.put('tasks', { ...t, title: 'Perdido' });
-  });
-  const reloaded = a.page.waitForEvent('load', { timeout: 30000 });
-  await a.page.click('#bk-folder-restore');
-  await a.page.click('#modal-root > .modal-backdrop:last-child [type=submit]');
-  await reloaded;
-  await a.page.waitForFunction(() => window.__obraplanBooted);
-  const titles = await a.page.evaluate(async () => (await (await import('/js/core/db.js')).db.all('tasks')).map((t) => t.title));
-  assert.ok(titles.includes('Cambio en carpeta') && !titles.includes('Perdido'));
-  await expectNoErrors(a.page, a.errors);
+    // Restaurar desde la carpeta
+    await a.page.evaluate(async () => {
+      const { db } = await import('/js/core/db.js');
+      const t = (await db.all('tasks'))[0];
+      await db.put('tasks', { ...t, title: 'Perdido' });
+    });
+    const reloaded = a.page.waitForEvent('load', { timeout: 30000 });
+    await a.page.click('#bk-folder-restore');
+    await a.page.click('#modal-root > .modal-backdrop:last-child [type=submit]');
+    await reloaded;
+    await a.page.waitForFunction(() => window.__obraplanBooted);
+    const titles = await a.page.evaluate(async () => (await (await import('/js/core/db.js')).db.all('tasks')).map((t) => t.title));
+    assert.ok(titles.includes('Cambio en carpeta') && !titles.includes('Perdido'));
+    await expectNoErrors(a.page, a.errors);
+  } catch (err) {
+    throw new Error(`${err.message.split('\n')[0]}\nRastro:\n${trace.slice(-25).join('\n')}`);
+  }
   await a.context.close();
 });

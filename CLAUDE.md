@@ -162,12 +162,12 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 
 ## Historial
 
-El registro numerado de todo lo hecho (nº 1-214, con detalles, causas y pruebas) está en **`docs/historial.md`**. Los «nº N»
+El registro numerado de todo lo hecho (nº 1-215, con detalles, causas y pruebas) está en **`docs/historial.md`**. Los «nº N»
 de este archivo y del código remiten a él. Al terminar una funcionalidad, añadir ahí su entrada con el número siguiente
-(próximo: **nº 215**) y, si cambia la forma de trabajar, actualizar también este archivo.
+(próximo: **nº 216**) y, si cambia la forma de trabajar, actualizar también este archivo.
 
 ## Estado actual (para retomar)
-- Última versión publicada: **v220** (`CACHE` en `sw.js`; se quitaron los protocolos desde Excel, nº 214), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v221** (`CACHE` en `sw.js`; puntitos del visor de fotos encima de los botones y diagnóstico de la CI, nº 215), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Antes de publicar**: recordar al usuario cambiar «Compartir proyecto» al modo cooperativo (ver ⚠️ en «Pendiente / ideas»).
 - **Copias automáticas y acumulativas (nº 210)**: sin ventana diaria; la primera copia es completa y las siguientes solo llevan los cambios.

@@ -2021,3 +2021,13 @@ en el mismo commit que el cambio.
     `excelfill.js`, `views/excelsheet.js`, su prueba e2e y el formato de prueba. Datos: las plantillas `kind: 'excel'` y sus partes que se
     hubieran creado en la v219 se conservan y se ven como plantillas normales (los campos de tabla y firma se muestran como texto). No
     volver a proponer esta función.
+
+215. **Puntitos del visor de fotos encima de los botones y pruebas de la CI (v221)** (el usuario creyó que se había borrado el informe
+    fotográfico: sigue en Tareas › «Informe»; al revisarlo se vio que la CI de GitHub fallaba desde la v216 y pidió investigarlo).
+    Dos pruebas fallaban siempre en GitHub y pasaban en el contenedor: (1) «fotos del plano… (teléfono)»: los puntitos (centrados en la fila
+    de abajo) quedaban bajo «Añadir» por 0,4 px con la fuente del runner; en la pantalla del usuario (384 px) choca con solo 2 fotos y con 8
+    también tapa el zoom. Arreglo: `.pv .pv-dots` encima de la fila de botones (76 px; 68 px en horizontal bajo), con ajuste de línea. La
+    prueba del teléfono usa ahora 384×832 (falla sin el arreglo) y comprueba también el zoom; la de «Descargar/Anotar a la derecha» mide
+    respecto a la foto y no a un tercio exacto de la pantalla. (2) «copia en una carpeta (PC)»: en la CI la página se cierra justo tras
+    restaurar y recargar («Target page, context or browser has been closed»); no se reproduce aquí (mismo Chromium 1243). Se añadió a la
+    prueba un rastro (navegaciones, consola, cierre/caída de la página y del navegador) que sale en el error, para ver la causa en la CI.

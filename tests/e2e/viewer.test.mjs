@@ -295,6 +295,7 @@ test('visor en horizontal (teléfono): la barra se despliega hacia arriba pegada
 
 for (const desktop of [false, true]) test(`fotos del plano: la información y las acciones van en un menú desplegable (${desktop ? 'PC' : 'teléfono'})`, async () => {
   const { page, context, errors } = await newPhone(browser, { desktop });
+  if (!desktop) await page.setViewportSize({ width: 384, height: 832 }); // pantalla del Samsung del usuario (nº 215)
   await openApp(page, server.url);
   const pid = await loadDemo(page);
   const sid = await page.evaluate(async (p) => {
@@ -330,13 +331,15 @@ for (const desktop of [false, true]) test(`fotos del plano: la información y la
   assert.ok(add && add.x + add.width <= btn.x && add.x >= zoom.x + zoom.width, `«Añadir» entre el zoom y el ⋮ ${JSON.stringify([zoom, add, btn])}`);
   const dots = await page.locator('.pv .pv-dots span').last().boundingBox();
   assert.ok(dots.x + dots.width <= add.x || dots.y + dots.height <= add.y, `los puntitos no quedan debajo ${JSON.stringify([dots, add])}`);
+  const dot0 = await page.locator('.pv .pv-dots span').first().boundingBox();
+  assert.ok(dot0.y + dot0.height <= zoom.y || dot0.x >= zoom.x + zoom.width, `los puntitos no quedan debajo del zoom ${JSON.stringify([dot0, zoom])}`);
   // «Descargar» y «Anotar» arriba a la derecha (nº 199), dentro de la pantalla y encima de la foto
   const top = await page.locator('#pv-download').boundingBox();
   const ann = await page.locator('#pv-annotate').boundingBox();
   const stage = await page.locator('.pv-stage').boundingBox();
   assert.ok(top.y < stage.y + 70 && ann.y < stage.y + 70, 'arriba');
   assert.ok(top.x + top.width <= ann.x && ann.x + ann.width <= vp.width, `en fila a la derecha ${JSON.stringify([top, ann])}`);
-  assert.ok(top.x > vp.width / 3, 'a la derecha');
+  assert.ok(ann.x + ann.width > stage.x + stage.width - 40 && top.x > stage.x + stage.width / 4, `a la derecha ${JSON.stringify([top, ann, stage])}`);
   let dl = page.waitForEvent('download');
   await page.click('#pv-download');
   assert.match((await dl).suggestedFilename(), /_foto_01\.jpg$/);

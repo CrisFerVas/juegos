@@ -3268,3 +3268,8 @@ html.sel-menus label:has(> select:not([multiple]):not([size]):not([data-native])
 .voice-track span { display: block; height: 100%; width: 0; background: var(--accent); transition: width .25s linear; }
 .voice-len { font-size: .8rem; color: var(--muted); font-variant-numeric: tabular-nums; min-width: 3ch; }
 @media (hover: hover) { .voice-play:hover { filter: brightness(1.1); } .voice-btn:hover { background: var(--surface-2); } }
+
+/* ---------- nº 215: los puntitos de las fotos van encima de la fila de botones (zoom, «Añadir», ⋮) ---------- */
+/* En una línea con ellos chocaban en pantallas estrechas (384 px) y con muchas fotos. */
+.pv .pv-dots { bottom: calc(76px + env(safe-area-inset-bottom, 0px)); padding: 0 16px; flex-wrap: wrap; pointer-events: none; }
+@media (orientation: landscape) and (max-height: 540px) { .pv .pv-dots { bottom: calc(68px + env(safe-area-inset-bottom, 0px)); } }

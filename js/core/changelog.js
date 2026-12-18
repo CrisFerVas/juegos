@@ -3,6 +3,9 @@
 // `npm run check` lo comprueba, así que cada versión nueva añade aquí lo que cambió para el usuario.
 
 export const CHANGES = [
+  { v: 221, date: '2026-12-18', items: [
+    { id: 'photo-dots-above', text: 'Visor de fotos del plano: los puntitos que indican cuántas fotos hay ahora van encima de los botones de abajo. En pantallas estrechas y con varias fotos quedaban tapados por «Añadir» y por el zoom.' },
+  ] },
   { v: 220, date: '2026-12-16', items: [
     { id: 'excel-protocols-removed', text: 'Se quitó «Importar formato Excel» de Partes › Plantillas (protocolos desde Excel). Las plantillas y partes que hubieras creado con él no se borran: quedan como plantillas normales.' },
   ] },
