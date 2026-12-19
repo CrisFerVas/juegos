@@ -155,57 +155,85 @@ test('pantalla de inicio: solo los proyectos (sin resumen) y buscador de proyect
   await context.close();
 });
 
-test('temas: al instalar la app, «Como el sistema» con Azul Acero (v136)', async () => {
+test('temas: al instalar la app, «Como el sistema» con Laguna (nº 219)', async () => {
   const { page, context, errors } = await newPhone(browser);
   await page.emulateMedia({ colorScheme: 'dark' });
   await openApp(page, server.url, '#/config/apariencia');
   await page.waitForSelector('.theme-swatch');
   const css = (v) => page.evaluate((name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim(), v);
-  assert.equal(await page.locator('.theme-swatch.on .theme-name').innerText(), 'Azul Acero');
+  assert.equal(await page.locator('.theme-swatch.on .theme-name').innerText(), 'Laguna');
   assert.equal(await page.locator('[data-mode="system"]').evaluate((b) => b.classList.contains('on') || b.getAttribute('aria-pressed') === 'true' || b.classList.contains('active')), true);
-  assert.equal((await css('--bg')).toUpperCase(), '#060A15');
+  assert.equal((await css('--bg')).toUpperCase(), '#071817');
   await page.emulateMedia({ colorScheme: 'light' });
-  assert.equal((await css('--bg')).toUpperCase(), '#EEF3FB');
+  assert.equal((await css('--bg')).toUpperCase(), '#F1F8F7');
   await expectNoErrors(page, errors);
   await context.close();
 });
 
-test('temas: 4 temas en claro/oscuro, «Como el sistema» sigue al teléfono y los temas antiguos pasan a Sistema', async () => {
+test('temas: 6 temas en claro/oscuro con buen contraste, «Como el sistema» sigue al teléfono y los antiguos pasan a Laguna', async () => {
   const { page, context, errors } = await newPhone(browser);
-  // Configuración de una versión anterior (tema Grafito, que ya no existe)
+  // Configuración de una versión anterior (Azul Acero, que ya no existe)
   await page.goto(`${server.url}icons/icon-64.png`);
   await page.evaluate(() => {
-    localStorage.setItem('obraplan.themeConfig', JSON.stringify({ mode: 'light', preset: 'grafito', custom: { accent: '#ff0000' } }));
+    localStorage.setItem('obraplan.themeConfig', JSON.stringify({ mode: 'light', preset: 'acero' }));
     localStorage.setItem('obraplan.theme', 'light');
   });
   await openApp(page, server.url, '#/config/apariencia');
   await page.waitForSelector('.theme-swatch');
   const css = (v) => page.evaluate((name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim(), v);
-  assert.equal(await page.locator('.theme-swatch').count(), 4);
-  assert.equal(await page.locator('.theme-swatch.on .theme-name').innerText(), 'Sistema');
-  assert.equal((await css('--bg')).toUpperCase(), '#F2F2F7');
+  assert.deepEqual(await page.locator('.theme-swatch .theme-name').allInnerTexts(), ['Laguna', 'Aurora', 'Señal', 'Terracota', 'Lavanda', 'Cobre']);
+  assert.equal(await page.locator('.theme-swatch.on .theme-name').innerText(), 'Laguna');
+  assert.equal((await css('--bg')).toUpperCase(), '#F1F8F7');
 
-  // Azul Acero en oscuro
-  await page.click('[data-preset="acero"]');
+  // Contraste de los 12 esquemas: texto, secundario, acento como texto y texto sobre el acento y el degradado
+  const low = await page.evaluate(async () => {
+    const { THEMES } = await import('/js/core/theme.js');
+    const lum = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255)
+      .map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((a, v, i) => a + v * [0.2126, 0.7152, 0.0722][i], 0);
+    const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
+    const out = [];
+    for (const t of THEMES) for (const s of ['light', 'dark']) {
+      const p = t[s];
+      const checks = { texto: [p.text, p.bg, 7], secundario: [p.muted, p.surface, 4.5], acento: [p.accent, p.surface, 4.5],
+        sobreAcento: [p.onAccent, p.accent, 4.5], degradado1: [p.onAccent, p.grad[0], 4.5], degradado2: [p.onAccent, p.grad[1], 4.5] };
+      for (const [k, [a, b, min]] of Object.entries(checks)) if (ratio(a, b) < min) out.push(`${t.id} ${s} ${k} ${ratio(a, b).toFixed(1)}`);
+    }
+    return out;
+  });
+  assert.deepEqual(low, []);
+
+  // Señal en oscuro: amarillo con texto oscuro encima
+  await page.click('[data-preset="senal"]');
   await settle(page);
   await page.click('[data-mode="dark"]');
   await settle(page);
-  assert.equal((await css('--bg')).toUpperCase(), '#060A15');
-  assert.equal((await css('--accent')).toUpperCase(), '#3B82F6');
-  assert.equal(await page.getAttribute('meta[name=theme-color]', 'content'), '#0B1530');
+  assert.equal((await css('--bg')).toUpperCase(), '#111214');
+  assert.equal((await css('--accent')).toUpperCase(), '#FACC15');
+  assert.equal((await css('--on-accent')).toUpperCase(), '#1A1500');
+  assert.equal(await page.getAttribute('meta[name=theme-color]', 'content'), '#1A1C1F');
+  // Los elementos con fondo del acento usan el texto oscuro, no blanco fijo
+  const onAccent = await page.evaluate(() => {
+    const el = document.createElement('div');
+    el.className = 'nav-item active';
+    document.body.append(el);
+    const c = getComputedStyle(el).color;
+    el.remove();
+    return c;
+  });
+  assert.equal(onAccent, 'rgb(26, 21, 0)');
 
   // Como el sistema: cambia con el modo del teléfono
   await page.click('[data-mode="system"]');
   await settle(page);
   await page.emulateMedia({ colorScheme: 'light' });
-  assert.equal((await css('--bg')).toUpperCase(), '#EEF3FB');
+  assert.equal((await css('--bg')).toUpperCase(), '#F7F7F4');
   await page.emulateMedia({ colorScheme: 'dark' });
-  assert.equal((await css('--bg')).toUpperCase(), '#060A15');
+  assert.equal((await css('--bg')).toUpperCase(), '#111214');
 
   // Se conserva al recargar (sin destellos: la hoja la pone index.html antes de la app)
   await page.reload();
   assert.equal(await page.evaluate(() => !!document.getElementById('theme-vars')), true);
-  assert.equal((await css('--bg')).toUpperCase(), '#060A15');
+  assert.equal((await css('--bg')).toUpperCase(), '#111214');
   await expectNoErrors(page, errors);
   await context.close();
 });

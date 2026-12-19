@@ -1,5 +1,5 @@
 // Temas de la app (por dispositivo y sincronizados con la cuenta): modo Claro / Oscuro / Como el sistema
-// + uno de 4 temas (Sistema, Azul Acero, Naranja Obra, Verde Esmeralda), cada uno con versión clara y oscura
+// + uno de 6 temas (nº 219: Laguna, Aurora, Señal, Terracota, Lavanda, Cobre), cada uno con versión clara y oscura
 // y un degradado propio (--grad: fondo de inicio, portadas, barras de progreso y botones principales).
 // Se aplican con una hoja <style id="theme-vars"> que define las variables para claro y oscuro (así «Como el
 // sistema» cambia solo cuando el teléfono cambia). El CSS se guarda en localStorage (obraplan.themeVars) para que
@@ -12,34 +12,46 @@ const MODE_KEY = 'obraplan.theme'; // también lo lee el script de index.html
 export const MODES = [{ id: 'light', label: 'Claro' }, { id: 'dark', label: 'Oscuro' }, { id: 'system', label: 'Como el sistema' }];
 
 /**
- * Paleta aprobada por el usuario (v51). Por esquema: fondo, tarjetas, barras, texto, texto secundario,
- * color principal y degradado [inicio, fin].
+ * Temas elegidos por el usuario (nº 219, presentación «Seis temas con carácter»). Por esquema: fondo, tarjetas,
+ * superficie elevada, borde, barras, texto, texto secundario, color principal, texto sobre el color principal y
+ * degradado [inicio, fin]. Contraste comprobado en los 12: texto ≥ 14:1, secundario ≥ 6:1, color principal como texto
+ * y texto sobre el color principal o el degradado ≥ 4,5:1 (por eso en los oscuros el texto sobre el acento es oscuro).
  */
 export const THEMES = [
   {
-    id: 'sistema', name: 'Sistema', desc: 'Neutro, como los ajustes del teléfono',
-    light: { bg: '#F2F2F7', surface: '#FFFFFF', bar: '#F9F9FB', text: '#1C1C1E', muted: '#6C6C72', accent: '#007AFF', grad: ['#8E8E93', '#3A3A3C'] },
-    dark: { bg: '#000000', surface: '#202023', bar: '#161618', text: '#F2F2F7', muted: '#98989F', accent: '#0A84FF', grad: ['#636366', '#2C2C2E'] },
+    id: 'laguna', name: 'Laguna', desc: 'Verde azulado: aire, agua y orden',
+    light: { bg: '#F1F8F7', surface: '#FFFFFF', elevated: '#E3F1EF', border: '#CDE3E0', bar: '#FFFFFF', text: '#0B2A2A', muted: '#47605F', accent: '#0F766E', onAccent: '#FFFFFF', grad: ['#0F766E', '#0E7490'] },
+    dark: { bg: '#071817', surface: '#0D2221', elevated: '#142E2C', border: '#1F403D', bar: '#0D2221', text: '#E6F4F2', muted: '#93B3AF', accent: '#2DD4BF', onAccent: '#042F2B', grad: ['#2DD4BF', '#38BDF8'] },
   },
   {
-    id: 'acero', name: 'Azul Acero', desc: 'Plano técnico y estructura metálica',
-    light: { bg: '#EEF3FB', surface: '#FFFFFF', bar: '#0F1E3D', text: '#0F172A', muted: '#5B6B82', accent: '#2563EB', grad: ['#3B82F6', '#1E3A8A'] },
-    dark: { bg: '#060A15', surface: '#17223A', bar: '#0B1530', text: '#E6ECF5', muted: '#8C9AB0', accent: '#3B82F6', grad: ['#2F6FE0', '#172E6E'] },
+    id: 'aurora', name: 'Aurora', desc: 'Azul noche con destello violeta',
+    light: { bg: '#F4F5FD', surface: '#FFFFFF', elevated: '#ECEEFB', border: '#D9DDF3', bar: '#FFFFFF', text: '#12163A', muted: '#565C85', accent: '#6D28D9', onAccent: '#FFFFFF', grad: ['#7C3AED', '#2563EB'] },
+    dark: { bg: '#0B1020', surface: '#121933', elevated: '#1B2445', border: '#2A3560', bar: '#121933', text: '#EEF1FF', muted: '#A3ACD6', accent: '#A78BFA', onAccent: '#140A33', grad: ['#A78BFA', '#60A5FA'] },
   },
   {
-    id: 'obra', name: 'Naranja Obra', desc: 'Naranja de seguridad de obra',
-    light: { bg: '#FBF6F1', surface: '#FFFFFF', bar: '#23170F', text: '#1F1712', muted: '#7A6A5E', accent: '#EA580C', grad: ['#FB923C', '#C2410C'] },
-    dark: { bg: '#0B0806', surface: '#271F18', bar: '#1A120C', text: '#F3ECE6', muted: '#A8998C', accent: '#FB7A2A', grad: ['#E8741F', '#9A330A'] },
+    id: 'senal', name: 'Señal', desc: 'Grafito y amarillo de seguridad',
+    light: { bg: '#F7F7F4', surface: '#FFFFFF', elevated: '#EFEFEA', border: '#DEDED6', bar: '#18191B', text: '#18191B', muted: '#5C5F66', accent: '#A16207', onAccent: '#FFFFFF', grad: ['#A16207', '#C2410C'] },
+    dark: { bg: '#111214', surface: '#1A1C1F', elevated: '#24272B', border: '#33373D', bar: '#1A1C1F', text: '#F5F5F2', muted: '#A8ABB0', accent: '#FACC15', onAccent: '#1A1500', grad: ['#FACC15', '#FB923C'] },
   },
   {
-    id: 'esmeralda', name: 'Verde Esmeralda', desc: 'Verde de obra conforme, tranquilo',
-    light: { bg: '#F0F7F4', surface: '#FFFFFF', bar: '#0E211B', text: '#0F1F1A', muted: '#5A7068', accent: '#059669', grad: ['#34D399', '#047857'] },
-    dark: { bg: '#050D0A', surface: '#172821', bar: '#0B1A15', text: '#E4F1EC', muted: '#8AA59B', accent: '#10B981', grad: ['#16A374', '#065F46'] },
+    id: 'terracota', name: 'Terracota', desc: 'Ladrillo, arena y luz de mañana',
+    light: { bg: '#FAF6F1', surface: '#FFFDFA', elevated: '#F2EBE2', border: '#E6DBCE', bar: '#FFFDFA', text: '#2B1D14', muted: '#6B5A4E', accent: '#C2410C', onAccent: '#FFFFFF', grad: ['#C2410C', '#B45309'] },
+    dark: { bg: '#15100C', surface: '#1F1813', elevated: '#2A211A', border: '#3B2F26', bar: '#1F1813', text: '#F7EEE6', muted: '#B9A797', accent: '#F0845A', onAccent: '#2A0F05', grad: ['#F0845A', '#E8A04A'] },
+  },
+  {
+    id: 'lavanda', name: 'Lavanda', desc: 'Violeta y frambuesa, fresco',
+    light: { bg: '#F6F4FF', surface: '#FFFFFF', elevated: '#EEEAFE', border: '#DDD6FE', bar: '#FFFFFF', text: '#1E1537', muted: '#5B5279', accent: '#7C3AED', onAccent: '#FFFFFF', grad: ['#7C3AED', '#DB2777'] },
+    dark: { bg: '#120D1F', surface: '#1B142D', elevated: '#261C3D', border: '#372A55', bar: '#1B142D', text: '#F3EEFF', muted: '#B3A8D1', accent: '#C4A5FF', onAccent: '#1E0B3D', grad: ['#B794FF', '#F48FC4'] },
+  },
+  {
+    id: 'cobre', name: 'Cobre', desc: 'Espresso, cobre y oro viejo',
+    light: { bg: '#FAF5EF', surface: '#FFFFFF', elevated: '#F3EADF', border: '#E5D7C6', bar: '#2A1F18', text: '#2A1F18', muted: '#6E5D50', accent: '#A4501F', onAccent: '#FFFFFF', grad: ['#A4501F', '#8A5A12'] },
+    dark: { bg: '#14100D', surface: '#1D1814', elevated: '#28211B', border: '#3A3028', bar: '#1D1814', text: '#F6EEE6', muted: '#B8A595', accent: '#E8834A', onAccent: '#2A1406', grad: ['#E8834A', '#E9C46A'] },
   },
 ];
-// Al instalar la app: «Como el sistema» con Azul Acero (v136). Los temas antiguos que ya no existen pasan a «Sistema».
-const DEFAULT = { mode: 'system', preset: 'acero' };
-const LEGACY_PRESET = 'sistema';
+// Al instalar la app: «Como el sistema» con Laguna (nº 219). Los temas que ya no existen (Sistema, Azul Acero,
+// Naranja Obra, Verde Esmeralda y los anteriores) pasan también a Laguna.
+const DEFAULT = { mode: 'system', preset: 'laguna' };
 
 const read = (k, d) => {
   try {
@@ -68,8 +80,7 @@ export function getThemeConfig() {
     /* sin almacenamiento */
   }
   mode = MODES.some((m) => m.id === cfg.mode) ? cfg.mode : MODES.some((m) => m.id === mode) ? mode : DEFAULT.mode;
-  // Los temas anteriores (Grafito, Bosque, Personalizado...) pasan a «Sistema»
-  const preset = THEMES.some((t) => t.id === cfg.preset) ? cfg.preset : cfg.preset ? LEGACY_PRESET : DEFAULT.preset;
+  const preset = THEMES.some((t) => t.id === cfg.preset) ? cfg.preset : DEFAULT.preset;
   return { mode, preset };
 }
 
@@ -121,14 +132,14 @@ function schemeVars(theme, scheme) {
   return {
     '--bg': p.bg,
     '--surface': p.surface,
-    '--surface-2': dark ? mix(p.surface, '#fff', 7) : mix(p.bg, p.text, 4),
-    '--border': dark ? mix(p.surface, '#fff', 13) : mix(p.bg, p.text, 11),
+    '--surface-2': p.elevated,
+    '--border': p.border,
     '--text': p.text,
     '--muted': p.muted,
     '--accent': p.accent,
     '--accent-hover': dark ? mix(p.accent, '#fff', 14) : mix(p.accent, '#000', 12),
     '--accent-soft': mix(p.surface, p.accent, dark ? 24 : 14),
-    '--on-accent': '#ffffff',
+    '--on-accent': p.onAccent,
     '--bar': p.bar,
     '--bar-text': onColor(p.bar),
     '--glass': `color-mix(in srgb, ${p.surface} 74%, transparent)`,

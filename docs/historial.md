@@ -2110,3 +2110,20 @@ en el mismo commit que el cambio.
     todos los `css/*.css` para el service worker (antes, lista fija), así que añadir o quitar una hoja no deja nada que limpiar.
     **Quitarlo**: borrar los 3 archivos, quitar las 2 líneas de `index.html`, `npm run release`, novedad y `npm test` (ensayado en una
     copia: `npm run check` queda limpio y no queda ninguna referencia).
+
+219. **Seis temas nuevos con versión clara y oscura; Laguna por defecto (v224)** (petición del usuario tras la presentación «Seis temas con
+    carácter»: aplicar los 6 temas, Laguna como predeterminado y los 6 definidos en claro y en oscuro). `THEMES` de `js/core/theme.js` pasa
+    a Laguna, Aurora, Señal, Terracota, Lavanda y Cobre (se quitan Sistema, Azul Acero, Naranja Obra y Verde Esmeralda; cualquier tema
+    guardado que ya no exista pasa a Laguna). Cada esquema define ahora también `elevated` (`--surface-2`), `border` (`--border`) y
+    `onAccent` (`--on-accent`, antes siempre blanco). En la presentación solo existía una variante de cada tema: se diseñaron las otras 6
+    (Laguna oscuro en verde petróleo, Aurora claro, Señal claro con barra grafito y ámbar, Terracota oscuro, Lavanda oscuro, Cobre claro con
+    barra espresso). Contraste comprobado en los 12 esquemas y en una prueba: texto ≥ 7:1, secundario, acento como texto y texto sobre el
+    acento y los dos extremos del degradado ≥ 4,5:1. Por eso en los oscuros el acento es claro y el texto encima es oscuro (Aurora oscuro
+    usa violeta claro `#A78BFA`: con `#8B5CF6` y texto blanco quedaba en 4,2:1). Varias reglas de `styles.css` ponían `color: #fff` fijo
+    sobre `var(--accent)` (sección activa del menú, herramientas activas, barra del visor, «Listo», asa de comparar, icono de los avisos y
+    de los tutoriales): ahora usan `var(--on-accent, #fff)`; los avisos de éxito/error/advertencia/info mantienen el blanco. `meta
+    theme-color` y el manifiesto pasan al color de barra de Laguna oscuro (`#0D2221`). Se quitó el modo de prueba de paletas del nº 218
+    (sus 3 archivos y las 2 líneas de `index.html`). Las pruebas de temas de `app.test.mjs` se rehicieron (6 temas, antiguos → Laguna,
+    Señal oscuro con texto oscuro sobre amarillo, «Como el sistema», recarga). Lo que no se trasladó de la presentación: el coral de
+    Laguna (los avisos y colores de estado siguen siendo los de siempre) y el aspecto plano sin manchas de color en PC (la app conserva
+    su profundidad del nº 58).

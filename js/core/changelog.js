@@ -3,6 +3,10 @@
 // `npm run check` lo comprueba, así que cada versión nueva añade aquí lo que cambió para el usuario.
 
 export const CHANGES = [
+  { v: 224, date: '2026-12-19', items: [
+    { id: 'themes-six', text: 'Seis temas nuevos en ⚙ › Apariencia: Laguna, Aurora, Señal, Terracota, Lavanda y Cobre, cada uno con versión clara y oscura (con «Como el sistema» cambia sola con el teléfono). Laguna, verde azulado, es el tema por defecto; los temas anteriores pasan a Laguna. En todos los temas el texto sobre el color principal se lee bien: en los oscuros va en tono oscuro sobre colores claros.' },
+    { id: 'palette-preview-removed', text: 'Se quitó la prueba de paletas (el botón redondo de abajo a la derecha con Obsidian, Nordic y Emerald).' },
+  ] },
   { v: 223, date: '2026-12-19', items: [
     { id: 'palette-preview', text: 'Prueba de paletas (temporal): abajo a la derecha hay un botón redondo pequeño; al tocarlo aparecen Original, Obsidian, Nordic y Emerald para comparar tres combinaciones de colores nuevas con el diseño de siempre. Se recuerda al recargar y «Original» lo deja todo como estaba. Se quitará cuando elijas.' },
   ] },

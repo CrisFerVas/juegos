@@ -79,8 +79,8 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   `{ desktop: true }` PC 1440×900), **bloquea** los CDN (todo va en `vendor/`) y `expectNoErrors` falla si hubo errores de JS
   **o** entradas en el registro de errores. Un archivo por área: `app` (pantallas, ventanas, avisos), `viewer` (visor y
   anotaciones), `camera`, `equipment`, `ocr`, `model3d`, `measure3d`, `plansmove`, `projectmenu`, `share`, `feedback`, `offline`,
-  `memory`, `diagnostics`, `cloudbackup`, `devicebackup`, `photoreport`, `themepreview` (temporal, nº 218). Las pruebas de una función se hacen en teléfono **y** en PC.
-  Total actual: 42 pruebas del servidor + 148 e2e. Desde la v153 los archivos e2e corren **3 a la vez**
+  `memory`, `diagnostics`, `cloudbackup`, `devicebackup`, `photoreport`. Las pruebas de una función se hacen en teléfono **y** en PC.
+  Total actual: 42 pruebas del servidor + 146 e2e. Desde la v153 los archivos e2e corren **3 a la vez**
   (`--test-concurrency=3`, ~3 min en total con `npm test`; antes ~6,5 min): cada archivo tiene su propio servidor y navegador,
   así que una prueba nueva no debe depender de otro archivo. Si un archivo crece mucho, partirlo por tema (como `viewer.test.mjs`).
 - CI: `.github/workflows/ci.yml` (Node 22, `npm ci`, `playwright install --with-deps chromium`, check + servidor + e2e).
@@ -97,7 +97,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 - **Avisos**: `toast()` solo muestra errores, advertencias, los que tienen botón y los de borrar (nº 112); uno nuevo que deba
   verse siempre lleva `important: true`. Trabajos largos con `progressToast` (cuenta como «app ocupada»: no se recarga encima).
 - **Colores**: texto sobre superficie/cristal → `--text`/`--muted`; sobre `--bar` → `--bar-text`; sobre `--accent`/`--grad` →
-  `--on-accent` (nº 85). Temas en `theme.js` (no variables en línea).
+  `--on-accent` (nº 85; nunca `#fff` fijo: en los temas oscuros es un tono oscuro, nº 219). Temas en `theme.js` (no variables en línea).
 - **PDF abiertos** (`plans/hires.js`): usar `withDoc(fileId, fn)` para cualquier lectura o dibujo de un PDF; la caché cierra
   solo los que nadie usa (nº 206).
 - **Zoom del plano**: animarlo con `requestAnimationFrame` (`fitAnimated`), nunca con transición CSS del `transform` de `.stage`
@@ -162,22 +162,19 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 | `js/project/photoreport.js`, `reportpdf.js`, `reportdocx.js` | Informe fotográfico (Tareas › Informe, nº 212): ventana y preparación (fotos anotadas reducidas, recortes del plano), PDF con pdf-lib y Word .docx sin librerías |
 | `js/media/voicenote.js` | Notas de voz en los comentarios de las tareas (`audioId`, `dur`; grabar y reproducir, nº 212) |
 | `js/core/selectmenu.js` | Desplegables con el diseño de la app en lugar del selector del sistema (`startSelectMenus`, nº 198) |
-| `js/core/theme.js` | Temas (nº 51): modo claro/oscuro/sistema + 4 temas con paleta clara y oscura y degradado (`THEMES`), hoja `<style id="theme-vars">` |
+| `js/core/theme.js` | Temas (nº 51, 219): modo claro/oscuro/sistema + 6 temas (Laguna por defecto, Aurora, Señal, Terracota, Lavanda, Cobre) con paleta clara y oscura, texto sobre el acento (`onAccent`) y degradado (`THEMES`), hoja `<style id="theme-vars">` |
 
 ## Historial
 
-El registro numerado de todo lo hecho (nº 1-218, con detalles, causas y pruebas) está en **`docs/historial.md`**. Los «nº N»
+El registro numerado de todo lo hecho (nº 1-219, con detalles, causas y pruebas) está en **`docs/historial.md`**. Los «nº N»
 de este archivo y del código remiten a él. Al terminar una funcionalidad, añadir ahí su entrada con el número siguiente
-(próximo: **nº 219**) y, si cambia la forma de trabajar, actualizar también este archivo.
+(próximo: **nº 220**) y, si cambia la forma de trabajar, actualizar también este archivo.
 
 ## Estado actual (para retomar)
-- Última versión publicada: **v223** (`CACHE` en `sw.js`; prueba de paletas temporal, nº 218), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v224** (`CACHE` en `sw.js`; seis temas nuevos, Laguna por defecto, nº 219), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
-- **Prueba de paletas ACTIVA (nº 218, temporal)**: selector abajo a la derecha (Original · Obsidian · Nordic · Emerald). Cuando el
-  usuario elija: si se queda con «Original», **quitar** `css/theme-preview.css`, `js/core/theme-preview.js`,
-  `tests/e2e/themepreview.test.mjs` y las 2 líneas «MODO PRUEBA DE PALETAS» de `index.html`, `npm run release`, novedad, `npm test`. Si
-  elige una paleta, pasarla a un tema de verdad de `js/core/theme.js` (`THEMES`, con su variante clara/oscura) y después quitar el modo
-  prueba igual.
+- **Temas (nº 219)**: el usuario eligió los 6 de la presentación «Seis temas con carácter», con Laguna por defecto. Pendiente de confirmar
+  en su teléfono cómo se ven, sobre todo los esquemas que no salían en la presentación (Laguna oscuro, Aurora claro, Señal claro…).
 - **Antes de publicar**: recordar al usuario cambiar «Compartir proyecto» al modo cooperativo (ver ⚠️ en «Pendiente / ideas»).
 - **Capacidad (nº 217)**: en local, un solo proceso aguanta 10 000 usuarios a la vez sin degradarse (sync p95 4 ms, CPU 50 % de un núcleo)
   y con 15 000 muestra los primeros síntomas (p95 151 ms, picos de CPU del 88 %). La prueba que vale es contra un **servidor de pruebas**
