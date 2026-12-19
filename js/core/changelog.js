@@ -3,6 +3,10 @@
 // `npm run check` lo comprueba, así que cada versión nueva añade aquí lo que cambió para el usuario.
 
 export const CHANGES = [
+  { v: 226, date: '2026-12-19', items: [
+    { id: 'equip-status-dropdown', text: 'Equipos y Tableros: los estados pasan a un desplegable, como el de Carpeta. Cada estado conserva su color, con su número, su porcentaje y una barrita de avance; el botón muestra el estado elegido con su color. «Sin ubicar» sigue como botón aparte.' },
+    { id: 'dropdown-no-scroll', text: 'Equipos: abrir el desplegable de Carpeta o de Estado ya no desplaza la página en el PC.' },
+  ] },
   { v: 225, date: '2026-12-19', items: [
     { id: 'no-webgl-225', text: 'Modelos 3D: si el navegador no puede mostrar gráficos 3D (por ejemplo, Edge o Chrome en PC con la aceleración de gráficos desactivada), el visor lo vuelve a intentar con ajustes más ligeros y, si aun así no puede, te dice cómo activarla en lugar de quedarse cargando y guardar un error.' },
   ] },

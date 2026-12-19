@@ -166,12 +166,12 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 
 ## Historial
 
-El registro numerado de todo lo hecho (nº 1-220, con detalles, causas y pruebas) está en **`docs/historial.md`**. Los «nº N»
+El registro numerado de todo lo hecho (nº 1-221, con detalles, causas y pruebas) está en **`docs/historial.md`**. Los «nº N»
 de este archivo y del código remiten a él. Al terminar una funcionalidad, añadir ahí su entrada con el número siguiente
-(próximo: **nº 221**) y, si cambia la forma de trabajar, actualizar también este archivo.
+(próximo: **nº 222**) y, si cambia la forma de trabajar, actualizar también este archivo.
 
 ## Estado actual (para retomar)
-- Última versión publicada: **v225** (`CACHE` en `sw.js`; visor 3D sin WebGL explicado, nº 220; seis temas nuevos, Laguna por defecto, nº 219), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v226** (`CACHE` en `sw.js`; estados de Equipos en desplegable, nº 221; visor 3D sin WebGL explicado, nº 220; seis temas nuevos, Laguna por defecto, nº 219), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Temas (nº 219)**: el usuario eligió los 6 de la presentación «Seis temas con carácter», con Laguna por defecto. Pendiente de confirmar
   en su teléfono cómo se ven, sobre todo los esquemas que no salían en la presentación (Laguna oscuro, Aurora claro, Señal claro…).

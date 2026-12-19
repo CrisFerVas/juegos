@@ -72,6 +72,12 @@ export async function renderEquipment(view, ctx, params = new URLSearchParams(),
       const v = (n / all.length) * 100;
       return `<small class="eq-pct">(${n && v < 1 ? '<1' : Math.round(v)} %)</small>`;
     };
+    // Anillo de colores del botón «Todos los estados»: el reparto de la barra apilada
+    let acc = 0;
+    const ring = all.length ? `conic-gradient(${equipStatuses().filter((st) => mains[st.id]).map((st) => {
+      const a = acc; acc += (mains[st.id] / all.length) * 360;
+      return `${st.color} ${a}deg ${acc}deg`;
+    }).join(', ')})` : 'var(--surface-2)';
     const running = counts.running || 0;
     view.querySelector('#eq-sub').textContent = items.length
       ? `${state.folder ? `${folderName(state.folder)} · ` : ''}${plural(all.length, 'elemento', 'elementos')} · ${running} en marcha (${all.length ? Math.round((running / all.length) * 100) : 0} %)`
@@ -112,11 +118,17 @@ export async function renderEquipment(view, ctx, params = new URLSearchParams(),
       </button>` : ''}
       <div class="eq-summary" role="group" aria-label="Estado de los elementos">
         <div class="eq-stack" aria-hidden="true">${equipStatuses().map((s) => mains[s.id] ? `<i style="--c:${s.color};flex:${mains[s.id]}"></i>` : '').join('')}</div>
-        <div class="eq-filters">
-          <button type="button" class="eq-filter ${state.status ? '' : 'active'}" data-status="">Todos <b>${all.length}</b></button>
-          ${equipStatuses().map((s) => `<button type="button" class="eq-filter ${state.status === s.id ? 'active' : ''}" data-status="${s.id}" style="--c:${s.color}"><span class="eq-dot"></span>${esc(s.label)} <b>${counts[s.id]}</b>${pct(counts[s.id])}</button>`).join('')}
-          ${unplaced ? `<button type="button" class="eq-filter eq-filter-unplaced ${state.unplaced ? 'active' : ''}" data-unplaced aria-pressed="${!!state.unplaced}">${icon('alert', 15)} Sin ubicar <b>${unplaced}</b>${pct(unplaced)}</button>` : ''}
-        </div>
+        ${(() => {
+          // Desplegable de estados con sus colores (nº 221): antes una fila de botones que ocupaba media pantalla
+          const cur = equipStatuses().find((s) => s.id === state.status);
+          const n = cur ? counts[cur.id] : all.length;
+          return `<button type="button" class="eq-folder-btn eq-status-btn${cur ? ' picked' : ''}" data-status-menu aria-haspopup="listbox" aria-expanded="false"${cur ? ` style="--c:${cur.color}"` : ''}>
+            <span class="eqf-ico eqs-swatch${cur ? '' : ' all'}" style="--ring:${ring}"></span>
+            <span class="eqf-label"><small>Estado</small><span>${esc(cur ? cur.label : 'Todos los estados')}</span></span>
+            <b>${n}</b>${cur ? pct(n) : ''}<span class="eqf-chev">${icon('chevronDown', 18)}</span>
+          </button>`;
+        })()}
+        ${unplaced ? `<div class="eq-filters"><button type="button" class="eq-filter eq-filter-unplaced ${state.unplaced ? 'active' : ''}" data-unplaced aria-pressed="${!!state.unplaced}">${icon('alert', 15)} Sin ubicar <b>${unplaced}</b>${pct(unplaced)}</button></div>` : ''}
       </div>
       <label class="searchbar eq-search">${icon('search', 20)}<input type="search" id="eq-q" placeholder="Buscar por nombre, categoría o descripción" value="${esc(state.q)}" /></label>
       <div class="eq-list">
@@ -148,10 +160,7 @@ export async function renderEquipment(view, ctx, params = new URLSearchParams(),
       again.setSelectionRange(pos, pos);
     });
     body.querySelector('[data-folder-menu]')?.addEventListener('click', (e) => folderMenu(e.currentTarget));
-    body.querySelectorAll('[data-status]').forEach((b) => b.addEventListener('click', () => {
-      state.status = view.dataset[stKey] = b.dataset.status;
-      draw();
-    }));
+    body.querySelector('[data-status-menu]')?.addEventListener('click', (e) => statusMenu(e.currentTarget, { all, counts, pct }));
     body.querySelector('[data-unplaced]')?.addEventListener('click', () => { state.unplaced = !state.unplaced; draw(); });
     body.querySelectorAll('[data-place]').forEach((b) => b.addEventListener('click', () => {
       const it = items.find((x) => x.id === b.dataset.place);
@@ -182,13 +191,54 @@ export async function renderEquipment(view, ctx, params = new URLSearchParams(),
         aria-selected="${state.folder === id}" data-folder="${esc(id)}" data-name="${esc(folderName(id || ROOT).toLowerCase())}" style="--d:${depth}">
         <span class="eqf-ico">${icon(ico, 18)}</span><span class="eqf-name">${esc(name)}</span><b>${count}</b>
         ${state.folder === id ? `<span class="sp-check">${icon('check', 16)}</span>` : ''}</button>`;
-    const wrap = document.createElement('div');
-    wrap.className = 'sheet-picker-wrap eqf-wrap';
-    wrap.innerHTML = `<div class="sheet-picker eqf-menu" role="listbox" aria-label="Carpetas">
+    const panel = dropMenu(btn, 'Carpetas', `
         ${tree.length > 8 ? `<label class="sp-search">${icon('search', 16)}<input type="search" placeholder="Buscar carpeta" aria-label="Buscar carpeta" /></label>` : ''}
         <div class="sp-list">${row('', 'Todo el proyecto', 0, items.length, 'layers')}
-          ${tree.map((t) => row(t.id, t.name, t.depth, t.count, 'folder')).join('')}<p class="sp-empty hidden">Ninguna carpeta coincide</p></div>
-      </div>`;
+          ${tree.map((t) => row(t.id, t.name, t.depth, t.count, 'folder')).join('')}<p class="sp-empty hidden">Ninguna carpeta coincide</p></div>`,
+    '[data-folder]', (item) => {
+      state.folder = item.dataset.folder;
+      try { sessionStorage.setItem(folderKey, state.folder); } catch { /* sin almacenamiento */ }
+      draw();
+    });
+    const search = panel.querySelector('.sp-search input');
+    if (search) {
+      if (matchMedia('(pointer: fine)').matches) setTimeout(() => search.focus(), 60);
+      search.oninput = () => {
+        const q = search.value.trim().toLowerCase();
+        let any = false;
+        panel.querySelectorAll('.eqf-item').forEach((b) => {
+          const on = !q || !b.dataset.folder || b.dataset.name.includes(q);
+          b.classList.toggle('hidden', !on);
+          any ||= on && !!b.dataset.folder;
+        });
+        panel.querySelector('.sp-empty').classList.toggle('hidden', any);
+      };
+    }
+  }
+
+  // Desplegable de estados (nº 221): cada estado con su color, cuántos lo tienen, su porcentaje y una barrita de avance
+  function statusMenu(btn, { all, counts, pct }) {
+    const row = (id, label, n, color) => {
+      const on = (state.status || '') === id;
+      const share = all.length ? (n / all.length) * 100 : 0;
+      return `<button type="button" class="eqf-item eqs-item${on ? ' current' : ''}" role="option" aria-selected="${on}" data-status="${esc(id)}"${color ? ` style="--c:${color};--p:${share}%"` : ''}>
+        ${color ? '<span class="eq-dot"></span>' : `<span class="eqf-ico">${icon('layers', 18)}</span>`}
+        <span class="eqf-name">${esc(label)}</span><b>${n}</b>${color ? pct(n) : ''}
+        ${on ? `<span class="sp-check">${icon('check', 16)}</span>` : ''}</button>`;
+    };
+    dropMenu(btn, 'Estados', `<div class="sp-list">${row('', 'Todos los estados', all.length)}
+        ${equipStatuses().map((st) => row(st.id, st.label, counts[st.id], st.color)).join('')}</div>`,
+    '[data-status]', (item) => {
+      state.status = view.dataset[stKey] = item.dataset.status;
+      draw();
+    });
+  }
+
+  // Panel de cristal bajo un botón (reutiliza el del selector de planos); se cierra al elegir, al tocar fuera, con Esc o con Atrás
+  function dropMenu(btn, label, html, pick, onPick) {
+    const wrap = document.createElement('div');
+    wrap.className = 'sheet-picker-wrap eqf-wrap';
+    wrap.innerHTML = `<div class="sheet-picker eqf-menu" role="listbox" aria-label="${label}">${html}</div>`;
     const panel = wrap.firstElementChild;
     const r = btn.getBoundingClientRect();
     const w = Math.min(380, window.innerWidth - 16);
@@ -206,12 +256,8 @@ export async function renderEquipment(view, ctx, params = new URLSearchParams(),
       setTimeout(() => wrap.remove(), 200);
     };
     wrap.addEventListener('click', (e) => {
-      const item = e.target.closest('[data-folder]');
-      if (item) {
-        state.folder = item.dataset.folder;
-        try { sessionStorage.setItem(folderKey, state.folder); } catch { /* sin almacenamiento */ }
-        draw();
-      }
+      const item = e.target.closest(pick);
+      if (item) onPick(item);
       if (item || e.target === wrap) close();
     });
     trackOverlay(wrap, close);
@@ -220,21 +266,13 @@ export async function renderEquipment(view, ctx, params = new URLSearchParams(),
       e.preventDefault();
       close();
     });
-    panel.querySelector('.eqf-item.current')?.scrollIntoView({ block: 'center' });
-    const search = panel.querySelector('.sp-search input');
-    if (search) {
-      if (matchMedia('(pointer: fine)').matches) setTimeout(() => search.focus(), 60);
-      search.oninput = () => {
-        const q = search.value.trim().toLowerCase();
-        let any = false;
-        panel.querySelectorAll('.eqf-item').forEach((b) => {
-          const on = !q || !b.dataset.folder || b.dataset.name.includes(q);
-          b.classList.toggle('hidden', !on);
-          any ||= on && !!b.dataset.folder;
-        });
-        panel.querySelector('.sp-empty').classList.toggle('hidden', any);
-      };
+    // Centrar lo elegido moviendo solo la lista: scrollIntoView desplazaba también la página y el panel quedaba lejos de su botón
+    const cur = panel.querySelector('.eqf-item.current'), list = cur?.closest('.sp-list');
+    if (list) {
+      const a = cur.getBoundingClientRect(), b = list.getBoundingClientRect();
+      list.scrollTop += a.top - b.top - (list.clientHeight - a.height) / 2;
     }
+    return panel;
   }
 
   async function refresh() {

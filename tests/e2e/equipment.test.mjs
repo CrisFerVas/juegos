@@ -6,6 +6,18 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { serveApp, launch, newPhone, openApp, loadDemo, expectNoErrors, until, settle } from './helpers.mjs';
 
+// Desplegable de estados de la lista (nº 221)
+async function openStatusMenu(page) {
+  const y = await page.evaluate(() => scrollY);
+  await page.click('[data-status-menu]');
+  await page.waitForSelector('.eqf-wrap:not(.closing) .eqs-item');
+  assert.equal(await page.evaluate(() => scrollY), y, 'abrir el menú no desplaza la página');
+}
+async function closeStatusMenu(page) {
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('.eqf-wrap', { state: 'detached' });
+}
+
 let server, browser, b64;
 before(async () => {
   server = await serveApp();
@@ -869,14 +881,18 @@ for (const desktop of [false, true]) {
     const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('obraplan.equipStatus')));
     assert.deepEqual(saved.map((s) => s.label), ['Pendiente', 'Instalado', 'Probado OK', 'En marcha', 'Observado']);
     assert.equal(saved[2].color, '#7c3aed');
-    // Filtros de la lista con los nombres nuevos
-    assert.match(await page.locator('.eq-filters').innerText(), /Probado OK[\s\S]*Observado/);
-    // Porcentaje de los elementos dentro de cada botón (nº 195): 1 de 1 → 100 %, el resto 0 %
-    assert.equal(await page.locator('.eq-filter[data-status] .eq-pct').count(), 5);
-    assert.equal((await page.locator('.eq-filter', { hasText: 'Probado OK' }).locator('.eq-pct').innerText()).replace(/\s/g, ''), '(100%)');
-    assert.equal((await page.locator('.eq-filter', { hasText: 'Pendiente' }).locator('.eq-pct').innerText()).replace(/\s/g, ''), '(0%)');
-    const [fs, ps] = await page.locator('.eq-filter', { hasText: 'Probado OK' }).evaluate((b) => [b, b.querySelector('.eq-pct')].map((e) => parseFloat(getComputedStyle(e).fontSize)));
+    // Desplegable de estados con los nombres nuevos (nº 221; antes una fila de botones)
+    await openStatusMenu(page);
+    assert.match(await page.locator('.eqf-menu').innerText(), /Probado OK[\s\S]*Observado/);
+    // Porcentaje de los elementos en cada estado (nº 195): 1 de 1 → 100 %, el resto 0 %
+    assert.equal(await page.locator('.eqs-item[data-status]:not([data-status=""]) .eq-pct').count(), 5);
+    assert.equal((await page.locator('.eqs-item', { hasText: 'Probado OK' }).locator('.eq-pct').innerText()).replace(/\s/g, ''), '(100%)');
+    assert.equal((await page.locator('.eqs-item', { hasText: 'Pendiente' }).locator('.eq-pct').innerText()).replace(/\s/g, ''), '(0%)');
+    const [fs, ps] = await page.locator('.eqs-item', { hasText: 'Probado OK' }).evaluate((b) => [b, b.querySelector('.eq-pct')].map((e) => parseFloat(getComputedStyle(e).fontSize)));
     assert.ok(ps < fs, `más pequeño: ${ps} < ${fs}`);
+    // Cada estado lleva su color
+    assert.equal(await page.locator('.eqs-item', { hasText: 'Probado OK' }).locator('.eq-dot').evaluate((d) => getComputedStyle(d).backgroundColor), 'rgb(124, 58, 237)');
+    await closeStatusMenu(page);
     assert.match(await rowOf(page, 'VE-TOP').innerText(), /Probado OK/);
 
     // En el plano la etiqueta toma el color nuevo (texto blanco sobre violeta)
@@ -927,7 +943,12 @@ for (const desktop of [false, true]) {
     await page.waitForSelector('.eq-row', { timeout: 20000 });
     await settle(page);
     // Un documento antiguo con un solo estado sigue contando en ese estado
-    const filter = (t) => page.locator('.eq-filter', { hasText: t }).locator('b').innerText();
+    const filter = async (t) => {
+      await openStatusMenu(page);
+      const n = await page.locator('.eqs-item', { hasText: t }).locator('b').innerText();
+      await closeStatusMenu(page);
+      return n;
+    };
     assert.equal(await filter('Instalado'), '1');
     assert.equal(await filter('Pendiente'), '1');
 
@@ -950,9 +971,14 @@ for (const desktop of [false, true]) {
     assert.equal(await filter('Liberado'), '0');
     assert.equal(await filter('Pendiente'), '0');
     assert.deepEqual(await rowOf(page, 'UMA-01').locator('.eq-pill').allInnerTexts(), ['Probado', 'Comisionado (SAT)']);
-    await page.click('.eq-filter[data-status="tested"]');
+    await openStatusMenu(page);
+    await page.click('.eqs-item[data-status="tested"]');
+    await page.waitForSelector('.eqf-wrap', { state: 'detached' });
     assert.equal(await page.locator('.eq-row').count(), 1);
-    await page.click('.eq-filter[data-status=""]');
+    assert.match(await page.locator('[data-status-menu]').innerText(), /Probado\s*1/, 'el botón muestra el estado elegido');
+    await openStatusMenu(page);
+    await page.click('.eqs-item[data-status=""]');
+    await page.waitForSelector('.eqf-wrap', { state: 'detached' });
 
     // La etiqueta del plano usa el último estado marcado (Comisionado, violeta)
     await openPlan(page, pid, 'eq-1');

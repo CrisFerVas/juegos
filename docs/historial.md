@@ -2138,3 +2138,11 @@ en el mismo commit que el cambio.
     en el móvil: cerrar otras pestañas o apps con 3D y volver a abrir el navegador). No se registra como error de la app. Prueba nueva en
     `model3d.test.mjs` (teléfono y PC, con `getContext('webgl*')` devolviendo `null`; falla sin el arreglo). El otro error del informe
     (`sendWithPromise`, 05/12/2026) era de la v211 y quedó resuelto en el nº 206 (v212).
+
+221. **Estados de Equipos en un desplegable con sus colores (v226)** (captura del usuario: la fila de botones de estado ocupaba media
+    pantalla del teléfono). `views/equipment.js`: el botón «Estado» (mismo estilo que «Carpeta», `.eq-status-btn`) muestra el estado
+    elegido con su color, su número y su porcentaje; con «Todos los estados», un anillo con el reparto de colores de la barra apilada
+    (`conic-gradient`). El menú (`statusMenu`, `.eqs-item`) lista cada estado con su punto de color, número, porcentaje y una barrita de
+    avance en su color. «Sin ubicar» sigue como botón aparte (se combina con el estado). El panel común de carpeta y estado pasa a
+    `dropMenu`; centrar lo elegido movía también la página en el PC (`scrollIntoView`) y el panel quedaba lejos de su botón: ahora se
+    desplaza solo la lista. Pruebas de `equipment.test.mjs` adaptadas al desplegable (colores, porcentajes y que la página no se mueva).
