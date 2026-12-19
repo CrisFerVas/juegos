@@ -2127,3 +2127,14 @@ en el mismo commit que el cambio.
     Señal oscuro con texto oscuro sobre amarillo, «Como el sistema», recarga). Lo que no se trasladó de la presentación: el coral de
     Laguna (los avisos y colores de estado siguen siendo los de siempre) y el aspecto plano sin manchas de color en PC (la app conserva
     su profundidad del nº 58).
+
+220. **Visor 3D sin WebGL: reintento y explicación en lugar de error (v225)** (informe de ⚙ › Diagnóstico del usuario, v224, Edge 159 en
+    Windows, `#/p/…/models`: «Promesa sin controlar · Error creating WebGL context» en `mountScene`). El navegador no pudo crear el
+    contexto WebGL (típico con la aceleración de gráficos desactivada, la tarjeta en la lista negra del navegador o su proceso gráfico
+    caído; los visores anteriores sí liberan su contexto al cerrar, `forceContextLoss`). `createRenderer` (en `model3d.js`) lo intenta
+    una vez más sin suavizado y con `powerPreference: 'low-power'`; si tampoco, lanza un error marcado `noWebGL`, que el arranque del
+    visor recoge: suelta el modelo IFC, quita el indicador de carga y muestra `noWebGLMessage()` (en PC: activar «Usar aceleración de
+    gráficos cuando esté disponible» en Edge › Configuración › Sistema y rendimiento o Chrome › Configuración › Sistema y reiniciar;
+    en el móvil: cerrar otras pestañas o apps con 3D y volver a abrir el navegador). No se registra como error de la app. Prueba nueva en
+    `model3d.test.mjs` (teléfono y PC, con `getContext('webgl*')` devolviendo `null`; falla sin el arreglo). El otro error del informe
+    (`sendWithPromise`, 05/12/2026) era de la v211 y quedó resuelto en el nº 206 (v212).

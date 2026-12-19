@@ -226,7 +226,17 @@ export function openModelViewer({ model = null, blob = null, name = '', canEdit 
       parsed.ifc?.api?.CloseModel(parsed.ifc.modelID);
       return;
     }
-    api = mountScene(libs, parsed);
+    try {
+      api = mountScene(libs, parsed);
+    } catch (e) {
+      if (!e?.noWebGL) throw e;
+      // Sin WebGL (aceleración gráfica desactivada, tarjeta bloqueada por el navegador o su proceso gráfico caído):
+      // no es un fallo de la app, se explica cómo arreglarlo (nº 220)
+      parsed.ifc?.api?.CloseModel(parsed.ifc.modelID);
+      msg(noWebGLMessage());
+      wrap.querySelector('.m3d-spin')?.remove();
+      return;
+    }
     wrap.querySelector('.m3d-loading').remove();
     if (model && !model.thumbId && canEdit) api.saveThumb().catch(logError('Visor 3D: miniatura'));
     if (!localStorage.getItem('obraplan.m3dHint')) showHint();
@@ -275,7 +285,7 @@ export function openModelViewer({ model = null, blob = null, name = '', canEdit 
   function mountScene({ THREE, OrbitControls }, { root, ifc }) {
     // El suavizado de bordes se decide al crear el lienzo (no se puede cambiar después): según la calidad al abrir
     const startPref = qualityPref();
-    const renderer = new THREE.WebGLRenderer({ antialias: startPref === 'auto' ? autoQuality() !== 'basic' : QUALITY[startPref].aa, alpha: true });
+    const renderer = createRenderer(THREE, startPref === 'auto' ? autoQuality() !== 'basic' : QUALITY[startPref].aa);
     let gpu = '';
     try {
       const gl = renderer.getContext(), ext = gl.getExtension('WEBGL_debug_renderer_info');
@@ -1491,4 +1501,34 @@ export function openModelViewer({ model = null, blob = null, name = '', canEdit 
 
   wrap._m3d = () => api;
   return finished;
+}
+
+/**
+ * Lienzo WebGL del visor. Si el navegador no puede crearlo, se prueba una vez sin suavizado y en modo de bajo consumo
+ * (algunas tarjetas solo fallan con esas opciones); si tampoco, error marcado `noWebGL` (nº 220).
+ */
+function createRenderer(THREE, antialias) {
+  const tries = [{ antialias, alpha: true }, { antialias: false, alpha: true, powerPreference: 'low-power' }];
+  let last;
+  for (const opts of tries) {
+    try {
+      return new THREE.WebGLRenderer(opts);
+    } catch (e) {
+      last = e;
+    }
+  }
+  const err = new Error(last?.message || 'Error creating WebGL context.');
+  err.noWebGL = true;
+  throw err;
+}
+
+/** Qué hacer cuando el navegador no da WebGL: en PC, la aceleración gráfica; en el móvil, reiniciar el navegador. */
+function noWebGLMessage() {
+  const ua = navigator.userAgent;
+  const where = /Edg\//.test(ua) ? 'Edge: Configuración › Sistema y rendimiento'
+    : /Chrome\//.test(ua) ? 'Chrome: Configuración › Sistema' : null;
+  const fix = matchMedia('(pointer: coarse)').matches
+    ? 'Cierra otras pestañas o apps con 3D y vuelve a abrir el navegador.'
+    : `${where ? `En ${where}, activa «Usar aceleración de gráficos cuando esté disponible» y` : 'Activa la aceleración de gráficos del navegador y'} reinícialo. Si ya está activada, cierra otras pestañas con 3D o reinicia el navegador.`;
+  return `Este navegador no puede mostrar gráficos 3D ahora mismo (WebGL no disponible). ${fix}`;
 }

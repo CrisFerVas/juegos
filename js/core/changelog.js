@@ -3,6 +3,9 @@
 // `npm run check` lo comprueba, así que cada versión nueva añade aquí lo que cambió para el usuario.
 
 export const CHANGES = [
+  { v: 225, date: '2026-12-19', items: [
+    { id: 'no-webgl-225', text: 'Modelos 3D: si el navegador no puede mostrar gráficos 3D (por ejemplo, Edge o Chrome en PC con la aceleración de gráficos desactivada), el visor lo vuelve a intentar con ajustes más ligeros y, si aun así no puede, te dice cómo activarla en lugar de quedarse cargando y guardar un error.' },
+  ] },
   { v: 224, date: '2026-12-19', items: [
     { id: 'themes-six', text: 'Seis temas nuevos en ⚙ › Apariencia: Laguna, Aurora, Señal, Terracota, Lavanda y Cobre, cada uno con versión clara y oscura (con «Como el sistema» cambia sola con el teléfono). Laguna, verde azulado, es el tema por defecto; los temas anteriores pasan a Laguna. En todos los temas el texto sobre el color principal se lee bien: en los oscuros va en tono oscuro sobre colores claros.' },
     { id: 'palette-preview-removed', text: 'Se quitó la prueba de paletas (el botón redondo de abajo a la derecha con Obsidian, Nordic y Emerald).' },

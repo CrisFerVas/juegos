@@ -660,3 +660,35 @@ test('modelos 3D sin límite de peso: solo se rechaza si no cabe en el espacio l
     await context.close();
   }
 });
+
+test('sin WebGL (aceleración gráfica desactivada): el visor 3D explica qué hacer sin registrar un error (nº 220), teléfono y PC', async () => {
+  for (const desktop of [false, true]) {
+    const { page, context, errors } = await newPhone(browser, { desktop });
+    // Como Edge con la aceleración gráfica desactivada: el lienzo no da contexto WebGL
+    await context.addInitScript(() => {
+      const orig = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function (type, ...rest) {
+        return /webgl/i.test(type) ? null : orig.call(this, type, ...rest);
+      };
+    });
+    await openApp(page, server.url);
+    const pid = await loadDemo(page);
+    await page.goto(`${server.url}#/p/${pid}/models`);
+    await page.waitForSelector('.model-empty');
+    await upload(page, [{ name: 'Cubo.glb', mimeType: 'model/gltf-binary', buffer: makeGlb([{ name: 'Cubo', t: [0, 0, 0], s: [1, 1, 1] }]) }]);
+    await page.waitForSelector('.model-card');
+    await page.click('.model-card [data-open]');
+    await page.waitForFunction(() => /no puede mostrar gráficos 3D/.test(document.querySelector('.m3d-msg')?.textContent || ''), null, { timeout: 30000 });
+    const text = await page.locator('.m3d-msg').innerText();
+    assert.match(text, desktop ? /aceleración de gráficos/ : /vuelve a abrir el navegador/);
+    assert.equal(await page.locator('.m3d-spin').count(), 0);
+    await page.click('[data-act=close]');
+    await page.waitForSelector('.m3d', { state: 'detached' });
+    // three.js escribe en la consola su propio aviso de que no pudo crear el contexto: es de la prueba, no de la app
+    const own = errors.filter((e) => !/WebGL/.test(e));
+    errors.length = 0;
+    errors.push(...own);
+    await expectNoErrors(page, errors);
+    await context.close();
+  }
+});
