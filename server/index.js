@@ -2,6 +2,8 @@
 // Variables: PORT, HOST, DATA_DIR, TRUST_PROXY=1 (detrás de Render, Fly.io, nginx…), CORS_ORIGINS (p. ej.
 // «https://crisfervas.github.io»; por defecto cualquiera), BACKUP_QUOTA_GB (espacio de copias por usuario, 20 por defecto),
 // SNAPSHOT_DAYS (copias diarias de la base de datos que se guardan en DATA_DIR/snapshots, 7 por defecto; 0 = ninguna).
+// Límites contra abusos (nº 217): IP_LIMIT (accesos por IP cada 10 min, 30), API_LIMIT (peticiones sin sesión por IP y minuto,
+// 1200), USER_LIMIT (peticiones por sesión y minuto, 600). Subir IP_LIMIT solo en un servidor de pruebas de carga, nunca en el real.
 import path from 'node:path';
 import { createApp } from './app.js';
 import { startSnapshots } from './snapshot.js';
@@ -10,6 +12,9 @@ const port = Number(process.env.PORT) || 3000;
 const host = process.env.HOST || '0.0.0.0';
 const dataDir = path.resolve(process.env.DATA_DIR || 'data');
 const log = (m) => console.log(`[${new Date().toISOString()}] ${m}`);
+const num = (name, def) => (Number(process.env[name]) > 0 ? Number(process.env[name]) : def);
+// Hilos de Node para archivos y contraseñas: 8 en vez de 4 (las contraseñas usan como mucho 2, ver la cola en app.js)
+process.env.UV_THREADPOOL_SIZE ||= '8';
 
 const server = createApp({
   dataDir,
@@ -17,6 +22,9 @@ const server = createApp({
   trustProxy: /^(1|true|yes|si|sí)$/i.test(process.env.TRUST_PROXY || ''),
   corsOrigins: process.env.CORS_ORIGINS || '*',
   backupQuota: (Number(process.env.BACKUP_QUOTA_GB) || 20) * 1024 ** 3,
+  ipLimit: num('IP_LIMIT', 30),
+  apiLimit: num('API_LIMIT', 1200),
+  userLimit: num('USER_LIMIT', 600),
 });
 server.listen(port, host, () => {
   console.log(`PlanMark escuchando en http://localhost:${port}  (datos en ${dataDir})`);

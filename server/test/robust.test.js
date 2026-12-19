@@ -198,3 +198,109 @@ test('copia diaria de la base de datos en un hilo aparte (nº 211)', async () =>
   await snapshotNow(dataDir, { keep: 2 });
   assert.deepEqual(fs.readdirSync(dir).sort(), ['obraplan-2020-01-03.db', path.basename(dest)]);
 });
+
+// ---------- Muchos usuarios tras la misma IP (nº 217) ----------
+async function smallApp(opts) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'obraplan-nat-'));
+  const app = createApp({ dataDir: dir, ...opts });
+  await new Promise((r) => app.listen(0, '127.0.0.1', r));
+  const url = `http://127.0.0.1:${app.address().port}/api`;
+  const post = (p, body, token) => fetch(url + p, {
+    method: 'POST', body: JSON.stringify(body),
+    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+  });
+  const close = () => new Promise((r) => app.close(() => { fs.rmSync(dir, { recursive: true, force: true }); r(); }));
+  return { url, post, close };
+}
+
+test('con sesión, el límite de peticiones es por persona: una obra entera tras la misma IP no se bloquea', async () => {
+  const s = await smallApp({ apiLimit: 4, userLimit: 6, ipLimit: 100 });
+  try {
+    const tokens = [];
+    for (let i = 0; i < 3; i++) tokens.push((await (await s.post('/register', { email: `nat${i}@x.test`, name: 'N', password: 'contraseña-segura' })).json()).token);
+    // 3 personas × 5 sincronizaciones = 15 peticiones desde 127.0.0.1, muy por encima del límite sin sesión (4)
+    const codes = [];
+    for (const t of tokens) for (let k = 0; k < 5; k++) codes.push((await s.post('/sync', { changes: [], cursors: {} }, t)).status);
+    assert.ok(codes.every((c) => c === 200), codes.join(','));
+    // Una sola sesión que se pasa de su límite (6 por minuto) sí recibe 429
+    assert.equal((await s.post('/sync', { changes: [], cursors: {} }, tokens[0])).status, 200);
+    assert.equal((await s.post('/sync', { changes: [], cursors: {} }, tokens[0])).status, 429);
+    // Inventar tokens no salta el límite por IP: cuentan contra el techo de la IP (20 × 4 = 80)
+    const fake = [];
+    for (let k = 0; k < 85; k++) fake.push((await s.post('/sync', {}, `falso-${k}-xxxxxxxxxxxxxxxx`)).status);
+    assert.equal(fake.at(-1), 429);
+    assert.ok(fake.slice(0, 60).every((c) => c === 401));
+  } finally {
+    await s.close();
+  }
+});
+
+test('los inicios de sesión correctos no gastan los intentos de la IP; los fallidos sí', async () => {
+  const t = await smallApp({ ipLimit: 3, hashSlots: 4 });
+  try {
+    // Límite de 3 intentos por IP: se registra 1 cuenta (gasta 1) y se entra 8 veces seguidas desde la misma IP
+    assert.equal((await t.post('/register', { email: 'w@x.test', name: 'W', password: 'contraseña-segura' })).status, 201);
+    const codes = [];
+    for (let i = 0; i < 8; i++) codes.push((await t.post('/login', { email: 'w@x.test', password: 'contraseña-segura' })).status);
+    assert.deepEqual(codes, Array(8).fill(200));
+    // Los fallidos sí cuentan: con el registro ya van 1 + 2 = 3 → el siguiente es 429
+    const bad = [];
+    for (let i = 0; i < 3; i++) bad.push((await t.post('/login', { email: 'w@x.test', password: 'mala-contraseña' })).status);
+    assert.deepEqual(bad, [401, 401, 429]);
+  } finally {
+    await t.close();
+  }
+});
+
+test('cola de contraseñas: con demasiados inicios de sesión a la vez, el exceso recibe 503 y el resto entra', async () => {
+  const s = await smallApp({ ipLimit: 1000, hashSlots: 1, hashQueue: 2 });
+  try {
+    assert.equal((await s.post('/register', { email: 'q@x.test', name: 'Q', password: 'contraseña-segura' })).status, 201);
+    const codes = await Promise.all(Array.from({ length: 8 }, () => s.post('/login', { email: 'q@x.test', password: 'contraseña-segura' }).then((r) => r.status)));
+    assert.equal(codes.filter((c) => c === 200).length >= 3, true, codes.join(','));
+    assert.ok(codes.includes(503), codes.join(','));
+    assert.ok(codes.every((c) => c === 200 || c === 503), codes.join(','));
+    // Pasado el pico, se vuelve a entrar con normalidad
+    assert.equal((await s.post('/login', { email: 'q@x.test', password: 'contraseña-segura' })).status, 200);
+  } finally {
+    await s.close();
+  }
+});
+
+test('datos de prueba de carga (nº 217): se crean y se borran, y nunca en un servidor con cuentas reales', async () => {
+  const { spawnSync } = await import('node:child_process');
+  const { openStore } = await import('../store.js');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'obraplan-k6-'));
+  const admin = (...a) => spawnSync(process.execPath, ['--disable-warning=ExperimentalWarning', new URL('../admin.js', import.meta.url).pathname, ...a],
+    { env: { ...process.env, DATA_DIR: dir }, encoding: 'utf8' });
+  try {
+    openStore(path.join(dir, 'obraplan.db')).close();
+    const made = admin('prueba-carga', 'crear', '45');
+    assert.equal(made.status, 0, made.stderr);
+    const password = made.stdout.match(/^\s+(carga-\S+)\s*$/m)[1];
+    // Se puede entrar con ellas y cada una ve su obra con sus 100 tareas
+    const app = createApp({ dataDir: dir });
+    await new Promise((r) => app.listen(0, '127.0.0.1', r));
+    const url = `http://127.0.0.1:${app.address().port}/api`;
+    const login = await (await fetch(`${url}/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: 'carga41@prueba.invalid', password }) })).json();
+    const sync = await (await fetch(`${url}/sync`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${login.token}` }, body: JSON.stringify({ changes: [], cursors: {} }) })).json();
+    assert.equal(sync.changes.filter((c) => c.store === 'tasks' && c.projectId === 'carga-obra0002').length, 100);
+    await new Promise((r) => app.close(r));
+    // Con una cuenta real en el servidor, se niega
+    const store = openStore(path.join(dir, 'obraplan.db'));
+    store.q.insertUser.run('real', 'persona@empresa.com', 'Persona', 'x', Date.now());
+    store.close();
+    const refused = admin('prueba-carga', 'crear', '10');
+    assert.notEqual(refused.status, 0);
+    assert.match(refused.stderr, /cuenta\(s\) reales/);
+    // Borrar quita las cuentas de prueba y sus obras, y deja la real
+    assert.equal(admin('prueba-carga', 'borrar').status, 0);
+    const { DatabaseSync } = await import('node:sqlite');
+    const db = new DatabaseSync(path.join(dir, 'obraplan.db'), { readOnly: true });
+    assert.deepEqual(db.prepare('SELECT email FROM users').all().map((r) => r.email), ['persona@empresa.com']);
+    assert.equal(db.prepare("SELECT COUNT(*) n FROM docs WHERE project_id LIKE 'carga-obra%'").get().n, 0);
+    db.close();
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

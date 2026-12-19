@@ -1,4 +1,4 @@
-// Usuarios simulados de la prueba de 1000 usuarios (nº 216). Cada proceso lleva una parte de los usuarios y hace exactamente
+// Usuarios simulados de la prueba de 1000 usuarios (nº 216) y de la escalonada (nº 217). Cada proceso lleva una parte de los usuarios y hace exactamente
 // las peticiones de la app (js/core/sync.js): inicio de sesión, descarga inicial paginada, sincronización cada 15 s con sus
 // cambios (comentarios, tareas nuevas, cambios de estado), fotos subidas con PUT /api/files y descargadas al verlas.
 // Devuelve al orquestador cada petición con su tiempo, la propagación de las tareas nuevas entre usuarios y el estado final.
@@ -12,7 +12,7 @@ const events = []; // [t (ms desde T0), tipo, ms, estado HTTP]
 const propagation = []; // [t, ms] desde que alguien crea una tarea hasta que otro usuario del proyecto la recibe
 const posted = []; // comentarios aceptados: [taskId, commentId]
 const errors = [];
-let notReady = 0, rejected = 0;
+let notReady = 0, rejected = 0, busy = 0; // busy: accesos que tuvieron que reintentarse (503/429)
 const sleepUntil = (t) => new Promise((r) => setTimeout(r, Math.max(0, t - Date.now())));
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 
@@ -42,9 +42,20 @@ async function runUser(u) {
   const seen = new Set();
   let cursors = {};
   await sleepUntil(cfg.T0 + u.offset);
-  const login = (await call('login', 'POST', '/api/login', { body: { email: u.email, password: u.password } })).out;
-  const { token } = login;
-  const me = login.user.id;
+  // Como en la app: quien ya tiene la sesión guardada (duran 30 días) no vuelve a escribir la contraseña. Si el servidor está
+  // ocupado (503) o frena los accesos (429), se reintenta a los pocos segundos, como haría la persona.
+  let token = u.token, me = u.userId;
+  for (let i = 0; !token; i++) {
+    try {
+      const login = (await call('login', 'POST', '/api/login', { body: { email: u.email, password: u.password } })).out;
+      token = login.token;
+      me = login.user.id;
+    } catch (err) {
+      if (i >= 8 || !/→ (503|429)/.test(err.message)) throw err;
+      busy++;
+      await new Promise((r) => setTimeout(r, 2000 + Math.random() * 4000));
+    }
+  }
   const tasks = () => [...docs.entries()].filter(([k, d]) => k.startsWith('tasks:') && d).map(([, d]) => d);
 
   async function sync(kind, actions) {
@@ -137,5 +148,5 @@ process.on('message', async (msg) => {
   const loop = monitorEventLoopDelay({ resolution: 10 });
   loop.enable();
   const finals = await Promise.all(cfg.users.map((u) => runUser(u).catch((err) => ({ projectId: u.projectId, failed: err.message }))));
-  process.send({ type: 'done', events, propagation, posted, errors, notReady, rejected, finals, clientLagP99: loop.percentile(99) / 1e6, clientLagMax: loop.max / 1e6 });
+  process.send({ type: 'done', events, propagation, posted, errors, notReady, rejected, busy, finals, clientLagP99: loop.percentile(99) / 1e6, clientLagMax: loop.max / 1e6 });
 });

@@ -51,21 +51,42 @@ class HttpError extends Error {
 // ---------- Contraseñas ----------
 // scrypt asíncrono (nº 209): la versión síncrona bloqueaba todo el servidor ~15 ms por cada inicio de sesión; con 200 a la vez,
 // nadie recibía respuesta durante casi 3 s. Así el cálculo va a los hilos de Node y el servidor sigue atendiendo.
-const scrypt = promisify(crypto.scrypt);
-async function hashPassword(password) {
+const scryptRaw = promisify(crypto.scrypt);
+// Cola de contraseñas (nº 217): cada comprobación ocupa ~25 ms uno de los hilos de Node (4, u 8 con `npm start`), que también leen y escriben los
+// archivos (fotos, planos). Con miles de inicios de sesión a la vez (inicio de turno), los hilos se llenaban de contraseñas y
+// las fotos de todos se quedaban esperando. Ahora solo `hashSlots` contraseñas se calculan a la vez; el resto espera su turno y,
+// si la cola es muy larga, se responde 503 («inténtalo en unos segundos») en lugar de dejar a todos colgados.
+function scrypt(gate, ...args) {
+  if (gate.busy < gate.slots) return runHash(gate, args);
+  if (gate.queue.length >= gate.queueMax) {
+    return Promise.reject(new HttpError(503, 'El servidor está muy ocupado. Inténtalo de nuevo en unos segundos.'));
+  }
+  return new Promise((resolve, reject) => gate.queue.push({ args, resolve, reject }));
+}
+async function runHash(gate, args) {
+  gate.busy++;
+  try {
+    return await scryptRaw(...args);
+  } finally {
+    gate.busy--;
+    const next = gate.queue.shift();
+    if (next) runHash(gate, next.args).then(next.resolve, next.reject);
+  }
+}
+async function hashPassword(password, gate) {
   const salt = crypto.randomBytes(16);
-  const hash = await scrypt(password, salt, 64);
+  const hash = await scrypt(gate, password, salt, 64);
   return `scrypt$${salt.toString('hex')}$${hash.toString('hex')}`;
 }
 // Para un email que no existe se comprueba igualmente contra esta clave: así tarda lo mismo y no se puede averiguar qué
 // emails tienen cuenta midiendo el tiempo de respuesta.
 const DUMMY_HASH = `scrypt$${'0'.repeat(32)}$${'0'.repeat(128)}`;
-async function verifyPassword(password, stored) {
+async function verifyPassword(password, stored, gate) {
   const known = !!stored;
   const [, saltHex, hashHex] = (known ? String(stored) : DUMMY_HASH).split('$');
   const expected = Buffer.from(hashHex || '', 'hex');
   if (!expected.length) return false;
-  const actual = await scrypt(String(password), Buffer.from(saltHex, 'hex'), expected.length);
+  const actual = await scrypt(gate, String(password), Buffer.from(saltHex, 'hex'), expected.length);
   return known && crypto.timingSafeEqual(expected, actual);
 }
 function checkNewPassword(password) {
@@ -158,7 +179,9 @@ export function applyDelta(snap, delta) {
  * - `corsOrigins`: orígenes que pueden usar la API desde otra web (la app en GitHub Pages, para la copia en la nube); '*' = todos.
  * - `backupQuota`: bytes de archivos de copia por usuario (por defecto 20 GB).
  */
-export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = false, corsOrigins = '*', backupQuota = 20 * 1024 ** 3, apiLimit = 1200 }) {
+export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = false, corsOrigins = '*', backupQuota = 20 * 1024 ** 3, apiLimit = 1200,
+  userLimit = 600, hashSlots = 2, hashQueue = 2000 }) {
+  const gate = { slots: Math.max(1, hashSlots), queueMax: Math.max(0, hashQueue), busy: 0, queue: [] };
   fs.mkdirSync(path.join(dataDir, 'files'), { recursive: true });
   fs.mkdirSync(path.join(dataDir, 'backups'), { recursive: true });
   removePartials(dataDir); // subidas que quedaron a medias si el servidor se apagó
@@ -166,7 +189,7 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = 
   const { q } = store;
   const attempts = new Map(); // límite de intentos de acceso por IP
   const failures = new Map(); // intentos fallidos por cuenta (email) → [instantes]
-  const traffic = new Map(); // peticiones a la API por IP en el último minuto (límite general contra abusos)
+  const traffic = new Map(); // peticiones a la API en el último minuto por IP (sin sesión) o por sesión (límite general contra abusos)
   const LOCK_WINDOW = 15 * 60000;
   const LOCK_AFTER = 8;
   const origins = corsOrigins === '*' ? '*' : new Set(String(corsOrigins).split(',').map((o) => o.trim()).filter(Boolean));
@@ -228,13 +251,24 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = 
   }
   const failed = (email) => failures.set(email, [...(failures.get(email) || []), Date.now()]);
 
-  /** Límite general por IP (peticiones por minuto): una oficina entera tras la misma IP queda muy por debajo. */
+  /**
+   * Límite general de peticiones por minuto (nº 217). Con sesión se cuenta por sesión (`userLimit`): en una obra cientos de
+   * teléfonos salen a internet por la misma IP del operador móvil o de la wifi, y con el límite por IP (1200/min = 300 teléfonos
+   * sincronizando) los siguientes recibían 429. Sin sesión (o con un token inventado) sigue contando por IP; además cada IP tiene
+   * un techo de 20 veces `apiLimit` para que inventar tokens no sirva para saltarse el límite.
+   */
+  function count(key, limit, now) {
+    const t = traffic.get(key);
+    if (!t || now - t.start > 60000) return traffic.set(key, { start: now, n: 1 });
+    if (++t.n > limit) throw new HttpError(429, 'Demasiadas peticiones seguidas. Espera un momento.');
+  }
   function rateLimit(req) {
     const ip = clientIp(req);
     const now = Date.now();
-    const t = traffic.get(ip);
-    if (!t || now - t.start > 60000) return traffic.set(ip, { start: now, n: 1 });
-    if (++t.n > apiLimit) throw new HttpError(429, 'Demasiadas peticiones seguidas. Espera un momento.');
+    const header = req.headers.authorization || '';
+    if (!header.startsWith('Bearer ') || header.length < 20) return count(`ip:${ip}`, apiLimit, now);
+    count(`ipmax:${ip}`, apiLimit * 20, now);
+    count(`s:${sha256(header.slice(7))}`, userLimit, now);
   }
   /** Quita de memoria los contadores antiguos (antes crecían sin límite: una entrada por cada IP o email que se hubiera visto). */
   function pruneCounters() {
@@ -694,7 +728,7 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = 
       if (q.userByEmail.get(email)) throw new HttpError(409, 'Ya existe una cuenta con ese email. Inicia sesión o recupera la contraseña.');
       const link = body.invite ? validInvite(String(body.invite)) : null;
       const user = { id: crypto.randomUUID(), email, name, created_at: Date.now() };
-      const pass = await hashPassword(password);
+      const pass = await hashPassword(password, gate);
       if (q.userByEmail.get(email)) throw new HttpError(409, 'Ya existe una cuenta con ese email. Inicia sesión o recupera la contraseña.');
       store.transaction(() => {
         q.insertUser.run(user.id, email, name, pass, user.created_at);
@@ -715,11 +749,14 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = 
       const email = String(body.email || '').trim().toLowerCase();
       checkLocked(email);
       const user = q.userByEmail.get(email);
-      if (!(await verifyPassword(String(body.password || ''), user?.pass))) {
+      if (!(await verifyPassword(String(body.password || ''), user?.pass, gate))) {
         failed(email);
         throw new HttpError(401, 'Email o contraseña incorrectos');
       }
       failures.delete(email);
+      // Un inicio de sesión correcto no gasta intentos de su IP (nº 217): 40 personas de una obra tras la misma wifi que
+      // entran por la mañana no deben bloquear a la 31.ª. Los intentos fallidos sí cuentan.
+      attempts.get(clientIp(req))?.pop();
       return send(res, 200, newSession(user, req));
     }
 
@@ -740,7 +777,7 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = 
         throw new HttpError(401, 'El email o el código no son correctos (o el código ya se usó o ha caducado)');
       }
       checkNewPassword(password);
-      const pass = await hashPassword(password);
+      const pass = await hashPassword(password, gate);
       store.transaction(() => {
         if (viaReset) q.deleteResetCode.run(hash);
         else q.deleteRecovery.run(user.id, hash);
@@ -778,7 +815,7 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = 
     if (p === '/me/email' && method === 'POST') {
       const body = await readJSON(req);
       const email = String(body.email || '').trim().toLowerCase();
-      if (!(await verifyPassword(String(body.password || ''), q.userPass.get(user.id).pass))) throw new HttpError(403, 'La contraseña no es correcta');
+      if (!(await verifyPassword(String(body.password || ''), q.userPass.get(user.id).pass, gate))) throw new HttpError(403, 'La contraseña no es correcta');
       if (!EMAIL_RE.test(email) || email.length > 200) throw new HttpError(400, 'Introduce un email válido');
       const other = q.userByEmail.get(email);
       if (other && other.id !== user.id) throw new HttpError(409, 'Ya existe otra cuenta con ese email');
@@ -795,10 +832,10 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = 
     }
     if (p === '/me/password' && method === 'POST') {
       const body = await readJSON(req);
-      if (!(await verifyPassword(String(body.current || ''), q.userPass.get(user.id).pass))) throw new HttpError(403, 'La contraseña actual no es correcta');
+      if (!(await verifyPassword(String(body.current || ''), q.userPass.get(user.id).pass, gate))) throw new HttpError(403, 'La contraseña actual no es correcta');
       const next = String(body.password || '');
       checkNewPassword(next);
-      const pass = await hashPassword(next);
+      const pass = await hashPassword(next, gate);
       store.transaction(() => {
         q.updateUserPass.run(pass, user.id);
         q.deleteOtherSessions.run(user.id, token); // por seguridad, se cierran los demás dispositivos
@@ -825,7 +862,7 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = 
     }
     if (p === '/me/recovery-codes' && method === 'POST') {
       const body = await readJSON(req);
-      if (!(await verifyPassword(String(body.password || ''), q.userPass.get(user.id).pass))) throw new HttpError(403, 'La contraseña no es correcta');
+      if (!(await verifyPassword(String(body.password || ''), q.userPass.get(user.id).pass, gate))) throw new HttpError(403, 'La contraseña no es correcta');
       const codes = Array.from({ length: 8 }, () => makeCode(2));
       store.transaction(() => {
         q.deleteRecoveryOf.run(user.id); // los anteriores dejan de valer
@@ -835,7 +872,7 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = 
     }
     if (p === '/me' && method === 'DELETE') {
       const body = await readJSON(req);
-      if (!(await verifyPassword(String(body.password || ''), q.userPass.get(user.id).pass))) throw new HttpError(403, 'La contraseña no es correcta');
+      if (!(await verifyPassword(String(body.password || ''), q.userPass.get(user.id).pass, gate))) throw new HttpError(403, 'La contraseña no es correcta');
       const blocking = blockingProjects(user.id);
       if (blocking.length) {
         throw new HttpError(409, `Eres el único administrador de: ${blocking.join(', ')}. Nombra a otro administrador (Equipo › Acceso) o elimina el proyecto antes de borrar tu cuenta.`);

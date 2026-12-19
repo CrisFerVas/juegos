@@ -36,10 +36,13 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   - *Local*: sin servidor (GitHub Pages, vista previa). Datos solo en IndexedDB del navegador.
   - *Equipo*: si responde `api/health`, pide login; sincroniza con el servidor.
 - **Servidor** (`server/`): Node ≥ 22.5, sin dependencias, SQLite integrado (`node:sqlite`).
-  `npm start` (PORT, HOST, DATA_DIR=./data; TRUST_PROXY=1 tras un proxy, CORS_ORIGINS, BACKUP_QUOTA_GB, nº 209; SNAPSHOT_DAYS, nº 211),
-  `npm run test:server` (38 tests: `api.test.js`, `account.test.js`, `robust.test.js`, `backup.test.js`), `npm run carga -- 200 100`
+  `npm start` (PORT, HOST, DATA_DIR=./data; TRUST_PROXY=1 tras un proxy, CORS_ORIGINS, BACKUP_QUOTA_GB, nº 209; SNAPSHOT_DAYS, nº 211;
+  IP_LIMIT, API_LIMIT, USER_LIMIT, nº 217: límite de peticiones por sesión, no por IP, y cola de contraseñas con 503 si se llena),
+  `npm run test:server` (42 tests: `api.test.js`, `account.test.js`, `robust.test.js`, `backup.test.js`), `npm run carga -- 200 100`
   (prueba de carga, también en la CI), `node scripts/carga1000.mjs 1000 5` + `node scripts/carga1000-informe.mjs` (prueba de 1000 usuarios con
-  la app real en 3 teléfonos e informe PDF `docs/PlanMark-prueba-1000-usuarios.pdf`, nº 216; ~9 min), `npm run admin -- reset-password <email>` / `users` (`server/admin.js`). `Dockerfile` incluido
+  la app real en 3 teléfonos e informe PDF `docs/PlanMark-prueba-1000-usuarios.pdf`, nº 216; ~9 min; con escalones `1000,2500,…,15000 3`
+  → `docs/PlanMark-prueba-15000-usuarios.pdf`, nº 217), **pruebas k6** en `pruebas/k6/` (`npm run pruebas:k6`, flujo de GitHub «Prueba
+  de carga (k6)», `npm run admin -- prueba-carga crear|borrar`; instrucciones en `pruebas/k6/LEEME.md`, nº 217), `npm run admin -- reset-password <email>` / `users` (`server/admin.js`). `Dockerfile` incluido
   (no probado; con HEALTHCHECK). **Copia en la nube** (nº 209): `/api/backups` (lista, `check`, `files/:id`, guardar, restaurar,
   borrar); datos.json comprimido en la tabla `backups`, archivos en `DATA_DIR/backups/<usuario>/` una vez por id; admite copias de solo
   cambios (`obraplan-delta`, `applyDelta`) y guarda la versión completa; conserva las 10 últimas y una por día del último mes (nº 210).
@@ -77,7 +80,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   **o** entradas en el registro de errores. Un archivo por área: `app` (pantallas, ventanas, avisos), `viewer` (visor y
   anotaciones), `camera`, `equipment`, `ocr`, `model3d`, `measure3d`, `plansmove`, `projectmenu`, `share`, `feedback`, `offline`,
   `memory`, `diagnostics`, `cloudbackup`, `devicebackup`, `photoreport`. Las pruebas de una función se hacen en teléfono **y** en PC.
-  Total actual: 38 pruebas del servidor + 146 e2e. Desde la v153 los archivos e2e corren **3 a la vez**
+  Total actual: 42 pruebas del servidor + 146 e2e. Desde la v153 los archivos e2e corren **3 a la vez**
   (`--test-concurrency=3`, ~3 min en total con `npm test`; antes ~6,5 min): cada archivo tiene su propio servidor y navegador,
   así que una prueba nueva no debe depender de otro archivo. Si un archivo crece mucho, partirlo por tema (como `viewer.test.mjs`).
 - CI: `.github/workflows/ci.yml` (Node 22, `npm ci`, `playwright install --with-deps chromium`, check + servidor + e2e).
@@ -163,14 +166,18 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 
 ## Historial
 
-El registro numerado de todo lo hecho (nº 1-216, con detalles, causas y pruebas) está en **`docs/historial.md`**. Los «nº N»
+El registro numerado de todo lo hecho (nº 1-217, con detalles, causas y pruebas) está en **`docs/historial.md`**. Los «nº N»
 de este archivo y del código remiten a él. Al terminar una funcionalidad, añadir ahí su entrada con el número siguiente
-(próximo: **nº 217**) y, si cambia la forma de trabajar, actualizar también este archivo.
+(próximo: **nº 218**) y, si cambia la forma de trabajar, actualizar también este archivo.
 
 ## Estado actual (para retomar)
-- Última versión publicada: **v221** (`CACHE` en `sw.js`; puntitos del visor de fotos encima de los botones y diagnóstico de la CI, nº 215), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v222** (`CACHE` en `sw.js`; servidor preparado para 10 000 usuarios, prueba escalonada hasta 15 000 y pruebas k6, nº 217), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Antes de publicar**: recordar al usuario cambiar «Compartir proyecto» al modo cooperativo (ver ⚠️ en «Pendiente / ideas»).
+- **Capacidad (nº 217)**: en local, un solo proceso aguanta 10 000 usuarios a la vez sin degradarse (sync p95 4 ms, CPU 50 % de un núcleo)
+  y con 15 000 muestra los primeros síntomas (p95 151 ms, picos de CPU del 88 %). La prueba que vale es contra un **servidor de pruebas**
+  publicado con k6 desde 4 máquinas de GitHub (pasos en `pruebas/k6/LEEME.md`): proponerla cuando se publique el servidor. Si hiciera
+  falta más de ~10 000 a la vez: varios procesos (o PostgreSQL).
 - **Copias automáticas y acumulativas (nº 210)**: sin ventana diaria; la primera copia es completa y las siguientes solo llevan los cambios.
   En Android (sin elegir carpeta) son .zip en Descargas: completa + cambios numerados, y se restauran eligiéndolos juntos. Pendiente de
   confirmar en su teléfono: que Chrome deje descargar la copia sola sin pedir permiso (en Chromium sí) y que entienda los archivos de cambios.
@@ -331,6 +338,10 @@ de este archivo y del código remiten a él. Al terminar una funcionalidad, aña
   el hash del commit aquí (sección «Respaldos»).
 - Vista previa publicada: si el Artifact rechaza publicar porque hay archivos cambiados fuera de esta sesión, leerlos con `read`
   + `path`, comparar su sha256 con versiones del repo y volver a publicar desde el archivo local.
+- **Pruebas de carga** (nº 217): `npm run admin -- prueba-carga crear` escribe en la base de datos directamente, así que el servidor debe
+  estar **parado** (`store.js` guarda en memoria el último `seq` al abrir; con el servidor en marcha, sus cambios nuevos tendrían un `seq`
+  menor que los datos creados). k6 envía estadísticas de uso a Grafana salvo con `--no-usage-report`. En los informes, nada de
+  `Math.max(...lista)` con cientos de miles de valores (desborda la pila).
 - `node --check` no detecta importaciones de nombres que no existen: por eso `scripts/check.mjs` las revisa aparte
   (análisis con expresiones regulares: `export const/function/class`, `export { }` y `export const { a, b } = obj`).
 - **CI de GitHub** (verde desde el nº 215; antes fallaba desde la v216 sin que se viera): es más lenta y con otras fuentes que el

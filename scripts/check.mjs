@@ -1,5 +1,5 @@
 // Comprobaciones estáticas rápidas (sin dependencias). Uso: npm run check
-//  1. Sintaxis de todos los .js (app, service worker, servidor, scripts y pruebas).
+//  1. Sintaxis de todos los .js (app, service worker, servidor, scripts, pruebas y pruebas/k6).
 //  2. Importaciones entre módulos de la app: el archivo existe y exporta los nombres importados
 //     (un error aquí deja la app en blanco en el teléfono).
 //  3. La lista SHELL de sw.js coincide con los archivos reales (si no, falla el modo sin conexión).
@@ -16,7 +16,7 @@ const fail = (msg) => problems.push(msg);
 
 // ---------- 1. Sintaxis ----------
 const jsFiles = ['sw.js', ...appScripts()];
-for (const dir of ['server', 'scripts', 'tests']) {
+for (const dir of ['server', 'scripts', 'tests', 'pruebas']) {
   const walk = (d) => {
     if (!existsSync(join(ROOT, d))) return;
     for (const name of readdirSync(join(ROOT, d))) {

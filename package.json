@@ -1,6 +1,6 @@
 {
   "name": "obraplan",
-  "version": "0.221.0",
+  "version": "0.222.0",
   "description": "Gestión de obra: planos, tareas en plano, equipo y sincronización multiusuario.",
   "private": true,
   "type": "module",
@@ -17,7 +17,8 @@
     "test:server": "node --disable-warning=ExperimentalWarning --test \"server/test/*.test.js\"",
     "test:e2e": "node --test --test-concurrency=3 \"tests/e2e/*.test.mjs\"",
     "admin": "node --disable-warning=ExperimentalWarning server/admin.js",
-    "carga": "node --disable-warning=ExperimentalWarning scripts/carga.mjs"
+    "carga": "node --disable-warning=ExperimentalWarning scripts/carga.mjs",
+    "pruebas:k6": "node --disable-warning=ExperimentalWarning pruebas/k6/local.mjs"
   },
   "devDependencies": {
     "@tesseract.js-data/spa": "1.0.0",

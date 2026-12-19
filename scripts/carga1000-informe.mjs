@@ -1,5 +1,5 @@
-// Informe en PDF de la prueba de 1000 usuarios (nº 216): lee docs/carga1000-resultados.json (de scripts/carga1000.mjs) y genera
-// docs/PlanMark-prueba-1000-usuarios.pdf con las gráficas (SVG) y las tablas, con el Chromium de Playwright.
+// Informe en PDF de la prueba de 1000 usuarios (nº 216) y de la escalonada (nº 217): lee el .json de scripts/carga1000.mjs y genera
+// el PDF con las gráficas (SVG) y las tablas, con el Chromium de Playwright. Con escalones añade la tabla y las gráficas por escalón.
 // Uso: node scripts/carga1000-informe.mjs [resultados.json] [salida.pdf]
 import fs from 'node:fs';
 import path from 'node:path';
@@ -7,8 +7,9 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 
 const IN = process.argv[2] ? path.resolve(process.argv[2]) : fileURLToPath(new URL('../docs/carga1000-resultados.json', import.meta.url));
-const OUT = process.argv[3] ? path.resolve(process.argv[3]) : fileURLToPath(new URL('../docs/PlanMark-prueba-1000-usuarios.pdf', import.meta.url));
 const r = JSON.parse(fs.readFileSync(IN, 'utf8'));
+const OUT = process.argv[3] ? path.resolve(process.argv[3])
+  : fileURLToPath(new URL(r.params.steps ? '../resultados/PlanMark-prueba-escalonada.pdf' : '../docs/PlanMark-prueba-1000-usuarios.pdf', import.meta.url));
 const version = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version.split('.')[1];
 const P = r.params;
 const C = { s1: '#257de0', s2: '#f47230', s3: '#00b894', text: '#191919', muted: '#666666', grid: '#e6e8ec', band: '#f3f5f8' };
@@ -19,29 +20,37 @@ const pct = (list, p) => {
   const s = [...list].sort((a, b) => a - b);
   return s[Math.min(s.length - 1, Math.floor(p * s.length))];
 };
+// Máximo sin «...» (con cientos de miles de valores, Math.max(...lista) desborda la pila)
+const most = (list) => list.reduce((m, x) => (x > m ? x : m), 0);
 const isErr = (s) => s === 0 || s >= 500 || (s >= 400 && s !== 404);
+// Un acceso que el servidor pide repetir (503 cola de contraseñas llena, 429) no es un fallo: el usuario lo reintenta y entra
+const isBusy = (e) => e[1] === 'login' && (e[3] === 503 || e[3] === 429);
+const failed = (e) => isErr(e[3]) && !isBusy(e);
 
 // ---------- Datos ----------
 const ev = r.events; // [t ms, tipo, ms, estado]
-const end = Math.max(...ev.map((e) => e[0])) / 1000;
-const steadyFrom = P.rampS, steadyTo = P.rampS + P.steadyMin * 60;
+const end = most(ev.map((e) => e[0])) / 1000;
+const STEPS = P.steps || null;
+const stepS = P.steadyMin * 60; // con escalones, duración de cada uno
+const steadyFrom = STEPS ? 0 : P.rampS, steadyTo = STEPS ? STEPS.length * stepS : P.rampS + P.steadyMin * 60;
 const BIN = 5;
 const bins = Math.ceil(end / BIN) + 1;
 const rps = Array(bins).fill(0), errs = Array(bins).fill(0), lat = Array.from({ length: bins }, () => []);
 for (const [t, k, ms, s] of ev) {
   const b = Math.floor(t / 1000 / BIN);
   rps[b] += 1 / BIN;
-  if (isErr(s)) errs[b]++;
+  if (failed([t, k, ms, s])) errs[b]++;
   if (k === 'sync' || k === 'rafaga' || k === 'sync-final') lat[b].push(ms);
 }
-const logins = ev.filter((e) => e[1] === 'login').map((e) => e[0] / 1000).sort((a, b) => a - b);
-const online = Array.from({ length: bins }, (_, b) => [b * BIN, logins.filter((t) => t <= b * BIN).length]);
+// Conectados: cada usuario hace una descarga inicial al entrar (con o sin escribir la contraseña)
+const joins = ev.filter((e) => e[1] === 'sync-inicial').map((e) => e[0] / 1000).sort((a, b) => a - b);
+const online = Array.from({ length: bins }, (_, b) => [b * BIN, joins.filter((t) => t <= b * BIN).length]);
 const kinds = [
   ['login', 'Inicio de sesión'], ['sync-inicial', 'Descarga inicial (proyecto completo)'], ['sync', 'Sincronización cada 15 s'],
-  ['subir-foto', 'Subir foto (250 KB)'], ['descargar-foto', 'Abrir foto de un compañero'], ['rafaga', 'Ráfaga: 1000 a la vez'], ['sync-final', 'Sincronización final'],
+  ['subir-foto', 'Subir foto (250 KB)'], ['descargar-foto', 'Abrir foto de un compañero'], ['rafaga', `Ráfaga: ${fmt(P.users)} a la vez`], ['sync-final', 'Sincronización final'],
 ];
 const steady = ev.filter((e) => e[0] / 1000 >= steadyFrom && e[0] / 1000 < steadyTo);
-const total = ev.length, totalErr = ev.filter((e) => isErr(e[3])).length;
+const total = ev.length, totalErr = ev.filter(failed).length, totalBusy = ev.filter(isBusy).length;
 const syncSteady = steady.filter((e) => e[1] === 'sync').map((e) => e[2]);
 const srvSteady = r.server.filter((m) => m.t / 1000 >= steadyFrom && m.t / 1000 < steadyTo);
 const maxOf = (a, f) => a.reduce((m, x) => Math.max(m, f(x)), 0);
@@ -57,9 +66,10 @@ function chart({ series, yMax, yUnit, w = 720, h = 190, xMax = end, phases = tru
   const X = (x) => m.l + (x / xMax) * (w - m.l - m.r), Y = (y) => h - m.b - (Math.min(y, yMax) / yMax) * (h - m.t - m.b);
   let s = `<svg viewBox="0 0 ${w} ${h}" width="100%" role="img">`;
   if (phases) {
-    const bands = [[0, steadyFrom, 'Entrada'], [steadyFrom, steadyTo, 'Trabajo normal'], [steadyTo, xMax, 'Ráfagas']];
+    const bands = STEPS ? [...STEPS.map((n, k) => [k * stepS, (k + 1) * stepS, fmt(n)]), [steadyTo, xMax, 'Ráfagas']]
+      : [[0, steadyFrom, 'Entrada'], [steadyFrom, steadyTo, 'Trabajo normal'], [steadyTo, xMax, 'Ráfagas']];
     bands.forEach(([a, b, name], i) => {
-      if (i !== 1) s += `<rect x="${X(a)}" y="${m.t}" width="${X(b) - X(a)}" height="${h - m.t - m.b}" fill="${C.band}"/>`;
+      if (STEPS ? i % 2 === 1 || i === bands.length - 1 : i !== 1) s += `<rect x="${X(a)}" y="${m.t}" width="${X(b) - X(a)}" height="${h - m.t - m.b}" fill="${C.band}"/>`;
       s += `<text x="${(X(a) + X(b)) / 2}" y="${m.t - 6}" font-size="9" fill="${C.muted}" text-anchor="middle">${name}</text>`;
     });
   }
@@ -68,7 +78,8 @@ function chart({ series, yMax, yUnit, w = 720, h = 190, xMax = end, phases = tru
     s += `<line x1="${m.l}" x2="${w - m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="${C.grid}" stroke-width="1"/>`;
     s += `<text x="${m.l - 6}" y="${Y(v) + 3}" font-size="9" fill="${C.muted}" text-anchor="end">${fmt(v, Number.isInteger(v) ? 0 : 1)}${yUnit}</text>`;
   }
-  const step = xMax > 240 ? 60 : 30;
+  // Una etiqueta cada 30 s, 1, 2, 3, 5 o 10 min: las que quepan sin amontonarse (~1 cada 55 px)
+  const step = [30, 60, 120, 180, 300, 600].find((k) => xMax / k <= (w - m.l - m.r) / 55) || 600;
   for (let x = 0; x <= xMax; x += step) {
     s += `<text x="${X(x)}" y="${h - m.b + 14}" font-size="9" fill="${C.muted}" text-anchor="middle">${x < 60 ? `${x} s` : `${fmt(x / 60, x % 60 ? 1 : 0)} min`}</text>`;
   }
@@ -115,12 +126,60 @@ const lagPts = r.server.map((m) => [m.t / 1000, m.lagP99]).filter((x) => x[0] >=
 const ramMax = nice(maxOf(ramPts, (x) => x[1]));
 const lagMax = nice(Math.max(20, maxOf(lagPts, (x) => x[1])));
 
+// ---------- Escalones (nº 217) ----------
+// Cada escalón se mide desde que han entrado sus usuarios (tras los primeros ${P.rampS} s) hasta que empieza el siguiente.
+const stepStats = (STEPS || []).map((n, k) => {
+  const a = k * stepS + P.rampS, b = (k + 1) * stepS;
+  const win = ev.filter((e) => e[0] / 1000 >= a && e[0] / 1000 < b);
+  const sy = win.filter((e) => e[1] === 'sync').map((e) => e[2]);
+  const srv = r.server.filter((m) => m.t / 1000 >= a && m.t / 1000 < b);
+  const pr = r.propagation.filter((x) => x[0] / 1000 >= a && x[0] / 1000 < b).map((x) => x[1] / 1000);
+  return {
+    users: n, rps: win.length / (b - a), p50: pct(sy, 0.5), p95: pct(sy, 0.95), p99: pct(sy, 0.99),
+    errors: win.filter(failed).length, errRate: win.filter(failed).length / Math.max(1, win.length),
+    cpu: avgOf(srv, (m) => m.cpu), cpuMax: maxOf(srv, (m) => m.cpu), ram: maxOf(srv, (m) => m.rss) / 2 ** 20, lag: maxOf(srv, (m) => m.lagP99),
+    prop95: pct(pr, 0.95),
+  };
+});
+// «Rodilla»: primer escalón en que el servicio empeora de forma clara (criterios fijados antes de mirar los datos)
+const kneeWhy = (st) => [
+  st.errRate > 0.001 && `${fmt(st.errRate * 100, 2)} % de errores (> 0,1 %)`,
+  st.p95 > 300 && `sincronización p95 de ${fmt(st.p95)} ms (> 300 ms)`,
+  st.cpu > 80 && `CPU media del ${fmt(st.cpu)} % de un núcleo (> 80 %)`,
+  st.lag > 200 && `bloqueo p99 de ${fmt(st.lag)} ms (> 200 ms)`,
+].filter(Boolean);
+const knee = stepStats.find((st) => kneeWhy(st).length);
+// Primeros síntomas (sin llegar a los umbrales): p95 más de 10 veces el del primer escalón o CPU media > 60 %
+const hint = !knee && stepStats.find((st) => st.p95 > 10 * Math.max(1, stepStats[0].p95) || st.cpu > 60);
+const lastOk = knee ? stepStats[stepStats.indexOf(knee) - 1] : stepStats.at(-1);
+function stepChart({ series, yMax, yUnit, w = 360, h = 175 }) {
+  const m = { l: 46, r: 16, t: 12, b: 30 };
+  const xMax = STEPS.at(-1);
+  const X = (x) => m.l + (x / xMax) * (w - m.l - m.r), Y = (y) => h - m.b - (Math.min(y, yMax) / yMax) * (h - m.t - m.b);
+  let s = `<svg viewBox="0 0 ${w} ${h}" width="100%" role="img">`;
+  for (let i = 0; i <= 4; i++) {
+    const v = (yMax / 4) * i;
+    s += `<line x1="${m.l}" x2="${w - m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="${C.grid}"/><text x="${m.l - 6}" y="${Y(v) + 3}" font-size="9" fill="${C.muted}" text-anchor="end">${fmt(v, Number.isInteger(v) ? 0 : 1)}${yUnit}</text>`;
+  }
+  STEPS.forEach((n) => (s += `<text x="${X(n)}" y="${h - m.b + 14}" font-size="9" fill="${C.muted}" text-anchor="middle">${fmt(n / 1000, n % 1000 ? 1 : 0)} mil</text>`));
+  s += `<text x="${(w + m.l) / 2}" y="${h - 3}" font-size="9" fill="${C.muted}" text-anchor="middle">usuarios conectados</text>`;
+  if (knee) s += `<line x1="${X(knee.users)}" x2="${X(knee.users)}" y1="${m.t}" y2="${h - m.b}" stroke="#c62828" stroke-dasharray="3 3"/>`;
+  for (const se of series) {
+    const pts = stepStats.map((st) => [X(st.users), Y(se.get(st))]);
+    s += `<path d="${pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)},${y.toFixed(1)}`).join('')}" fill="none" stroke="${se.color}" stroke-width="2" stroke-linejoin="round"/>`;
+    for (const [x, y] of pts) s += `<circle cx="${x}" cy="${y}" r="4" fill="${se.color}" stroke="#fff" stroke-width="2"/>`;
+  }
+  return `${s}</svg>`;
+}
+const stepRows = stepStats.map((st) => `<tr${st === knee ? ' class="knee"' : ''}><td>${fmt(st.users)}</td><td>${fmt(st.rps)}</td><td>${fmt(st.p50)}</td><td>${fmt(st.p95)}</td><td>${fmt(st.p99)}</td>
+<td>${st.errors ? `<b class="bad">${fmt(st.errors)}</b>` : '0'}</td><td>${fmt(st.cpu)} % <small>(máx. ${fmt(st.cpuMax)})</small></td><td>${fmt(st.ram)} MB</td><td>${fmt(st.lag)} ms</td><td>${fmt(st.prop95, 1)} s</td></tr>`).join('');
+
 // ---------- Tablas ----------
 const rows = kinds.map(([k, name]) => {
   const list = ev.filter((e) => e[1] === k);
   const ms = list.map((e) => e[2]);
-  const e = list.filter((x) => isErr(x[3])).length;
-  return `<tr><td>${esc(name)}</td><td>${fmt(list.length)}</td><td>${fmt(pct(ms, 0.5))}</td><td>${fmt(pct(ms, 0.95))}</td><td>${fmt(pct(ms, 0.99))}</td><td>${fmt(Math.max(0, ...ms))}</td><td>${e ? `<b class="bad">${fmt(e)}</b>` : '0'}</td></tr>`;
+  const e = list.filter(failed).length, busy = list.filter(isBusy).length;
+  return `<tr><td>${esc(name)}</td><td>${fmt(list.length)}</td><td>${fmt(pct(ms, 0.5))}</td><td>${fmt(pct(ms, 0.95))}</td><td>${fmt(pct(ms, 0.99))}</td><td>${fmt(most(ms))}</td><td>${e ? `<b class="bad">${fmt(e)}</b>` : '0'}${busy ? ` <small>(+${fmt(busy)} «ocupado», reintentados)</small>` : ''}</td></tr>`;
 }).join('');
 const phonesRows = (r.phones || []).map((p) => {
   const pp = (p.propagation || []).map((x) => x[1] / 1000);
@@ -129,7 +188,7 @@ const phonesRows = (r.phones || []).map((p) => {
 const date = new Date(r.date).toLocaleString('es-PE', { timeZone: 'America/Lima', dateStyle: 'long', timeStyle: 'short' });
 const kpi = (v, l, sub = '') => `<div class="kpi"><b>${v}</b><span>${l}</span>${sub ? `<small>${sub}</small>` : ''}</div>`;
 
-const html = `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>PlanMark · Prueba de 1000 usuarios</title>
+const html = `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>PlanMark · Prueba de carga</title>
 <style>
 @page { size: A4; margin: 14mm 14mm 16mm; }
 * { box-sizing: border-box; }
@@ -155,6 +214,7 @@ th { font-weight: 600; color: ${C.muted}; font-size: 9.5px; }
 .legend { display: flex; gap: 14px; font-size: 9.5px; color: ${C.muted}; margin: 0 0 2px 46px; }
 .legend i { display: inline-block; width: 12px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 5px; }
 .bad { color: #c62828; }
+tr.knee td { background: #fdeeee; }
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 .shot { display: grid; grid-template-columns: 170px 1fr; gap: 14px; align-items: start; break-inside: avoid; }
 .shot img { width: 170px; border: 1px solid ${C.grid}; border-radius: 10px; }
@@ -162,10 +222,11 @@ code { font: 9.5px ui-monospace, Menlo, monospace; background: #f3f4f6; padding:
 ul { margin: 4px 0; padding-left: 16px; } li { margin: 2px 0; }
 .page { break-before: page; }
 </style></head><body>
-<h1>PlanMark · Prueba de carga con ${fmt(P.users)} usuarios simultáneos</h1>
+<h1>PlanMark · Prueba de carga ${STEPS ? `escalonada hasta ${fmt(P.users)} usuarios` : `con ${fmt(P.users)} usuarios simultáneos`}</h1>
 <p class="sub">${esc(date)} (hora de Perú) · servidor de equipo de PlanMark v${esc(version)} · ${fmt(end / 60, 1)} min de prueba · ${fmt(total)} peticiones</p>
 <div class="verdict"><b>${ok ? 'Resultado: superada.' : 'Resultado: con incidencias.'}</b>
-${fmt(P.users)} usuarios trabajaron a la vez sobre ${fmt(P.projects)} proyectos compartidos. ${fmt(totalErr)} peticiones fallidas de ${fmt(total)} (${fmt(totalErr / total * 100, 2)} %).
+${STEPS ? (knee ? `El servidor aguantó bien hasta <b>${lastOk ? fmt(lastOk.users) : '—'} usuarios</b>; con ${fmt(knee.users)} empezó a empeorar: ${esc(kneeWhy(knee).join('; '))}. `
+  : `El servidor aguantó todos los escalones, hasta <b>${fmt(P.users)} usuarios</b> a la vez, sin pasar ningún umbral (p95 &gt; 300 ms, errores &gt; 0,1 %, CPU &gt; 80 %, bloqueo &gt; 200 ms)${hint ? `; con ${fmt(hint.users)} ya muestra los primeros síntomas de saturación (p95 ${fmt(hint.p95)} ms)` : ''}. `) : ''}${fmt(P.users)} usuarios trabajaron a la vez sobre ${fmt(P.projects)} proyectos compartidos. ${fmt(totalErr)} peticiones fallidas de ${fmt(total)} (${fmt(totalErr / total * 100, 2)} %)${totalBusy ? `; además ${fmt(totalBusy)} accesos recibieron «servidor ocupado» y entraron al reintentar` : ''}.
 Al terminar, ${fmt(I.matching)} de ${fmt(I.users)} copias locales coinciden exactamente con el servidor y se perdieron ${fmt(I.commentsLost)} de ${fmt(I.commentsPosted)} comentarios escritos a la vez sobre las mismas tareas.</div>
 <div class="kpis">
 ${kpi(`${fmt(pct(syncSteady, 0.5))} / ${fmt(pct(syncSteady, 0.95))} / ${fmt(pct(syncSteady, 0.99))} ms`, 'Sincronización p50 / p95 / p99', 'en trabajo normal')}
@@ -179,8 +240,10 @@ ${kpi(`${fmt(maxOf(r.server, (m) => m.rss) / 2 ** 20)} MB`, 'Memoria máxima del
 ${fmt(P.users)} usuarios simulados en ${P.workers} procesos aparte, que hacen <b>las mismas peticiones que la app</b> (<code>js/core/sync.js</code>).
 Mientras tanto, ${P.observers} teléfonos simulados (Chromium, Pixel 7) abrieron la <b>app real</b> en modo equipo para medir lo que ve una persona.</p>
 <ul>
-<li><b>Entrada</b> (${P.rampS} s): los ${fmt(P.users)} usuarios inician sesión escalonados y descargan su proyecto completo (${P.tasksPerProject} tareas + fotos).</li>
-<li><b>Trabajo normal</b> (${P.steadyMin} min): cada usuario sincroniza cada ${P.syncEveryS} s como la app; en el ${P.actionProb * 100} % de las vueltas cambia algo (50 % comenta una tarea de otro, 30 % crea una tarea, 20 % cambia el estado de una suya) y sube una foto de ${P.photoKB} KB cada ~${P.photoEveryMin} min; abre el 20 % de las fotos nuevas de sus compañeros.</li>
+${STEPS ? `<li><b>Escalones</b>: ${STEPS.map((n) => fmt(n)).join(' → ')} usuarios, ${fmt(P.steadyMin, 1)} min cada uno. Los usuarios nuevos de cada escalón entran en sus primeros ${P.rampS} s y descargan su proyecto completo; el ${fmt((1 - P.loginShare) * 100)} % ya tiene la sesión guardada (como en la app, duran 30 días) y el ${fmt(P.loginShare * 100)} % escribe la contraseña.</li>
+<li><b>Trabajo</b> en cada escalón:`
+  : `<li><b>Entrada</b> (${P.rampS} s): los ${fmt(P.users)} usuarios inician sesión escalonados y descargan su proyecto completo (${P.tasksPerProject} tareas + fotos).</li>
+<li><b>Trabajo normal</b> (${P.steadyMin} min):`} cada usuario sincroniza cada ${P.syncEveryS} s como la app; en el ${P.actionProb * 100} % de las vueltas cambia algo (50 % comenta una tarea de otro, 30 % crea una tarea, 20 % cambia el estado de una suya) y sube una foto de ${P.photoKB} KB cada ~${P.photoEveryMin} min; abre el 20 % de las fotos nuevas de sus compañeros.</li>
 <li><b>Ráfagas</b> (s ${P.bursts.map((b) => fmt(b)).join(' y ')}): los ${fmt(P.users)} sincronizan exactamente a la vez (el peor caso: p. ej. todos recuperan la conexión al mismo tiempo). Luego, una sincronización final y la comprobación de datos.</li>
 </ul>
 
@@ -200,6 +263,17 @@ ${fmt(maxOf(ev.filter((e) => e[1] === 'rafaga'), (e) => e[2]))} ms, es decir, el
 <table><thead><tr><th>Operación</th><th>Peticiones</th><th>p50 ms</th><th>p95 ms</th><th>p99 ms</th><th>Máx ms</th><th>Errores</th></tr></thead><tbody>${rows}</tbody></table>
 <p class="sub">Errores = sin respuesta, 5xx o 4xx inesperado. Una foto aún subiéndose (404 «no disponible todavía», ${fmt(r.notReady)} casos) no cuenta como error: la app la reintenta al abrirla.</p>
 
+${STEPS ? `<h2>Escalones: ¿hasta cuántos usuarios aguanta?</h2>
+<div class="two">
+<div class="fig"><h3>Sincronización según usuarios conectados</h3>${legend([[C.s1, 'p50'], [C.s2, 'p95'], [C.s3, 'p99']])}
+${stepChart({ series: [{ color: C.s3, get: (st) => st.p99 }, { color: C.s2, get: (st) => st.p95 }, { color: C.s1, get: (st) => st.p50 }], yMax: nice(Math.max(20, ...stepStats.map((st) => st.p99))), yUnit: ' ms' })}</div>
+<div class="fig"><h3>CPU media del servidor según usuarios</h3>
+${stepChart({ series: [{ color: C.s1, get: (st) => st.cpu }], yMax: 100, yUnit: ' %' })}</div>
+</div>
+<table><thead><tr><th>Usuarios</th><th>pet/s</th><th>sync p50 ms</th><th>p95</th><th>p99</th><th>Errores</th><th>CPU (1 núcleo)</th><th>RAM</th><th>Bloqueo p99</th><th>Llegada p95</th></tr></thead><tbody>${stepRows}</tbody></table>
+<p class="sub">Medido en cada escalón desde que entraron sus usuarios hasta el siguiente. Umbrales para «empieza a empeorar» (fijados antes de la prueba): sincronización p95 &gt; 300 ms, errores &gt; 0,1 %, CPU media &gt; 80 % de un núcleo o bloqueo del bucle &gt; 200 ms.
+${knee ? 'La fila en rojo y la línea discontinua marcan el primer escalón que pasa un umbral.' : `Ningún escalón pasó un umbral.${hint ? ` Los primeros síntomas de saturación aparecen con <b>${fmt(hint.users)}</b> usuarios (p95 ${fmt(hint.p95)} ms, CPU media ${fmt(hint.cpu)} % y picos del ${fmt(hint.cpuMax)} %): ahí está el margen real de un solo proceso.` : ''}`} El servidor usa un solo proceso de Node: la CPU se mide sobre un núcleo, aunque la máquina tenga ${r.machine.cores}.</p>` : ''}
+
 <h2>4. Recursos del servidor</h2>
 <div class="two">
 <div class="fig"><h3>CPU (% de un núcleo)</h3>${chart({ series: [{ color: C.s1, points: cpuPts }], yMax: 100, yUnit: ' %', w: 360, h: 165 })}</div>
@@ -210,12 +284,12 @@ ${fmt(maxOf(ev.filter((e) => e[1] === 'rafaga'), (e) => e[2]))} ms, es decir, el
 
 <h2>5. Cuánto tarda un cambio en llegar a los compañeros</h2>
 <div class="fig"><h3>Desde que alguien crea una tarea hasta que otro miembro del proyecto la recibe (${fmt(prop.length)} entregas; eje en segundos)</h3>${hist(prop)}
-<p class="sub">p50 ${fmt(pct(prop, 0.5), 1)} s · p95 ${fmt(pct(prop, 0.95), 1)} s · máx. ${fmt(Math.max(0, ...prop), 1)} s. Lo marca el intervalo de sincronización de la app (${P.syncEveryS} s): la espera media teórica es ~${P.syncEveryS / 2} s más el tiempo de respuesta; un reparto plano entre 0 y ${P.syncEveryS} s indica que el servidor no añade retraso.</p></div>
+<p class="sub">p50 ${fmt(pct(prop, 0.5), 1)} s · p95 ${fmt(pct(prop, 0.95), 1)} s · máx. ${fmt(most(prop), 1)} s. Lo marca el intervalo de sincronización de la app (${P.syncEveryS} s): la espera media teórica es ~${P.syncEveryS / 2} s más el tiempo de respuesta; un reparto plano entre 0 y ${P.syncEveryS} s indica que el servidor no añade retraso.</p></div>
 
 <h3>La app real en ${P.observers} teléfonos durante la prueba</h3>
 <div class="shot">${r.shot ? `<img src="data:image/png;base64,${r.shot}" alt="">` : '<div></div>'}<div>
 <table><thead><tr><th>Teléfono</th><th>Arranque</th><th>Con datos</th><th>Tareas recibidas</th><th>Llegada p50</th><th>p95</th><th>Errores JS</th></tr></thead><tbody>${phonesRows}</tbody></table>
-<p class="sub">Abiertos a los 30 s, en plena entrada de los ${fmt(P.users)} usuarios. «Con datos»: hasta tener las ${P.tasksPerProject} tareas del proyecto en el teléfono. «Llegada»: desde que otro usuario crea una tarea hasta que aparece en el teléfono (${fmt(phoneProp.length)} tareas). La captura es la lista de Tareas de un teléfono a mitad de la prueba.</p>
+<p class="sub">Abiertos a los 30 s, ${STEPS ? 'durante el primer escalón' : `en plena entrada de los ${fmt(P.users)} usuarios`}. «Con datos»: hasta tener las ${P.tasksPerProject} tareas del proyecto en el teléfono. «Llegada»: desde que otro usuario crea una tarea hasta que aparece en el teléfono (${fmt(phoneProp.length)} tareas). La captura es la lista de Tareas de un teléfono a mitad de la prueba.</p>
 </div></div>
 
 <h2>6. Integridad de los datos</h2>
@@ -234,12 +308,12 @@ ${fmt(maxOf(ev.filter((e) => e[1] === 'rafaga'), (e) => e[2]))} ms, es decir, el
 <tr><td>Software</td><td>Node ${esc(r.machine.node)} · SQLite ${esc(r.machine.sqlite)} (node:sqlite, WAL) · Chromium de Playwright para los teléfonos</td></tr>
 <tr><td>Procesos</td><td>1 servidor · ${P.workers} procesos de clientes (fetch con keep-alive) · 1 navegador con ${P.observers} pestañas</td></tr>
 <tr><td>Usuarios y proyectos</td><td>${fmt(P.users)} + ${P.observers} teléfonos · ${fmt(P.projects)} proyectos de ${P.team} personas · ${P.tasksPerProject} tareas y ${P.seedFiles} fotos de partida por proyecto</td></tr>
-<tr><td>Fases</td><td>entrada ${P.rampS} s · trabajo ${P.steadyMin} min · ráfagas en s ${P.bursts.map((b) => fmt(b)).join(' y ')} · final en s ${fmt(P.finalS)}</td></tr>
+<tr><td>Fases</td><td>${STEPS ? `escalones ${STEPS.map((n) => fmt(n)).join(' / ')} de ${fmt(P.steadyMin, 1)} min (entrada de cada uno en ${P.rampS} s; ${fmt(P.loginShare * 100)} % escribe la contraseña)` : `entrada ${P.rampS} s · trabajo ${P.steadyMin} min`} · ráfagas en s ${P.bursts.map((b) => fmt(b)).join(' y ')} · final en s ${fmt(P.finalS)}</td></tr>
 <tr><td>Comportamiento por usuario</td><td>sync cada ${P.syncEveryS} s (±10 %) · cambio en ${P.actionProb * 100} % de las vueltas · foto ${P.photoKB} KB cada ~${P.photoEveryMin} min · abre 20 % de las fotos nuevas</td></tr>
 <tr><td>Preparación (fuera de la medida)</td><td>${fmt(r.setup.registrations)} registros, 40 a la vez: p50 ${fmt(r.setup.regP50)} ms, p95 ${fmt(r.setup.regP95)} ms (scrypt asíncrono)</td></tr>
 <tr><td>Retardo de los procesos cliente</td><td>p99 ${r.clientLag.map((c) => `${fmt(c.p99)} ms`).join(' / ')} (bajo = los tiempos medidos no los infla el propio cliente)</td></tr>
-<tr><td>Límites desactivados</td><td>${esc(P.limitsNote)}; en producción siguen activos (30 accesos/min y 1200 peticiones/min por IP)</td></tr>
-<tr><td>Cómo repetirla</td><td><code>node scripts/carga1000.mjs 1000 5</code> → <code>node scripts/carga1000-informe.mjs</code> (datos brutos en <code>docs/carga1000-resultados.json</code>)</td></tr>
+<tr><td>Límites desactivados</td><td>${esc(P.limitsNote)}; en producción siguen activos (30 intentos de acceso cada 10 min por IP, 1200 peticiones/min por IP sin sesión y 600 por persona)</td></tr>
+<tr><td>Cómo repetirla</td><td>${STEPS ? `<code>node scripts/carga1000.mjs ${STEPS.join(',')} ${P.steadyMin}</code> → <code>node scripts/carga1000-informe.mjs resultados/carga-escalonada.json</code>` : '<code>node scripts/carga1000.mjs 1000 5</code> → <code>node scripts/carga1000-informe.mjs</code> (datos brutos en <code>docs/carga1000-resultados.json</code>)'}</td></tr>
 </tbody></table>
 
 <h3>Límites de la prueba</h3>

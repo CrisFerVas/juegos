@@ -1,0 +1,152 @@
+# Prueba de carga con k6 (nº 217), lanzada a mano desde GitHub: Actions › «Prueba de carga (k6)» › Run workflow.
+# Al terminar, el informe PDF se descarga en la misma página (apartado «Artifacts», «informe-pdf»).
+# - servidor «github»: arranca un servidor de PlanMark temporal dentro de la propia máquina de GitHub (no hace falta tener nada
+#   publicado; servidor y k6 comparten máquina, así que es orientativa).
+# - servidor «pruebas»: ataca un SERVIDOR DE PRUEBAS publicado (nunca el real) desde 1 a 4 máquinas a la vez. Necesita los
+#   secretos PRUEBA_URL y PRUEBA_PASSWORD (Settings › Secrets and variables › Actions); no aparecen en los registros ni en el PDF.
+# Instrucciones completas en pruebas/k6/LEEME.md.
+name: Prueba de carga (k6)
+
+on:
+  workflow_dispatch:
+    inputs:
+      servidor:
+        description: 'Dónde está el servidor: github (temporal, sin publicar nada) o pruebas (secreto PRUEBA_URL)'
+        type: choice
+        options: [github, pruebas]
+        default: github
+      escenario:
+        description: 'trabajo = uso normal · escalones = sube por etapas · pico = todos entran en 2 min'
+        type: choice
+        options: [trabajo, escalones, pico]
+        default: trabajo
+      usuarios:
+        description: 'Usuarios en total (en escalones se usa el último escalón)'
+        default: '1000'
+      minutos:
+        description: 'Minutos de trabajo (en escalones, de cada escalón)'
+        default: '5'
+      escalones:
+        description: 'Solo en escalones: usuarios de cada etapa'
+        default: '1000,2500,5000,10000'
+      maquinas:
+        description: 'Solo con servidor «pruebas»: máquinas de GitHub que generan carga'
+        type: choice
+        options: ['1', '2', '3', '4']
+        default: '2'
+
+permissions:
+  contents: read
+
+env:
+  K6_VERSION: v1.4.0
+  K6_SHA256: 58fa87283f5d5b11bc6824d9204e8a38266c9977f2c4d0a960ce1b5beeaae517
+  K6_NO_USAGE_REPORT: "true" # k6 no envía estadísticas de uso a Grafana
+
+jobs:
+  # ---------- Servidor temporal dentro de GitHub ----------
+  local:
+    if: inputs.servidor == 'github'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Instalar k6
+        run: |
+          curl -fsSL -o k6.tgz "https://github.com/grafana/k6/releases/download/${K6_VERSION}/k6-${K6_VERSION}-linux-amd64.tar.gz"
+          echo "${K6_SHA256}  k6.tgz" | sha256sum -c -
+          tar xzf k6.tgz && sudo mv k6-*/k6 /usr/local/bin/k6
+      - name: Prueba
+        env:
+          USUARIOS: ${{ inputs.usuarios }}
+          ESCENARIO: ${{ inputs.escenario }}
+          MINUTOS: ${{ inputs.minutos }}
+          ESCALONES: ${{ inputs.escalones }}
+        run: node pruebas/k6/local.mjs "$USUARIOS" "$ESCENARIO" "$MINUTOS" "$ESCALONES"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: informe-pdf
+          path: resultados/PlanMark-prueba-k6.pdf
+          retention-days: 14
+
+  # ---------- Servidor de pruebas publicado, varias máquinas ----------
+  preparar:
+    if: inputs.servidor == 'pruebas'
+    runs-on: ubuntu-latest
+    outputs:
+      tramos: ${{ steps.t.outputs.tramos }}
+    steps:
+      - id: t
+        env:
+          N: ${{ inputs.maquinas }}
+          URL: ${{ secrets.PRUEBA_URL }}
+          PASS: ${{ secrets.PRUEBA_PASSWORD }}
+        run: |
+          if [ -z "$URL" ] || [ -z "$PASS" ]; then echo "::error::Faltan los secretos PRUEBA_URL y PRUEBA_PASSWORD (ver pruebas/k6/LEEME.md)"; exit 1; fi
+          echo "tramos=[$(seq -s, 0 $((N - 1)))]" >> "$GITHUB_OUTPUT"
+
+  carga:
+    needs: preparar
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        tramo: ${{ fromJSON(needs.preparar.outputs.tramos) }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Instalar k6
+        run: |
+          curl -fsSL -o k6.tgz "https://github.com/grafana/k6/releases/download/${K6_VERSION}/k6-${K6_VERSION}-linux-amd64.tar.gz"
+          echo "${K6_SHA256}  k6.tgz" | sha256sum -c -
+          tar xzf k6.tgz && sudo mv k6-*/k6 /usr/local/bin/k6
+      - name: Prueba (máquina ${{ matrix.tramo }})
+        env:
+          BASE_URL: ${{ secrets.PRUEBA_URL }}
+          PASSWORD: ${{ secrets.PRUEBA_PASSWORD }}
+          USUARIOS: ${{ inputs.usuarios }}
+          ESCENARIO: ${{ inputs.escenario }}
+          MINUTOS: ${{ inputs.minutos }}
+          ESCALONES: ${{ inputs.escalones }}
+          TRAMO: ${{ matrix.tramo }}/${{ inputs.maquinas }}
+          SALIDA: resultados/k6-${{ matrix.tramo }}.json
+        run: |
+          mkdir -p resultados
+          [ "$ESCENARIO" = escalones ] && USUARIOS=$(echo "$ESCALONES" | tr ',' '\n' | sort -n | tail -1)
+          export USUARIOS
+          k6 run --quiet --no-usage-report pruebas/k6/planmark.js || echo "k6 terminó con código $? (umbral no cumplido o fallo): el informe lo explica"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: k6-${{ matrix.tramo }}
+          path: resultados/k6-${{ matrix.tramo }}.json
+          retention-days: 3
+
+  informe:
+    needs: carga
+    if: always() && needs.carga.result != 'skipped'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: k6-*
+          path: resultados
+          merge-multiple: true
+      - run: node pruebas/k6/informe.mjs resultados resultados/PlanMark-prueba-k6.pdf
+      - uses: actions/upload-artifact@v4
+        with:
+          name: informe-pdf
+          path: resultados/PlanMark-prueba-k6.pdf
+          retention-days: 14

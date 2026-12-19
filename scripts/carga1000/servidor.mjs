@@ -5,6 +5,7 @@ import { createApp } from '../../server/app.js';
 
 const dataDir = process.argv[2];
 // Todos los usuarios simulados salen de la misma IP (127.0.0.1): se quitan los límites por IP, que en producción frenan abusos
+// (límite por persona y cola de contraseñas como en producción, nº 217)
 const server = createApp({ dataDir, ipLimit: 1e9, apiLimit: 1e9 });
 let open = 0;
 server.on('connection', (s) => {

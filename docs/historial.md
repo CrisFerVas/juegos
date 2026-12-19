@@ -2054,3 +2054,41 @@ en el mismo commit que el cambio.
     1000/1000 copias idénticas, 0 de 2668 comentarios perdidos, 1652/1652 fotos en disco; los teléfonos arrancan en 0,6 s y tienen el
     proyecto en 0,9 s, y ven las tareas de los demás en p50 8 s (lo marca el intervalo de 15 s de la app). Límites por IP desactivados en la
     prueba (todos salen de 127.0.0.1); no incluye latencia de internet ni TLS.
+
+217. **Preparación para 10 000 usuarios: límites por persona, cola de contraseñas, prueba escalonada hasta 15 000 y pruebas k6 (v222)**
+    (pregunta del usuario: «¿cuál sería la mejor manera de simular 10 000 personas a la vez?»; se le explicó el plan —modelo de uso con
+    números, servidor de pruebas igual al real, generadores de carga en otras máquinas, k6, prueba híbrida con teléfonos reales,
+    escalones/pico/resistencia— y respondió «hazlo como creas conveniente, siempre que no dejes nada expuesto de mi PC o mis datos»).
+    **Servidor** (`server/app.js`, `index.js`): (1) el límite general de peticiones ahora es por sesión (`userLimit`, 600/min) cuando la
+    petición lleva token; sin sesión sigue por IP (`apiLimit`, 1200/min) y cada IP tiene un techo de 20 × `apiLimit` para que inventar
+    tokens no salte el límite. Antes, 300 teléfonos tras la misma IP (operador móvil con CGNAT, wifi de obra) bastaban para que los
+    siguientes recibieran 429. (2) Un inicio de sesión correcto devuelve su intento a la IP (`attempts…pop()`): 40 personas de una obra que
+    entran por la mañana ya no bloquean a la 31.ª; los fallidos siguen contando. (3) Cola de contraseñas por servidor (`gate`: 2 scrypt a la
+    vez, cola de 2000; más → 503 «El servidor está muy ocupado…»): con miles de accesos a la vez, los hilos de Node (que también leen y
+    escriben las fotos) ya no se llenan de contraseñas. `npm start` sube `UV_THREADPOOL_SIZE` a 8. Variables nuevas: `IP_LIMIT`,
+    `API_LIMIT`, `USER_LIMIT`. 4 pruebas nuevas en `robust.test.js` (misma IP con varias sesiones, tokens inventados, inicios correctos que
+    no gastan intentos, cola llena → 503 y vuelta a la normalidad, datos de prueba de carga).
+    **Prueba escalonada** (`node scripts/carga1000.mjs 1000,2500,5000,10000,15000 3` + `node scripts/carga1000-informe.mjs
+    resultados/carga-escalonada.json`): mismos usuarios simulados que el nº 216, que se suman por escalones de 3 min (cada grupo entra en
+    30 s); el 90 % ya tiene la sesión guardada (como en la app, duran 30 días) y el 10 % escribe la contraseña; quien recibe 503/429 al
+    entrar reintenta a los pocos segundos. El informe añade la tabla y las gráficas por escalón y marca el primero que pasa un umbral
+    (p95 > 300 ms, errores > 0,1 %, CPU > 80 %, bloqueo > 200 ms) o los primeros síntomas. Resultado (contenedor de 4 núcleos, servidor
+    y clientes juntos): 565 037 peticiones, 0 errores; sync p95 2-4 ms y CPU media 7 %→50 % de un núcleo de 1000 a 10 000 usuarios;
+    con 15 000, p95 151 ms, p99 386 ms, CPU media 66 % (picos 88 %), bloqueo p99 162 ms: primeros síntomas de saturación de un solo
+    proceso. Ráfaga de los 15 000 a la vez: la última respuesta a los 9,8 s (~1500 sync/s). 15 000/15 000 copias idénticas, 0 de 47 811
+    comentarios perdidos, 28 096 fotos en disco (6,9 GB), base de datos 86 MB, RAM máx. 481 MB. PDF en
+    `docs/PlanMark-prueba-15000-usuarios.pdf`; los datos brutos (32 MB) quedan en `resultados/`, que no se sube.
+    **k6** (`pruebas/k6/`, instrucciones en `LEEME.md`): `planmark.js` reproduce la app (entrar con reintentos, descarga inicial,
+    sync cada 15 s con comentarios/tareas/estados/fotos, abrir fotos, llegada a compañeros), escenarios `trabajo`, `escalones` y `pico`,
+    umbrales p95 < 300 ms y errores < 0,1 %, reparto entre máquinas con `TRAMO=n/N` y submedidas por minuto y por escalón (pedidas como
+    umbrales que siempre se cumplen, para que salgan en el resumen); el resumen no incluye la dirección del servidor ni contraseñas.
+    `local.mjs` (`npm run pruebas:k6 -- 500 trabajo 5`): servidor temporal en 127.0.0.1 + datos de prueba + k6 + CPU/memoria del
+    servidor + PDF (`informe.mjs`). `npm run admin -- prueba-carga crear <N>` / `borrar`: cuentas `carga<N>@prueba.invalid` y obras de 20
+    con 100 tareas, contraseña aleatoria nueva; se niega si el servidor tiene cuentas reales. `.github/workflows/carga-k6.yml`
+    (Actions › «Prueba de carga (k6)»): servidor temporal dentro de GitHub, o un servidor de pruebas publicado (secretos `PRUEBA_URL` y
+    `PRUEBA_PASSWORD`) desde 1-4 máquinas; k6 v1.4.0 descargado con su sha256 comprobado; informe como artefacto «informe-pdf».
+    k6 envía por defecto estadísticas de uso a Grafana: se desactiva (`--no-usage-report`, `K6_NO_USAGE_REPORT`). Probado aquí con
+    k6 v1.4.0 (escalones de 100 y 300 usuarios); el flujo de GitHub con servidor publicado no se ha podido probar (no hay servidor).
+    **Siguiente paso** (cuando se publique el servidor): servidor de pruebas igual al real, escalones hasta 15 000, pico de 10 000 y
+    resistencia de 60 min con 4 máquinas de GitHub. Si el objetivo pasa de ~10 000 a la vez, el cambio de arquitectura siguiente sería
+    repartir el servidor en varios procesos (o PostgreSQL) y que la sincronización «sin cambios» sea aún más barata.

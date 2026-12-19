@@ -1,11 +1,14 @@
 // Prueba de 1000 usuarios a la vez (nº 216). Uso: node scripts/carga1000.mjs [usuarios=1000] [minutos estables=5] [salida.json]
+// Prueba escalonada (nº 217): node scripts/carga1000.mjs 1000,2500,5000,10000,15000 [minutos por escalón=3] [salida.json]
+//   Los usuarios se suman por escalones (cada grupo entra en 30 s) hasta el máximo, para ver en qué punto empieza a empeorar.
+//   Como en la realidad, el 90 % ya tiene la sesión guardada y solo el 10 % escribe la contraseña.
 // - Servidor de PlanMark en su propio proceso (scripts/carga1000/servidor.mjs), con una carpeta de datos temporal.
-// - 50 proyectos de 20 personas (como 50 obras con su equipo), cada uno con 100 tareas y 5 fotos de partida.
-// - Los usuarios simulados (3 procesos, scripts/carga1000/usuarios.mjs) entran escalonados en 60 s, trabajan N minutos como la app
+// - Proyectos de 20 personas (como obras con su equipo), cada uno con 100 tareas y 5 fotos de partida.
+// - Los usuarios simulados (3 procesos, scripts/carga1000/usuarios.mjs) entran escalonados, trabajan como la app
 //   (sincronizan cada 15 s; comentarios, tareas nuevas, estados y fotos), luego 2 ráfagas de todos a la vez y una sincronización final.
 // - Además, 3 teléfonos simulados con Chromium abren la app real (modo equipo) y miden cuánto tardan en ver lo que crean los demás.
 // - Al final comprueba que todas las copias coinciden con el servidor y que no se perdió ningún comentario.
-// El informe en PDF se genera después con scripts/carga1000-informe.mjs.
+// El informe en PDF se genera después con scripts/carga1000-informe.mjs. Todo es local (127.0.0.1) y con usuarios inventados.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -14,16 +17,19 @@ import { fork } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 
-const USERS = Number(process.argv[2]) || 1000;
-const STEADY = (Number(process.argv[3]) || 5) * 60000;
-const OUT = process.argv[4] || fileURLToPath(new URL('../docs/carga1000-resultados.json', import.meta.url));
-const TEAM = 20, TASKS = 100, SEED_FILES = 5, RAMP = 60000, WORKERS = 3, OBSERVERS = 3;
+const STEPS = String(process.argv[2] || '').includes(',') ? process.argv[2].split(',').map(Number).filter((n) => n > 0).sort((a, b) => a - b) : null;
+const USERS = STEPS ? STEPS.at(-1) : Number(process.argv[2]) || 1000;
+const STEADY = (Number(process.argv[3]) || (STEPS ? 3 : 5)) * 60000; // con escalones: duración de cada escalón
+const OUT = process.argv[4] ? path.resolve(process.argv[4])
+  : fileURLToPath(new URL(STEPS ? '../resultados/carga-escalonada.json' : '../docs/carga1000-resultados.json', import.meta.url));
+const TEAM = 20, TASKS = 100, SEED_FILES = 5, RAMP = STEPS ? 30000 : 60000, WORKERS = 3, OBSERVERS = 3;
+const LOGIN_SHARE = STEPS ? 0.1 : 1; // parte de los usuarios que escribe la contraseña al empezar
 const PROJECTS = Math.ceil(USERS / TEAM);
 const here = (f) => fileURLToPath(new URL(f, import.meta.url));
 const log = (m) => console.log(`[${new Date().toISOString().slice(11, 19)}] ${m}`);
 
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'planmark-1000-'));
-const srv = fork(here('./carga1000/servidor.mjs'), [dataDir], { execArgv: ['--disable-warning=ExperimentalWarning'] });
+const srv = fork(here('./carga1000/servidor.mjs'), [dataDir], { execArgv: ['--disable-warning=ExperimentalWarning'], env: { ...process.env, UV_THREADPOOL_SIZE: '8' } });
 const metrics = [];
 const port = await new Promise((resolve) => srv.on('message', (m) => (m.type === 'ready' ? resolve(m.port) : m.type === 'metric' && metrics.push(m))));
 const base = `http://127.0.0.1:${port}`;
@@ -85,19 +91,30 @@ log(`${PROJECTS} proyectos con ${TASKS} tareas y ${SEED_FILES} fotos cada uno (p
 
 // ---------- Escenario ----------
 const T0 = Date.now() + 5000;
-const steadyEnd = T0 + RAMP + STEADY;
+const steadyEnd = T0 + (STEPS ? STEPS.length * STEADY : RAMP + STEADY);
 const bursts = [steadyEnd + 15000, steadyEnd + 30000];
 const finalAt = steadyEnd + 50000;
 const metricsFrom = metrics.length;
 const groups = Array.from({ length: WORKERS }, () => []);
-users.slice(0, USERS).forEach((u, i) => groups[i % WORKERS].push({ ...u, offset: (i / USERS) * RAMP }));
+// Momento de entrada de cada usuario: repartidos en RAMP (o, con escalones, en los primeros 30 s de su escalón)
+const offsetOf = (i) => {
+  if (!STEPS) return (i / USERS) * RAMP;
+  const k = STEPS.findIndex((n) => i < n), from = k ? STEPS[k - 1] : 0;
+  return k * STEADY + ((i - from) / (STEPS[k] - from)) * RAMP;
+};
+users.slice(0, USERS).forEach((u, i) => {
+  const s = sessions[i];
+  const saved = Math.random() >= LOGIN_SHARE ? { token: s.token, userId: s.user.id } : {};
+  groups[i % WORKERS].push({ ...u, ...saved, offset: offsetOf(i) });
+});
 const workers = groups.map((g) => {
-  const w = fork(here('./carga1000/usuarios.mjs'), [], { execArgv: ['--max-old-space-size=2048'] });
+  const w = fork(here('./carga1000/usuarios.mjs'), [], { execArgv: ['--max-old-space-size=4096'] });
   const done = new Promise((r) => w.on('message', (m) => m.type === 'done' && r(m)));
   w.send({ type: 'run', base, T0, steadyEnd, bursts, finalAt, users: g });
   return { w, done };
 });
-log(`escenario: entrada en 60 s, ${STEADY / 60000} min de trabajo, 2 ráfagas y sincronización final (~${((finalAt - Date.now()) / 60000).toFixed(1)} min)`);
+log(STEPS ? `escenario: escalones de ${STEPS.join(', ')} usuarios, ${STEADY / 60000} min cada uno, 2 ráfagas y sincronización final (~${((finalAt - Date.now()) / 60000).toFixed(1)} min)`
+  : `escenario: entrada en 60 s, ${STEADY / 60000} min de trabajo, 2 ráfagas y sincronización final (~${((finalAt - Date.now()) / 60000).toFixed(1)} min)`);
 const tick = setInterval(() => {
   const m = metrics.at(-1);
   log(`t=${((Date.now() - T0) / 1000).toFixed(0)} s · CPU servidor ${m.cpu.toFixed(0)} % · RAM ${(m.rss / 2 ** 20).toFixed(0)} MB · conexiones ${m.conns} · bloqueo p99 ${m.lagP99.toFixed(0)} ms`);
@@ -188,13 +205,14 @@ const dirSize = (d) => fs.existsSync(d) ? fs.readdirSync(d, { recursive: true, w
 const result = {
   date: new Date().toISOString(),
   params: { users: USERS, observers: OBSERVERS, team: TEAM, projects: PROJECTS, tasksPerProject: TASKS, seedFiles: SEED_FILES, photoKB: 250,
-    rampS: RAMP / 1000, steadyMin: STEADY / 60000, syncEveryS: 15, actionProb: 0.25, photoEveryMin: 4, workers: WORKERS, bursts: bursts.map((b) => (b - T0) / 1000), finalS: (finalAt - T0) / 1000,
-    limitsNote: 'Límites por IP desactivados: todos los usuarios simulados salen de 127.0.0.1' },
+    rampS: RAMP / 1000, steadyMin: STEADY / 60000, steps: STEPS, loginShare: LOGIN_SHARE, syncEveryS: 15, actionProb: 0.25, photoEveryMin: 4, workers: WORKERS, bursts: bursts.map((b) => (b - T0) / 1000), finalS: (finalAt - T0) / 1000,
+    limitsNote: 'Límites por IP desactivados: todos los usuarios simulados salen de 127.0.0.1 (el límite por persona y la cola de contraseñas siguen activos)' },
   machine: { cpu: os.cpus()[0].model, cores: os.cpus().length, ramGB: +(os.totalmem() / 2 ** 30).toFixed(1), os: `${os.type()} ${os.release()}`, node: process.version, sqlite },
   setup: { registrations: regMs.length, regP50: pct(regMs, 0.5), regP95: pct(regMs, 0.95) },
   events, propagation: parts.flatMap((p) => p.propagation).sort((a, b) => a[0] - b[0]),
   server: metrics.slice(metricsFrom).map((m) => ({ ...m, t: m.t - T0 })),
   errors: parts.flatMap((p) => p.errors).slice(0, 40), notReady: parts.reduce((s, p) => s + p.notReady, 0), rejected: parts.reduce((s, p) => s + p.rejected, 0),
+  busy: parts.reduce((s, p) => s + (p.busy || 0), 0),
   clientLag: parts.map((p) => ({ p99: p.clientLagP99, max: p.clientLagMax })),
   integrity: {
     users: finals.length, failedUsers: finals.filter((f) => f.failed).length, failures: finals.filter((f) => f.failed).map((f) => f.failed).slice(0, 10),

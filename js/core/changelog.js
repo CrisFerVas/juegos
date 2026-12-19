@@ -3,6 +3,9 @@
 // `npm run check` lo comprueba, así que cada versión nueva añade aquí lo que cambió para el usuario.
 
 export const CHANGES = [
+  { v: 222, date: '2026-12-18', items: [
+    { id: 'server-many-users-222', text: 'Servidor preparado para obras con mucha gente (para cuando se publique): el límite de peticiones ahora es por persona y no por conexión (en una obra cientos de teléfonos salen a internet por la misma red del operador o de la wifi, y antes los siguientes quedaban frenados); entrar con la contraseña correcta ya no gasta intentos de esa red; y si a primera hora entran miles a la vez, el servidor los atiende por turnos y avisa «inténtalo en unos segundos» en lugar de quedarse colgado. En la app no cambia nada de lo que ves.' },
+  ] },
   { v: 221, date: '2026-12-18', items: [
     { id: 'photo-dots-above', text: 'Visor de fotos del plano: los puntitos que indican cuántas fotos hay ahora van encima de los botones de abajo. En pantallas estrechas y con varias fotos quedaban tapados por «Añadir» y por el zoom.' },
   ] },
