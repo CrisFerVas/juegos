@@ -3,6 +3,9 @@
 // `npm run check` lo comprueba, así que cada versión nueva añade aquí lo que cambió para el usuario.
 
 export const CHANGES = [
+  { v: 223, date: '2026-12-19', items: [
+    { id: 'palette-preview', text: 'Prueba de paletas (temporal): abajo a la derecha hay un botón redondo pequeño; al tocarlo aparecen Original, Obsidian, Nordic y Emerald para comparar tres combinaciones de colores nuevas con el diseño de siempre. Se recuerda al recargar y «Original» lo deja todo como estaba. Se quitará cuando elijas.' },
+  ] },
   { v: 222, date: '2026-12-18', items: [
     { id: 'server-many-users-222', text: 'Servidor preparado para obras con mucha gente (para cuando se publique): el límite de peticiones ahora es por persona y no por conexión (en una obra cientos de teléfonos salen a internet por la misma red del operador o de la wifi, y antes los siguientes quedaban frenados); entrar con la contraseña correcta ya no gasta intentos de esa red; y si a primera hora entran miles a la vez, el servidor los atiende por turnos y avisa «inténtalo en unos segundos» en lugar de quedarse colgado. En la app no cambia nada de lo que ves.' },
   ] },

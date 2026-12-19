@@ -2092,3 +2092,21 @@ en el mismo commit que el cambio.
     **Siguiente paso** (cuando se publique el servidor): servidor de pruebas igual al real, escalones hasta 15 000, pico de 10 000 y
     resistencia de 60 min con 4 máquinas de GitHub. Si el objetivo pasa de ~10 000 a la vez, el cambio de arquitectura siguiente sería
     repartir el servidor en varios procesos (o PostgreSQL) y que la sincronización «sin cambios» sea aún más barata.
+
+218. **Prueba de paletas en vivo, temporal y reversible (v223)** (petición del usuario: probar 3 paletas —Obsidian Studio, Nordic Paper y
+    Slate & Emerald— frente al diseño actual, en modo prueba aislado, con selector flotante y guardado en `localStorage`
+    «preview_theme»). Archivos propios: `css/theme-preview.css` (fichas de cada paleta conectadas a las variables de la app —`--bg`,
+    `--surface`, `--surface-2`, `--border`, `--text`, `--muted`, `--accent`, `--bar`, `--glass*`, `--pane-*`, `--grad*`, sombras— y
+    arreglos de las reglas que dependen de `data-theme="light|dark"`: inicio con fondo blanco y degradados del nº 105, manchas de color
+    del fondo en PC, fondo del visor, gráfico del Panel, resplandores del acento; `tabular-nums` en contadores), `js/core/theme-preview.js`
+    (script clásico en `<head>`, sin parpadeo; barra plegable abajo a la derecha que no toca el «+» de la app) y
+    `tests/e2e/themepreview.test.mjs` (teléfono y PC). En `index.html`, dos líneas marcadas «MODO PRUEBA DE PALETAS».
+    La app ya usaba `data-theme` (light/dark): el script guarda ese valor y lo devuelve al volver a «Original»; si la app lo cambia con
+    una paleta puesta, lo apunta como el nuevo original y mantiene la paleta (MutationObserver; igual con `meta[name=theme-color]`).
+    Especificidad `html:root:root[...]` (0,3,1) para ganar a `<style id="theme-vars">` sin `!important`. Contraste: en Emerald el texto
+    blanco sobre `#10B981` (2,5:1) y sobre `#F87171` (2,8:1) no llega, así que lleva verde y rojo muy oscuros; en Obsidian, los enlaces de
+    texto en `#6366F1` sobre `#161B22` quedan en ~3,8:1 (por debajo de 4,5:1 para texto pequeño: dato a tener en cuenta al elegir).
+    No se tocan los planos, anotaciones, el 3D, la cámara ni los colores de estado de las tareas. `scripts/project.mjs` recoge ahora
+    todos los `css/*.css` para el service worker (antes, lista fija), así que añadir o quitar una hoja no deja nada que limpiar.
+    **Quitarlo**: borrar los 3 archivos, quitar las 2 líneas de `index.html`, `npm run release`, novedad y `npm test` (ensayado en una
+    copia: `npm run check` queda limpio y no queda ninguna referencia).

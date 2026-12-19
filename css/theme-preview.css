@@ -1,0 +1,184 @@
+/* ==========================================================================================================
+   MODO PRUEBA DE PALETAS (nº 218) · archivo aislado y desechable
+   Se activa solo con <html data-theme="obsidian | nordic | emerald"> (lo pone js/core/theme-preview.js). Sin ese atributo
+   no hace nada: el diseño original queda intacto. Para quitarlo: ver el comentario al principio de theme-preview.js.
+
+   Cómo funciona: cada paleta define sus fichas (--bg-base, --text-primary, …) y un bloque común las conecta con las
+   variables que ya usa toda la app (--bg, --surface, --text, --accent…). No se reescribe ningún componente: solo se
+   cambian los valores. Los planos, anotaciones, el 3D, la cámara y los colores de estado de las tareas no se tocan.
+
+   Especificidad: `html:root:root[...]` (0,3,1) para ganar a la hoja del tema del usuario (<style id="theme-vars">, que se
+   añade después y usa hasta (0,2,1)) sin necesitar !important.
+   ========================================================================================================== */
+
+/* ---------- 1. Fichas de cada paleta ---------- */
+html:root:root[data-theme="obsidian"] {
+  --bg-base: #0E1116;
+  --bg-surface: #161B22;
+  --bg-elevated: #1F2630;
+  --border-subtle: #2B3442;
+  --text-primary: #F0F4F8;
+  --text-secondary: #94A3B8;
+  --text-muted: #64748B;
+  --accent-primary: #6366F1;
+  --accent-hover: #4F46E5;
+  --accent-secondary: #22D3EE;
+  --success: #10B981;
+  --warning: #F59E0B;
+  --danger: #EF4444;
+  --tpv-on-accent: #FFFFFF;
+  color-scheme: dark;
+}
+html:root:root[data-theme="nordic"] {
+  --bg-base: #F6F8FA;
+  --bg-surface: #FFFFFF;
+  --bg-elevated: #EEF2F6;
+  --border-subtle: #DCE2EA;
+  --text-primary: #111827;
+  --text-secondary: #4B5563;
+  --text-muted: #9CA3AF;
+  --accent-primary: #2563EB;
+  --accent-hover: #1D4ED8;
+  --accent-secondary: #F97316;
+  --success: #16A34A;
+  --warning: #D97706;
+  --danger: #DC2626;
+  --tpv-on-accent: #FFFFFF;
+  color-scheme: light;
+}
+html:root:root[data-theme="emerald"] {
+  --bg-base: #111413;
+  --bg-surface: #181E1C;
+  --bg-elevated: #222A27;
+  --border-subtle: #2E3935;
+  --text-primary: #ECF2F0;
+  --text-secondary: #95A5A0;
+  --text-muted: #667570;
+  --accent-primary: #10B981;
+  --accent-hover: #059669;
+  --accent-secondary: #FBBF24;
+  --success: #34D399;
+  --warning: #F59E0B;
+  --danger: #F87171;
+  /* Texto blanco sobre #10B981 no llega al contraste mínimo (2,5:1): verde muy oscuro (≈ 8:1) */
+  --tpv-on-accent: #04231A;
+  color-scheme: dark;
+}
+
+/* ---------- 2. Conexión con las variables de la app (60 % fondo · 30 % superficies · 10 % acento) ---------- */
+html:root:root:is([data-theme="obsidian"], [data-theme="nordic"], [data-theme="emerald"]) {
+  /* 60 %: fondo base, sin degradado hacia los bordes */
+  --bg: var(--bg-base);
+  --bg-edge: var(--bg-base);
+  /* 30 %: superficies planas con borde de 1 px */
+  --surface: var(--bg-surface);
+  --surface-2: var(--bg-elevated);
+  --card-top: var(--bg-surface);
+  --border: var(--border-subtle);
+  --glass: color-mix(in srgb, var(--bg-surface) 90%, transparent);
+  --glass-border: var(--border-subtle);
+  --pane-bg: color-mix(in srgb, var(--bg-surface) 92%, transparent);
+  --pane-bg-strong: var(--bg-surface);
+  --pane-edge: var(--border-subtle);
+  --pane-shine: none;
+  /* Barras (superior, menú lateral, barra del visor): superficie, no un color aparte */
+  --bar: var(--bg-surface);
+  --bar-text: var(--text-primary);
+  --glass-bar: color-mix(in srgb, var(--bg-surface) 92%, transparent);
+  /* Texto */
+  --text: var(--text-primary);
+  --muted: var(--text-secondary);
+  /* 10 %: acento plano (sin degradados) */
+  --accent: var(--accent-primary);
+  --accent-soft: color-mix(in srgb, var(--bg-surface), var(--accent-primary) 16%);
+  --on-accent: var(--tpv-on-accent);
+  --grad-a: var(--accent-primary);
+  --grad-b: var(--accent-primary);
+  --grad: var(--accent-primary);
+  /* Estados */
+  --warn: var(--warning);
+  --danger-soft: color-mix(in srgb, var(--bg-surface), var(--danger) 16%);
+  --danger-text: var(--danger);
+  /* Sombras ligeras: la separación la dan los bordes */
+  --shadow: 0 1px 2px rgba(0, 0, 0, .12);
+  --shadow-lg: 0 12px 32px rgba(0, 0, 0, .28);
+  --shadow-3d: 0 1px 2px rgba(0, 0, 0, .12);
+  --shadow-3d-hi: 0 2px 6px rgba(0, 0, 0, .16);
+  --card-shadow: 0 1px 2px rgba(0, 0, 0, .12);
+}
+
+/* ---------- 3. Reglas de la app que dependen de data-theme="light|dark" ---------- */
+/* El inicio pinta un fondo blanco y tarjetas con degradado cuando el tema no es «dark» (nº 105): aquí, planos */
+html:root:root:is([data-theme="obsidian"], [data-theme="nordic"], [data-theme="emerald"]) body.home-screen,
+html:root:root:is([data-theme="obsidian"], [data-theme="nordic"], [data-theme="emerald"]):has(body.home-screen) { background: var(--bg-base); }
+html:root:root:is([data-theme="obsidian"], [data-theme="nordic"], [data-theme="emerald"]) body.home-screen :is(.project-card, .backup-warning, .empty) {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow);
+}
+html:root:root:is([data-theme="obsidian"], [data-theme="nordic"], [data-theme="emerald"]) body.home-screen .backup-warning { border-left: 4px solid var(--warning); }
+html:root:root:is([data-theme="obsidian"], [data-theme="nordic"], [data-theme="emerald"]) body.home-screen .project-card:hover { border-color: var(--accent-primary); }
+html:root:root:is([data-theme="obsidian"], [data-theme="nordic"], [data-theme="emerald"]) body.home-screen :is(.btn-primary, .fab) {
+  background: var(--accent-primary); color: var(--on-accent); border-color: transparent;
+}
+html:root:root:is([data-theme="obsidian"], [data-theme="nordic"], [data-theme="emerald"]) body.home-screen :is(.home-tool, .home-search) {
+  background: var(--bg-elevated); color: var(--text-primary); border: 1px solid var(--border-subtle);
+}
+/* Fondo liso (60 %): sin las manchas de color difuminadas que la app pone detrás de las pantallas */
+html:root:root:is([data-theme="obsidian"], [data-theme="nordic"], [data-theme="emerald"]) body:not(.home-screen)::before { background: none; filter: none; }
+/* Acento sin resplandor: botón principal, «+» y la sección activa del menú lateral llevan como mucho una sombra corta */
+html:root:root:is([data-theme="obsidian"], [data-theme="nordic"], [data-theme="emerald"]) :is(.btn-primary, .btn-primary:hover, .sidebar .nav-item.active) { box-shadow: none; }
+html:root:root:is([data-theme="obsidian"], [data-theme="nordic"], [data-theme="emerald"]) :is(.fab, .fab:hover) { box-shadow: 0 2px 6px rgba(0, 0, 0, .25); }
+/* Fondo alrededor del plano: el de la paleta (el oscuro original lo fija a #18191b) */
+html:root:root:is([data-theme="obsidian"], [data-theme="nordic"], [data-theme="emerald"]) .viewer-canvas { background: var(--bg-base); }
+/* Gráfico del Panel: azul legible en las paletas oscuras (el original lo cambia solo con data-theme="dark") */
+html:root:root:is([data-theme="obsidian"], [data-theme="emerald"]) .viz-card { --viz-1: #338ced; --viz-1-soft: rgba(51, 140, 237, .2); --viz-ref: #9c9c9c; }
+
+/* ---------- 4. Interacción: hover, activo y foco con los tonos de la paleta ---------- */
+html:root:root:is([data-theme="obsidian"], [data-theme="nordic"], [data-theme="emerald"]) :is(.btn-primary, .fab):hover { background: var(--accent-hover); }
+html:root:root:is([data-theme="obsidian"], [data-theme="nordic"], [data-theme="emerald"]) :is(input, textarea, select)::placeholder { color: var(--text-muted); }
+html:root:root:is([data-theme="obsidian"], [data-theme="nordic"], [data-theme="emerald"]) :focus-visible { outline-color: var(--accent-secondary); }
+
+/* Elementos de la app que fijan texto blanco sobre el acento (en vez de --on-accent): en Emerald, blanco sobre #10B981
+   no se lee bien (2,5:1), así que llevan el mismo verde oscuro que los botones */
+html:root:root[data-theme="emerald"] :is(.nav-item.active, .nav-item.active .nav-count, .markup-tool.active, .rail-btn.active,
+  .rail-btn.btn-active, .rail-done, .toast-icon, .tut-ico, .compare-handle) { color: var(--tpv-on-accent); }
+
+/* Botón rojo de borrar: blanco sobre #F87171 tampoco llega (2,8:1) → rojo muy oscuro (≈ 7:1) */
+html:root:root[data-theme="emerald"] :is(.btn-primary.btn-danger, #modal-root .btn-primary.btn-danger) { color: #2A0A0A; }
+
+/* ---------- 5. Números que cambian (contadores, tiempos, porcentajes): cifras del mismo ancho, sin baile ---------- */
+html:root:root:is([data-theme="obsidian"], [data-theme="nordic"], [data-theme="emerald"]) :is(
+  .kpi, .kpi-value, .nav-count, .task-number, .trash-count, .tp-count, .chip-count, .photo-pin-count, .project-pct, .eq-pct,
+  .voice-time, .bk-time, .share-num, .sheet-badge, .project-badge, .sp-badge, .sync-badge
+) { font-variant-numeric: tabular-nums; }
+
+/* ==========================================================================================================
+   Selector flotante (esquina inferior derecha, plegable). Sus colores no dependen de la paleta activa para que
+   se vea igual en las cuatro.
+   ========================================================================================================== */
+.tpv {
+  position: fixed; right: 2px; bottom: calc(2px + env(safe-area-inset-bottom, 0px)); z-index: 2147483000;
+  display: flex; align-items: center; gap: 4px; padding: 4px;
+  font: 500 12px/1 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  color: #F0F4F8; background: rgba(17, 20, 26, .92); border: 1px solid rgba(255, 255, 255, .14); border-radius: 999px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .25);
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+}
+.tpv button {
+  font: inherit; color: inherit; background: transparent; border: 1px solid transparent; border-radius: 999px;
+  min-height: 30px; padding: 0 10px; cursor: pointer; white-space: nowrap; -webkit-tap-highlight-color: transparent;
+}
+.tpv button:hover { background: rgba(255, 255, 255, .10); }
+.tpv button:focus-visible { outline: 2px solid #22D3EE; outline-offset: 1px; }
+.tpv button[aria-pressed="true"] { background: #F0F4F8; color: #0E1116; }
+.tpv .tpv-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; box-shadow: 0 0 0 1px rgba(255, 255, 255, .35); }
+/* Plegado: solo un botón redondo con el color de la paleta activa */
+.tpv .tpv-toggle { width: 30px; padding: 0; display: grid; place-items: center; }
+/* Plegado queda en la esquina (24 px) sin tocar el botón «+» redondo de la app (right 20 px, 58 px) */
+.tpv.collapsed .tpv-toggle { width: 22px; min-height: 22px; }
+.tpv .tpv-toggle .tpv-dot { margin: 0; width: 12px; height: 12px; }
+.tpv.collapsed { padding: 1px; }
+.tpv.collapsed .tpv-opt { display: none; }
+@media (max-width: 420px) { .tpv button.tpv-opt { padding: 0 8px; } .tpv .tpv-opt .tpv-dot { display: none; } }
+@media print { .tpv { display: none; } }

@@ -79,8 +79,8 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   `{ desktop: true }` PC 1440×900), **bloquea** los CDN (todo va en `vendor/`) y `expectNoErrors` falla si hubo errores de JS
   **o** entradas en el registro de errores. Un archivo por área: `app` (pantallas, ventanas, avisos), `viewer` (visor y
   anotaciones), `camera`, `equipment`, `ocr`, `model3d`, `measure3d`, `plansmove`, `projectmenu`, `share`, `feedback`, `offline`,
-  `memory`, `diagnostics`, `cloudbackup`, `devicebackup`, `photoreport`. Las pruebas de una función se hacen en teléfono **y** en PC.
-  Total actual: 42 pruebas del servidor + 146 e2e. Desde la v153 los archivos e2e corren **3 a la vez**
+  `memory`, `diagnostics`, `cloudbackup`, `devicebackup`, `photoreport`, `themepreview` (temporal, nº 218). Las pruebas de una función se hacen en teléfono **y** en PC.
+  Total actual: 42 pruebas del servidor + 148 e2e. Desde la v153 los archivos e2e corren **3 a la vez**
   (`--test-concurrency=3`, ~3 min en total con `npm test`; antes ~6,5 min): cada archivo tiene su propio servidor y navegador,
   así que una prueba nueva no debe depender de otro archivo. Si un archivo crece mucho, partirlo por tema (como `viewer.test.mjs`).
 - CI: `.github/workflows/ci.yml` (Node 22, `npm ci`, `playwright install --with-deps chromium`, check + servidor + e2e).
@@ -166,13 +166,18 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 
 ## Historial
 
-El registro numerado de todo lo hecho (nº 1-217, con detalles, causas y pruebas) está en **`docs/historial.md`**. Los «nº N»
+El registro numerado de todo lo hecho (nº 1-218, con detalles, causas y pruebas) está en **`docs/historial.md`**. Los «nº N»
 de este archivo y del código remiten a él. Al terminar una funcionalidad, añadir ahí su entrada con el número siguiente
-(próximo: **nº 218**) y, si cambia la forma de trabajar, actualizar también este archivo.
+(próximo: **nº 219**) y, si cambia la forma de trabajar, actualizar también este archivo.
 
 ## Estado actual (para retomar)
-- Última versión publicada: **v222** (`CACHE` en `sw.js`; servidor preparado para 10 000 usuarios, prueba escalonada hasta 15 000 y pruebas k6, nº 217), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v223** (`CACHE` en `sw.js`; prueba de paletas temporal, nº 218), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
+- **Prueba de paletas ACTIVA (nº 218, temporal)**: selector abajo a la derecha (Original · Obsidian · Nordic · Emerald). Cuando el
+  usuario elija: si se queda con «Original», **quitar** `css/theme-preview.css`, `js/core/theme-preview.js`,
+  `tests/e2e/themepreview.test.mjs` y las 2 líneas «MODO PRUEBA DE PALETAS» de `index.html`, `npm run release`, novedad, `npm test`. Si
+  elige una paleta, pasarla a un tema de verdad de `js/core/theme.js` (`THEMES`, con su variante clara/oscura) y después quitar el modo
+  prueba igual.
 - **Antes de publicar**: recordar al usuario cambiar «Compartir proyecto» al modo cooperativo (ver ⚠️ en «Pendiente / ideas»).
 - **Capacidad (nº 217)**: en local, un solo proceso aguanta 10 000 usuarios a la vez sin degradarse (sync p95 4 ms, CPU 50 % de un núcleo)
   y con 15 000 muestra los primeros síntomas (p95 151 ms, picos de CPU del 88 %). La prueba que vale es contra un **servidor de pruebas**

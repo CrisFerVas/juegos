@@ -6,8 +6,12 @@ import { fileURLToPath } from 'node:url';
 export const ROOT = fileURLToPath(new URL('..', import.meta.url));
 export const read = (p) => readFileSync(join(ROOT, p), 'utf8');
 
+/** Hojas de estilo de css/ (styles.css primero): cualquier .css que se añada o se quite entra o sale solo de la lista (nº 218). */
+const cssFiles = () => readdirSync(join(ROOT, 'css')).filter((f) => f.endsWith('.css'))
+  .sort((a, b) => (b === 'styles.css') - (a === 'styles.css') || a.localeCompare(b)).map((f) => `css/${f}`);
+
 /** Archivos que el service worker guarda para funcionar sin conexión (además de todos los js/). */
-export const STATIC_SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-64.png', 'icons/icon-192.png', 'css/styles.css', 'css/model3d.css',
+export const STATIC_SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-64.png', 'icons/icon-192.png', ...cssFiles(),
   // Lector y generador de PDF: hacen falta sin conexión desde el primer día (three.js y web-ifc se guardan al usarlos)
   'vendor/pdfjs/pdf.min.mjs', 'vendor/pdfjs/pdf.worker.min.mjs', 'vendor/pdf-lib/pdf-lib.min.js'];
 
