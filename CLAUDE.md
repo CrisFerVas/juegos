@@ -79,8 +79,8 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   `{ desktop: true }` PC 1440×900), **bloquea** los CDN (todo va en `vendor/`) y `expectNoErrors` falla si hubo errores de JS
   **o** entradas en el registro de errores. Un archivo por área: `app` (pantallas, ventanas, avisos), `viewer` (visor y
   anotaciones), `camera`, `equipment`, `ocr`, `model3d`, `measure3d`, `plansmove`, `projectmenu`, `share`, `feedback`, `offline`,
-  `memory`, `diagnostics`, `cloudbackup`, `devicebackup`, `photoreport`. Las pruebas de una función se hacen en teléfono **y** en PC.
-  Total actual: 42 pruebas del servidor + 147 e2e. Desde la v153 los archivos e2e corren **3 a la vez**
+  `memory`, `diagnostics`, `cloudbackup`, `devicebackup`, `photoreport`, `planscale`. Las pruebas de una función se hacen en teléfono **y** en PC.
+  Total actual: 42 pruebas del servidor + 149 e2e. Desde la v153 los archivos e2e corren **3 a la vez**
   (`--test-concurrency=3`, ~3 min en total con `npm test`; antes ~6,5 min): cada archivo tiene su propio servidor y navegador,
   así que una prueba nueva no debe depender de otro archivo. Si un archivo crece mucho, partirlo por tema (como `viewer.test.mjs`).
 - CI: `.github/workflows/ci.yml` (Node 22, `npm ci`, `playwright install --with-deps chromium`, check + servidor + e2e).
@@ -143,6 +143,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 | `js/project/progresschart.js` | Gráfico «Avance de la obra» del Panel (curva, pendientes, ritmo, categorías; tabla) |
 | `js/core/fx.js` | Efectos de escritorio: inclinación 3D de tarjetas con reflejo que sigue al ratón |
 | `js/plans/plantext.js` | Índice del texto de los PDF (posición de cada palabra) y búsqueda en los planos (nº 70) |
+| `js/plans/planscale.js` | Escala escrita en el plano («ESCALA: 1:50») leída del índice de textos; la del cajetín se aplica sola al abrir un plano sin escala (nº 222) |
 | `js/plans/autolinks.js` | Citas a otros planos dentro del dibujo («VER A-501») → zonas que abren ese plano (nº 132) |
 | `js/plans/equipment.js`, `js/plans/equipitems.js`, `js/views/equipment.js` | Equipos y, aparte, Tableros (`#/p/:id/boards`, nº 200), agregados a mano en el plano («+ Agregar») con categorías: configuración y guardado (`plans/equipment.js`), datos de la lista (`equipitems.js`) y pantalla (`views/equipment.js`); ventanas en `views/equipdialogs.js`, ficha en `views/equipcard.js`, Excel y fotos en `views/equipexport.js`, etiquetas del visor en `plans/equiplayer.js` (nº 141, 181, 205) |
 | `js/plans/ocr.js` | OCR del texto dibujado como líneas (Tesseract en `vendor/tesseract`): franjas, trozos en 2 orientaciones y varios lectores en paralelo (nº 142-143) |
@@ -166,13 +167,15 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 
 ## Historial
 
-El registro numerado de todo lo hecho (nº 1-221, con detalles, causas y pruebas) está en **`docs/historial.md`**. Los «nº N»
+El registro numerado de todo lo hecho (nº 1-222, con detalles, causas y pruebas) está en **`docs/historial.md`**. Los «nº N»
 de este archivo y del código remiten a él. Al terminar una funcionalidad, añadir ahí su entrada con el número siguiente
-(próximo: **nº 222**) y, si cambia la forma de trabajar, actualizar también este archivo.
+(próximo: **nº 223**) y, si cambia la forma de trabajar, actualizar también este archivo.
 
 ## Estado actual (para retomar)
-- Última versión publicada: **v226** (`CACHE` en `sw.js`; estados de Equipos en desplegable, nº 221; visor 3D sin WebGL explicado, nº 220; seis temas nuevos, Laguna por defecto, nº 219), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v227** (`CACHE` en `sw.js`; escala leída del plano, nº 222; estados de Equipos en desplegable, nº 221; visor 3D sin WebGL explicado, nº 220; seis temas nuevos, Laguna por defecto, nº 219), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
+- **Escala leída del plano (nº 222)**: pendiente de confirmar con sus planos reales (E-01 VENTILACIÓN VESTÍBULO, A0/A1) que encuentra
+  la del cajetín y que mide bien; si sus PDF están reducidos respecto al papel de la escala, medirían mal (comprobar con Calibrar).
 - **Temas (nº 219)**: el usuario eligió los 6 de la presentación «Seis temas con carácter», con Laguna por defecto. Pendiente de confirmar
   en su teléfono cómo se ven, sobre todo los esquemas que no salían en la presentación (Laguna oscuro, Aurora claro, Señal claro…).
 - **Antes de publicar**: recordar al usuario cambiar «Compartir proyecto» al modo cooperativo (ver ⚠️ en «Pendiente / ideas»).
@@ -260,10 +263,9 @@ de este archivo y del código remiten a él. Al terminar una funcionalidad, aña
   esa zona, relleno desde el trazo hasta las líneas, cerrar huecos, ignorar textos) y recortar a esa forma.
   El usuario compartió un plano real para probarlo (`1.- ANDÉN ESTACIÓN 02`, A0 girado 270°); **no está en el
   repo** (pedírselo de nuevo si hace falta).
-- **Ideas nuevas dadas al usuario (01/12/2026)**, por hacer: (2) escala automática leída del cajetín («ESC. 1:50»; la siguiente
-  propuesta, el usuario no ha dicho aún); (3) avance por zonas pintado en el plano con % por estado;
+- **Ideas nuevas dadas al usuario (01/12/2026)**, por hacer: (3) avance por zonas pintado en el plano con % por estado;
   (5) qué cambió entre versiones de un plano (texto añadido/quitado); (6) fotos antes/después en una tarea. Hechas: (1) equipos
-  (nº 141, 144, 145) y, a petición suya, el OCR del texto dibujado (nº 142-144); (4) informe fotográfico en PDF o Word (nº 212).
+  (nº 141, 144, 145) y, a petición suya, el OCR del texto dibujado (nº 142-144); (4) informe fotográfico en PDF o Word (nº 212); (2) escala leída del plano (nº 222).
 - **OCR, posibles mejoras** si sigue pareciendo lento: reconocer solo la pasada girada en los trozos donde haya rótulos verticales,
   bajar la escala en hojas A0, o un OCR con WebGPU (no sirve en su Android 10). El modelo `tessdata_fast` se probó y lee peor (nº 143).
   Imágenes sueltas (planos subidos como foto) aún no se pueden reconocer: `hasText` exige PDF.

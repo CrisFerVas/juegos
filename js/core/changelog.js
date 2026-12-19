@@ -3,6 +3,10 @@
 // `npm run check` lo comprueba, así que cada versión nueva añade aquí lo que cambió para el usuario.
 
 export const CHANGES = [
+  { v: 227, date: '2026-12-19', items: [
+    { id: 'plan-scale-auto', text: 'Planos: la app lee la escala escrita en el plano («ESCALA: 1:50», «ESC. 1/100») y, si el plano aún no tiene escala, la aplica sola al abrirlo para que puedas medir enseguida. Prefiere la del cajetín a la de los detalles, y te avisa con un botón «Cambiar».' },
+    { id: 'plan-scale-pick', text: 'Escala del plano: la ventana muestra las escalas escritas en el plano para elegirlas con un toque. Si el plano dice «S/E» o «Indicadas», o tiene varias escalas sin una clara, no se aplica ninguna sola. Si quitas la escala a mano, no se vuelve a poner.' },
+  ] },
   { v: 226, date: '2026-12-19', items: [
     { id: 'equip-status-dropdown', text: 'Equipos y Tableros: los estados pasan a un desplegable, como el de Carpeta. Cada estado conserva su color, con su número, su porcentaje y una barrita de avance; el botón muestra el estado elegido con su color. «Sin ubicar» sigue como botón aparte.' },
     { id: 'dropdown-no-scroll', text: 'Equipos: abrir el desplegable de Carpeta o de Estado ya no desplaza la página en el PC.' },

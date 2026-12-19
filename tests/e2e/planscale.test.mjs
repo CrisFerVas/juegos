@@ -1,0 +1,113 @@
+// Escala del plano leída de su texto (nº 222): «ESCALA: 1:50» del cajetín se aplica sola; con varias escalas sin una clara,
+// se proponen en «Escala del plano». Teléfono y PC.
+// Ejecutar: npm run test:e2e
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { serveApp, launch, newPhone, openApp, loadDemo, expectNoErrors, until, settle } from './helpers.mjs';
+
+let server;
+let browser;
+before(async () => {
+  server = await serveApp();
+  browser = await launch();
+});
+after(async () => {
+  await browser?.close();
+  await server?.close();
+});
+
+// A3 apaisado (420 mm de ancho): hoja 1 con detalle a 1:20 y cajetín «ESCALA: 1:50»; hoja 2 con dos dibujos y sin cajetín
+async function samplePdf() {
+  const { PDFDocument, StandardFonts } = await import('pdf-lib');
+  const pdf = await PDFDocument.create();
+  const font = await pdf.embedFont(StandardFonts.Helvetica);
+  const W = (420 / 25.4) * 72, H = (297 / 25.4) * 72;
+  const p1 = pdf.addPage([W, H]);
+  p1.drawText('PLANTA GENERAL', { x: 80, y: 700, size: 16, font });
+  p1.drawText('DETALLE A  ESC 1:20', { x: 300, y: 300, size: 12, font });
+  p1.drawText('Tuberia 1/2"  pendiente 1:2', { x: 120, y: 420, size: 10, font });
+  p1.drawText('ESCALA:', { x: 960, y: 70, size: 10, font });
+  p1.drawText('1:50', { x: 1012, y: 70, size: 10, font });
+  p1.drawText('FECHA: 1/12/2026', { x: 960, y: 50, size: 10, font });
+  const p2 = pdf.addPage([W, H]);
+  p2.drawText('PLANTA  ESC 1:50', { x: 100, y: 400, size: 12, font });
+  p2.drawText('CORTE B-B  ESC 1:25', { x: 500, y: 400, size: 12, font });
+  return Buffer.from(await pdf.save()).toString('base64');
+}
+
+// El botón de la escala está en la barra de medir
+async function measuring(page) {
+  await page.waitForSelector('#stage img', { timeout: 15000 });
+  await settle(page);
+  await page.click('#markup-mode');
+  await page.click('[data-group-btn="measure"]');
+  await page.click('.flyout [data-tool="measure"]');
+  await page.waitForSelector('#scale-chip', { state: 'visible' });
+}
+const calibration = (page, id) => page.evaluate((s) => import('/js/core/db.js').then((m) => m.db.get('sheets', s)).then((x) => x?.calibration || null), id);
+
+for (const desktop of [false, true]) {
+  test(`escala leída del plano: se aplica la del cajetín y se proponen las demás (nº 222, ${desktop ? 'PC' : 'teléfono'})`, async () => {
+    const b64 = await samplePdf();
+    const { page, context, errors } = await newPhone(browser, { desktop });
+    await openApp(page, server.url);
+    const pid = await loadDemo(page);
+    await page.evaluate(async ({ p, b64 }) => {
+      const { db, saveFile } = await import('/js/core/db.js');
+      const { fileToSheets } = await import('/js/media/media.js');
+      const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+      const file = new File([bytes], 'clima.pdf', { type: 'application/pdf' });
+      const { pdf, sheets } = await fileToSheets(file, () => {});
+      const pdfFileId = await saveFile(p, pdf, file.name);
+      for (const s of sheets) {
+        await db.put('sheets', { id: `esc-${s.pdfPage}`, projectId: p, name: `M-0${s.pdfPage} Climatización`, folder: 'Clima', version: 1,
+          fileId: await saveFile(p, s.blob, s.name), thumbId: await saveFile(p, s.thumb, s.name), width: s.width, height: s.height,
+          pdfFileId, pdfPage: s.pdfPage, createdAt: Date.now() });
+      }
+    }, { p: pid, b64 });
+
+    // Hoja 1: toma sola la escala del cajetín (1:50, no la del detalle 1:20 ni la pendiente 1:2)
+    await page.goto(`${server.url}#/p/${pid}/plans/esc-1`);
+    await page.reload();
+    await page.waitForSelector('#scale-chip.scale-set', { state: 'attached', timeout: 15000 });
+    await measuring(page);
+    assert.equal(await page.locator('#scale-chip').innerText(), 'Escala 1:50');
+    const cal = await calibration(page, 'esc-1');
+    assert.equal(cal.auto, true);
+    assert.equal(cal.scale, 50);
+    assert.ok(Math.abs(cal.metersPerWidth - 21) < 0.05, `420 mm a 1:50 = 21 m de ancho (${cal.metersPerWidth})`);
+    assert.match(await page.locator('.toast', { hasText: 'leída del' }).innerText(), /Escala 1:50 leída del cajetín/);
+    // La ventana muestra de dónde salió y las escalas escritas, con la del cajetín primero
+    await page.click('#scale-chip');
+    await page.waitForSelector('.modal .cal-pick');
+    assert.deepEqual((await page.locator('.modal .cal-pick').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ')), ['1:50 cajetín', '1:20']);
+    assert.match(await page.locator('.modal').innerText(), /Leída del cajetín del plano/);
+    assert.equal(await page.locator('.modal .cal-pick.active').getAttribute('data-scale'), '50', 'la que está en uso, marcada');
+    // Quitarla a mano: no vuelve a aplicarse al abrir el plano
+    await page.click('.modal #cal-clear');
+    await page.waitForSelector('.modal', { state: 'detached' });
+    await until(page, (s) => import('/js/core/db.js').then((m) => m.db.get('sheets', s)).then((x) => !x.calibration && x.noAutoScale), 'esc-1');
+    await page.reload();
+    await measuring(page);
+    await page.waitForTimeout(1500);
+    assert.equal(await page.locator('#scale-chip').innerText(), 'Sin escala');
+
+    // Hoja 2: dos escalas sin cajetín → no se aplica ninguna; se eligen con un toque
+    await page.goto(`${server.url}#/p/${pid}/plans/esc-2`);
+    await measuring(page);
+    await page.waitForTimeout(1500);
+    assert.equal(await page.locator('#scale-chip').innerText(), 'Sin escala');
+    assert.equal(await calibration(page, 'esc-2'), null);
+    await page.click('#scale-chip');
+    await page.waitForSelector('.modal .cal-pick');
+    assert.deepEqual((await page.locator('.modal .cal-pick').allInnerTexts()).sort(), ['1:25', '1:50']);
+    await page.click('.modal .cal-pick[data-scale="25"]');
+    assert.equal(await page.locator('.modal #cal-scale').inputValue(), '25');
+    await page.click('.modal [type=submit]');
+    await page.waitForSelector('.modal', { state: 'detached' });
+    await page.waitForFunction(() => document.querySelector('#scale-chip').textContent === 'Escala 1:25');
+    assert.equal((await calibration(page, 'esc-2')).auto, undefined, 'elegida a mano');
+    await expectNoErrors(page, errors);
+    await context.close();
+  });
+}

@@ -2146,3 +2146,16 @@ en el mismo commit que el cambio.
     avance en su color. «Sin ubicar» sigue como botón aparte (se combina con el estado). El panel común de carpeta y estado pasa a
     `dropMenu`; centrar lo elegido movía también la página en el PC (`scrollIntoView`) y el panel quedaba lejos de su botón: ahora se
     desplaza solo la lista. Pruebas de `equipment.test.mjs` adaptadas al desplegable (colores, porcentajes y que la página no se mueva).
+
+222. **Escala leída del plano (v227)** (pedido del usuario: «haz que pueda reconocer la escala del plano»; era la idea 2 de las del
+    01/12/2026). `js/plans/planscale.js`: sobre el índice de textos del plano (`sheetTextIndex`: texto del PDF y, si se hizo, el del OCR)
+    busca «1:N», «1/N» y «1=N» (también «1:1.000») sin cifras ni letras pegadas, para no confundir fechas (1/12/2026), «A1:50» ni ½"
+    de tuberías. Una escala cuenta como rotulada si el mismo texto o uno vecino dice ESC/ESCALA/SCALE (une «ESCALA:» y «1:50» partidos);
+    sin rótulo solo valen las habituales (≥ 1:10) y nunca se aplican solas. Se aplica sola (`auto`) la única del cajetín (abajo a la
+    derecha o franja derecha) o, sin cajetín, la única rotulada; con «S/E», «Sin escala», «Indicadas» o varias sin una clara, ninguna.
+    El visor (`viewer.js`), al abrir un plano sin escala y con permiso de edición, guarda `calibration { method: 'scale', auto: true,
+    source }` con el ancho del papel del PDF (como la escala escrita a mano) y avisa con «Cambiar». Quitarla a mano marca
+    `noAutoScale` en el plano para no volver a ponerla. La ventana «Escala del plano» muestra las escalas escritas (botones `.cal-pick`,
+    la del cajetín marcada) y de dónde salió la automática. Limitación: se supone que el PDF está al tamaño de papel de la escala
+    (un A1 a 1:50 reducido a A3 mediría la mitad); para comprobarlo, Calibrar sobre una cota. Prueba nueva `planscale.test.mjs`
+    (teléfono y PC: cajetín 1:50 frente a detalle 1:20, pendiente 1:2 y fecha; quitarla no vuelve; hoja con 1:50 y 1:25 → elegir).
