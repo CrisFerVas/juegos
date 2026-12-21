@@ -15,7 +15,7 @@ import { db, STORES } from '../core/db.js';
 import { exportPrefs, importPrefs } from '../core/prefs.js';
 import { logError } from '../core/errors.js';
 import { diffSnapshot, applyDelta, loadTarget, saveTarget } from './delta.js';
-import { unwrapBackup } from './backuppdf.js';
+import { unwrapBackup, unwrapBackups } from './backuppdf.js';
 
 const FOLDER_KEY = 'backupFolder';
 export const MIRROR = 'PlanMark-copia';
@@ -136,9 +136,8 @@ export async function restoreFromZips(list, onProgress = () => {}) {
   onProgress('Leyendo la copia...', undefined);
   const fulls = [];
   const deltas = [];
-  for (const raw of list) {
-    // Copia en un solo PDF (nº 223): el .zip va adjunto dentro
-    const file = await unwrapBackup(raw);
+  // Copia en un PDF (nº 223) o partida en varios (nº 224): el .zip va adjunto dentro
+  for (const file of await unwrapBackups(list)) {
     const entries = await readZip(file).catch(() => null);
     if (!entries) continue;
     if (entries.has('datos.json')) {

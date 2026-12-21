@@ -3,6 +3,10 @@
 // `npm run check` lo comprueba, así que cada versión nueva añade aquí lo que cambió para el usuario.
 
 export const CHANGES = [
+  { v: 230, date: '2026-12-21', items: [
+    { id: 'backup-share-parts', text: 'Copia de seguridad › «Compartir copia…»: arreglado el error «Permission denied». Chrome no deja compartir más de 50 MB de una vez, así que una copia mayor se envía en varias partes: se abre una ventana con un botón por parte («Enviar parte 1 de 3»…) que se marca al enviarla. Para restaurarla, elige todas las partes juntas en «Restaurar desde archivos» (si falta alguna, te dice cuál). También puedes descargarla en un solo .zip y adjuntarla en WhatsApp con 📎 › Documento.' },
+    { id: 'share-project-big', text: 'Compartir proyecto: si el proyecto pesa más de 50 MB, se guarda en Descargas y se explica cómo enviarlo, en lugar de fallar.' },
+  ] },
   { v: 228, date: '2026-12-21', items: [
     { id: 'backup-single-file', text: 'Copia de seguridad › «En un solo archivo»: toda la app (proyectos, planos, fotos y ajustes) en un archivo, como antes. «Compartir copia…» abre el menú del teléfono para enviarla por WhatsApp, correo o Drive; «Descargar copia (.zip)» la guarda en Descargas.' },
     { id: 'backup-in-pdf', text: 'Para que WhatsApp la acepte, la copia compartida va dentro de un PDF (Chrome no deja compartir archivos .zip). Al abrirlo se ve una página que explica cómo restaurarla, y se restaura con «Restaurar desde archivos» eligiendo ese mismo PDF.' },

@@ -260,3 +260,70 @@ for (const desktop of [false, true]) {
     await b.context.close();
   });
 }
+
+for (const desktop of [false, true]) {
+  test(`copia mayor de 50 MB (${desktop ? 'PC' : 'teléfono'}): se comparte en varias partes y se restaura eligiéndolas juntas (nº 224)`, async () => {
+    const a = await newPhone(browser, { desktop });
+    await a.context.addInitScript(() => {
+      // Límite pequeño para no crear 50 MB en la prueba; Chrome rechaza más de eso con «Permission denied»
+      self.__PLANMARK_SHARE_MAX = 150 * 1024;
+      navigator.canShare = (d) => !!d?.files?.length && d.files.every((f) => /\.(pdf|jpe?g|png|txt)$/i.test(f.name));
+      window.__shared = [];
+      navigator.share = async (d) => {
+        const total = d.files.reduce((n, f) => n + f.size, 0);
+        if (total > self.__PLANMARK_SHARE_MAX) throw new DOMException('Permission denied', 'NotAllowedError');
+        const f = d.files[0];
+        const buf = new Uint8Array(await f.arrayBuffer());
+        let s = '';
+        for (let i = 0; i < buf.length; i += 0x8000) s += String.fromCharCode(...buf.subarray(i, i + 0x8000));
+        window.__shared.push({ name: f.name, b64: btoa(s) });
+      };
+    });
+    await openApp(a.page, web.url);
+    await loadDemo(a.page);
+    const files = await blobFiles(a.page);
+    await openBackupCard(a.page);
+    await a.page.click('#bk-single-share');
+    await a.page.waitForSelector('.bk-part', { timeout: 30000 });
+    const n = await a.page.locator('.bk-part').count();
+    assert.ok(n >= 2, `partes: ${n}`);
+    for (let i = 0; i < n; i++) {
+      await a.page.click(`.bk-part[data-part="${i}"]`);
+      await a.page.waitForSelector(`.bk-part[data-part="${i}"].sent`);
+    }
+    await a.page.waitForSelector('.toast:has-text("partes de la copia, enviadas")');
+    const shared = await a.page.evaluate(() => window.__shared);
+    assert.equal(shared.length, n);
+    const paths = shared.map((f, i) => {
+      assert.match(f.name, new RegExp(`^PlanMark-copia-\\d{4}-\\d\\d-\\d\\d-\\d{4}-parte${i + 1}de${n}\\.pdf$`));
+      const buf = Buffer.from(f.b64, 'base64');
+      assert.ok(buf.length <= 150 * 1024, `parte ${i + 1}: ${buf.length} bytes`);
+      const p = path.join(tmp, `partes-${desktop}-${f.name}`);
+      fs.writeFileSync(p, buf);
+      return p;
+    });
+    await expectNoErrors(a.page, a.errors);
+    await a.context.close();
+
+    const b = await newPhone(browser, { desktop });
+    await openApp(b.page, web.url);
+    await openBackupCard(b.page);
+    const restore = async (list) => {
+      const [chooser] = await Promise.all([b.page.waitForEvent('filechooser'), b.page.click('#bk-device-restore')]);
+      await chooser.setFiles(list);
+      await b.page.click('#modal-root > .modal-backdrop:last-child [type=submit]');
+    };
+    // Sin una de las partes: dice cuál falta
+    await restore(paths.slice(1));
+    await b.page.waitForSelector('.toast:has-text("falta la parte 1")');
+    await b.page.waitForFunction(() => !document.querySelector('#modal-root > *'));
+    const reloaded = b.page.waitForEvent('load', { timeout: 30000 });
+    await restore([...paths].reverse());
+    await reloaded;
+    await b.page.waitForFunction(() => window.__obraplanBooted);
+    assert.equal(await countStore(b.page, 'projects'), 1);
+    assert.equal(await blobFiles(b.page), files);
+    await expectNoErrors(b.page, b.errors);
+    await b.context.close();
+  });
+}

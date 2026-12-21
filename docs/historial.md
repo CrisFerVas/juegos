@@ -2172,3 +2172,15 @@ en el mismo commit que el cambio.
     el navegador pide otro toque, `NotAllowedError` → aviso con «Enviar») y «Descargar copia (.zip)» (todo en un .zip, como antes).
     «Restaurar desde archivos» y «Recibir un proyecto» aceptan .pdf; el manifiesto añade PDF al share target. Pruebas: nueva en
     `devicebackup.test.mjs` (teléfono y PC) y `share.test.mjs` con un `canShare` como el de Chrome (falla con el .zip de antes).
+
+224. **Copia compartida en partes de menos de 50 MB (v230)** (informe del usuario: captura con «No se pudo completar · Failed to execute
+    'share' on 'Navigator': Permission denied» al tocar «Compartir copia…»). Causa: Chrome rechaza con `NotAllowedError: Permission
+    denied` todo `navigator.share` cuyos archivos sumen más de 50 MB (`kMaxSharedFileBytes` en `third_party/blink/renderer/modules/
+    webshare/navigator_share.cc`; en Android también `MAX_SHARED_FILE_BYTES`), y `canShare` no lo comprueba. Su copia completa pesa más;
+    el aviso «Enviar» del nº 223 (pensado para la falta de toque) volvía a fallar igual. Solución: `backupPdfParts` (`backuppdf.js`) parte
+    el .zip en trozos y envuelve cada uno en su PDF de menos de 50 MB (`part=NN/NN id=…` en la línea de PlanMark; adjunto `.zip.001`…);
+    una copia que cabe sigue siendo un solo PDF. Si salen varias partes, una ventana (`sendParts`, `.bk-part`) tiene un botón por parte
+    —cada `share` necesita su propio toque— que se marca al enviarla, y «Descargar copia (.zip)» como alternativa (WhatsApp › 📎 ›
+    Documento admite archivos grandes). `unwrapBackups` une las partes al restaurar (en cualquier orden) y, si falta alguna, dice cuál
+    («falta la parte 1: elige las 3 juntas»). «Compartir proyecto» con más de 50 MB lo descarga y lo explica. Prueba nueva en
+    `devicebackup.test.mjs` (teléfono y PC; límite reducido con `self.__PLANMARK_SHARE_MAX` y un `share` que rechaza como Chrome).

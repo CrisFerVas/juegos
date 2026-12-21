@@ -5,7 +5,7 @@
 import { esc, modal, toast, userName, fmtSize } from '../core/ui.js';
 import { icon } from '../core/icons.js';
 import { buildBackupZip } from './devicebackup.js';
-import { wrapBackupPdf, shareFile } from './backuppdf.js';
+import { wrapBackupPdf, shareFile, SHARE_MAX } from './backuppdf.js';
 import { logError } from '../core/errors.js';
 
 const ascii = (s) => String(s || 'proyecto').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'proyecto';
@@ -87,7 +87,8 @@ export async function shareProjectDialog(project) {
       const text = `Te comparto el proyecto «${project.name}» de PlanMark. Ábrelo aquí y elige este archivo: ${url}`;
       let sent;
       try {
-        sent = await shareFile(pdfFile, { title: project.name, text });
+        // Chrome no comparte más de 50 MB de una vez (nº 224): un proyecto mayor se descarga para enviarlo a mano
+        sent = pdfFile.size > (self.__PLANMARK_SHARE_MAX || SHARE_MAX) ? null : await shareFile(pdfFile, { title: project.name, text });
       } catch (err) {
         if (err?.name !== 'NotAllowedError') throw err;
         // Preparar la copia tardó: el navegador pide otro toque para abrir «Compartir»
@@ -103,7 +104,8 @@ export async function shareProjectDialog(project) {
         a.click();
         a.remove();
         setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
-        status.innerHTML = `✓ Guardada en <strong>Descargas</strong> como ${esc(zipFile.name)} (${esc(fmtSize(zipFile.size))}). Envíala por WhatsApp
+        const big = pdfFile.size > (self.__PLANMARK_SHARE_MAX || SHARE_MAX) ? 'Pesa más de 50 MB, lo máximo que Chrome deja compartir. ' : '';
+        status.innerHTML = `${big}✓ Guardada en <strong>Descargas</strong> como ${esc(zipFile.name)} (${esc(fmtSize(zipFile.size))}). Envíala por WhatsApp
           (📎 › Documento) o por correo, junto con el enlace de abajo.`;
       }
     } catch (err) {

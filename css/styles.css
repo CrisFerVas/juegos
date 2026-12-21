@@ -3300,3 +3300,17 @@ html.sel-menus label:has(> select:not([multiple]):not([size]):not([data-native])
 .cal-pick small { color: var(--muted); font-weight: 600; font-size: .72rem; }
 .cal-pick.active { border-color: var(--accent); background: var(--accent-soft); }
 @media (hover: hover) and (pointer: fine) { .cal-pick:hover { border-color: var(--accent); } }
+
+/* nº 224: copia partida en varias partes para compartir (Chrome no comparte más de 50 MB de una vez) */
+.bk-parts { display: grid; gap: 8px; margin: 12px 0; }
+.bk-part { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 14px; border-radius: 14px; border: 1px solid var(--border);
+  background: var(--surface); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.bk-part-n { display: grid; place-items: center; flex: none; width: 30px; height: 30px; border-radius: 50%; background: var(--grad);
+  color: var(--on-accent); font-weight: 700; font-variant-numeric: tabular-nums; }
+.bk-part-txt { display: grid; gap: 1px; }
+.bk-part-txt small { color: var(--muted); font-size: .78rem; }
+.bk-part.sent { border-color: var(--accent); background: var(--accent-soft); }
+.bk-part.sent .bk-part-n { font-size: 0; }
+.bk-part.sent .bk-part-n::after { content: '✓'; font-size: 1rem; }
+.bk-part:disabled { opacity: .6; }
+@media (hover: hover) and (pointer: fine) { .bk-part:hover { border-color: var(--accent); } }
