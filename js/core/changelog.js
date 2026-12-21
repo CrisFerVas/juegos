@@ -3,6 +3,9 @@
 // `npm run check` lo comprueba, así que cada versión nueva añade aquí lo que cambió para el usuario.
 
 export const CHANGES = [
+  { v: 236, date: '2026-12-21', items: [
+    { id: 'card-hover-touch', text: 'En el teléfono, la tarjeta de un proyecto ya no se queda con el borde gris después de tocarla.' },
+  ] },
   { v: 235, date: '2026-12-21', items: [
     { id: 'card-borders', text: 'Bordes más marcados y con el color del tema en todas las tarjetas: planos, carpetas, proyectos, Panel, tareas, equipos, personas, partes y Configuración. Azules en Claro; en Oscuro, dorados con «Marino y amarillo» y celestes con «Azul y celeste».' },
   ] },

@@ -2231,3 +2231,8 @@ en el mismo commit que el cambio.
     sola lista al final de `styles.css` con todas las tarjetas; también la línea entre la miniatura y el nombre del plano y la de la
     carpeta abierta. Los separadores y campos siguen con `--border`. Se conservan los bordes con significado (aviso de copia, zona de
     peligro, lado izquierdo de los equipos). La prueba `aspecto:` lo comprueba en Inicio, Panel, Planos y Tareas, en claro y en oscuro.
+
+230. **Borde gris pegado tras un toque (v236)**: la CI de la v235 encontró la tarjeta del proyecto sin el borde del tema. En táctil, `:hover`
+    se queda activo tras el toque y `.project-card:hover` ponía `--muted`; en local la prueba medía a mitad de la transición y no lo veía.
+    Los efectos al pasar el ratón de las tarjetas van ahora en `@media (hover: hover) and (pointer: fine)` con `--accent`. La prueba espera
+    a que acaben las transiciones (así falla siempre sin el arreglo).

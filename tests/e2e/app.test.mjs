@@ -228,7 +228,9 @@ for (const desktop of [false, true]) test(`aspecto: Claro y Oscuro (los del disp
       assert.deepEqual(bad, [], `${colorScheme} ${hash}`);
       const heads = await page.evaluate(() => [...document.querySelectorAll('.topbar, .appbar, .sidebar-head')].filter((e) => e.offsetParent).map((e) => getComputedStyle(e).backgroundColor));
       // Tarjetas con el borde del tema, más grueso que un separador (nº 229)
-      const cards = await page.evaluate(() => {
+      const cards = await page.evaluate(async () => {
+        // El cambio de tema anima el color del borde: medir cuando acaben las transiciones
+        await Promise.allSettled(document.getAnimations().filter((x) => x instanceof CSSTransition).map((x) => x.finished));
         const probe = document.body.appendChild(document.createElement('i'));
         probe.style.color = 'var(--card-line)';
         const line = getComputedStyle(probe).color;

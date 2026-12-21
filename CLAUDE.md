@@ -102,7 +102,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   dos temas) con texto `--bar-text` y línea `--bar-line` (bloque nº 227 al final de `styles.css`: añadir ahí los nuevos); lo que flota sobre
   el plano, en `--surface`/`--text`. Oscuro: `:root[data-theme="dark"]`, nunca `@media (prefers-color-scheme)` (se puede elegir al revés del dispositivo).
 - **Tarjetas** (nº 229): borde de 1,5 px en `--card-line`; toda tarjeta nueva se añade a la lista del bloque nº 229 de `styles.css`. `--border` queda
-  para separadores y campos.
+  para separadores y campos. `:hover` de tarjetas solo dentro de `@media (hover: hover) and (pointer: fine)` (en táctil se queda pegado, nº 230).
 - **Colores**: siempre variables de `:root`: texto `--text`/`--muted`; sobre `--accent` → `--on-accent`; sobre `--danger` → `--on-danger`
   (en oscuro el acento es claro: nunca `#fff` fijo).
 - **PDF abiertos** (`plans/hires.js`): usar `withDoc(fileId, fn)` para cualquier lectura o dibujo de un PDF; la caché cierra
@@ -174,12 +174,12 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 
 ## Historial
 
-El registro numerado de todo lo hecho (nº 1-229, con detalles, causas y pruebas) está en **`docs/historial.md`**. Los «nº N»
+El registro numerado de todo lo hecho (nº 1-230, con detalles, causas y pruebas) está en **`docs/historial.md`**. Los «nº N»
 de este archivo y del código remiten a él. Al terminar una funcionalidad, añadir ahí su entrada con el número siguiente
-(próximo: **nº 230**) y, si cambia la forma de trabajar, actualizar también este archivo.
+(próximo: **nº 231**) y, si cambia la forma de trabajar, actualizar también este archivo.
 
 ## Estado actual (para retomar)
-- Última versión publicada: **v235** (`CACHE` en `sw.js`; tarjetas con el borde del tema, nº 229; dos combinaciones de colores del icono a prueba en ⚙ › Apariencia, nº 228; copia compartida en partes de menos de 50 MB, nº 224; copia en un solo archivo compartible (PDF), nº 223; escala leída del plano, nº 222; estados de Equipos en desplegable, nº 221; visor 3D sin WebGL explicado, nº 220), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v236** (`CACHE` en `sw.js`; tarjetas con el borde del tema, nº 229; dos combinaciones de colores del icono a prueba en ⚙ › Apariencia, nº 228; copia compartida en partes de menos de 50 MB, nº 224; copia en un solo archivo compartible (PDF), nº 223; escala leída del plano, nº 222; estados de Equipos en desplegable, nº 221; visor 3D sin WebGL explicado, nº 220), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Copia en un solo archivo (nº 223-224)**: en su teléfono falló con «Permission denied» (copia > 50 MB, límite de Chrome); desde la
   v230 va en partes. Pendiente de confirmar que envía cada parte por WhatsApp y que se restaura eligiendo todas las partes descargadas.
