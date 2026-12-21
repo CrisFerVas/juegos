@@ -562,7 +562,8 @@ test('tutoriales: por defecto no salen solos; activados en Configuración salen 
   assert.match(await page.locator('.tut-kicker').innerText(), /1\//);
   await page.click('[data-tut=skip]'); // Omitir
   await page.waitForFunction(() => !document.querySelector('.tut-wrap'));
-  // Visto: no vuelve a salir solo
+  // Visto: no vuelve a salir solo. Antes de recargar, que acabe el history.back() de la capa (si no, la recarga se cancela)
+  await page.waitForFunction(() => !history.state?.ovl);
   await page.reload();
   await page.waitForTimeout(1500);
   assert.equal(await page.locator('.tut-card').count(), 0);

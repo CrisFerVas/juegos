@@ -2215,3 +2215,5 @@ en el mismo commit que el cambio.
     `data-theme` antes de pintar para que no haya destellos. `theme-color` y el manifiesto son siempre el azul. Prueba: `aspecto:` de
     `app.test.mjs` (elección, recarga con el dispositivo al revés, restablecer, contrastes y encabezados azules en los dos temas).
     El encabezado mide 3 px más y destapó un toque de `measure3d.test.mjs` justo en el borde muro/ventana: ahora va dentro del muro.
+    La CI falló una vez en «tutoriales» (`page.reload` cancelado por el `history.back()` aún en curso de la capa cerrada): la prueba espera
+    ahora a que `history.state.ovl` desaparezca antes de recargar.
