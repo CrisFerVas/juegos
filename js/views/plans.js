@@ -310,7 +310,7 @@ function docDialog(ctx, docId) {
   });
   el.querySelector('#del-doc').addEventListener('click', async () => {
     close();
-    await new Promise((r) => setTimeout(r, 200));
+    await new Promise((r) => setTimeout(r, 110));
     await trashSheets(ctx, pagesOf, { animateFrom: document.querySelector(`[data-doc-card="${CSS.escape(docId)}"]`), label: first.docName });
   });
 }
@@ -340,7 +340,7 @@ function sheetActions(ctx, pages) {
   });
   el.querySelectorAll('[data-i]').forEach((b) => b.addEventListener('click', async () => {
     close();
-    await new Promise((r) => setTimeout(r, 200)); // que se cierre la hoja antes de abrir la siguiente ventana o el efecto
+    await new Promise((r) => setTimeout(r, 110)); // que se cierre la hoja antes de abrir la siguiente ventana o el efecto
     items[Number(b.dataset.i)].run();
   }));
 }
@@ -615,7 +615,7 @@ async function uploadInBackground(ctx, files, v, folder) {
   if (path === `#/p/${ctx.project.id}/plans` || path === `#/p/${ctx.project.id}`) {
     const y = window.scrollY;
     window.dispatchEvent(new HashChangeEvent('hashchange'));
-    setTimeout(() => window.scrollTo(0, y), 300);
+    setTimeout(() => window.scrollTo(0, y), 200);
   }
   // OCR automático (nº 144): solo los planos cuyo PDF no trae el texto (rótulos SHX dibujados como líneas, escaneados)
   // Siempre (nº 186): ya no hay casilla para desactivarlo
@@ -784,7 +784,7 @@ function editSheet(ctx, sheet) {
   });
   el.querySelector('#del').addEventListener('click', async () => {
     close();
-    await new Promise((r) => setTimeout(r, 200)); // que se cierre el diálogo antes del efecto
+    await new Promise((r) => setTimeout(r, 110)); // que se cierre el diálogo antes del efecto
     await trashSheets(ctx, [sheet], { animateFrom: document.querySelector(`[data-sheet-card="${CSS.escape(sheet.id)}"]`) });
   });
   el.querySelectorAll('[data-delver]').forEach((b) =>

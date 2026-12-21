@@ -80,7 +80,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   **o** entradas en el registro de errores. Un archivo por área: `app` (pantallas, ventanas, avisos), `viewer` (visor y
   anotaciones), `camera`, `equipment`, `ocr`, `model3d`, `measure3d`, `plansmove`, `projectmenu`, `share`, `feedback`, `offline`,
   `memory`, `diagnostics`, `cloudbackup`, `devicebackup`, `photoreport`, `planscale`. Las pruebas de una función se hacen en teléfono **y** en PC.
-  Total actual: 42 pruebas del servidor + 153 e2e. Desde la v153 los archivos e2e corren **3 a la vez**
+  Total actual: 42 pruebas del servidor + 155 e2e. Desde la v153 los archivos e2e corren **3 a la vez**
   (`--test-concurrency=3`, ~3 min en total con `npm test`; antes ~6,5 min): cada archivo tiene su propio servidor y navegador,
   así que una prueba nueva no debe depender de otro archivo. Si un archivo crece mucho, partirlo por tema (como `viewer.test.mjs`).
 - CI: `.github/workflows/ci.yml` (Node 22, `npm ci`, `playwright install --with-deps chromium`, check + servidor + e2e).
@@ -97,12 +97,15 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 - **Avisos**: `toast()` solo muestra errores, advertencias, los que tienen botón y los de borrar (nº 112); uno nuevo que deba
   verse siempre lleva `important: true`. Trabajos largos con `progressToast` (cuenta como «app ocupada»: no se recarga encima).
 - **Aspecto (nº 225, 227 y 228, colores del icono)**: superficies lisas y opacas. Nada de `backdrop-filter`, degradados, brillos, sombras de color, emojis en la interfaz
-  ni radios > 6 px (10 px el «+»; círculos solo en puntos, pines y avatares). Sombras solo con `--shadow-sm`/`--shadow-lg` en lo que flota.
+  (círculos solo en puntos, pines y avatares). Sombras solo con `--shadow-sm`/`--shadow-lg` en lo que flota.
   Color vivo solo para estados de tareas y equipos y lo vencido. Todo encabezado va en `--bar` (azul marino en los
   dos temas) con texto `--bar-text` y línea `--bar-line` (bloque nº 227 al final de `styles.css`: añadir ahí los nuevos); lo que flota sobre
   el plano, en `--surface`/`--text`. Oscuro: `:root[data-theme="dark"]`, nunca `@media (prefers-color-scheme)` (se puede elegir al revés del dispositivo).
-- **Tarjetas** (nº 229): borde de 1,5 px en `--card-line`; toda tarjeta nueva se añade a la lista del bloque nº 229 de `styles.css`. `--border` queda
-  para separadores y campos. `:hover` de tarjetas solo dentro de `@media (hover: hover) and (pointer: fine)` (en táctil se queda pegado, nº 230).
+- **Esquinas** (nº 231): `--radius-sm` (etiquetas), `--radius` (botones, campos, filas), `--radius-lg` (tarjetas), `--radius-xl` (ventanas y
+  menús); nunca un radio fijo. Tarjetas con borde fino `--border`: el usuario rechazó los bordes marcados (nº 229), no volver a proponerlos.
+- **Rapidez** (nº 231): nada puede bloquear los toques. Entradas ≤ 0,15 s, cierres 0,1 s (el `setTimeout` que quita la capa, igual que su CSS),
+  sin transición al pulsar ni apariciones escalonadas, y **sin View Transitions** (congela la pantalla y pierde toques).
+- **`:hover` de tarjetas** solo dentro de `@media (hover: hover) and (pointer: fine)` (en táctil se queda pegado, nº 230).
 - **Colores**: siempre variables de `:root`: texto `--text`/`--muted`; sobre `--accent` → `--on-accent`; sobre `--danger` → `--on-danger`
   (en oscuro el acento es claro: nunca `#fff` fijo).
 - **PDF abiertos** (`plans/hires.js`): usar `withDoc(fileId, fn)` para cualquier lectura o dibujo de un PDF; la caché cierra
@@ -174,12 +177,12 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 
 ## Historial
 
-El registro numerado de todo lo hecho (nº 1-230, con detalles, causas y pruebas) está en **`docs/historial.md`**. Los «nº N»
+El registro numerado de todo lo hecho (nº 1-231, con detalles, causas y pruebas) está en **`docs/historial.md`**. Los «nº N»
 de este archivo y del código remiten a él. Al terminar una funcionalidad, añadir ahí su entrada con el número siguiente
-(próximo: **nº 231**) y, si cambia la forma de trabajar, actualizar también este archivo.
+(próximo: **nº 232**) y, si cambia la forma de trabajar, actualizar también este archivo.
 
 ## Estado actual (para retomar)
-- Última versión publicada: **v236** (`CACHE` en `sw.js`; tarjetas con el borde del tema, nº 229; dos combinaciones de colores del icono a prueba en ⚙ › Apariencia, nº 228; copia compartida en partes de menos de 50 MB, nº 224; copia en un solo archivo compartible (PDF), nº 223; escala leída del plano, nº 222; estados de Equipos en desplegable, nº 221; visor 3D sin WebGL explicado, nº 220), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v237** (`CACHE` en `sw.js`; respuesta inmediata al tocar y esquinas redondeadas, nº 231; dos combinaciones de colores del icono a prueba en ⚙ › Apariencia, nº 228; copia compartida en partes de menos de 50 MB, nº 224; copia en un solo archivo compartible (PDF), nº 223; escala leída del plano, nº 222; estados de Equipos en desplegable, nº 221; visor 3D sin WebGL explicado, nº 220), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Copia en un solo archivo (nº 223-224)**: en su teléfono falló con «Permission denied» (copia > 50 MB, límite de Chrome); desde la
   v230 va en partes. Pendiente de confirmar que envía cada parte por WhatsApp y que se restaura eligiendo todas las partes descargadas.
@@ -339,10 +342,9 @@ de este archivo y del código remiten a él. Al terminar una funcionalidad, aña
   de `helpers.mjs` (ya incluido en `newPhone`) la aplaza con `obraplan.driveBackup.snoozeUntil`; usarlo en contextos propios.
 - `page.waitForFunction` de Playwright **no espera a las promesas** (las da por verdaderas): para esperar a IndexedDB usar
   `until(page, fn)` de `tests/e2e/helpers.mjs`.
-- Con View Transitions, `startViewTransition` aplica el cambio de forma asíncrona: tras un cambio de
-  hash, el DOM/las variables nuevas no están al instante (en pruebas, `settle(page)`).
-- **Abrir una ventana justo después de navegar**: `route()` vacía `#modal-root` al empezar, pero con View Transitions eso ocurre
-  algo después del `hashchange` (más tarde con el teléfono cargado). Esperar al evento `obraplan:route` (lo emite `route()` tras
+- Tras un cambio de hash, el DOM nuevo no está al instante (en pruebas, `settle(page)`).
+- **Abrir una ventana justo después de navegar**: `route()` vacía `#modal-root` al empezar, pero eso ocurre
+  algo después del `hashchange`. Esperar al evento `obraplan:route` (lo emite `route()` tras
   cerrarlas) en vez de un tiempo fijo (nº 133).
 - `#view` no se sustituye entre pantallas: para soltar escuchas globales (`keydown`…) de una pantalla, comprobar `isConnected`
   de un elemento propio de ese render (p. ej. el lienzo), no de `#view` (nº 160).

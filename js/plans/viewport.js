@@ -53,7 +53,7 @@ export function createViewport({ state, stage, canvas, W, H, maxScale, onApply }
    * El zoom gira alrededor del punto que no se mueve entre el inicio y el final.
    */
   let anim = 0;
-  const fitAnimated = (ms = 320) => {
+  const fitAnimated = (ms = 200) => {
     const r = canvas.getBoundingClientRect();
     const s0 = state.scale, x0 = state.tx, y0 = state.ty;
     const s1 = fitScale(), x1 = (r.width - W * s1) / 2, y1 = (r.height - H * s1) / 2;

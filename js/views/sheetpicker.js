@@ -54,7 +54,7 @@ export async function openSheetPicker(ctx, currentId, btn) {
     closed = true;
     btn.setAttribute('aria-expanded', 'false');
     wrap.classList.add('closing');
-    setTimeout(() => wrap.remove(), 200);
+    setTimeout(() => wrap.remove(), 100);
   };
   wrap.addEventListener('click', (e) => (e.target === wrap || e.target.closest('a')) && close());
   trackOverlay(wrap, close);

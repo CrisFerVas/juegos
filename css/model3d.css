@@ -6,9 +6,9 @@ body.m3d-open { overflow: hidden; }
 .m3d {
   position: fixed; inset: 0; z-index: 58; display: grid; grid-template-rows: auto 1fr; color: var(--text);
   background: var(--bg);
-  animation: m3d-in .28s var(--ease-mac, ease) both; touch-action: none; user-select: none; -webkit-user-select: none;
+  animation: m3d-in .15s var(--ease-mac, ease) both; touch-action: none; user-select: none; -webkit-user-select: none;
 }
-.m3d.closing { animation: m3d-out .18s ease forwards; pointer-events: none; }
+.m3d.closing { animation: m3d-out .1s ease forwards; pointer-events: none; }
 .m3d-bar {
   display: flex; align-items: center; gap: 6px; padding: calc(6px + env(safe-area-inset-top, 0px)) 8px 6px;
   background: var(--bar); color: var(--bar-text); z-index: 2;
@@ -24,25 +24,25 @@ body.m3d-open { overflow: hidden; }
 
 .m3d-rail {
   position: absolute; right: calc(10px + var(--dock-r, 0px) + env(safe-area-inset-right, 0px)); top: calc(70px + env(safe-area-inset-top, 0px)); z-index: 3;
-  display: flex; flex-direction: column; gap: 4px; padding: 6px; border-radius: 6px;
+  display: flex; flex-direction: column; gap: 4px; padding: 6px; border-radius: var(--radius);
   background: var(--surface);
   border: 1px solid var(--border); box-shadow: var(--shadow-lg);
 }
-.m3d-tool { width: 46px; height: 46px; display: grid; place-items: center; border-radius: 6px; border: 0; background: transparent; color: var(--text); cursor: pointer; }
+.m3d-tool { width: 46px; height: 46px; display: grid; place-items: center; border-radius: var(--radius); border: 0; background: transparent; color: var(--text); cursor: pointer; }
 .m3d-tool:active { transform: scale(.92); }
 .m3d-tool.active { background: var(--accent); color: var(--on-accent); }
 @media (hover: hover) and (pointer: fine) { .m3d-tool:not(.active):hover { background: color-mix(in srgb, var(--text) 9%, transparent); }}
 
 .m3d-pop {
   position: absolute; z-index: 4; right: calc(72px + var(--dock-r, 0px) + env(safe-area-inset-right, 0px)); top: calc(70px + env(safe-area-inset-top, 0px));
-  width: min(300px, calc(100vw - 96px)); max-height: calc(100% - 90px); overflow: auto; overscroll-behavior: contain; padding: 10px; border-radius: 6px;
+  width: min(300px, calc(100vw - 96px)); max-height: calc(100% - 90px); overflow: auto; overscroll-behavior: contain; padding: 10px; border-radius: var(--radius);
   background: var(--surface);
   border: 1px solid var(--border); box-shadow: var(--shadow-lg);
-  transform-origin: top right; animation: m3d-pop .26s var(--ease-spring, ease) both; touch-action: pan-y;
+  transform-origin: top right; animation: m3d-pop .15s var(--ease-spring, ease) both; touch-action: pan-y;
 }
 .m3d-pop .pop-title { margin: 8px 6px 4px; font-size: .74rem; letter-spacing: .06em; color: var(--muted); }
 .m3d-pop .pop-title:first-child { margin-top: 2px; }
-.m3d-row { display: block; width: 100%; text-align: left; padding: 10px 10px; border: 0; border-radius: 6px; background: transparent; color: var(--text); font: inherit; cursor: pointer; }
+.m3d-row { display: block; width: 100%; text-align: left; padding: 10px 10px; border: 0; border-radius: var(--radius); background: transparent; color: var(--text); font: inherit; cursor: pointer; }
 .m3d-row:active { background: color-mix(in srgb, var(--accent) 16%, transparent); }
 @media (hover: hover) and (pointer: fine) { .m3d-row:hover { background: color-mix(in srgb, var(--text) 8%, transparent); }}
 .m3d-row-wrap { display: flex; align-items: center; }
@@ -54,16 +54,16 @@ body.m3d-open { overflow: hidden; }
 .m3d-switch input, .m3d-layer input { width: 20px; height: 20px; accent-color: var(--accent); flex: none; }
 .m3d-layer-actions { display: flex; gap: 6px; margin: 2px 4px 6px; }
 .m3d-layers { display: grid; }
-.m3d-layer { display: flex; align-items: center; gap: 10px; padding: 8px 6px; border-radius: 6px; cursor: pointer; }
+.m3d-layer { display: flex; align-items: center; gap: 10px; padding: 8px 6px; border-radius: var(--radius); cursor: pointer; }
 .m3d-layer span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .m3d-layer small { color: var(--muted); font-variant-numeric: tabular-nums; }
 
 .m3d-info {
   position: absolute; z-index: 4; left: 50%; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%);
-  width: min(440px, calc(100vw - 24px)); max-height: 48%; display: flex; flex-direction: column; border-radius: 6px; padding: 12px;
+  width: min(440px, calc(100vw - 24px)); max-height: 48%; display: flex; flex-direction: column; border-radius: var(--radius); padding: 12px;
   background: var(--surface);
   border: 1px solid var(--border); box-shadow: var(--shadow-lg);
-  animation: m3d-sheet .3s var(--ease-spring, ease) both; touch-action: pan-y;
+  animation: m3d-sheet .15s var(--ease-spring, ease) both; touch-action: pan-y;
 }
 .m3d-info-head { display: flex; align-items: flex-start; gap: 8px; }
 .m3d-info-head > div { flex: 1; min-width: 0; display: grid; }
@@ -78,8 +78,8 @@ body.m3d-open { overflow: hidden; }
 
 .m3d-hint {
   position: absolute; z-index: 3; left: calc(50% - var(--dock-r, 0px) / 2); bottom: calc(18px + var(--dock-b, 0px) + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%);
-  max-width: calc(100vw - 24px - var(--dock-r, 0px)); padding: 9px 14px; border-radius: 4px; font-size: .82rem; text-align: center; color: #fff;
-  background: #1f1f1f; animation: fade .3s ease both;
+  max-width: calc(100vw - 24px - var(--dock-r, 0px)); padding: 9px 14px; border-radius: var(--radius-sm); font-size: .82rem; text-align: center; color: #fff;
+  background: #1f1f1f; animation: fade .15s ease both;
 }
 .m3d-help { display: grid; gap: 6px; padding-left: 18px; margin: 0 0 10px; }
 @media (orientation: landscape) and (max-height: 540px) {
@@ -88,7 +88,7 @@ body.m3d-open { overflow: hidden; }
   .m3d-tool { width: 42px; height: 42px; }
   .m3d-pop { top: auto; right: calc(10px + var(--dock-r, 0px) + env(safe-area-inset-right, 0px)); bottom: calc(70px + env(safe-area-inset-bottom, 0px)); max-height: calc(100% - 84px); transform-origin: bottom right; }
   .m3d-info { left: calc(12px + env(safe-area-inset-left, 0px)); transform: none; width: min(380px, 50vw); max-height: calc(100% - 24px); }
-  .m3d-hint { bottom: calc(12px + env(safe-area-inset-bottom, 0px)); left: calc(12px + env(safe-area-inset-left, 0px)); transform: none; max-width: calc(100vw - 260px); border-radius: 6px; }}
+  .m3d-hint { bottom: calc(12px + env(safe-area-inset-bottom, 0px)); left: calc(12px + env(safe-area-inset-left, 0px)); transform: none; max-width: calc(100vw - 260px); border-radius: var(--radius); }}
 @media (min-width: 901px) {
   .m3d-info { left: auto; right: 84px; transform: none; bottom: 16px; width: 380px; max-height: calc(100% - 32px); }}
 @media (prefers-reduced-motion: reduce) {.m3d,.m3d-pop,.m3d-info { animation: none; }}
@@ -115,16 +115,16 @@ body.m3d-open { overflow: hidden; }
 .m3d-tool[data-act=measure].active { background: #ff6a00; color: #fff; }
 .m3d-measure {
   position: absolute; z-index: 4; left: calc(50% - var(--dock-r, 0px) / 2); bottom: calc(10px + var(--dock-b, 0px) + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%);
-  width: min(560px, calc(100vw - 20px - var(--dock-r, 0px))); max-height: 46%; overflow: auto; overscroll-behavior: contain; padding: 10px; border-radius: 6px;
+  width: min(560px, calc(100vw - 20px - var(--dock-r, 0px))); max-height: 46%; overflow: auto; overscroll-behavior: contain; padding: 10px; border-radius: var(--radius);
   display: grid; gap: 8px; touch-action: pan-x pan-y;
   background: var(--surface);
   border: 1px solid var(--border); box-shadow: var(--shadow-lg);
-  animation: m3d-sheet .3s var(--ease-spring, ease) both;
+  animation: m3d-sheet .15s var(--ease-spring, ease) both;
 }
 .m3d-mtools { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
 .m3d-mtools::-webkit-scrollbar { display: none; }
 .m3d-chip {
-  flex: none; border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: 4px;
+  flex: none; border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: var(--radius-sm);
   padding: 7px 12px; font: inherit; font-size: .84rem; cursor: pointer; white-space: nowrap;
 }
 .m3d-chip.active { background: #ff6a00; border-color: #ff6a00; color: #fff; }
@@ -137,7 +137,7 @@ body.m3d-open { overflow: hidden; }
 .m3d-locks { display: flex; flex-wrap: wrap; gap: 4px; }
 .m3d-opt { display: inline-flex; align-items: center; gap: 6px; color: var(--text); white-space: nowrap; }
 .m3d-opt input { width: 18px; height: 18px; accent-color: #ff6a00; }
-.m3d-opt select { padding: 4px 6px; border-radius: 6px; font-size: .84rem; }
+.m3d-opt select { padding: 4px 6px; border-radius: var(--radius); font-size: .84rem; }
 .m3d-mactions { display: flex; flex-wrap: wrap; gap: 6px; }
 .m3d.measuring .m3d-hint { display: none; }
 @media (orientation: landscape) and (max-height: 540px) {
@@ -174,7 +174,7 @@ body.m3d-open { overflow: hidden; }
   /* 1/4 del visor (nº 97): el nombre en una línea, las propiedades con su propio scroll y los botones en una fila deslizable */
   .m3d.docked { --dock-r: 0px; --dock-h: max(25%, 150px); grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) var(--dock-h); --dock-b: var(--dock-h); }
   .m3d.docked .m3d-info {
-    grid-column: 1; grid-row: 3; border-left: 0; border-top: 1px solid var(--border); border-radius: 6px 6px 0 0;
+    grid-column: 1; grid-row: 3; border-left: 0; border-top: 1px solid var(--border); border-radius: var(--radius) var(--radius) 0 0;
     padding: 6px 10px calc(6px + env(safe-area-inset-bottom, 0px)); gap: 2px;
   }
   .m3d.docked .m3d-dock-head { position: absolute; top: 4px; right: 4px; z-index: 1; }
@@ -206,8 +206,8 @@ body.m3d-open { overflow: hidden; }
 .m3d.phone .m3d-rail-toggle { display: grid; }
 .m3d.phone .m3d-rail { top: auto; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
 .m3d.phone .m3d-rail.collapsed .m3d-rail-tools { display: none; }
-.m3d.phone .m3d-rail:not(.collapsed) .m3d-rail-tools { animation: rail-up .26s var(--ease-spring, ease) both; transform-origin: bottom center; }
-.m3d.phone .m3d-rail { transition: bottom .25s var(--ease-mac, ease); }
+.m3d.phone .m3d-rail:not(.collapsed) .m3d-rail-tools { animation: rail-up .15s var(--ease-spring, ease) both; transform-origin: bottom center; }
+.m3d.phone .m3d-rail { transition: bottom .15s var(--ease-mac, ease); }
 @media (orientation: landscape) and (max-height: 540px) {
   .m3d.phone .m3d-rail:not(.collapsed) .m3d-rail-tools { animation-name: rail-left; transform-origin: right center; }
   .m3d.phone .m3d-rail-toggle svg { transform: rotate(-90deg); }}
@@ -217,7 +217,7 @@ body.m3d-open { overflow: hidden; }
     max-height: calc(100% - 96px); transform-origin: bottom right;
   }
   /* nº 102: el panel de detalles y el de medir ocupan solo la parte izquierda; la esquina inferior derecha es de la barra */
-  .m3d.phone.docked .m3d-info { margin-right: 76px; border-radius: 6px 6px 0 0; border-right: 1px solid var(--border); }
+  .m3d.phone.docked .m3d-info { margin-right: 76px; border-radius: var(--radius) var(--radius) 0 0; border-right: 1px solid var(--border); }
   .m3d.phone .m3d-measure { left: 10px; right: 76px; width: auto; transform: none; }}
 /* nº 103: en el teléfono los botones del panel de detalles caben todos en una fila (etiquetas cortas, mismo ancho) */
 .m3d-info-actions .lbl-short { display: none; }
@@ -235,7 +235,7 @@ body.m3d-open { overflow: hidden; }
   display: grid; place-items: center; position: absolute; z-index: 5; width: 42px; height: 42px; padding: 0; border-radius: 50%;
   top: calc(10px + env(safe-area-inset-top, 0px)); left: calc(10px + env(safe-area-inset-left, 0px)); cursor: pointer; color: var(--text);
   background: var(--surface);
-  border: 1px solid var(--border); box-shadow: var(--shadow-lg); animation: fade .25s ease both;
+  border: 1px solid var(--border); box-shadow: var(--shadow-lg); animation: fade .15s ease both;
 }
 .m3d.immersive .m3d-exit-immersive:active { transform: scale(.92); }
 .m3d.immersive:not(.phone) .m3d-rail, .m3d.immersive:not(.phone) .m3d-pop { top: calc(12px + env(safe-area-inset-top, 0px)); }

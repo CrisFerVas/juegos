@@ -73,7 +73,7 @@ function openSelectMenu(sel) {
     openMenu = null;
     sel.setAttribute('aria-expanded', 'false');
     wrap.classList.add('closing');
-    setTimeout(() => wrap.remove(), 200);
+    setTimeout(() => wrap.remove(), 100);
     if (refocus && matchMedia('(pointer: fine)').matches) sel.focus({ preventScroll: true });
   };
   const pick = (i) => {

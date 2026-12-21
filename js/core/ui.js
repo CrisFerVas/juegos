@@ -283,7 +283,7 @@ export function modal({ title, body, submitLabel = 'Guardar', onSubmit, wide = f
     if (wrap.classList.contains('closing')) return;
     wrap.classList.add('closing');
     wrap.inert = true;
-    setTimeout(() => wrap.remove(), reduceMotion() ? 0 : 190);
+    setTimeout(() => wrap.remove(), reduceMotion() ? 0 : 100);
     onClose?.(); // al cerrarla de cualquier forma: ✕, Cancelar, Atrás, fondo, Esc o tras guardar
   };
   trackOverlay(wrap, close);

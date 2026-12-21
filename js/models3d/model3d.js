@@ -110,7 +110,7 @@ export function openModelViewer({ model = null, blob = null, name = '', canEdit 
     }
     document.body.classList.remove('m3d-open');
     wrap.classList.add('closing');
-    setTimeout(() => wrap.remove(), 180);
+    setTimeout(() => wrap.remove(), 100);
     done();
   };
   trackOverlay(wrap, close);

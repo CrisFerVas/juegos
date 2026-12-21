@@ -78,7 +78,7 @@ function welcome(view, openNew) {
   });
   el.querySelector('[data-w=new]').addEventListener('click', () => {
     close();
-    setTimeout(openNew, 220);
+    setTimeout(openNew, 110);
   });
   el.querySelector('[data-w=restore]').addEventListener('click', close);
 }

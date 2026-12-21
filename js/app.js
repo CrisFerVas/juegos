@@ -71,7 +71,7 @@ function openAppMenu(btn) {
   const close = () => {
     btn.setAttribute('aria-expanded', 'false');
     wrap.classList.add('closing');
-    setTimeout(() => wrap.remove(), 160);
+    setTimeout(() => wrap.remove(), 100);
   };
   wrap.addEventListener('click', (e) => (e.target === wrap || e.target.closest('a')) && close());
   trackOverlay(wrap, close);
@@ -237,7 +237,7 @@ async function route() {
       await renderProjects(document.getElementById('view'));
       maybeTutorial('bienvenida');
     }
-    if (token === renderToken) setTimeout(markEntered, 450);
+    if (token === renderToken) setTimeout(markEntered, 180);
     return;
   }
 
@@ -341,7 +341,7 @@ async function route() {
     await render();
   };
   await render();
-  if (token === renderToken) setTimeout(markEntered, 450);
+  if (token === renderToken) setTimeout(markEntered, 180);
   // Tutorial de la sección la primera vez que se abre (nº 84); el visor lanza los suyos
   const TUT = { plans: rest[0] ? null : 'planos', tasks: 'tareas', dashboard: 'panel', forms: 'partes', trash: 'papelera', models: 'modelos3d', equipment: 'equipos' };
   if (token === renderToken && TUT[section]) maybeTutorial(TUT[section]);
@@ -371,7 +371,7 @@ async function openInvite(token) {
   }
 }
 
-// ---------- Transiciones entre pantallas (al estilo macOS) ----------
+// ---------- Transiciones entre pantallas ----------
 /** Profundidad de una dirección: inicio 0; sección de proyecto o configuración 1; plano, parte o plantilla abiertos 2. */
 function navDepth(hash) {
   const parts = hash.split('?')[0].replace(/^#\/?/, '').split('/').filter(Boolean);
@@ -381,13 +381,14 @@ function navDepth(hash) {
   return 1;
 }
 let lastHash = location.hash || '#/';
-/**
- * Cambia de pantalla con una transición de la API View Transitions (Chrome 111+): abrir un proyecto «amplía»
- * como una app de macOS, entrar en un plano o un parte se desliza hacia dentro, volver se desliza hacia fuera y
- * cambiar de sección es un fundido. Sin la API o con «reducir movimiento», cambia sin animación.
- */
+let navSeq = 0;
 /** La pantalla actual ya hizo su entrada: no se repite al acabar la transición ni al volver a pintarla (ctx.rerender). */
 const markEntered = () => document.getElementById('view')?.classList.add('entered');
+/**
+ * Cambia de pantalla al momento (nº 231): la nueva se pinta en cuanto está lista y responde a los toques desde el primer
+ * instante. El CSS (`view-in`) la acompaña con un acento de 0,15 s: entra desde la derecha al abrir algo, desde la izquierda al
+ * volver y desde abajo al cambiar de sección.
+ */
 navigate.transition = (render) => {
   const from = lastHash;
   const to = location.hash || '#/';
@@ -403,24 +404,12 @@ navigate.transition = (render) => {
       if (root.dataset.nav === 'sheet') delete root.dataset.nav;
     });
   }
-  if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches || document.hidden) delete document.documentElement.dataset.navNext;
-  if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches || document.hidden) return run();
-  const a = navDepth(from);
-  const b = navDepth(to);
-  // Una pantalla puede pedir la dirección de la siguiente transición (p. ej. deslizar entre planos, nº 160)
-  const forced = root.dataset.navNext;
-  delete root.dataset.navNext;
-  const kind = forced || (a === 0 && b > 0 ? 'zoom-in' : b === 0 && a > 0 ? 'zoom-out' : b > a ? 'push' : b < a ? 'pop' : 'fade');
-  root.dataset.nav = kind;
-  // La captura de la pantalla nueva se toma cuando está pintada o, como mucho, a los 350 ms (no bloquea si tarda)
-  const t = document.startViewTransition(() => Promise.race([run(), new Promise((r) => setTimeout(r, 350))]));
-  t.finished.catch(() => {}).finally(() => {
-    // Antes de reactivar las animaciones, la pantalla nueva queda como «ya entrada»: si no, su animación de entrada
-    // (opacidad desde 0) arrancaba al terminar la transición y toda la pantalla parpadeaba (nº 115)
-    markEntered();
-    if (root.dataset.nav === kind) delete root.dataset.nav;
-  });
-  t.ready.catch(() => {});
+  const step = navDepth(to) - navDepth(from);
+  root.style.setProperty('--nav-x', step ? `${Math.sign(step) * 14}px` : '0px');
+  root.style.setProperty('--nav-y', step ? '0px' : '6px');
+  root.dataset.nav = 'go';
+  const seq = ++navSeq;
+  return run().finally(() => seq === navSeq && delete root.dataset.nav);
 };
 
 // ---------- Arranque ----------

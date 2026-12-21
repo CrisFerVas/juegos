@@ -253,7 +253,7 @@ export async function renderEquipment(view, ctx, params = new URLSearchParams(),
       closed = true;
       btn.setAttribute('aria-expanded', 'false');
       wrap.classList.add('closing');
-      setTimeout(() => wrap.remove(), 200);
+      setTimeout(() => wrap.remove(), 100);
     };
     wrap.addEventListener('click', (e) => {
       const item = e.target.closest(pick);

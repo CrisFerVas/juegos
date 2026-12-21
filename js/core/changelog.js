@@ -3,6 +3,10 @@
 // `npm run check` lo comprueba, así que cada versión nueva añade aquí lo que cambió para el usuario.
 
 export const CHANGES = [
+  { v: 237, date: '2026-12-21', items: [
+    { id: 'fast-nav', text: 'La app responde al momento: al cambiar de pantalla o cerrar una ventana ya puedes tocar lo siguiente sin esperar (antes se perdían los toques durante un instante). Menús, ventanas y fichas abren y cierran más rápido.' },
+    { id: 'rounder', text: 'Esquinas más redondeadas en tarjetas, botones, ventanas y menús, y tarjetas otra vez con el borde fino de antes.' },
+  ] },
   { v: 236, date: '2026-12-21', items: [
     { id: 'card-hover-touch', text: 'En el teléfono, la tarjeta de un proyecto ya no se queda con el borde gris después de tocarla.' },
   ] },

@@ -58,7 +58,7 @@ export function bindViewerFocus({ view, state, drawPins, fit }) {
     setTimeout(() => {
       shell.classList.remove('no-anim');
       fit();
-    }, animate ? 440 : 30);
+    }, animate ? 170 : 30);
     if (remember) store(FOCUS_KEY, on ? '1' : '');
   };
   const isDesk = () => matchMedia('(min-width: 901px)').matches;

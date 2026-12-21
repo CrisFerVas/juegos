@@ -223,22 +223,10 @@ for (const desktop of [false, true]) test(`aspecto: Claro y Oscuro (los del disp
       const bad = await page.evaluate(() => [...document.querySelectorAll('.topbar, .appbar, .sidebar, .card, .kpis, .folder-card, .project-card, .table-wrap, .btn, .fab')].filter((e) => e.offsetParent).filter((e) => {
         const s = getComputedStyle(e);
         const alpha = s.backgroundColor.match(/rgba\(.*, ([\d.]+)\)/);
-        return s.backdropFilter !== 'none' || /gradient/.test(s.backgroundImage) || (alpha && +alpha[1] < 1) || parseFloat(s.borderTopLeftRadius) > 10;
+        return s.backdropFilter !== 'none' || /gradient/.test(s.backgroundImage) || (alpha && +alpha[1] < 1) || parseFloat(s.borderTopLeftRadius) > 18;
       }).map((e) => e.className));
       assert.deepEqual(bad, [], `${colorScheme} ${hash}`);
       const heads = await page.evaluate(() => [...document.querySelectorAll('.topbar, .appbar, .sidebar-head')].filter((e) => e.offsetParent).map((e) => getComputedStyle(e).backgroundColor));
-      // Tarjetas con el borde del tema, más grueso que un separador (nº 229)
-      const cards = await page.evaluate(async () => {
-        // El cambio de tema anima el color del borde: medir cuando acaben las transiciones
-        await Promise.allSettled(document.getAnimations().filter((x) => x instanceof CSSTransition).map((x) => x.finished));
-        const probe = document.body.appendChild(document.createElement('i'));
-        probe.style.color = 'var(--card-line)';
-        const line = getComputedStyle(probe).color;
-        probe.remove();
-        return [...document.querySelectorAll('.card, .kpis, .folder-card, .sheet-card, .table-wrap')].filter((e) => e.offsetParent)
-          .filter((e) => getComputedStyle(e).borderTopColor !== line || parseFloat(getComputedStyle(e).borderTopWidth) < 1).map((e) => e.className);
-      });
-      assert.deepEqual(cards, [], `${colorScheme} ${hash}: tarjetas sin el borde del tema`);
       assert.ok(heads.length && heads.every((c) => c === 'rgb(1, 35, 87)'), `${hash}: encabezados ${heads}`);
     }
   }
@@ -613,6 +601,39 @@ test('tutoriales: por defecto no salen solos; activados en Configuración salen 
   await context.close();
 });
 
+for (const desktop of [false, true]) {
+  test(`respuesta: un toque justo después de cambiar de pantalla o de cerrar una ventana se atiende (nº 231, ${desktop ? 'PC' : 'teléfono'})`, async () => {
+    const { page, context, errors } = await newPhone(browser, desktop ? { desktop: true } : {});
+    await openApp(page, server.url);
+    const pid = await loadDemo(page);
+    // En cuanto la pantalla nueva está pintada, lo que hay bajo el dedo es ella (antes, ~0,35 s congelada)
+    for (const [hash, sel] of [[`#/p/${pid}/dashboard`, '.kpis'], [`#/p/${pid}/plans`, '.folder-card'], ['#/', '.project-card']]) {
+      const hit = await page.evaluate(([h, s]) => new Promise((resolve) => {
+        const look = () => {
+          const el = document.querySelector(s);
+          if (!el) return requestAnimationFrame(look);
+          requestAnimationFrame(() => {
+            const r = el.getBoundingClientRect();
+            const at = document.elementFromPoint(r.x + r.width / 2, r.y + Math.min(r.height / 2, 60));
+            resolve(!!at && (el.contains(at) || at.contains(el)) && at !== document.documentElement);
+          });
+        };
+        location.hash = h;
+        look();
+      }), [hash, sel]);
+      assert.ok(hit, `${hash}: responde desde el primer instante`);
+    }
+    // Ninguna animación de la interfaz al cambiar de pantalla dura más de 0,2 s
+    await page.evaluate((p) => (location.hash = `#/p/${p}/tasks`), pid);
+    await page.waitForSelector('.table-wrap');
+    const slow = await page.evaluate(() => document.getAnimations().map((x) => [x.animationName || x.transitionProperty, x.effect.getComputedTiming()])
+      .filter(([, c]) => c.iterations !== Infinity && c.delay + c.duration > 200).map(([n]) => n));
+    assert.deepEqual(slow, []);
+    await expectNoErrors(page, errors);
+    await context.close();
+  });
+}
+
 test('sin parpadeo: al terminar la transición la pantalla no repite su animación de entrada (nº 115)', async () => {
   const { page, context, errors } = await newPhone(browser);
   await openApp(page, server.url);
@@ -626,7 +647,9 @@ test('sin parpadeo: al terminar la transición la pantalla no repite su animaci�
   for (const hash of [`#/p/${pid}/dashboard`, `#/p/${pid}/tasks`, '#/', `#/p/${pid}/plans`]) {
     await page.evaluate((h) => (location.hash = h), hash);
     await page.waitForFunction(() => !document.documentElement.dataset.nav, null, { timeout: 5000 });
-    await page.waitForTimeout(80); // justo después de terminar la transición
+    // Cuenta las entradas que empiezan desde que la pantalla queda como «ya entrada»: no debe haber ninguna
+    await page.waitForFunction(() => document.getElementById('view').classList.contains('entered'));
+    await page.waitForTimeout(80);
     assert.equal(await restarted(), 0, `${hash}: la entrada no vuelve a empezar al acabar la transición`);
     assert.ok(await page.evaluate(() => document.getElementById('view').classList.contains('entered')));
   }

@@ -2236,3 +2236,15 @@ en el mismo commit que el cambio.
     se queda activo tras el toque y `.project-card:hover` ponía `--muted`; en local la prueba medía a mitad de la transición y no lo veía.
     Los efectos al pasar el ratón de las tarjetas van ahora en `@media (hover: hover) and (pointer: fine)` con `--accent`. La prueba espera
     a que acaben las transiciones (así falla siempre sin el arreglo).
+
+231. **Respuesta inmediata, esquinas redondeadas y sin bordes marcados (v237)**: al usuario no le gustó el nº 229 («quítale lo de los
+    bordes… más redondeados… necesito que la app sea rápida y precisa»).
+    - **Bordes**: se quitó `--card-line` y su lista; vuelven a `--border` (se queda el `:hover` solo con ratón del nº 230).
+    - **Causa de la lentitud**: View Transitions congelaba la pantalla mientras animaba y **se perdían los toques** (0 de 8 atendidos en la
+      prueba). Se quitó: `navigate.transition` pinta la pantalla nueva directamente y el CSS (`view-in`, `--nav-x`/`--nav-y`) la acompaña
+      0,15 s sin bloquear. Medido con CPU ×4 más lenta, hasta poder tocar: Panel 455 → 110 ms, Tareas 447 → 46, Planos 427 → 38, abrir un
+      plano 734 → 85, Inicio 352 → 26; 8 de 8 toques atendidos.
+    - **Tiempos**: lo que entra, 0,15 s como máximo; lo que se cierra, 0,1 s (CSS y los `setTimeout` que quitan la capa, a la par); listas de
+      equipos sin aparición escalonada; botones sin transición al pulsar; carpetas de Planos se abren sin animación.
+    - **Esquinas**: `--radius-sm` 7, `--radius` 10, `--radius-lg` 14, `--radius-xl` 18 px en lugar de los 6 px fijos (los pines del plano no cambian).
+    - Pruebas nuevas `respuesta:` (teléfono y PC).

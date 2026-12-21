@@ -23,7 +23,7 @@ function closeTaskDrawerAnimated() {
   el.inert = true;
   drawer = null;
   document.body.classList.remove('drawer-open');
-  setTimeout(() => el.remove(), 260);
+  setTimeout(() => el.remove(), 100);
 }
 
 function notify(ctx, task) {
