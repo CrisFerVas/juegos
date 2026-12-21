@@ -157,9 +157,12 @@ test('casa de ejemplo y mediciones 3D: distancia, área, ángulo, distancia mín
   await page.click('.m3d-pop [data-saved]');
   assert.equal(await page.evaluate((v) => eval(v).measure.count(), viewer), n);
 
-  // Teclado: Esc sale de la medición, M vuelve a entrar
+  // Teclado: Esc sale de la medición, M vuelve a entrar; también mientras una ventana termina de cerrarse (nº 226)
+  await page.waitForSelector('.modal-backdrop', { state: 'detached' });
+  await page.evaluate(() => document.querySelector('#modal-root').insertAdjacentHTML('beforeend', '<div class="modal-backdrop closing" inert></div>'));
   await page.keyboard.press('Escape');
-  await page.waitForSelector('.m3d-measure.hidden', { state: 'attached' });
+  await page.waitForSelector('.m3d-measure.hidden', { state: 'attached', timeout: 5000 });
+  await page.evaluate(() => document.querySelector('.modal-backdrop.closing').remove());
   await page.keyboard.press('m');
   await page.waitForSelector('.m3d-measure:not(.hidden)');
   await page.click('[data-act=close]');

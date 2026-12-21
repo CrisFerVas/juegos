@@ -119,7 +119,7 @@ export function openModelViewer({ model = null, blob = null, name = '', canEdit 
   // Teclado (PC): Esc cierra el menú/selección/visor; F ajusta
   let api = null;
   function onKey(e) {
-    if (e.target.closest?.('input, textarea, select') || document.querySelector('.modal-backdrop, .tut-wrap')) return;
+    if (e.target.closest?.('input, textarea, select') || document.querySelector('.modal-backdrop:not(.closing), .tut-wrap:not(.closing)')) return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (api?.measure.key(e)) return;
     if (api && (e.key === 'm' || e.key === 'M')) return api.toggleMeasure();

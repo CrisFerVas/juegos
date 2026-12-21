@@ -3,6 +3,9 @@
 // `npm run check` lo comprueba, así que cada versión nueva añade aquí lo que cambió para el usuario.
 
 export const CHANGES = [
+  { v: 232, date: '2026-12-21', items: [
+    { id: 'esc-3d-232', text: 'Visor 3D en PC: la tecla Esc y los atajos ya responden aunque se pulsen justo al cerrarse una ventana (por ejemplo, después de guardar una vista).' },
+  ] },
   { v: 231, date: '2026-12-21', items: [
     { id: 'grafito-theme', text: 'Aspecto nuevo, más sobrio: blanco, negro y grises lisos, sin transparencias, degradados ni brillos, con esquinas más rectas. El color queda solo para los estados de las tareas y lo vencido.' },
     { id: 'follow-system', text: 'Claro u oscuro según tu teléfono o PC, sin nada que elegir: desaparecen los seis temas y «Apariencia y temas» de la Configuración.' },

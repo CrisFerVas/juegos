@@ -2198,3 +2198,8 @@ en el mismo commit que el cambio.
     punto y texto, iconos de línea en vez de emojis y en la Configuración (`appicons.js`), menú lateral pegado al borde, cámara con
     controles opacos y capas y enlaces del visor en tonos neutros. Prueba nueva en `app.test.mjs` (teléfono y PC): sigue al dispositivo
     con restos de un tema fijo, contraste en los dos esquemas y ninguna barra, tarjeta o botón translúcido, con desenfoque o degradado.
+
+226. **Visor 3D: Esc y atajos mientras una ventana termina de cerrarse (v232)**: la CI de la v231 falló en `measure3d.test.mjs` (152 de
+    153) esperando que Esc saliera de la medición. El teclado del visor (`onKey`, `model3d.js`) se ignoraba si había un
+    `.modal-backdrop`, también durante los 190 ms de su animación de cierre: ahora no cuentan las capas con `.closing`. La prueba pulsa
+    Esc con una ventana cerrándose (falla sin el arreglo). El fallo de la papelera de la CI de la v230 no se repitió en la v231.
