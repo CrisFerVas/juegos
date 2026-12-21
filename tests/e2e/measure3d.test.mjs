@@ -139,7 +139,7 @@ test('casa de ejemplo y mediciones 3D: distancia, área, ángulo, distancia mín
   assert.match(await result(page), /0,100 m[\s\S]*Conducto de impulsión ↔ Forjado planta primera/);
   await dbg(page, (d) => d.look([2.5, 0.6, 0.5], [0.4, 1, 0.5], 3));
   await tapAt(page, [2.5, 0.6, 0.3], [0, 0]);
-  await tapAt(page, [3, 0.25, 1.5], [0, 0]);
+  await tapAt(page, [2.4, 0.25, 0.8], [0, 0]); // el muro, entre el sofá y la ventana
   await page.waitForFunction(() => /Sofá/.test(document.querySelector('.m3d-mresult')?.innerText || ''), null, { timeout: 20000 });
   near(await last(page), 0.35);
 

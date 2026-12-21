@@ -208,9 +208,9 @@ numeradas y dime en qué orden van. Todo el texto de la interfaz y los comentari
 
 11. APARIENCIA Y DISEÑO
 -----------------------
-- Un solo tema sobrio, claro u oscuro según el dispositivo (sin selector): blanco, negro y grises lisos y opacos,
-  sin transparencias, degradados, brillos ni sombras grandes; esquinas de 6 px. El color vivo se reserva para los
-  estados de las tareas y lo vencido. Contraste de texto ≥ 4,5:1.
+- Aspecto sobrio en azul marino (#171a4a) y plata (#c5cad6), superficies lisas y opacas, sin transparencias ni
+  degradados: encabezados de pantallas, menús y ventanas siempre azules con una línea plata; fondo blanco (Claro) o casi
+  negro (Oscuro), a elegir en Configuración › Apariencia (sin elegir, el del dispositivo). Color vivo solo en los estados.
 - Tipografía del sistema, iconos de línea (sin emojis), transiciones cortas. Respetar "reducir movimiento".
 - NOTIFICACIONES internas como tarjetas (icono de color por tipo: éxito, error, aviso, en curso), apiladas,
   descartables tocando o deslizando, y tarjetas con barra de progreso para tareas largas.

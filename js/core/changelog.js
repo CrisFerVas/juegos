@@ -3,6 +3,10 @@
 // `npm run check` lo comprueba, así que cada versión nueva añade aquí lo que cambió para el usuario.
 
 export const CHANGES = [
+  { v: 233, date: '2026-12-21', items: [
+    { id: 'navy-silver', text: 'Aspecto nuevo en azul marino y plata: los encabezados de pantallas, menús y ventanas son azul marino con una línea plata, tanto en claro como en oscuro. El botón «+», las barras de avance y las cifras del Panel siguen los mismos colores. Los estados de las tareas y lo vencido conservan los suyos.' },
+    { id: 'appearance-two', text: 'Vuelve ⚙ › Apariencia, ahora con solo dos opciones: Claro (fondo blanco) y Oscuro (fondo negro). Hasta que elijas una, la app usa la de tu dispositivo.' },
+  ] },
   { v: 232, date: '2026-12-21', items: [
     { id: 'esc-3d-232', text: 'Visor 3D en PC: la tecla Esc y los atajos ya responden aunque se pulsen justo al cerrarse una ventana (por ejemplo, después de guardar una vista).' },
   ] },

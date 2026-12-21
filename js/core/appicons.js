@@ -2,7 +2,7 @@
 import { icon } from './icons.js';
 
 const NAMES = {
-  perfil: 'account', fotos: 'camera', avisos: 'bell', copia: 'upload', almacenamiento: 'layers', diagnostico: 'alert',
+  perfil: 'account', apariencia: 'palette', fotos: 'camera', avisos: 'bell', copia: 'upload', almacenamiento: 'layers', diagnostico: 'alert',
   acerca: 'info', tutoriales: 'help', novedades: 'star', comentarios: 'comment', restablecer: 'undo',
 };
 

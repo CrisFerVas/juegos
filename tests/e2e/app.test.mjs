@@ -155,7 +155,7 @@ test('pantalla de inicio: solo los proyectos (sin resumen) y buscador de proyect
   await context.close();
 });
 
-for (const desktop of [false, true]) test(`aspecto: un solo tema, claro u oscuro según el dispositivo, sobrio y sin transparencias (nº 225, ${desktop ? 'PC' : 'teléfono'})`, async () => {
+for (const desktop of [false, true]) test(`aspecto: Claro y Oscuro (los del dispositivo hasta elegir), encabezados azules y sin transparencias (nº 227, ${desktop ? 'PC' : 'teléfono'})`, async () => {
   const { page, context, errors } = await newPhone(browser, { desktop });
   // Restos de una versión con temas: modo claro fijo y su hoja de variables guardada
   await page.goto(`${server.url}icons/icon-64.png`);
@@ -167,16 +167,29 @@ for (const desktop of [false, true]) test(`aspecto: un solo tema, claro u oscuro
   await page.emulateMedia({ colorScheme: 'dark' });
   await openApp(page, server.url);
   const css = (v) => page.evaluate((name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim(), v);
-  assert.equal(await css('--bg'), '#161616', 'sigue al dispositivo aunque antes estuviera fijo en claro');
+  const theme = () => page.evaluate(() => document.documentElement.dataset.theme);
+  assert.equal(await css('--bg'), '#0c0c10', 'sigue al dispositivo aunque un tema antiguo estuviera fijo en claro');
   assert.equal(await page.evaluate(() => ['obraplan.theme', 'obraplan.themeConfig', 'obraplan.themeVars'].filter((k) => localStorage.getItem(k) != null).length), 0);
   await page.emulateMedia({ colorScheme: 'light' });
-  assert.equal(await css('--bg'), '#f4f4f4');
-  assert.equal(await page.getAttribute('meta[name=theme-color][media*=light]', 'content'), '#ffffff');
+  await until(page, () => document.documentElement.dataset.theme === 'light'); // sin elegir nada, cambia con el dispositivo
+  assert.equal(await css('--bg'), '#ffffff');
+  assert.equal(await page.getAttribute('meta[name=theme-color]', 'content'), '#171a4a');
 
-  // Ya no hay selector de temas
-  await page.goto(`${server.url}#/config`);
-  await page.waitForSelector('.config-index, .config-nav');
-  assert.equal(await page.locator('a[href="#/config/apariencia"], .theme-swatch').count(), 0);
+  // ⚙ › Apariencia: solo Claro y Oscuro; lo elegido manda sobre el dispositivo y se recuerda
+  await page.goto(`${server.url}#/config/apariencia`);
+  await page.waitForSelector('#sec-apariencia .theme-opt');
+  assert.deepEqual((await page.locator('.theme-opt').allInnerTexts()).map((x) => x.trim()), ['Claro', 'Oscuro']);
+  assert.ok(await page.locator('.theme-opt input[value=light]').isChecked());
+  await page.click('.theme-opt:has([value=dark])');
+  assert.equal(await css('--bg'), '#0c0c10');
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  assert.equal(await theme(), 'dark', 'oscuro desde el primer momento, con el dispositivo en claro');
+  await page.waitForSelector('.theme-opt input[value=dark]:checked');
+  await page.click('.theme-opt:has([value=light])');
+  await page.emulateMedia({ colorScheme: 'dark' });
+  assert.equal(await css('--bg'), '#ffffff');
+  await page.evaluate(() => import('/js/core/prefs.js').then((m) => m.resetPrefs()));
+  assert.equal(await css('--bg'), '#0c0c10', 'al restablecer vuelve a seguir al dispositivo');
 
   const lum = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255)
     .map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((a, v, i) => a + v * [0.2126, 0.7152, 0.0722][i], 0);
@@ -185,8 +198,9 @@ for (const desktop of [false, true]) test(`aspecto: un solo tema, claro u oscuro
   const pid = await loadDemo(page);
   for (const colorScheme of ['light', 'dark']) {
     await page.emulateMedia({ colorScheme });
+    await until(page, (t) => document.documentElement.dataset.theme === t, colorScheme);
     for (const [a, b, min] of [['--text', '--bg', 7], ['--muted', '--bg', 4.5], ['--muted', '--surface-2', 4.5], ['--on-accent', '--accent', 7],
-      ['--side-text', '--side', 7], ['--danger-text', '--surface', 4.5], ['--on-danger', '--danger', 4.5], ['--danger-text', '--danger-soft', 4.5]]) {
+      ['--side-text', '--side', 7], ['--side-on-text', '--side-on', 7], ['--bar-text', '--bar', 7], ['--danger-text', '--surface', 4.5], ['--on-danger', '--danger', 4.5], ['--danger-text', '--danger-soft', 4.5]]) {
       const r = ratio(await css(a), await css(b));
       assert.ok(r >= min, `${colorScheme}: ${a} sobre ${b} = ${r.toFixed(2)}`);
     }
@@ -200,8 +214,25 @@ for (const desktop of [false, true]) test(`aspecto: un solo tema, claro u oscuro
         return s.backdropFilter !== 'none' || /gradient/.test(s.backgroundImage) || (alpha && +alpha[1] < 1) || parseFloat(s.borderTopLeftRadius) > 10;
       }).map((e) => e.className));
       assert.deepEqual(bad, [], `${colorScheme} ${hash}`);
+      const heads = await page.evaluate(() => [...document.querySelectorAll('.topbar, .appbar, .sidebar-head')].filter((e) => e.offsetParent).map((e) => getComputedStyle(e).backgroundColor));
+      assert.ok(heads.length && heads.every((c) => c === 'rgb(23, 26, 74)'), `${hash}: encabezados ${heads}`);
     }
   }
+  // Las ventanas y la ficha de tarea llevan el mismo encabezado, en claro y en oscuro
+  const head = (sel) => page.locator(sel).evaluate((e) => [getComputedStyle(e).backgroundColor, getComputedStyle(e).color, getComputedStyle(e).borderBottomColor]);
+  const blue = ['rgb(23, 26, 74)', 'rgb(255, 255, 255)', 'rgb(197, 202, 214)'];
+  await page.click('.page-head .btn-primary');
+  await page.waitForSelector('.modal-head h2');
+  for (const colorScheme of ['light', 'dark']) {
+    await page.emulateMedia({ colorScheme });
+    await until(page, (t) => document.documentElement.dataset.theme === t, colorScheme);
+    assert.deepEqual(await head('.modal-head'), blue, `ventana, ${colorScheme}`);
+  }
+  await page.keyboard.press('Escape');
+  await page.locator('.modal').waitFor({ state: 'detached' });
+  await page.locator('.table tbody tr td:nth-child(3)').first().click();
+  await page.waitForSelector('.drawer-head');
+  assert.deepEqual(await head('.drawer-head'), blue);
   await expectNoErrors(page, errors);
   await context.close();
 });

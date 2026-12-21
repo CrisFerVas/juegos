@@ -306,7 +306,7 @@ async function renderView(ctx, task) {
   const row = (label, value) => (value ? `<div class="tv-row"><dt>${label}</dt><dd>${value}</dd></div>` : '');
   const me = userName();
   drawer.innerHTML = `
-    <header class="drawer-head" style="border-top:4px solid ${st.color}">
+    <header class="drawer-head">
       <span class="task-number">#${task.number}</span>
       <span class="status-pill" style="--c:${st.color}">${esc(st.label)}</span>
       ${isOverdue(task) ? '<span class="pill pill-danger">Vencida</span>' : ''}
@@ -432,7 +432,7 @@ async function renderEdit(ctx, task) {
   const me = userName();
 
   drawer.innerHTML = `
-    <header class="drawer-head" style="border-top:4px solid ${st.color}">
+    <header class="drawer-head">
       <span class="task-number">#${task.number}</span>
       ${isOverdue(task) ? '<span class="pill pill-danger">Vencida</span>' : ''}
       <span class="muted small">Editando</span>

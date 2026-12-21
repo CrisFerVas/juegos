@@ -11,6 +11,7 @@ import { logError } from './errors.js';
 
 /** Claves de localStorage que son preferencias del usuario (se sincronizan). */
 const SYNCED = {
+  theme: 'obraplan.apariencia',
   photoQuality: 'obraplan.photoQuality',
   photoStamp: 'obraplan.photoStamp',
   equipCats: 'obraplan.equipCats',
@@ -92,6 +93,7 @@ export async function importPrefs(p) {
     }
   }
   ls.set(STAMP_KEY, String(p.updatedAt || Date.now()));
+  applyTheme();
   lastSent = await fingerprint();
   return true;
 }

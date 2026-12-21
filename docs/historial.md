@@ -2203,3 +2203,15 @@ en el mismo commit que el cambio.
     153) esperando que Esc saliera de la medición. El teclado del visor (`onKey`, `model3d.js`) se ignoraba si había un
     `.modal-backdrop`, también durante los 190 ms de su animación de cierre: ahora no cuentan las capas con `.closing`. La prueba pulsa
     Esc con una ventana cerrándose (falla sin el arreglo). El fallo de la papelera de la CI de la v230 no se repitió en la v231.
+
+227. **Aspecto «Marino y plata» y vuelta de Apariencia con dos opciones (v233)**: tras ver las propuestas (A, B y C, y la B con seis
+    colores en lugar del arena), el usuario eligió la **B con plata**. Encabezados `#171a4a` con línea `#c5cad6` (`--bar`, `--silver`) en
+    claro y en oscuro, todos en un solo bloque al final de `styles.css`: `.topbar`, `.appbar`, `.viewer-toolbar`, `.sidebar-head`,
+    `.m3d-bar`, `.modal-head`, `.drawer-head` y el título del menú ⚙. Fondo blanco `#ffffff` o casi negro `#0c0c10`. Los paneles que flotan
+    sobre el plano (barra de herramientas, versión, páginas, buscador) pasan de `--bar` a `--surface`/`--text`. Variables nuevas: `--silver`,
+    `--fill` (plata más oscura en claro, para las barras de avance), `--bar-hover`, `--side-on-icon`. La ficha de tarea pierde la franja de
+    color de arriba (el estado se ve en el punto). **Tema**: ⚙ › Apariencia (`#/config/apariencia`), Claro u Oscuro, clave
+    `obraplan.apariencia` (se sincroniza y se restablece con las preferencias); sin elegir manda el dispositivo. `index.html` pone
+    `data-theme` antes de pintar para que no haya destellos. `theme-color` y el manifiesto son siempre el azul. Prueba: `aspecto:` de
+    `app.test.mjs` (elección, recarga con el dispositivo al revés, restablecer, contrastes y encabezados azules en los dos temas).
+    El encabezado mide 3 px más y destapó un toque de `measure3d.test.mjs` justo en el borde muro/ventana: ahora va dentro del muro.

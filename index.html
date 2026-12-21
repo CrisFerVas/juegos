@@ -6,9 +6,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no, viewport-fit=cover" />
   <title>PlanMark · Gestión de obra</title>
   <meta name="description" content="Gestión de proyectos de construcción: planos, tareas en plano, listas de pendientes y equipo." />
-  <!-- Claro u oscuro según el dispositivo (nº 225) -->
-  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
-  <meta name="theme-color" content="#1f1f1f" media="(prefers-color-scheme: dark)" />
+  <meta name="theme-color" content="#171a4a" />
+  <!-- Claro u oscuro antes de pintar, sin destellos: el elegido en Apariencia o el del dispositivo (nº 227, js/core/theme.js) -->
+  <script>
+    (() => {
+      let t = null;
+      try { t = localStorage.getItem('obraplan.apariencia'); } catch { /* sin almacenamiento */ }
+      document.documentElement.dataset.theme = t === 'light' || t === 'dark' ? t : matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    })();
+  </script>
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" href="icons/icon-64.png" type="image/png" />
   <link rel="apple-touch-icon" href="icons/icon-192.png" />
