@@ -25,7 +25,6 @@ import { renderTemplateEditor } from './views/templateEditor.js';
 import { closeTaskDrawer, refreshTaskDrawer, openTaskDrawer } from './views/taskDetail.js';
 import { start as startReminders } from './project/reminders.js';
 import { startBackupScheduler } from './backup/backupui.js';
-import { startDesktopFx } from './core/fx.js';
 import { startSelectMenus } from './core/selectmenu.js';
 import { maybeTutorial } from './core/tutorials.js';
 import { unseenNews } from './core/changelog.js';
@@ -429,7 +428,6 @@ async function boot() {
   window.__obraplanBooted = true; // la pantalla de rescate de errorlog.js ya no hace falta
   watchErrors();
   applyTheme();
-  startDesktopFx();
   startSelectMenus();
   // Pide al navegador que no borre los datos locales (IndexedDB) cuando le falte espacio.
   navigator.storage?.persist?.().catch(() => {});

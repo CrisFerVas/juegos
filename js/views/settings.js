@@ -1,6 +1,5 @@
 import { db, exportProject } from '../core/db.js';
 import { esc, toast, download } from '../core/ui.js';
-import { MODES, THEMES, getThemeConfig, saveThemeConfig, effectiveScheme } from '../core/theme.js';
 import { session, isAdmin } from '../core/sync.js';
 import {
   remindersSupported, permission, getReminderSettings, saveReminderSettings, enableReminders, testReminder, reminderPlan, slotsFor, fmtMin,
@@ -43,7 +42,7 @@ export function renderSettings(view, ctx) {
 
       <section class="card app-config-link">
         <h3>Configuración de la app</h3>
-        <p class="muted small">Tu nombre, apariencia y temas, fotos y cámara, avisos de tareas, copia de seguridad, novedades, comentarios, almacenamiento y restablecer.
+        <p class="muted small">Tu nombre, fotos y cámara, avisos de tareas, copia de seguridad, novedades, comentarios, almacenamiento y restablecer.
           Es la misma para todos tus proyectos.</p>
         <a class="btn btn-primary" href="#/config">Abrir configuración</a>
       </section>
@@ -130,7 +129,7 @@ export async function renderReminders(box, ctx = null) {
     ${!remindersSupported() ? '<p class="text-danger small">Este navegador no admite notificaciones.</p>'
       : perm === 'denied' ? '<p class="text-danger small">Las notificaciones están bloqueadas para esta web. Actívalas en los ajustes del navegador (candado de la barra de direcciones › Permisos › Notificaciones) y vuelve aquí.</p>'
       : on ? `<p class="small"><span class="pill pill-on">Activados</span> en este dispositivo.</p>`
-      : `<button type="button" class="btn btn-primary" id="rem-enable">🔔 Activar avisos</button>`}
+      : `<button type="button" class="btn btn-primary" id="rem-enable">Activar avisos</button>`}
     <form id="rem-form" class="rem-form">
       <div class="row2">
         <label class="field"><span>Desde</span>${hourSel('start', cfg.start)}</label>
@@ -169,38 +168,4 @@ export async function renderReminders(box, ctx = null) {
     await saveReminderSettings({ start, end, saturday: f.saturday.checked, sunday: f.sunday.checked, ...(f.onlyMine ? { onlyMine: f.onlyMine.checked } : {}) });
     renderReminders(box, ctx);
   });
-}
-
-/** Configuración › Apariencia y temas: modo (claro, oscuro, sistema) y uno de los 4 temas, con vista previa. */
-export function renderThemeCard(box) {
-  const cfg = getThemeConfig();
-  const scheme = effectiveScheme(cfg.mode);
-  // Muestra de cada tema en el esquema que se ve ahora: barra, degradado, tarjeta y color principal
-  const pv = (t) => {
-    const p = t[scheme];
-    return `--pv-bg:${p.bg};--pv-bar:${p.bar};--pv-accent:${p.accent};--pv-surface:${p.surface};--pv-grad:linear-gradient(135deg,${p.grad[0]},${p.grad[1]})`;
-  };
-  box.innerHTML = `
-    <p class="pop-title">Modo</p>
-    <div class="seg-choice" role="group" aria-label="Modo claro u oscuro">
-      ${MODES.map((m) => `<button type="button" data-mode="${m.id}" class="${cfg.mode === m.id ? 'on' : ''}">${m.label}</button>`).join('')}
-    </div>
-    <p class="pop-title" style="margin-top:14px">Tema</p>
-    <div class="theme-grid" role="radiogroup" aria-label="Tema de color">
-      ${THEMES.map((t) => `
-        <button type="button" class="theme-swatch ${cfg.preset === t.id ? 'on' : ''}" data-preset="${t.id}" role="radio" aria-checked="${cfg.preset === t.id}" title="${t.desc}">
-          <span class="theme-preview" style="${pv(t)}"><i></i><u></u><em></em><b></b></span>
-          <span class="theme-name">${t.name}</span><small class="theme-desc">${t.desc}</small>
-        </button>`).join('')}
-    </div>
-    <p class="muted small">Cada tema tiene versión clara y oscura${cfg.mode === 'system' ? ': con «Como el sistema» cambia sola cuando el teléfono pasa a modo oscuro' : ''}.</p>`;
-
-  box.querySelectorAll('[data-mode]').forEach((b) => b.addEventListener('click', () => {
-    saveThemeConfig({ mode: b.dataset.mode });
-    renderThemeCard(box);
-  }));
-  box.querySelectorAll('[data-preset]').forEach((b) => b.addEventListener('click', () => {
-    saveThemeConfig({ preset: b.dataset.preset });
-    renderThemeCard(box);
-  }));
 }

@@ -1,7 +1,7 @@
 // Service worker: permite usar la app sin conexión (los datos ya viven en IndexedDB)
 // y muestra los avisos de tareas pendientes (sincronización periódica en segundo plano).
 importScripts('js/project/reminders-core.js');
-const CACHE = 'obraplan-v230';
+const CACHE = 'obraplan-v231';
 const SHELL = [
   './',
   'index.html',
@@ -26,7 +26,6 @@ const SHELL = [
   'js/core/db.js',
   'js/core/errorlog.js',
   'js/core/errors.js',
-  'js/core/fx.js',
   'js/core/icons.js',
   'js/core/prefs.js',
   'js/core/profile.js',

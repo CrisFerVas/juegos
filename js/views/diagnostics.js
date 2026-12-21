@@ -55,7 +55,7 @@ export async function renderDiagnostics(box) {
             <strong>${esc(e.where)}</strong><span class="diag-msg">${esc(e.msg)}</span></summary>
           <pre>${esc([e.extra, e.hash && `Pantalla: ${e.hash}`, e.stack].filter(Boolean).join('\n'))}</pre>
         </details>
-      </li>`).join('')}</ul>` : '<p class="muted small">✅ No se ha registrado ningún error en este dispositivo.</p>'}
+      </li>`).join('')}</ul>` : '<p class="muted small">No se ha registrado ningún error en este dispositivo.</p>'}
     <p class="muted small">Si algo no funciona, pulsa «Copiar informe» y pégalo en el mensaje donde lo cuentas: incluye la versión, el
       dispositivo y los errores (no incluye tus planos, fotos ni el texto de tus tareas).</p>
     <div class="actions">

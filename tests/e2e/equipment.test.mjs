@@ -123,7 +123,7 @@ for (const desktop of [false, true]) {
     await page.click('#equip-btn');
     await page.waitForSelector('#equip-menu .flyout-item');
     assert.deepEqual(await page.locator('#equip-menu [data-equip-cat]').allInnerTexts(), ['Equipo', 'Válvula', 'Tablero']);
-    assert.deepEqual(await page.locator('#equip-menu .flyout-title').allInnerTexts(), ['EQUIPOS', 'TABLEROS']);
+    assert.deepEqual(await page.locator('#equip-menu .flyout-title').allInnerTexts(), ['Equipos', 'Tableros']);
     await page.click('#equip-btn');
     let docs = await equipDocs(page, pid);
     const tg = docs.find((d) => d.display === 'TG-1');

@@ -471,7 +471,7 @@ function renderCloud(box, refresh) {
     return;
   }
   box.innerHTML = `
-    <p class="small">✅ Conectado · <strong>${esc(cloudLabel())}</strong></p>
+    <p class="small">Conectado · <strong>${esc(cloudLabel())}</strong></p>
     <label class="check-label"><input type="checkbox" id="bk-cloud-daily" ${st.daily !== false ? 'checked' : ''} /> Subir los cambios sola cada 2 horas</label>
     <p class="muted small">${st.lastBackup ? `Última copia: ${esc(fmtDateTime(st.lastBackup))} · ${st.lastChanges == null ? 'completa' : `${st.lastChanges} cambio(s)`} · ${fmtSize(st.lastBytes || 0)} subidos` : 'Aún no se ha hecho ninguna copia en la nube desde este dispositivo.'}</p>
     ${st.waitingBytes ? `<p class="small">📶 Hay ${fmtSize(st.waitingBytes)} de archivos nuevos por subir: se subirán al tener WiFi (o pulsa «Subir ahora»).</p>` : ''}
@@ -594,7 +594,7 @@ function renderDrive(box, refresh) {
   }
   const st = backupState();
   box.innerHTML = st.connected ? `
-      <p class="small">✅ Conectado · carpeta <strong>PlanMark - Copia de seguridad</strong></p>
+      <p class="small">Conectado · carpeta <strong>PlanMark - Copia de seguridad</strong></p>
       <p class="muted small">${st.lastBackup ? `Última copia: ${esc(fmtDateTime(st.lastBackup))} (${fmtSize(st.lastBytes || 0)} subidos)` : 'Aún no se ha hecho ninguna copia.'}
         Entra en la copia automática diaria; solo se suben los archivos nuevos y se quitan los que borres.</p>
       <div class="row-gap">

@@ -1,6 +1,7 @@
 import { db, uid } from '../core/db.js';
 import { esc, toast, confirmDialog } from '../core/ui.js';
 import { FIELD_TYPES } from '../project/forms.js';
+import { icon } from '../core/icons.js';
 
 const newField = () => ({ id: uid().slice(0, 8), label: 'Nuevo campo', type: 'text' });
 
@@ -26,7 +27,7 @@ export async function renderTemplateEditor(view, ctx, templateId) {
             <input class="tpl-section-title" data-sec="${si}" value="${esc(s.title)}" aria-label="Título de la sección" />
             <button type="button" class="icon-btn" data-secmove="${si}" data-dir="-1" aria-label="Subir sección" ${si === 0 ? 'disabled' : ''}>↑</button>
             <button type="button" class="icon-btn" data-secmove="${si}" data-dir="1" aria-label="Bajar sección" ${si === t.sections.length - 1 ? 'disabled' : ''}>↓</button>
-            <button type="button" class="icon-btn" data-secdel="${si}" aria-label="Eliminar sección">🗑</button>
+            <button type="button" class="icon-btn" data-secdel="${si}" aria-label="Eliminar sección">${icon('trash', 18)}</button>
           </div>
           ${s.fields.map((fd, fi) => `
             <div class="tpl-field">

@@ -165,7 +165,7 @@ export async function renderPlans(view, ctx, params = new URLSearchParams()) {
       ${rootSheets.length ? `${rootFolders.length ? '<h2 class="folder-title">Sin carpeta</h2>' : ''}${sheetGrid(rootSheets)}` : ''}
       ${!ctx.sheets.length && !allPaths.length ? `
       <div class="empty dropzone" id="drop">
-        <div class="empty-icon">📐</div>
+        <div class="empty-icon">${icon('plans', 40)}</div>
         <h2>Sube tus planos</h2>
         <p class="muted">PDF (multipágina) o imágenes (JPG, PNG). Puedes arrastrarlos aquí. También puedes crear carpetas por especialidad.</p>
         <button class="btn btn-primary write" id="upload2">Seleccionar archivos</button>
@@ -658,7 +658,7 @@ function uploadDialog(ctx, files, current = '') {
   // contar, se suben separadas, como un PDF de una página.
   const choiceHTML = (i, n) => `
     <fieldset class="pdf-choice">
-      <legend>⚠ Este PDF contiene ${n} planos. ¿Qué quieres hacer?</legend>
+      <legend>Este PDF contiene ${n} planos. ¿Qué quieres hacer?</legend>
       <label class="radio-card"><input type="radio" name="mode-${i}" value="split" />
         <span><strong>Separar en ${n} planos individuales</strong><small>Cada página aparece como un plano propio en la lista.</small></span></label>
       <label class="radio-card"><input type="radio" name="mode-${i}" value="doc" />

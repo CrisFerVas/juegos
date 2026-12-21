@@ -9,7 +9,7 @@ import { session, syncNow } from '../core/sync.js';
 import { photoQuality, setPhotoQuality } from '../media/media.js';
 import { FLASH_MODES } from '../media/camera.js';
 import { stampSettings, setStampSettings, stampText } from '../media/photostamp.js';
-import { renderThemeCard, renderReminders } from './settings.js';
+import { renderReminders } from './settings.js';
 import { renderBackupCard } from '../backup/backupui.js';
 import { resetPrefs } from '../core/prefs.js';
 import { renderDiagnostics } from './diagnostics.js';
@@ -19,7 +19,6 @@ import { TUTORIALS, openTutorial, tutorialSeen, autoTutorials, setAutoTutorials,
 /** Secciones (también son las opciones del menú ⚙ de la barra). */
 const CONFIG_SECTIONS = [
   { id: 'perfil', label: 'Perfil', icon: 'account', desc: 'Tu nombre en comentarios e historial' },
-  { id: 'apariencia', label: 'Apariencia y temas', icon: 'palette', desc: 'Modo claro u oscuro y colores' },
   { id: 'fotos', label: 'Fotos y cámara', icon: 'camera', desc: 'Calidad de las fotos y flash' },
   { id: 'avisos', label: 'Avisos de tareas', icon: 'alert', desc: 'Recordatorios de pendientes' },
   { id: 'copia', label: 'Copia de seguridad', icon: 'upload', desc: 'Guarda y recupera todos tus datos' },
@@ -102,18 +101,10 @@ export async function renderAppSettings(view, section = '') {
               <label class="field"><span>Email</span><input type="email" name="email" value="${esc(server ? session.user.email : profile.email)}" ${server ? 'readonly' : ''} autocomplete="email" inputmode="email" /></label>
               <label class="field"><span>Teléfono</span><input type="tel" name="phone" value="${esc(profile.phone)}" autocomplete="tel" inputmode="tel" placeholder="Ej. +51 987 654 321" /></label>
             </div>
-            <div class="field"><span>Color</span>
-              <div class="colors">${MEMBER_COLORS.map((c) => `<label><input type="radio" name="color" value="${c}" ${c === (profile.color || MEMBER_COLORS[0]) ? 'checked' : ''} /><span style="background:${c}"></span></label>`).join('')}</div>
-            </div>
             <label class="check"><input type="checkbox" name="inTeams" ${profile.inTeams ? 'checked' : ''} /> Aparecer con estos datos en el Equipo de todos mis proyectos</label>
             ${server ? '<p class="muted small">El nombre y el email son los de tu cuenta: se cambian en <a href="#/account">Mi cuenta</a>.</p>' : ''}
             <div class="row-gap"><button class="btn btn-primary">Guardar</button></div>
           </form>
-        </section>
-
-        <section class="card config-card" id="sec-apariencia">
-          <h3>${appIcon('apariencia', 30)} Apariencia y temas</h3>
-          <div id="theme-body"></div>
         </section>
 
         <section class="card config-card" id="sec-fotos">
@@ -207,7 +198,6 @@ export async function renderAppSettings(view, section = '') {
     const name = pForm.name.value.trim();
     const av = view.querySelector('#profile-avatar');
     av.textContent = initials(name);
-    av.style.background = pForm.color.value || MEMBER_COLORS[0];
     view.querySelector('#profile-name').textContent = name || 'Tu nombre';
     view.querySelector('#profile-sub').textContent = [pForm.role.value.trim(), pForm.company.value.trim()].filter(Boolean).join(' · ');
   };
@@ -222,7 +212,7 @@ export async function renderAppSettings(view, section = '') {
     const before = { name: userName(), ...userProfile() };
     const next = {
       role: f.role.value.trim(), company: f.company.value.trim(), email: server ? before.email : f.email.value.trim(),
-      phone: f.phone.value.trim(), color: f.color.value || MEMBER_COLORS[0], inTeams: f.inTeams.checked,
+      phone: f.phone.value.trim(), color: before.color || MEMBER_COLORS[0], inTeams: f.inTeams.checked,
     };
     if (!server) setUserName(name);
     setUserProfile(next);
@@ -230,8 +220,7 @@ export async function renderAppSettings(view, section = '') {
     toast(n ? `Perfil guardado · actualizado en el Equipo de ${n} proyecto${n > 1 ? 's' : ''}` : 'Perfil guardado', 'ok', { important: true, key: 'profile' });
   });
 
-  // Apariencia, avisos, copia
-  renderThemeCard(view.querySelector('#theme-body'));
+  // Avisos, copia
   renderReminders(view.querySelector('#reminders-body'));
   renderBackupCard(view.querySelector('#backup-body'));
   renderNews(view.querySelector('#news-body'));
@@ -314,7 +303,7 @@ export async function renderAppSettings(view, section = '') {
         <dt>Fotos e imágenes</dt><dd>${fmtSize(byType(/^image\//))}</dd>
         <dt>Videos</dt><dd>${fmtSize(byType(/^video\//))}</dd>
         <dt>PDF</dt><dd>${fmtSize(byType(/pdf/))}</dd>
-        <dt>Protección contra borrado</dt><dd>${persisted == null ? '—' : persisted ? '✅ Activada (Chrome no los borra aunque falte espacio)' : 'No concedida todavía'}</dd>
+        <dt>Protección contra borrado</dt><dd>${persisted == null ? '—' : persisted ? 'Activada (Chrome no los borra aunque falte espacio)' : 'No concedida todavía'}</dd>
       </dl>
       ${persisted === false ? '<button type="button" class="btn btn-sm" id="persist">Pedir protección contra borrado</button>' : ''}`;
     box.querySelector('#persist')?.addEventListener('click', async () => {

@@ -1,5 +1,5 @@
 // Preferencias del usuario (configuración de la app, no de los proyectos):
-// tema, calidad de fotos, flash, herramienta de anotación, barra del visor, nombre, horario de avisos y de la copia.
+// calidad de fotos, flash, herramienta de anotación, barra del visor, nombre, horario de avisos y de la copia.
 //
 // - Se pueden exportar/importar como un objeto (`exportPrefs` / `importPrefs`).
 // - Con servidor (modo equipo) se guardan en la cuenta y se aplican al iniciar sesión en otro dispositivo (`startPrefsSync`).
@@ -11,8 +11,6 @@ import { logError } from './errors.js';
 
 /** Claves de localStorage que son preferencias del usuario (se sincronizan). */
 const SYNCED = {
-  themeConfig: 'obraplan.themeConfig',
-  themeMode: 'obraplan.theme',
   photoQuality: 'obraplan.photoQuality',
   photoStamp: 'obraplan.photoStamp',
   equipCats: 'obraplan.equipCats',
@@ -28,7 +26,7 @@ const SYNCED = {
   userProfile: 'obraplan.profile',
 };
 /** Propias de este dispositivo (no se sincronizan, pero se borran al restablecer). */
-const DEVICE_ONLY = ['obraplan.themeVars', 'obraplan.cameraId', 'obraplan.cameraCaps', 'obraplan.driveBackup', 'obraplan.prefsAt'];
+const DEVICE_ONLY = ['obraplan.cameraId', 'obraplan.cameraCaps', 'obraplan.driveBackup', 'obraplan.prefsAt'];
 const BACKUP_KEY = 'obraplan.driveBackup';
 const STAMP_KEY = 'obraplan.prefsAt';
 
@@ -94,7 +92,6 @@ export async function importPrefs(p) {
     }
   }
   ls.set(STAMP_KEY, String(p.updatedAt || Date.now()));
-  applyTheme();
   lastSent = await fingerprint();
   return true;
 }

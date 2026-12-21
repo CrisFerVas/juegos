@@ -3,6 +3,11 @@
 // `npm run check` lo comprueba, así que cada versión nueva añade aquí lo que cambió para el usuario.
 
 export const CHANGES = [
+  { v: 231, date: '2026-12-21', items: [
+    { id: 'grafito-theme', text: 'Aspecto nuevo, más sobrio: blanco, negro y grises lisos, sin transparencias, degradados ni brillos, con esquinas más rectas. El color queda solo para los estados de las tareas y lo vencido.' },
+    { id: 'follow-system', text: 'Claro u oscuro según tu teléfono o PC, sin nada que elegir: desaparecen los seis temas y «Apariencia y temas» de la Configuración.' },
+    { id: 'grafito-details', text: 'Iconos de línea en lugar de emojis, el resumen del Panel en una sola franja, la lista de tareas en un solo bloque, el menú lateral pegado al borde y las iniciales de las personas en gris (ya no se elige un color por persona).' },
+  ] },
   { v: 230, date: '2026-12-21', items: [
     { id: 'backup-share-parts', text: 'Copia de seguridad › «Compartir copia…»: arreglado el error «Permission denied». Chrome no deja compartir más de 50 MB de una vez, así que una copia mayor se envía en varias partes: se abre una ventana con un botón por parte («Enviar parte 1 de 3»…) que se marca al enviarla. Para restaurarla, elige todas las partes juntas en «Restaurar desde archivos» (si falta alguna, te dice cuál). También puedes descargarla en un solo .zip y adjuntarla en WhatsApp con 📎 › Documento.' },
     { id: 'share-project-big', text: 'Compartir proyecto: si el proyecto pesa más de 50 MB, se guarda en Descargas y se explica cómo enviarlo, en lugar de fallar.' },

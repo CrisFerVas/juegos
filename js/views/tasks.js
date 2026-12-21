@@ -4,6 +4,7 @@ import { openTaskDrawer, newTaskForm, canChangeTaskStatus, canVerifyTask } from 
 import { canEdit, isTaskOwner } from '../core/sync.js';
 import { trashTask, restoreTask } from '../project/trashitems.js';
 import { openPhotoReport } from '../project/photoreport.js';
+import { icon } from '../core/icons.js';
 
 // Los filtros se mantienen mientras la sesión esté abierta.
 const filters = { q: '', status: 'open', category: '', assignee: '', sheet: '', overdue: false, sort: 'number', mode: 'list', expanded: false };
@@ -211,7 +212,7 @@ export function renderTasks(view, ctx, params) {
 }
 
 function listHTML(ctx, list) {
-  if (!list.length) return `<div class="empty"><div class="empty-icon">✅</div><h2>No hay tareas con estos filtros</h2></div>`;
+  if (!list.length) return `<div class="empty"><div class="empty-icon">${icon('tasks', 40)}</div><h2>No hay tareas con estos filtros</h2></div>`;
   return `
     <div class="table-wrap">
       <table class="table">
@@ -223,14 +224,14 @@ function listHTML(ctx, list) {
           ${list.map((t) => {
             const st = statusOf(t.status);
             const sheet = ctx.sheet(t.sheetId);
-            const checks = t.checklist.length ? `<span class="muted small">☑ ${t.checklist.filter((c) => c.done).length}/${t.checklist.length}</span>` : '';
+            const checks = t.checklist.length ? `<span class="muted small">${icon('check', 13)} ${t.checklist.filter((c) => c.done).length}/${t.checklist.length}</span>` : '';
             return `
             <tr data-open="${t.id}" class="${selected.has(t.id) ? 'selected' : ''}">
               <td class="col-check write"><input type="checkbox" data-select="${t.id}" ${selected.has(t.id) ? 'checked' : ''} aria-label="Seleccionar #${t.number}" /></td>
               <td class="muted">${t.number}</td>
               <td>
                 <div class="task-title-cell">${esc(t.title)}</div>
-                <div class="task-sub">${t.location ? `<span class="muted small">📍 ${esc(t.location)}</span>` : ''} ${checks} ${t.photoIds.length ? `<span class="muted small">📷 ${t.photoIds.length}</span>` : ''} ${t.comments.length ? `<span class="muted small">💬 ${t.comments.length}</span>` : ''}${t.rejections?.length && st.open ? ' <span class="pill pill-danger pill-xs">Rechazada</span>' : ''}</div>
+                <div class="task-sub">${t.location ? `<span class="muted small">${icon('pin', 13)} ${esc(t.location)}</span>` : ''} ${checks} ${t.photoIds.length ? `<span class="muted small">${icon('camera', 13)} ${t.photoIds.length}</span>` : ''} ${t.comments.length ? `<span class="muted small">${icon('comment', 13)} ${t.comments.length}</span>` : ''}${t.rejections?.length && st.open ? ' <span class="pill pill-danger pill-xs">Rechazada</span>' : ''}</div>
               </td>
               <td><span class="status-pill" style="--c:${st.color}">${st.short}</span></td>
               <td class="hide-sm">${esc(t.category)}</td>
@@ -257,9 +258,9 @@ function boardHTML(ctx, list) {
               <div class="row-between"><span class="muted small">#${t.number} · ${esc(t.category)}</span>${avatar(ctx.member(t.assigneeId))}</div>
               <p>${esc(t.title)}</p>
               <div class="task-sub">
-                ${t.dueDate ? `<span class="small ${isOverdue(t) ? 'text-danger' : 'muted'}">📅 ${esc(fmtDate(t.dueDate))}</span>` : ''}
-                ${t.sheetId ? '<span class="muted small">📐</span>' : ''}
-                ${t.photoIds.length ? `<span class="muted small">📷 ${t.photoIds.length}</span>` : ''}
+                ${t.dueDate ? `<span class="small ${isOverdue(t) ? 'text-danger' : 'muted'}">${icon('calendar', 13)} ${esc(fmtDate(t.dueDate))}</span>` : ''}
+                ${t.sheetId ? `<span class="muted small" title="Ubicada en un plano">${icon('plans', 13)}</span>` : ''}
+                ${t.photoIds.length ? `<span class="muted small">${icon('camera', 13)} ${t.photoIds.length}</span>` : ''}
               </div>
             </article>`).join('') || '<p class="muted small center">Vacío</p>'}
         </section>`;

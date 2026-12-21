@@ -1,6 +1,7 @@
 import { db, uid, statusOf } from '../core/db.js';
 import { esc, modal, toast, confirmDialog, avatar, initials, fmtDateTime, MEMBER_COLORS } from '../core/ui.js';
 import { session, api, isAdmin, syncNow, ROLE_LABELS } from '../core/sync.js';
+import { icon } from '../core/icons.js';
 
 export function renderTeam(view, ctx) {
   ctx.onTaskChanged = null;
@@ -13,7 +14,7 @@ export function renderTeam(view, ctx) {
       <div class="actions"><button class="btn btn-primary write" id="add">+ Añadir persona</button></div>
     </div>
     ${members.length === 0 ? `
-      <div class="empty"><div class="empty-icon">👷</div><h2>Añade a tu equipo</h2>
+      <div class="empty"><div class="empty-icon">${icon('team', 40)}</div><h2>Añade a tu equipo</h2>
       <p class="muted">Jefes de obra, encargados, subcontratas... Podrás asignarles tareas.</p></div>` : `
     <div class="grid cards">
       ${members.map((m) => {
@@ -65,9 +66,6 @@ function memberForm(ctx, member) {
         <label class="field"><span>Email</span><input type="email" name="email" value="${esc(m.email || '')}" /></label>
         <label class="field"><span>Teléfono</span><input type="tel" name="phone" value="${esc(m.phone || '')}" /></label>
       </div>
-      <div class="field"><span>Color</span>
-        <div class="colors">${MEMBER_COLORS.map((c) => `<label><input type="radio" name="color" value="${c}" ${c === m.color ? 'checked' : ''} /><span style="background:${c}"></span></label>`).join('')}</div>
-      </div>
       ${member ? '<hr /><button type="button" class="btn btn-danger btn-sm" id="del">Eliminar del equipo</button>' : ''}`,
     submitLabel: member ? 'Guardar' : 'Añadir',
     onSubmit: async (v) => {
@@ -80,7 +78,7 @@ function memberForm(ctx, member) {
         company: v.company.trim(),
         email: v.email.trim(),
         phone: v.phone.trim(),
-        color: v.color || m.color,
+        color: m.color,
         createdAt: m.createdAt || Date.now(),
       });
       toast(member ? 'Cambios guardados' : 'Persona añadida');
@@ -125,7 +123,7 @@ async function renderAccess(el, ctx) {
     <ul class="access-list">
       ${data.members.map((m) => `
         <li>
-          <span class="avatar avatar-sm" style="background:var(--accent)">${esc(initials(m.name))}</span>
+          <span class="avatar avatar-sm">${esc(initials(m.name))}</span>
           <div class="access-who"><strong>${esc(m.name)}${m.userId === session.user.id ? ' <span class="muted small">(tú)</span>' : ''}</strong><span class="muted small">${esc(m.email)}</span></div>
           ${admin
             ? `<select data-role="${m.userId}" aria-label="Rol de ${esc(m.name)}">${roleOptions(m.role)}</select>

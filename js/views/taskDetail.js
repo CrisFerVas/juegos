@@ -316,7 +316,7 @@ async function renderView(ctx, task) {
     </header>
     <div class="drawer-body task-view">
       <h2 class="tv-title">${esc(task.title)}</h2>
-      ${!owner && canEdit(ctx.project.id) ? `<p class="tv-lock">🔒 Solo ${esc(creator || 'quien la creó')} puede modificar esta tarea. ${canStatus ? `Como ${isMyTask(ctx, task) ? 'responsable' : 'administrador'} puedes cambiar su estado y comentarla.` : 'Puedes comentarla.'}</p>` : ''}
+      ${!owner && canEdit(ctx.project.id) ? `<p class="tv-lock">${icon('lock', 14)} Solo ${esc(creator || 'quien la creó')} puede modificar esta tarea. ${canStatus ? `Como ${isMyTask(ctx, task) ? 'responsable' : 'administrador'} puedes cambiar su estado y comentarla.` : 'Puedes comentarla.'}</p>` : ''}
       ${verifyHTML(ctx, task)}
       ${canStatus ? `<div class="status-buttons tv-status" role="group" aria-label="Estado de la tarea">
         ${statusesFor(ctx, task).map((s) => `<button class="status-btn ${s.id === task.status ? 'active' : ''}" data-status="${s.id}" style="--c:${s.color}">${s.short}</button>`).join('')}
@@ -437,7 +437,7 @@ async function renderEdit(ctx, task) {
       ${isOverdue(task) ? '<span class="pill pill-danger">Vencida</span>' : ''}
       <span class="muted small">Editando</span>
       <span class="spacer"></span>
-      <button class="icon-btn write" data-act="delete" title="Eliminar tarea" aria-label="Eliminar tarea">🗑</button>
+      <button class="icon-btn write" data-act="delete" title="Eliminar tarea" aria-label="Eliminar tarea">${icon('trash', 18)}</button>
       <button class="btn btn-sm btn-primary" data-act="done">Listo</button>
     </header>
     <div class="drawer-body">

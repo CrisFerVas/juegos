@@ -2,6 +2,7 @@
 import { esc, toast, modal, confirmDialog, download, fmtDateTime, userName, setUserName, initials } from '../core/ui.js';
 import { session, api, logout, updateAccount, forgetSession } from '../core/sync.js';
 import { passwordField, bindPasswordToggles } from './auth.js';
+import { icon } from '../core/icons.js';
 
 const dateFmt = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'long', year: 'numeric' });
 
@@ -50,7 +51,7 @@ export async function renderAccount(view) {
     <div class="grid settings-grid">
       <section class="card account-profile">
         <div class="account-head">
-          <span class="avatar avatar-lg" style="background:var(--accent)">${esc(initials(u.name))}</span>
+          <span class="avatar avatar-lg">${esc(initials(u.name))}</span>
           <div><strong id="acc-name">${esc(u.name)}</strong><br /><span class="muted small" id="acc-email">${esc(u.email)}</span>
             ${u.createdAt ? `<br /><span class="muted small">Cuenta creada el ${dateFmt.format(new Date(u.createdAt))}</span>` : ''}</div>
         </div>
@@ -233,7 +234,7 @@ async function loadSessions(el) {
     <ul class="access-list session-list">
       ${list.map((s) => `
         <li>
-          <span class="session-icon" aria-hidden="true">${/Android|iPhone/.test(s.device) ? '📱' : /iPad/.test(s.device) ? '📲' : '💻'}</span>
+          <span class="session-icon" aria-hidden="true">${icon(/Android|iPhone|iPad/.test(s.device) ? 'phone' : 'laptop', 22)}</span>
           <div class="access-who"><strong>${esc(s.device)}${s.current ? ' <span class="pill">Este dispositivo</span>' : ''}</strong>
             <span class="muted small">Último uso: ${s.current ? 'ahora' : esc(ago(s.lastSeen))} · desde ${esc(fmtDateTime(s.createdAt))}</span></div>
           ${s.current ? '' : `<button class="btn btn-sm" data-close-session="${esc(s.id)}">Cerrar</button>`}

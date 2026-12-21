@@ -37,12 +37,12 @@ export function viewerHTML({ ctx, sheet, src, W, H, versions, docSiblings, pageI
           </div>
           <p class="pop-title">Capas</p>
           <div class="pop-chips">
-            <button class="chip active" id="filter-photos" style="--c:#3f8cff" title="Mostrar u ocultar las fotos">Fotos</button>
-            <button class="chip active" id="filter-links" style="--c:#f472b6" title="Mostrar u ocultar los enlaces y adjuntos">Enlaces y adjuntos</button>
-            <button class="chip active hidden" id="filter-equip" style="--c:#16a34a" title="Equipos y otros elementos agregados en el plano: tócalos para ver su ficha">Equipos</button>
-            <button class="chip active hidden" id="filter-board" style="--c:#0ea5e9" title="Tableros agregados en el plano: tócalos para ver su ficha">Tableros</button>
-            <button class="chip active hidden" id="filter-autolinks" style="--c:#0ea5e9" title="Códigos de otros planos escritos en este (p. ej. «VER A-501»): tócalos para abrir ese plano">Citas a otros planos</button>
-            <button class="chip active" id="markup-visible" style="--c:#e11d48" title="Ocultar anotaciones" aria-pressed="true">Anotaciones</button>
+            <button class="chip active" id="filter-photos" style="--c:var(--muted)" title="Mostrar u ocultar las fotos">Fotos</button>
+            <button class="chip active" id="filter-links" style="--c:var(--muted)" title="Mostrar u ocultar los enlaces y adjuntos">Enlaces y adjuntos</button>
+            <button class="chip active hidden" id="filter-equip" style="--c:var(--muted)" title="Equipos y otros elementos agregados en el plano: tócalos para ver su ficha">Equipos</button>
+            <button class="chip active hidden" id="filter-board" style="--c:var(--muted)" title="Tableros agregados en el plano: tócalos para ver su ficha">Tableros</button>
+            <button class="chip active hidden" id="filter-autolinks" style="--c:var(--muted)" title="Códigos de otros planos escritos en este (p. ej. «VER A-501»): tócalos para abrir ese plano">Citas a otros planos</button>
+            <button class="chip active" id="markup-visible" style="--c:var(--muted)" title="Ocultar anotaciones" aria-pressed="true">Anotaciones</button>
           </div>
           <div id="color-filter-box" class="hidden">
             <p class="pop-title">Anotaciones por color</p>

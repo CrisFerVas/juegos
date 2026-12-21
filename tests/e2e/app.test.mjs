@@ -33,7 +33,7 @@ test('arranca, carga el proyecto de ejemplo y recorre todas las pantallas sin er
   await page.waitForSelector('.project-card');
   assert.equal(await page.locator('.project-card').count(), 1);
 
-  for (const sec of ['', 'apariencia', 'copia', 'almacenamiento', 'acerca', 'diagnostico']) {
+  for (const sec of ['', 'copia', 'almacenamiento', 'acerca', 'diagnostico']) {
     await page.goto(`${server.url}#/config/${sec}`);
     await page.waitForSelector(sec ? `#sec-${sec}` : '.config-index');
   }
@@ -155,85 +155,53 @@ test('pantalla de inicio: solo los proyectos (sin resumen) y buscador de proyect
   await context.close();
 });
 
-test('temas: al instalar la app, «Como el sistema» con Laguna (nº 219)', async () => {
-  const { page, context, errors } = await newPhone(browser);
-  await page.emulateMedia({ colorScheme: 'dark' });
-  await openApp(page, server.url, '#/config/apariencia');
-  await page.waitForSelector('.theme-swatch');
-  const css = (v) => page.evaluate((name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim(), v);
-  assert.equal(await page.locator('.theme-swatch.on .theme-name').innerText(), 'Laguna');
-  assert.equal(await page.locator('[data-mode="system"]').evaluate((b) => b.classList.contains('on') || b.getAttribute('aria-pressed') === 'true' || b.classList.contains('active')), true);
-  assert.equal((await css('--bg')).toUpperCase(), '#071817');
-  await page.emulateMedia({ colorScheme: 'light' });
-  assert.equal((await css('--bg')).toUpperCase(), '#F1F8F7');
-  await expectNoErrors(page, errors);
-  await context.close();
-});
-
-test('temas: 6 temas en claro/oscuro con buen contraste, «Como el sistema» sigue al teléfono y los antiguos pasan a Laguna', async () => {
-  const { page, context, errors } = await newPhone(browser);
-  // Configuración de una versión anterior (Azul Acero, que ya no existe)
+for (const desktop of [false, true]) test(`aspecto: un solo tema, claro u oscuro según el dispositivo, sobrio y sin transparencias (nº 225, ${desktop ? 'PC' : 'teléfono'})`, async () => {
+  const { page, context, errors } = await newPhone(browser, { desktop });
+  // Restos de una versión con temas: modo claro fijo y su hoja de variables guardada
   await page.goto(`${server.url}icons/icon-64.png`);
   await page.evaluate(() => {
-    localStorage.setItem('obraplan.themeConfig', JSON.stringify({ mode: 'light', preset: 'acero' }));
+    localStorage.setItem('obraplan.themeConfig', JSON.stringify({ mode: 'light', preset: 'senal' }));
     localStorage.setItem('obraplan.theme', 'light');
+    localStorage.setItem('obraplan.themeVars', JSON.stringify({ css: 'html:root{--bg:#ff0000}', theme: 'light', bars: { light: '#fff', dark: '#000' } }));
   });
-  await openApp(page, server.url, '#/config/apariencia');
-  await page.waitForSelector('.theme-swatch');
-  const css = (v) => page.evaluate((name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim(), v);
-  assert.deepEqual(await page.locator('.theme-swatch .theme-name').allInnerTexts(), ['Laguna', 'Aurora', 'Señal', 'Terracota', 'Lavanda', 'Cobre']);
-  assert.equal(await page.locator('.theme-swatch.on .theme-name').innerText(), 'Laguna');
-  assert.equal((await css('--bg')).toUpperCase(), '#F1F8F7');
-
-  // Contraste de los 12 esquemas: texto, secundario, acento como texto y texto sobre el acento y el degradado
-  const low = await page.evaluate(async () => {
-    const { THEMES } = await import('/js/core/theme.js');
-    const lum = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255)
-      .map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((a, v, i) => a + v * [0.2126, 0.7152, 0.0722][i], 0);
-    const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
-    const out = [];
-    for (const t of THEMES) for (const s of ['light', 'dark']) {
-      const p = t[s];
-      const checks = { texto: [p.text, p.bg, 7], secundario: [p.muted, p.surface, 4.5], acento: [p.accent, p.surface, 4.5],
-        sobreAcento: [p.onAccent, p.accent, 4.5], degradado1: [p.onAccent, p.grad[0], 4.5], degradado2: [p.onAccent, p.grad[1], 4.5] };
-      for (const [k, [a, b, min]] of Object.entries(checks)) if (ratio(a, b) < min) out.push(`${t.id} ${s} ${k} ${ratio(a, b).toFixed(1)}`);
-    }
-    return out;
-  });
-  assert.deepEqual(low, []);
-
-  // Señal en oscuro: amarillo con texto oscuro encima
-  await page.click('[data-preset="senal"]');
-  await settle(page);
-  await page.click('[data-mode="dark"]');
-  await settle(page);
-  assert.equal((await css('--bg')).toUpperCase(), '#111214');
-  assert.equal((await css('--accent')).toUpperCase(), '#FACC15');
-  assert.equal((await css('--on-accent')).toUpperCase(), '#1A1500');
-  assert.equal(await page.getAttribute('meta[name=theme-color]', 'content'), '#1A1C1F');
-  // Los elementos con fondo del acento usan el texto oscuro, no blanco fijo
-  const onAccent = await page.evaluate(() => {
-    const el = document.createElement('div');
-    el.className = 'nav-item active';
-    document.body.append(el);
-    const c = getComputedStyle(el).color;
-    el.remove();
-    return c;
-  });
-  assert.equal(onAccent, 'rgb(26, 21, 0)');
-
-  // Como el sistema: cambia con el modo del teléfono
-  await page.click('[data-mode="system"]');
-  await settle(page);
-  await page.emulateMedia({ colorScheme: 'light' });
-  assert.equal((await css('--bg')).toUpperCase(), '#F7F7F4');
   await page.emulateMedia({ colorScheme: 'dark' });
-  assert.equal((await css('--bg')).toUpperCase(), '#111214');
+  await openApp(page, server.url);
+  const css = (v) => page.evaluate((name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim(), v);
+  assert.equal(await css('--bg'), '#161616', 'sigue al dispositivo aunque antes estuviera fijo en claro');
+  assert.equal(await page.evaluate(() => ['obraplan.theme', 'obraplan.themeConfig', 'obraplan.themeVars'].filter((k) => localStorage.getItem(k) != null).length), 0);
+  await page.emulateMedia({ colorScheme: 'light' });
+  assert.equal(await css('--bg'), '#f4f4f4');
+  assert.equal(await page.getAttribute('meta[name=theme-color][media*=light]', 'content'), '#ffffff');
 
-  // Se conserva al recargar (sin destellos: la hoja la pone index.html antes de la app)
-  await page.reload();
-  assert.equal(await page.evaluate(() => !!document.getElementById('theme-vars')), true);
-  assert.equal((await css('--bg')).toUpperCase(), '#111214');
+  // Ya no hay selector de temas
+  await page.goto(`${server.url}#/config`);
+  await page.waitForSelector('.config-index, .config-nav');
+  assert.equal(await page.locator('a[href="#/config/apariencia"], .theme-swatch').count(), 0);
+
+  const lum = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255)
+    .map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((a, v, i) => a + v * [0.2126, 0.7152, 0.0722][i], 0);
+  const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
+  await page.goto(`${server.url}#/`);
+  const pid = await loadDemo(page);
+  for (const colorScheme of ['light', 'dark']) {
+    await page.emulateMedia({ colorScheme });
+    for (const [a, b, min] of [['--text', '--bg', 7], ['--muted', '--bg', 4.5], ['--muted', '--surface-2', 4.5], ['--on-accent', '--accent', 7],
+      ['--side-text', '--side', 7], ['--danger-text', '--surface', 4.5], ['--on-danger', '--danger', 4.5], ['--danger-text', '--danger-soft', 4.5]]) {
+      const r = ratio(await css(a), await css(b));
+      assert.ok(r >= min, `${colorScheme}: ${a} sobre ${b} = ${r.toFixed(2)}`);
+    }
+    // Nada con desenfoque, ni barras, menús o tarjetas translúcidos o con degradado
+    for (const hash of ['#/', `#/p/${pid}/dashboard`, `#/p/${pid}/plans`, `#/p/${pid}/tasks`]) {
+      await page.goto(server.url + hash);
+      await settle(page);
+      const bad = await page.evaluate(() => [...document.querySelectorAll('.topbar, .appbar, .sidebar, .card, .kpis, .folder-card, .project-card, .table-wrap, .btn, .fab')].filter((e) => e.offsetParent).filter((e) => {
+        const s = getComputedStyle(e);
+        const alpha = s.backgroundColor.match(/rgba\(.*, ([\d.]+)\)/);
+        return s.backdropFilter !== 'none' || /gradient/.test(s.backgroundImage) || (alpha && +alpha[1] < 1) || parseFloat(s.borderTopLeftRadius) > 10;
+      }).map((e) => e.className));
+      assert.deepEqual(bad, [], `${colorScheme} ${hash}`);
+    }
+  }
   await expectNoErrors(page, errors);
   await context.close();
 });
@@ -333,12 +301,8 @@ for (const desktop of [false, true]) test(`perfil: los mismos datos que un colab
   await settle(page);
   for (const n of ['name', 'role', 'company', 'email', 'phone']) assert.ok(await page.locator(`#user-form [name=${n}]`).isVisible(), n);
   await page.fill('#user-form [name=name]', 'Fernando Prueba');
-  // Vista previa: círculo con las iniciales que cambia de color al elegir otro
+  // Vista previa: círculo con las iniciales
   assert.equal(await page.locator('#profile-avatar').innerText(), 'FP');
-  const bg = () => page.$eval('#profile-avatar', (e) => e.style.backgroundColor);
-  assert.notEqual(await bg(), 'rgb(190, 18, 60)');
-  await page.locator('#user-form .colors label').nth(6).click();
-  assert.equal(await bg(), 'rgb(190, 18, 60)');
   await page.fill('#user-form [name=role]', 'Supervisor HVAC');
   await page.fill('#user-form [name=company]', 'Clima SAC');
   await page.fill('#user-form [name=email]', 'fernando@ejemplo.com');
@@ -669,7 +633,7 @@ for (const desktop of [false, true]) {
     await page.reload();
     await page.waitForSelector('.table, .board, .empty');
     const link = page.locator(`.sidebar a[href$="tasks?status=done"]`);
-    assert.match(await link.innerText(), new RegExp(`Por verificar\\s*${demoDone}`));
+    assert.match(await link.textContent(), new RegExp(`Por verificar\\s*${demoDone}`));
     await expectNoErrors(page, errors);
     await context.close();
   });
@@ -906,7 +870,7 @@ for (const desktop of [false, true]) {
       return { fits: b.scrollWidth <= b.clientWidth + 1, inside: box.right <= modal.right && box.left >= modal.left, bg: getComputedStyle(b).backgroundColor };
     });
     assert.ok(r.fits && r.inside, JSON.stringify(r));
-    assert.equal(r.bg, 'rgb(220, 38, 38)', 'rojo de peligro, no el color del tema');
+    assert.equal(r.bg, 'rgb(169, 50, 38)', 'rojo de peligro, no el color de acento');
     await expectNoErrors(page, errors);
     await context.close();
   });

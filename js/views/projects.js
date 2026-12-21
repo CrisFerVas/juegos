@@ -133,7 +133,7 @@ export async function renderProjects(view) {
     </section>
     ${projects.length === 0 ? `
       <div class="empty">
-        <div class="empty-icon">🏗️</div>
+        <div class="empty-icon">${icon('folder', 40)}</div>
         <h2>Aún no tienes proyectos</h2>
         <p class="muted">Crea tu primer proyecto o carga uno de ejemplo para explorar la aplicación.</p>
         <div class="actions center">

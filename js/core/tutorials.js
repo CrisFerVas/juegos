@@ -24,7 +24,7 @@ export const TUTORIALS = [
     steps: [
       { title: 'Bienvenido a PlanMark', text: 'Gestiona tus obras desde el móvil o el PC: <b>planos</b> con tareas y anotaciones, <b>fotos</b> en obra, <b>mediciones</b>, partes e inspecciones.' },
       { title: 'Tus proyectos', text: 'Cada obra es un <b>proyecto</b>. Toca una tarjeta para abrirlo: entrarás directamente en sus planos. Con <b>+</b> creas uno nuevo.', target: '.project-grid, #new-fab, #new' },
-      { title: 'Configuración de la app', text: 'En <b>⚙</b> eliges el tema, la calidad de las fotos, los avisos y las copias de seguridad. Ahí también están estos <b>tutoriales</b> para volver a verlos.', target: '[data-appmenu]' },
+      { title: 'Configuración de la app', text: 'En <b>⚙</b> eliges la calidad de las fotos, los avisos y las copias de seguridad. Ahí también están estos <b>tutoriales</b> para volver a verlos.', target: '[data-appmenu]' },
       { title: 'Tus datos están en este teléfono', text: 'Sin servidor, todo se guarda en este dispositivo. Haz una <b>copia de seguridad</b> de vez en cuando (⚙ › Copia de seguridad): si se borran los datos del navegador, la copia es la única forma de recuperarlos.' },
     ],
   },
@@ -34,7 +34,7 @@ export const TUTORIALS = [
       { title: 'Carpetas por especialidad', text: 'Agrupa los planos en <b>carpetas y subcarpetas</b> (Climatización › Ventilación…). Toca una carpeta para desplegarla; su <b>⋮</b> permite subir planos ahí, renombrarla, moverla o descargarla en PDF.', target: '.folder-list' },
       { title: 'Subir planos', text: 'Con <b>+</b> subes PDF o imágenes. Si un PDF tiene varias páginas, eliges entre <b>separarlas</b> (un plano por página) o <b>mantenerlas en un documento</b>. La subida sigue en segundo plano.', target: '#plans-fab, #upload' },
       { title: 'Buscar', text: 'El buscador encuentra planos y carpetas por su nombre y también <b>palabras escritas dentro de los PDF</b>, como el nombre de un equipo.', target: '#q' },
-      { title: 'Nada se pierde al borrar', text: 'Lo que eliminas va a la <b>papelera 🗑</b> durante 30 días: planos, tareas, fotos y adjuntos. Desde ahí lo restauras.', target: '#trash-btn' },
+      { title: 'Nada se pierde al borrar', text: 'Lo que eliminas va a la <b>papelera</b> durante 30 días: planos, tareas, fotos y adjuntos. Desde ahí lo restauras.', target: '#trash-btn' },
     ],
   },
   {
@@ -44,7 +44,7 @@ export const TUTORIALS = [
       { title: 'Cambiar de plano', text: 'Toca el <b>nombre del plano</b> para abrir la lista de planos agrupada por carpetas, con buscador.', target: '#sheet-switch' },
       { title: 'Qué se ve: capas 👁', text: 'Muestra u oculta tareas por estado, fotos, enlaces, anotaciones y hasta <b>anotaciones de un color concreto</b>.', target: '#filters-toggle' },
       { title: 'Más opciones ⋮', text: 'Lista de tareas del plano, comparar versiones, <b>descargar PDF con anotaciones</b>, buscar texto en el plano y ajustar a la pantalla.', target: '#viewer-more' },
-      { title: 'Barra de herramientas', text: 'A la derecha: <b>📍 tarea</b>, <b>🔗 enlaces y adjuntos</b>, <b>📷 fotos</b>, <b>✏️ anotar</b>, deshacer y rehacer. Con ▾ la pliegas para ver más plano.', target: '#view-rail' },
+      { title: 'Barra de herramientas', text: 'A la derecha: <b>tarea</b>, <b>enlaces y adjuntos</b>, <b>fotos</b>, <b>anotar</b>, deshacer y rehacer. Con ▾ la pliegas para ver más plano.', target: '#view-rail' },
     ],
   },
   {
@@ -92,7 +92,7 @@ export const TUTORIALS = [
   {
     id: 'fotos', icon: 'camera', title: 'Fotos y vídeos en el plano', summary: 'Hacer fotos o grabar vídeos y colocarlos donde se hicieron',
     steps: [
-      { title: 'Colocar fotos y vídeos', text: 'Con el modo <b>📷</b> activo, toca el punto del plano y elige la <b>cámara</b> o la galería. Puedes hacer varias fotos y vídeos seguidos.' },
+      { title: 'Colocar fotos y vídeos', text: 'Con el modo <b>fotos</b> activo, toca el punto del plano y elige la <b>cámara</b> o la galería. Puedes hacer varias fotos y vídeos seguidos.' },
       { title: 'La cámara', text: 'Abajo eliges <b>Foto</b> o <b>Vídeo</b> (también deslizando sobre la imagen). Tiene <b>zoom</b> (pellizco o 1× 2× 5×), <b>flash</b>, <b>cuadrícula</b> y micrófono a la derecha, y la cámara y resolución arriba. Las fotos se guardan en su calidad original y los vídeos en 720p.' },
       { title: 'Ver y anotar', text: 'Toca el icono de cámara del plano para ver fotos y vídeos a pantalla completa, <b>anotar</b> las fotos o crear una tarea a partir de ellos. Mantén pulsado para moverlos o eliminarlos.' },
     ],
@@ -152,7 +152,7 @@ export const TUTORIALS = [
     steps: [
       { title: 'Qué formatos', text: 'PlanMark abre <b>FBX</b> (Navisworks: Archivo › Exportar › FBX), <b>IFC</b> (Revit: Archivo › Exportar › IFC), <b>GLB</b> y <b>OBJ</b>. Los .nwd/.nwc de Navisworks son cerrados: hay que exportarlos. También valen comprimidos (<b>.ifczip</b>, <b>.zip</b>, <b>.gz</b>).' },
       { title: 'Subir', text: 'Pulsa <b>Subir modelo</b>. El archivo se guarda en el teléfono y entra en las copias de seguridad, como los planos.' },
-      { title: 'Enlazar desde un plano', text: 'En el visor del plano, <b>🔗 › Enlace</b> también permite elegir un modelo 3D: tocar el punto lo abre. Un FBX/IFC adjunto en el plano se abre con <b>Ver en 3D</b>.' },
+      { title: 'Enlazar desde un plano', text: 'En el visor del plano, <b>Enlaces › Enlace</b> también permite elegir un modelo 3D: tocar el punto lo abre. Un FBX/IFC adjunto en el plano se abre con <b>Ver en 3D</b>.' },
     ],
   },
   {

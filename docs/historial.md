@@ -2184,3 +2184,17 @@ en el mismo commit que el cambio.
     Documento admite archivos grandes). `unwrapBackups` une las partes al restaurar (en cualquier orden) y, si falta alguna, dice cuál
     («falta la parte 1: elige las 3 juntas»). «Compartir proyecto» con más de 50 MB lo descarga y lo explica. Prueba nueva en
     `devicebackup.test.mjs` (teléfono y PC; límite reducido con `self.__PLANMARK_SHARE_MAX` y un `share` que rechaza como Chrome).
+
+225. **Rediseño «Grafito»: aspecto sobrio, sin transparencias y solo claro/oscuro según el dispositivo (v231)** (pedido del usuario:
+    «que la interfaz no se vea así tan hecha por IA, utiliza colores más sobrios y sin transparencia, y solo 2 temas predeterminados con
+    el sistema del dispositivo», con ejemplos antes; de A Grafito, B Acero y C Hormigón eligió la A). Se cambió en origen, no con una
+    capa encima: `styles.css` pasó de 3316 a unas 2800 líneas al quitar cristal (`backdrop-filter`), degradados, manchas de fondo,
+    brillos, inclinación 3D (`js/core/fx.js`, borrado), giros y desenfoques de ventanas y pantallas, tarjetas de inicio teñidas (nº 105,
+    107) y paneles flotantes (nº 59). Los colores están en `:root` de `styles.css` con `@media (prefers-color-scheme: dark)`: ya no hay
+    hoja `#theme-vars` ni script antes de pintar; `theme.js` solo borra las claves de los temas anteriores (un «claro» o «oscuro» fijo
+    ya no manda) y guarda el color de las barras para el manifiesto; `theme-color` va en dos `<meta>` con `media`. Desaparecen los
+    seis temas (nº 219), ⚙ › «Apariencia y temas» y el color por persona (el dato `color` se conserva y se ignora). Radio 6 px, sombras
+    solo en lo que flota (`--shadow-sm`, `--shadow-lg`), resumen del Panel en una franja, lista de tareas del móvil en un bloque, estado =
+    punto y texto, iconos de línea en vez de emojis y en la Configuración (`appicons.js`), menú lateral pegado al borde, cámara con
+    controles opacos y capas y enlaces del visor en tonos neutros. Prueba nueva en `app.test.mjs` (teléfono y PC): sigue al dispositivo
+    con restos de un tema fijo, contraste en los dos esquemas y ninguna barra, tarjeta o botón translúcido, con desenfoque o degradado.

@@ -1,6 +1,7 @@
 import { db, uid } from '../core/db.js';
 import { esc, modal, toast, confirmDialog, fmtDate } from '../core/ui.js';
 import { listTemplates, createForm, checkSummary, KIND_LABEL } from '../project/forms.js';
+import { icon } from '../core/icons.js';
 
 const state = { tab: 'forms', q: '', template: '', status: '' };
 
@@ -36,7 +37,7 @@ export async function renderForms(view, ctx) {
         <select id="fs" aria-label="Estado">${opt('', 'Todos los estados', state.status)}${opt('draft', 'Borradores', state.status)}${opt('closed', 'Cerrados', state.status)}</select>
       </div>
       ${list.length ? `<div class="form-list">${list.map((f) => formCard(f, pid)).join('')}</div>` : `
-        <div class="empty"><div class="empty-icon">📋</div><h2>${forms.length ? 'Ningún parte con estos filtros' : 'Aún no hay partes'}</h2>
+        <div class="empty"><div class="empty-icon">${icon('forms', 40)}</div><h2>${forms.length ? 'Ningún parte con estos filtros' : 'Aún no hay partes'}</h2>
         <p class="muted">Crea un parte diario, una inspección de calidad o un checklist de seguridad.</p></div>`}`
     : `
       <div class="template-list">
@@ -50,7 +51,7 @@ export async function renderForms(view, ctx) {
               <button class="btn btn-sm btn-primary write" data-use="${t.id}">Usar</button>
               <button class="btn btn-sm write" data-dup="${t.id}">Duplicar</button>
               ${t.builtin ? '' : `<a class="btn btn-sm write" href="#/p/${pid}/forms/templates/${t.id}">Editar</a>
-                <button class="icon-btn write" data-deltpl="${t.id}" aria-label="Eliminar plantilla" title="Eliminar plantilla">🗑</button>`}
+                <button class="icon-btn write" data-deltpl="${t.id}" aria-label="Eliminar plantilla" title="Eliminar plantilla">${icon('trash', 18)}</button>`}
             </div>
           </article>`).join('')}
         <button class="btn write" id="new-template">+ Nueva plantilla en blanco</button>
@@ -72,7 +73,7 @@ export async function renderForms(view, ctx) {
       sheet: true,
       body: `<div class="photo-source">${templates.map((t) => `
         <button type="button" class="source-btn" data-tpl="${t.id}">
-          <span class="tpl-icon" aria-hidden="true">${t.kind === 'daily' ? '📅' : t.kind === 'quality' ? '✅' : t.kind === 'safety' ? '⛑️' : '📝'}</span>
+          <span class="tpl-icon" aria-hidden="true">${icon({ daily: 'calendar', quality: 'check', safety: 'helmet' }[t.kind] || 'forms', 22)}</span>
           <span><strong>${esc(t.name)}</strong><small>${esc(t.description || `${t.sections.length} secciones`)}</small></span>
         </button>`).join('')}</div>`,
     });
@@ -113,10 +114,10 @@ function formCard(f, pid) {
       </div>
       <strong class="form-card-title">#${f.number} · ${esc(f.title)}</strong>
       <div class="form-card-meta muted small">
-        <span>📅 ${esc(fmtDate(f.date))}</span><span>${esc(f.author || '')}</span>
+        <span>${icon('calendar', 13)} ${esc(fmtDate(f.date))}</span><span>${esc(f.author || '')}</span>
         ${s.total ? `<span class="ok">✓ ${s.ok}</span><span class="nc">✗ ${s.nc}</span>${s.pending ? `<span>${s.pending} sin revisar</span>` : ''}` : ''}
-        ${f.photoIds.length ? `<span>📷 ${f.photoIds.length}</span>` : ''}
-        ${f.signature ? '<span>✍ Firmado</span>' : ''}
+        ${f.photoIds.length ? `<span>${icon('camera', 13)} ${f.photoIds.length}</span>` : ''}
+        ${f.signature ? `<span>${icon('pencil', 13)} Firmado</span>` : ''}
       </div>
     </a>`;
 }

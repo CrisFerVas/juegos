@@ -96,8 +96,11 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   atraviesan una ventana que se cierra los filtra `ui.js` (nº 185): no añadir márgenes de tiempo fijos.
 - **Avisos**: `toast()` solo muestra errores, advertencias, los que tienen botón y los de borrar (nº 112); uno nuevo que deba
   verse siempre lleva `important: true`. Trabajos largos con `progressToast` (cuenta como «app ocupada»: no se recarga encima).
-- **Colores**: texto sobre superficie/cristal → `--text`/`--muted`; sobre `--bar` → `--bar-text`; sobre `--accent`/`--grad` →
-  `--on-accent` (nº 85; nunca `#fff` fijo: en los temas oscuros es un tono oscuro, nº 219). Temas en `theme.js` (no variables en línea).
+- **Aspecto (nº 225)**: superficies lisas y opacas. Nada de `backdrop-filter`, degradados, brillos, sombras de color, emojis en la interfaz
+  ni radios > 6 px (10 px el «+»; círculos solo en puntos, pines y avatares). Sombras solo con `--shadow-sm`/`--shadow-lg` en lo que flota.
+  Color vivo solo para estados de tareas y equipos y lo vencido. No hay selector de tema ni `data-theme`: usar `@media (prefers-color-scheme: dark)`.
+- **Colores**: siempre variables de `:root`: texto `--text`/`--muted`; sobre `--accent` → `--on-accent`; sobre `--danger` → `--on-danger`
+  (en oscuro el acento es claro: nunca `#fff` fijo).
 - **PDF abiertos** (`plans/hires.js`): usar `withDoc(fileId, fn)` para cualquier lectura o dibujo de un PDF; la caché cierra
   solo los que nadie usa (nº 206).
 - **Zoom del plano**: animarlo con `requestAnimationFrame` (`fitAnimated`), nunca con transición CSS del `transform` de `.stage`
@@ -141,7 +144,6 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 | `js/core/errorlog.js` | Registro de errores (script clásico, antes que la app): `self.ObraErrors` (`log/list/clear/report/onError`), localStorage `obraplan.errorLog` (60), pantalla de rescate |
 | `js/core/errors.js`, `js/views/diagnostics.js` | `logError('Contexto')` para `.catch`; ⚙ › Diagnóstico (estado, errores, «Copiar informe») y `lastBackupAt()` |
 | `js/project/progresschart.js` | Gráfico «Avance de la obra» del Panel (curva, pendientes, ritmo, categorías; tabla) |
-| `js/core/fx.js` | Efectos de escritorio: inclinación 3D de tarjetas con reflejo que sigue al ratón |
 | `js/plans/plantext.js` | Índice del texto de los PDF (posición de cada palabra) y búsqueda en los planos (nº 70) |
 | `js/plans/planscale.js` | Escala escrita en el plano («ESCALA: 1:50») leída del índice de textos; la del cajetín se aplica sola al abrir un plano sin escala (nº 222) |
 | `js/plans/autolinks.js` | Citas a otros planos dentro del dibujo («VER A-501») → zonas que abren ese plano (nº 132) |
@@ -164,23 +166,23 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 | `js/project/photoreport.js`, `reportpdf.js`, `reportdocx.js` | Informe fotográfico (Tareas › Informe, nº 212): ventana y preparación (fotos anotadas reducidas, recortes del plano), PDF con pdf-lib y Word .docx sin librerías |
 | `js/media/voicenote.js` | Notas de voz en los comentarios de las tareas (`audioId`, `dur`; grabar y reproducir, nº 212) |
 | `js/core/selectmenu.js` | Desplegables con el diseño de la app en lugar del selector del sistema (`startSelectMenus`, nº 198) |
-| `js/core/theme.js` | Temas (nº 51, 219): modo claro/oscuro/sistema + 6 temas (Laguna por defecto, Aurora, Señal, Terracota, Lavanda, Cobre) con paleta clara y oscura, texto sobre el acento (`onAccent`) y degradado (`THEMES`), hoja `<style id="theme-vars">` |
+| `js/core/theme.js` | Aspecto (nº 225): un solo tema «Grafito» definido en `:root` de `styles.css`, claro/oscuro según el dispositivo; aquí solo la limpieza de los temas antiguos y el color del manifiesto |
 
 ## Historial
 
-El registro numerado de todo lo hecho (nº 1-224, con detalles, causas y pruebas) está en **`docs/historial.md`**. Los «nº N»
+El registro numerado de todo lo hecho (nº 1-225, con detalles, causas y pruebas) está en **`docs/historial.md`**. Los «nº N»
 de este archivo y del código remiten a él. Al terminar una funcionalidad, añadir ahí su entrada con el número siguiente
-(próximo: **nº 225**) y, si cambia la forma de trabajar, actualizar también este archivo.
+(próximo: **nº 226**) y, si cambia la forma de trabajar, actualizar también este archivo.
 
 ## Estado actual (para retomar)
-- Última versión publicada: **v230** (`CACHE` en `sw.js`; copia compartida en partes de menos de 50 MB, nº 224; copia en un solo archivo compartible (PDF), nº 223; escala leída del plano, nº 222; estados de Equipos en desplegable, nº 221; visor 3D sin WebGL explicado, nº 220; seis temas nuevos, Laguna por defecto, nº 219), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v231** (`CACHE` en `sw.js`; aspecto Grafito, claro/oscuro según el dispositivo, nº 225; copia compartida en partes de menos de 50 MB, nº 224; copia en un solo archivo compartible (PDF), nº 223; escala leída del plano, nº 222; estados de Equipos en desplegable, nº 221; visor 3D sin WebGL explicado, nº 220), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Copia en un solo archivo (nº 223-224)**: en su teléfono falló con «Permission denied» (copia > 50 MB, límite de Chrome); desde la
   v230 va en partes. Pendiente de confirmar que envía cada parte por WhatsApp y que se restaura eligiendo todas las partes descargadas.
 - **Escala leída del plano (nº 222)**: pendiente de confirmar con sus planos reales (E-01 VENTILACIÓN VESTÍBULO, A0/A1) que encuentra
   la del cajetín y que mide bien; si sus PDF están reducidos respecto al papel de la escala, medirían mal (comprobar con Calibrar).
-- **Temas (nº 219)**: el usuario eligió los 6 de la presentación «Seis temas con carácter», con Laguna por defecto. Pendiente de confirmar
-  en su teléfono cómo se ven, sobre todo los esquemas que no salían en la presentación (Laguna oscuro, Aurora claro, Señal claro…).
+- **Aspecto Grafito (nº 225)**: aplicado en toda la app; pendiente de que el usuario lo confirme en su teléfono (claro y oscuro), sobre todo
+  cámara, visor 3D y ventanas, que no salían en los ejemplos. Los seis temas (nº 219) se quitaron: no volver a proponer temas.
 - **Antes de publicar**: recordar al usuario cambiar «Compartir proyecto» al modo cooperativo (ver ⚠️ en «Pendiente / ideas»).
 - **Capacidad (nº 217)**: en local, un solo proceso aguanta 10 000 usuarios a la vez sin degradarse (sync p95 4 ms, CPU 50 % de un núcleo)
   y con 15 000 muestra los primeros síntomas (p95 151 ms, picos de CPU del 88 %). La prueba que vale es contra un **servidor de pruebas**
@@ -286,7 +288,7 @@ de este archivo y del código remiten a él. Al terminar una funcionalidad, aña
 
 ## Preferencias del usuario
 - Responder en español, de forma directa. Usa la app sobre todo en el **móvil** (Android, Chrome; Samsung) y también en PC.
-- Le gustan los acabados visuales cuidados (estilo macOS: cristal, profundidad, 3D, transiciones suaves) y prefiere ver
+- Quiere una interfaz **sobria**, que no parezca «hecha por IA»: grises lisos, sin transparencias ni efectos (nº 225). Prefiere ver
   una propuesta (p. ej. la paleta) antes de cambios grandes de diseño.
 - Le importa mucho la **calidad de los planos** al hacer zoom (planos de climatización A0/A1).
 - Su plano de prueba es `E-01 VENTILACIÓN VESTÍBULO` (PDF 1414×1000 mm); **no está en el repo**.
@@ -332,7 +334,7 @@ de este archivo y del código remiten a él. Al terminar una funcionalidad, aña
   de `helpers.mjs` (ya incluido en `newPhone`) la aplaza con `obraplan.driveBackup.snoozeUntil`; usarlo en contextos propios.
 - `page.waitForFunction` de Playwright **no espera a las promesas** (las da por verdaderas): para esperar a IndexedDB usar
   `until(page, fn)` de `tests/e2e/helpers.mjs`.
-- Con View Transitions, `startViewTransition` aplica el cambio de forma asíncrona: tras `saveThemeConfig` o un cambio de
+- Con View Transitions, `startViewTransition` aplica el cambio de forma asíncrona: tras un cambio de
   hash, el DOM/las variables nuevas no están al instante (en pruebas, `settle(page)`).
 - **Abrir una ventana justo después de navegar**: `route()` vacía `#modal-root` al empezar, pero con View Transitions eso ocurre
   algo después del `hashchange` (más tarde con el teléfono cargado). Esperar al evento `obraplan:route` (lo emite `route()` tras

@@ -16,8 +16,8 @@ numeradas y dime en qué orden van. Todo el texto de la interfaz y los comentari
   SIN SEÑAL dentro de la obra. También se usa en tablet y en PC.
 - Trabaja con planos PDF grandes (A0/A1, p. ej. 1414×1000 mm) con mucho detalle: la NITIDEZ al hacer zoom es
   crítica.
-- Quiere una interfaz pulida, moderna y agradable (estilo apps de macOS/iOS: vidrio esmerilado, transiciones
-  suaves), con tema oscuro por defecto.
+- Quiere una interfaz sobria y clara (grises lisos y opacos, sin degradados ni transparencias), clara u oscura
+  según el dispositivo.
 
 
 2. REQUISITOS TÉCNICOS
@@ -208,21 +208,17 @@ numeradas y dime en qué orden van. Todo el texto de la interfaz y los comentari
 
 11. APARIENCIA Y DISEÑO
 -----------------------
-- Tema oscuro por defecto; modos Oscuro / Claro / Como el sistema.
-- TEMAS de color predefinidos (p. ej. azul, naranja "Obra", verde, turquesa, violeta, rojo, y otros con fondo
-  propio) y PERSONALIZADO con selectores de color (principal, barras, fondo). El texto se adapta solo para que
-  siempre se lea (texto oscuro sobre colores claros). Aplicar el tema antes de pintar (sin destellos) y
-  actualizar el color de la barra del sistema (theme-color / manifiesto).
-- Acabado pulido: tipografía del sistema, vidrio esmerilado en barras y menús, sombras suaves, esquinas
-  redondeadas, transiciones (entrada de pantallas, diálogos con zoom y cierre animado, hojas inferiores con asa,
-  desplegables con un pequeño rebote, botones que responden al toque). Respetar "reducir movimiento".
+- Un solo tema sobrio, claro u oscuro según el dispositivo (sin selector): blanco, negro y grises lisos y opacos,
+  sin transparencias, degradados, brillos ni sombras grandes; esquinas de 6 px. El color vivo se reserva para los
+  estados de las tareas y lo vencido. Contraste de texto ≥ 4,5:1.
+- Tipografía del sistema, iconos de línea (sin emojis), transiciones cortas. Respetar "reducir movimiento".
 - NOTIFICACIONES internas como tarjetas (icono de color por tipo: éxito, error, aviso, en curso), apiladas,
   descartables tocando o deslizando, y tarjetas con barra de progreso para tareas largas.
 
 
 12. CONFIGURACIÓN DE LA APP (menú ⚙)
 ------------------------------------
-- Secciones: Perfil, Apariencia y temas, Fotos y cámara (calidad, flash por defecto, volver a detectar
+- Secciones: Perfil, Fotos y cámara (calidad, flash por defecto, volver a detectar
   cámaras), Avisos de tareas, Copia de seguridad, Almacenamiento (espacio usado, desglose por tipo, protección
   contra borrado), Acerca de (versión, modo, buscar actualizaciones) y "RESTABLECER LA APP" (configuración como
   recién instalada SIN borrar proyectos, planos, fotos ni tareas).
@@ -253,4 +249,4 @@ numeradas y dime en qué orden van. Todo el texto de la interfaz y los comentari
 
 Prioriza, si tienes que elegir: (1) visor de planos nítido con tareas y anotaciones, (2) funcionamiento sin
 conexión en el móvil, (3) fotos y cámara, (4) carpetas y PDF multipágina, (5) copias de seguridad,
-(6) modo equipo con servidor, (7) temas y acabado visual.
+(6) modo equipo con servidor, (7) acabado visual.

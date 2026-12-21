@@ -377,7 +377,7 @@ export function initials(name = '') {
 
 export function avatar(member, size = 'sm') {
   if (!member) return `<span class="avatar avatar-${size} avatar-empty" title="Sin asignar">–</span>`;
-  return `<span class="avatar avatar-${size}" style="background:${esc(member.color)}" title="${esc(member.name)}">${esc(initials(member.name))}</span>`;
+  return `<span class="avatar avatar-${size}" title="${esc(member.name)}">${esc(initials(member.name))}</span>`;
 }
 
 export function download(filename, content, type = 'application/octet-stream') {

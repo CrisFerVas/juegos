@@ -6,6 +6,7 @@ import { CHECK_RESULTS, checkSummary, missingRequired, printForm, KIND_LABEL } f
 import { captureSignature } from '../media/signature.js';
 import { mountAnnotatedPhoto, openPhotoAnnotator, deletePhotoMarkups, mediaList, mediaThumb } from '../media/photoannotate.js';
 import { openTaskDrawer } from './taskDetail.js';
+import { icon } from '../core/icons.js';
 
 export async function renderFormDetail(view, ctx, formId) {
   ctx.onTaskChanged = null;
@@ -107,10 +108,10 @@ export async function renderFormDetail(view, ctx, formId) {
       <section class="card form-section">
         <h3>Firma</h3>
         ${form.signature ? `<div class="sign-view"><img src="${signUrl}" alt="Firma" /><div><strong>${esc(form.signature.name)}</strong><br><span class="muted small">${esc(fmtDateTime(form.signature.at))}</span></div></div>` : '<p class="muted small">Sin firmar.</p>'}
-        ${editable ? `<button type="button" class="btn" id="f-sign">✍ ${form.signature ? 'Volver a firmar' : 'Firmar'}</button>` : ''}
+        ${editable ? `<button type="button" class="btn" id="f-sign">${icon('pencil', 16)} ${form.signature ? 'Volver a firmar' : 'Firmar'}</button>` : ''}
       </section>
       <div class="form-actions">
-        <button type="button" class="btn" id="f-print">🖨 Imprimir / PDF</button>
+        <button type="button" class="btn" id="f-print">${icon('download', 16)} Imprimir / PDF</button>
         ${canEdit(pid) && form.status !== 'closed' ? '<button type="button" class="btn btn-primary" id="f-close">Cerrar parte</button>' : ''}
         ${canEdit(pid) && form.status === 'closed' ? '<button type="button" class="btn" id="f-reopen">Reabrir</button>' : ''}
         ${(form.status !== 'closed' && canEdit(pid)) || isAdmin(pid) ? '<button type="button" class="btn btn-danger" id="f-delete">Eliminar</button>' : ''}
