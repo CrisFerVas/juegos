@@ -96,10 +96,10 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   atraviesan una ventana que se cierra los filtra `ui.js` (nº 185): no añadir márgenes de tiempo fijos.
 - **Avisos**: `toast()` solo muestra errores, advertencias, los que tienen botón y los de borrar (nº 112); uno nuevo que deba
   verse siempre lleva `important: true`. Trabajos largos con `progressToast` (cuenta como «app ocupada»: no se recarga encima).
-- **Aspecto (nº 225 y 227, «Marino y plata»)**: superficies lisas y opacas. Nada de `backdrop-filter`, degradados, brillos, sombras de color, emojis en la interfaz
+- **Aspecto (nº 225, 227 y 228, colores del icono)**: superficies lisas y opacas. Nada de `backdrop-filter`, degradados, brillos, sombras de color, emojis en la interfaz
   ni radios > 6 px (10 px el «+»; círculos solo en puntos, pines y avatares). Sombras solo con `--shadow-sm`/`--shadow-lg` en lo que flota.
   Color vivo solo para estados de tareas y equipos y lo vencido. Todo encabezado va en `--bar` (azul marino en los
-  dos temas) con texto `--bar-text` y línea `--silver` (bloque nº 227 al final de `styles.css`: añadir ahí los nuevos); lo que flota sobre
+  dos temas) con texto `--bar-text` y línea `--bar-line` (bloque nº 227 al final de `styles.css`: añadir ahí los nuevos); lo que flota sobre
   el plano, en `--surface`/`--text`. Oscuro: `:root[data-theme="dark"]`, nunca `@media (prefers-color-scheme)` (se puede elegir al revés del dispositivo).
 - **Colores**: siempre variables de `:root`: texto `--text`/`--muted`; sobre `--accent` → `--on-accent`; sobre `--danger` → `--on-danger`
   (en oscuro el acento es claro: nunca `#fff` fijo).
@@ -168,23 +168,24 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 | `js/project/photoreport.js`, `reportpdf.js`, `reportdocx.js` | Informe fotográfico (Tareas › Informe, nº 212): ventana y preparación (fotos anotadas reducidas, recortes del plano), PDF con pdf-lib y Word .docx sin librerías |
 | `js/media/voicenote.js` | Notas de voz en los comentarios de las tareas (`audioId`, `dur`; grabar y reproducir, nº 212) |
 | `js/core/selectmenu.js` | Desplegables con el diseño de la app en lugar del selector del sistema (`startSelectMenus`, nº 198) |
-| `js/core/theme.js` | Aspecto (nº 227): `currentTheme`, `setTheme` (⚙ › Apariencia: Claro u Oscuro; sin elegir, el dispositivo), limpieza de los temas antiguos y color del manifiesto; `index.html` repite la regla antes de pintar |
+| `js/core/theme.js` | Aspecto (nº 227): `currentTheme`, `setTheme` (⚙ › Apariencia: Claro u Oscuro; sin elegir, el dispositivo), `currentColors`/`setColors` (dos combinaciones a prueba, nº 228), limpieza de los temas antiguos y color del manifiesto; `index.html` repite la regla antes de pintar |
 
 ## Historial
 
-El registro numerado de todo lo hecho (nº 1-227, con detalles, causas y pruebas) está en **`docs/historial.md`**. Los «nº N»
+El registro numerado de todo lo hecho (nº 1-228, con detalles, causas y pruebas) está en **`docs/historial.md`**. Los «nº N»
 de este archivo y del código remiten a él. Al terminar una funcionalidad, añadir ahí su entrada con el número siguiente
-(próximo: **nº 228**) y, si cambia la forma de trabajar, actualizar también este archivo.
+(próximo: **nº 229**) y, si cambia la forma de trabajar, actualizar también este archivo.
 
 ## Estado actual (para retomar)
-- Última versión publicada: **v233** (`CACHE` en `sw.js`; aspecto Marino y plata con Claro/Oscuro en ⚙ › Apariencia, nº 227; copia compartida en partes de menos de 50 MB, nº 224; copia en un solo archivo compartible (PDF), nº 223; escala leída del plano, nº 222; estados de Equipos en desplegable, nº 221; visor 3D sin WebGL explicado, nº 220), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v234** (`CACHE` en `sw.js`; dos combinaciones de colores del icono a prueba en ⚙ › Apariencia, nº 228; copia compartida en partes de menos de 50 MB, nº 224; copia en un solo archivo compartible (PDF), nº 223; escala leída del plano, nº 222; estados de Equipos en desplegable, nº 221; visor 3D sin WebGL explicado, nº 220), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Copia en un solo archivo (nº 223-224)**: en su teléfono falló con «Permission denied» (copia > 50 MB, límite de Chrome); desde la
   v230 va en partes. Pendiente de confirmar que envía cada parte por WhatsApp y que se restaura eligiendo todas las partes descargadas.
 - **Escala leída del plano (nº 222)**: pendiente de confirmar con sus planos reales (E-01 VENTILACIÓN VESTÍBULO, A0/A1) que encuentra
   la del cajetín y que mide bien; si sus PDF están reducidos respecto al papel de la escala, medirían mal (comprobar con Calibrar).
-- **Aspecto Marino y plata (nº 227)**: elegido por el usuario entre propuestas (B, color 4) y aplicado en toda la app; pendiente de que lo
-  confirme en su teléfono (claro y oscuro). Solo dos opciones de tema: Claro y Oscuro; no volver a proponer más.
+- **Colores del icono, a prueba (nº 228)**: el usuario está probando «1 · Marino y amarillo» (por defecto) y «2 · Azul y celeste» en
+  ⚙ › Apariencia y dirá cuál se queda. Entonces **quitar la otra y el selector de colores** (pasos en el nº 228 del historial). Claro/Oscuro
+  se queda siempre; no proponer más temas.
 - **Antes de publicar**: recordar al usuario cambiar «Compartir proyecto» al modo cooperativo (ver ⚠️ en «Pendiente / ideas»).
 - **Capacidad (nº 217)**: en local, un solo proceso aguanta 10 000 usuarios a la vez sin degradarse (sync p95 4 ms, CPU 50 % de un núcleo)
   y con 15 000 muestra los primeros síntomas (p95 151 ms, picos de CPU del 88 %). La prueba que vale es contra un **servidor de pruebas**
@@ -290,8 +291,8 @@ de este archivo y del código remiten a él. Al terminar una funcionalidad, aña
 
 ## Preferencias del usuario
 - Responder en español, de forma directa. Usa la app sobre todo en el **móvil** (Android, Chrome; Samsung) y también en PC.
-- Quiere una interfaz **sobria** pero con carácter, que no parezca «hecha por IA»: azul marino y plata, sin transparencias ni efectos
-  (nº 225, 227). Quiere ver una propuesta con imágenes y dar el visto bueno **antes** de cambios grandes de diseño.
+- Quiere una interfaz **sobria** pero con carácter, que no parezca «hecha por IA»: los colores del icono (azules, amarillo, celeste), sin transparencias ni efectos
+  (nº 225-228). Quiere ver una propuesta con imágenes y dar el visto bueno **antes** de cambios grandes de diseño.
 - Le importa mucho la **calidad de los planos** al hacer zoom (planos de climatización A0/A1).
 - Su plano de prueba es `E-01 VENTILACIÓN VESTÍBULO` (PDF 1414×1000 mm); **no está en el repo**.
 - Está en **Perú** (UTC−5): si pide algo «a tal hora», es hora de Perú (`America/Lima`).

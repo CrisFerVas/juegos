@@ -11,7 +11,7 @@ import { FLASH_MODES } from '../media/camera.js';
 import { stampSettings, setStampSettings, stampText } from '../media/photostamp.js';
 import { renderReminders } from './settings.js';
 import { renderBackupCard } from '../backup/backupui.js';
-import { currentTheme, setTheme } from '../core/theme.js';
+import { currentTheme, currentColors, setTheme, setColors } from '../core/theme.js';
 import { resetPrefs } from '../core/prefs.js';
 import { renderDiagnostics } from './diagnostics.js';
 import { renderNews, renderFeedback } from './feedback.js';
@@ -20,7 +20,7 @@ import { TUTORIALS, openTutorial, tutorialSeen, autoTutorials, setAutoTutorials,
 /** Secciones (también son las opciones del menú ⚙ de la barra). */
 const CONFIG_SECTIONS = [
   { id: 'perfil', label: 'Perfil', icon: 'account', desc: 'Tu nombre en comentarios e historial' },
-  { id: 'apariencia', label: 'Apariencia', icon: 'palette', desc: 'Tema claro u oscuro' },
+  { id: 'apariencia', label: 'Apariencia', icon: 'palette', desc: 'Tema claro u oscuro y colores' },
   { id: 'fotos', label: 'Fotos y cámara', icon: 'camera', desc: 'Calidad de las fotos y flash' },
   { id: 'avisos', label: 'Avisos de tareas', icon: 'alert', desc: 'Recordatorios de pendientes' },
   { id: 'copia', label: 'Copia de seguridad', icon: 'upload', desc: 'Guarda y recupera todos tus datos' },
@@ -111,12 +111,19 @@ export async function renderAppSettings(view, section = '') {
 
         <section class="card config-card" id="sec-apariencia">
           <h3>${appIcon('apariencia', 30)} Apariencia</h3>
+          <p class="pop-title">Tema</p>
           <div class="theme-pick" role="radiogroup" aria-label="Tema">
             ${[['light', 'Claro'], ['dark', 'Oscuro']].map(([id, label]) => `<label class="theme-opt">
               <span class="theme-demo ${id === 'dark' ? 'theme-demo-dark' : ''}" aria-hidden="true"><i></i><i></i></span>
               <span><input type="radio" name="theme" value="${id}" ${currentTheme() === id ? 'checked' : ''} />${label}</span></label>`).join('')}
           </div>
           <p class="muted small" style="margin-top:12px">Hasta que elijas uno, la app usa el de tu dispositivo.</p>
+          <p class="pop-title" style="margin-top:16px">Colores (a prueba)</p>
+          <div class="theme-pick" role="radiogroup" aria-label="Colores">
+            ${[['marino', '1 · Marino y amarillo'], ['azul', '2 · Azul y celeste']].map(([id, label]) => `<label class="theme-opt">
+              <span class="theme-demo colors-demo colors-demo-${id}" aria-hidden="true"><i></i></span>
+              <span><input type="radio" name="colors" value="${id}" ${currentColors() === id ? 'checked' : ''} />${label}</span></label>`).join('')}
+          </div>
         </section>
 
         <section class="card config-card" id="sec-fotos">
@@ -269,6 +276,7 @@ export async function renderAppSettings(view, section = '') {
     syncFlash();
   }));
   view.querySelectorAll('input[name=theme]').forEach((r) => r.addEventListener('change', () => setTheme(r.value)));
+  view.querySelectorAll('input[name=colors]').forEach((r) => r.addEventListener('change', () => setColors(r.value)));
   // Fecha y hora en las fotos (nº 136): ejemplo de cómo sale
   const drawStamp = () => {
     const box = view.querySelector('#stamp-preview');

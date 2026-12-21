@@ -1,11 +1,12 @@
-// Aspecto de la app (nº 227): «Marino y plata» en claro y en oscuro. Manda lo elegido en ⚙ › Apariencia; hasta que se elige,
-// el dispositivo. Los colores están en css/styles.css (:root y [data-theme="dark"]); `data-theme` lo pone index.html antes de
-// pintar (la misma regla que `currentTheme`) para que no haya destellos.
+// Aspecto de la app (nº 227-228): claro u oscuro y, a prueba, dos combinaciones de colores del icono. Manda lo elegido en
+// ⚙ › Apariencia; hasta que se elige, el dispositivo. Los colores están en css/styles.css (:root, [data-theme] y [data-colors]);
+// index.html pone los dos atributos antes de pintar (las mismas reglas que aquí) para que no haya destellos.
 
 const KEY = 'obraplan.apariencia';
-/** Colores del manifiesto: la barra del sistema es siempre el azul de los encabezados. */
-const BACKGROUND = { light: '#ffffff', dark: '#0c0c10' };
-const BAR = '#171a4a';
+const COLORS_KEY = 'obraplan.colores';
+/** Barra del sistema (el azul de los encabezados, `--bar`) y fondo de cada tema. */
+const BAR = { marino: '#012357', azul: '#023e96' };
+const BACKGROUND = { light: '#ffffff', dark: '#080d17' };
 /** Claves de los temas de versiones anteriores (modo, tema elegido y su hoja de variables). */
 const OLD_KEYS = ['obraplan.theme', 'obraplan.themeConfig', 'obraplan.themeVars'];
 
@@ -23,10 +24,22 @@ export function currentTheme() {
   return chosen === 'light' || chosen === 'dark' ? chosen : device.matches ? 'dark' : 'light';
 }
 
-/** Elige el tema ('light' o 'dark') y lo aplica al momento. */
-export function setTheme(theme) {
+/** Combinación de colores: 'marino' (por defecto) o 'azul'. */
+export function currentColors() {
   try {
-    localStorage.setItem(KEY, theme);
+    return localStorage.getItem(COLORS_KEY) === 'azul' ? 'azul' : 'marino';
+  } catch {
+    return 'marino';
+  }
+}
+
+/** Elige el tema ('light' o 'dark') o los colores ('marino' o 'azul') y lo aplica al momento. */
+export const setTheme = (theme) => choose(KEY, theme);
+export const setColors = (colors) => choose(COLORS_KEY, colors);
+
+function choose(key, value) {
+  try {
+    localStorage.setItem(key, value);
   } catch {
     /* sin almacenamiento */
   }
@@ -35,13 +48,16 @@ export function setTheme(theme) {
 
 export function applyTheme() {
   const theme = currentTheme();
+  const colors = currentColors();
   document.documentElement.dataset.theme = theme;
+  document.documentElement.dataset.colors = colors;
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', BAR[colors]);
   try {
     OLD_KEYS.forEach((k) => localStorage.removeItem(k));
   } catch {
     /* sin almacenamiento */
   }
-  saveForManifest(theme);
+  saveForManifest({ theme_color: BAR[colors], background_color: BACKGROUND[theme] });
   if (!listening) device.addEventListener?.('change', applyTheme);
   listening = true;
 }
@@ -51,8 +67,8 @@ export function applyTheme() {
  * no de la página. El service worker sirve el manifiesto con los colores guardados aquí (Cache API, que sí
  * puede leer) y Chrome aplica el cambio cuando actualiza la app instalada.
  */
-function saveForManifest(theme) {
+function saveForManifest(bars) {
   if (!('caches' in window)) return;
-  const body = JSON.stringify({ theme_color: BAR, background_color: BACKGROUND[theme] });
+  const body = JSON.stringify(bars);
   caches.open('obraplan-theme').then((c) => c.put(new Request('theme.json'), new Response(body, { headers: { 'Content-Type': 'application/json' } }))).catch(() => {});
 }

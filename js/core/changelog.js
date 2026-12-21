@@ -3,6 +3,10 @@
 // `npm run check` lo comprueba, así que cada versión nueva añade aquí lo que cambió para el usuario.
 
 export const CHANGES = [
+  { v: 234, date: '2026-12-21', items: [
+    { id: 'icon-colors-trial', text: '⚙ › Apariencia › Colores (a prueba): dos combinaciones con los colores del icono de PlanMark para probarlas y quedarte con una. «1 · Marino y amarillo» y «2 · Azul y celeste», cada una en Claro y en Oscuro. Se cambian al momento.' },
+    { id: 'config-icons-color', text: 'Configuración: los iconos vuelven a tener color, uno por sección.' },
+  ] },
   { v: 233, date: '2026-12-21', items: [
     { id: 'navy-silver', text: 'Aspecto nuevo en azul marino y plata: los encabezados de pantallas, menús y ventanas son azul marino con una línea plata, tanto en claro como en oscuro. El botón «+», las barras de avance y las cifras del Panel siguen los mismos colores. Los estados de las tareas y lo vencido conservan los suyos.' },
     { id: 'appearance-two', text: 'Vuelve ⚙ › Apariencia, ahora con solo dos opciones: Claro (fondo blanco) y Oscuro (fondo negro). Hasta que elijas una, la app usa la de tu dispositivo.' },

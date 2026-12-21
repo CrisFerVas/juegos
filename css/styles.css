@@ -1,27 +1,30 @@
-/* Marino y plata (nº 227; antes Grafito, nº 225): encabezados en azul marino con una línea plata, en claro y en oscuro.
-   Superficies planas y opacas, sin degradados ni brillos; el color vivo se reserva para los estados y lo vencido.
-   `data-theme` (light/dark) lo pone siempre index.html antes de pintar: el elegido en Apariencia o el del dispositivo. */
+/* Colores del icono de PlanMark (nº 228): encabezados azules con una línea de color, en claro y en oscuro. Dos combinaciones a
+   prueba, que se eligen en Apariencia: la de :root («marino»: línea y «+» amarillos) y [data-colors="azul"] (línea celeste y «+»
+   naranja). Superficies planas y opacas, sin degradados ni brillos; los estados y lo vencido conservan sus colores.
+   `data-theme` y `data-colors` los pone siempre index.html antes de pintar. */
 :root {
   --bg: #ffffff;
   --surface: #ffffff;
-  --surface-2: #f1f2f5;
-  --border: #d6d8e0;
-  --text: #171a2e;
-  --muted: #5d5c6b;
-  --accent: #171a4a;
+  --surface-2: #eef6fb;
+  --border: #cddcea;
+  --text: #06203f;
+  --muted: #4f6076;
+  --accent: #014fae;
   --on-accent: #ffffff;
-  --accent-soft: #e6e8ee;
-  --accent-hover: #2b2f68;
-  --bar: #171a4a;
+  --accent-soft: #dcf3fd;
+  --accent-hover: #023e96;
+  --bar: #012357;
   --bar-text: #ffffff;
-  --bar-hover: #2f3370;
-  --silver: #c5cad6;
-  --fill: #8088a0;
+  --bar-hover: #0d3a80;
+  --bar-line: #eec14f;
+  --fab: #eec14f;
+  --on-fab: #012357;
+  --fill: #e0ac2b;
   --side: #ffffff;
-  --side-text: #3b3d5c;
-  --side-on: #171a4a;
+  --side-text: #28415f;
+  --side-on: #014fae;
   --side-on-text: #ffffff;
-  --side-on-icon: #c5cad6;
+  --side-on-icon: #eec14f;
   --danger: #a93226;
   --danger-soft: #f6e4e1;
   --danger-text: #a93226;
@@ -34,22 +37,19 @@
   color-scheme: light;
 }
 :root[data-theme="dark"] {
-  --bg: #0c0c10;
-  --surface: #191a28;
-  --surface-2: #26283f;
-  --border: #3a3b52;
-  --text: #eff0f5;
-  --muted: #b0aebd;
-  --accent: #c5cad6;
-  --on-accent: #000020;
-  --accent-soft: #26283f;
-  --accent-hover: #dfe3ec;
-  --fill: #c5cad6;
-  --side: #12131f;
-  --side-text: #c6c4d0;
-  --side-on: #c5cad6;
-  --side-on-text: #000020;
-  --side-on-icon: #000020;
+  --bg: #080d17;
+  --surface: #101a2c;
+  --surface-2: #1b2942;
+  --border: #2d3f5f;
+  --text: #eef4fb;
+  --muted: #a9b7ca;
+  --accent: #c5efff;
+  --on-accent: #012357;
+  --accent-soft: #1b3557;
+  --accent-hover: #e2f7ff;
+  --fill: #eec14f;
+  --side: #0c1424;
+  --side-text: #c3d0e0;
   --danger: #e0776c;
   --danger-soft: #3d2623;
   --danger-text: #e0776c;
@@ -59,6 +59,18 @@
   --shadow-lg: 0 8px 24px rgba(0, 0, 0, .5);
   color-scheme: dark;
 }
+:root[data-colors="azul"] {
+  --bar: #023e96;
+  --bar-hover: #1a57b3;
+  --bar-line: #c5efff;
+  --fab: #d9480f;
+  --on-fab: #ffffff;
+  --fill: #5fb2d8;
+  --side-on: #c5efff;
+  --side-on-text: #012357;
+  --side-on-icon: #014fae;
+}
+:root[data-colors="azul"][data-theme="dark"] { --fill: #97cde4; }
 
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; }
@@ -1334,9 +1346,9 @@ body.home-screen .fab { box-shadow: var(--shadow-lg); }
 /* Iconos de línea de la Configuración de la app (js/core/appicons.js) */
 .app-ico {
   width: var(--ico-size, 40px); height: var(--ico-size, 40px); flex: none; display: grid; place-items: center;
-  border-radius: 6px; background: var(--surface-2); color: var(--text);
+  border-radius: 6px; background: var(--c);
 }
-.config-card h3 .app-ico svg, .config-danger h3 .app-ico svg { color: var(--text); }
+span.app-ico > svg, .config-card h3 .app-ico svg, .config-danger h3 .app-ico svg { color: var(--c); overflow: visible; }
 .app-menu-item { gap: 14px; padding: 8px 10px; }
 .app-menu-item strong { font-size: .98rem; }
 .app-menu-item small { font-size: .8rem; }
@@ -2809,11 +2821,11 @@ html.sel-menus label:has(> select:not([multiple]):not([size]):not([data-native])
 .color-dot, .flyout-colors .markup-color { border-color: var(--border); }
 
 /* =========================================================================
-   Nº 227 · Marino y plata: encabezados azules con línea plata, «+» plata, avance y cifras. Un solo sitio para todos los
+   Nº 227-228 · Encabezados azules con línea de color, «+», avance y cifras. Un solo sitio para todos los
    encabezados: barra superior, menú del proyecto, visor, visor 3D, ventanas y ficha de tarea.
    ========================================================================= */
 .topbar, .appbar, .viewer-toolbar, .sidebar .sidebar-head, .m3d-bar, .modal-head, .drawer-head {
-  background: var(--bar); color: var(--bar-text); border-bottom: 3px solid var(--silver);
+  background: var(--bar); color: var(--bar-text); border-bottom: 3px solid var(--bar-line);
 }
 :is(.topbar, .appbar, .viewer-toolbar, .sidebar-head, .m3d-bar, .modal-head, .drawer-head) > :is(.icon-btn, .btn, .app-menu-btn),
 .modal-head h2, .drawer-head :is(.task-number, .status-pill, .muted), .topbar .brand { color: var(--bar-text); }
@@ -2821,7 +2833,7 @@ html.sel-menus label:has(> select:not([multiple]):not([size]):not([data-native])
 :is(.topbar, .appbar, .viewer-toolbar, .sidebar-head, .m3d-bar, .modal-head, .drawer-head) .icon-btn:is(:hover, [aria-expanded="true"]),
 .viewer-toolbar.show-filters #filters-toggle, .viewer-toolbar.show-menu #viewer-more, .viewer-toolbar .focus-btn[aria-pressed="true"],
 .viewer-toolbar .sheet-switch:is(:hover, :focus-visible, [aria-expanded="true"]), .stc-nav:hover:not(:disabled), .stc-edit:hover { background: var(--bar-hover); }
-:is(.topbar, .appbar, .viewer-toolbar, .sidebar-head, .m3d-bar, .modal-head, .drawer-head) :focus-visible { outline-color: var(--silver); }
+:is(.topbar, .appbar, .viewer-toolbar, .sidebar-head, .m3d-bar, .modal-head, .drawer-head) :focus-visible { outline-color: var(--bar-line); }
 :is(.topbar, .appbar) .sync-badge { background: transparent; border-color: var(--fill); color: var(--bar-text); }
 .modal-head { padding: 12px 12px 10px 20px; border-radius: 5px 5px 0 0; }
 .modal-full .modal-head { border-radius: 0; }
@@ -2831,29 +2843,35 @@ html.sel-menus label:has(> select:not([multiple]):not([size]):not([data-native])
 .sheet-title-chip { background: var(--bar); color: var(--bar-text); }
 /* Menú ⚙: su título también es un encabezado */
 .app-menu { padding-top: 0; }
-.app-menu .app-menu-title { position: sticky; top: 0; z-index: 1; margin: 0 -6px 6px; padding: 11px 16px 9px; background: var(--bar); color: var(--bar-text); border-bottom: 3px solid var(--silver); font-size: .9rem; letter-spacing: 0; }
+.app-menu .app-menu-title { position: sticky; top: 0; z-index: 1; margin: 0 -6px 6px; padding: 11px 16px 9px; background: var(--bar); color: var(--bar-text); border-bottom: 3px solid var(--bar-line); font-size: .9rem; letter-spacing: 0; }
 @media (max-width: 900px) {
   /* Hojas inferiores: el tirador, dentro del encabezado azul */
   .modal-sheet { position: relative; }
   .modal-sheet::before { position: absolute; z-index: 1; top: 7px; left: 50%; margin: 0 0 0 -20px; height: 4px; background: var(--fill); opacity: 1; }
   .modal-sheet .modal-head { padding-top: 18px; }
 }
-/* Acentos plata */
+/* Acentos */
 .sidebar .nav-item.active svg { color: var(--side-on-icon); }
-.fab, .fab:hover { background: var(--silver); color: #000020; }
+.fab, .fab:hover { background: var(--fab); color: var(--on-fab); }
 .page-head .btn-primary:not(.btn-danger), .modal-foot .btn-primary:not(.btn-danger) { box-shadow: inset 0 -3px 0 var(--fill); }
 .progress > span, .project-progress > span { background: var(--fill); }
 .kpi-value { color: var(--accent); }
 .kpi-danger .kpi-value { color: var(--danger-text); }
-.project-card .project-badge { background: var(--bar); color: var(--silver); }
-/* ⚙ › Apariencia: Claro u Oscuro */
+.project-card .project-badge { background: var(--bar); color: var(--bar-text); }
+/* ⚙ › Apariencia: Claro u Oscuro y los colores (muestras fijas: no dependen del tema que se está viendo) */
 .theme-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; max-width: 460px; }
 .theme-opt { display: grid; gap: 10px; padding: 10px; border: 2px solid var(--border); border-radius: 6px; cursor: pointer; font-weight: 600; }
 .theme-opt:has(input:checked) { border-color: var(--accent); }
 .theme-opt:focus-within { outline: 2px solid var(--fill); outline-offset: 2px; }
 .theme-opt input { accent-color: var(--accent); margin: 0 8px 0 0; vertical-align: -1px; }
-.theme-demo { display: grid; align-content: start; gap: 9px; height: 110px; overflow: hidden; border: 1px solid #8088a0; border-radius: 4px; background: #ffffff; }
-.theme-demo::before { content: ''; height: 24px; background: #171a4a; border-bottom: 3px solid #c5cad6; }
-.theme-demo i { height: 20px; margin: 0 10px; border: 1px solid #d6d8e0; border-radius: 3px; background: #f1f2f5; }
-.theme-demo-dark { background: #0c0c10; }
-.theme-demo-dark i { background: #191a28; border-color: #3a3b52; }
+.theme-demo { position: relative; display: grid; align-content: start; gap: 9px; height: 110px; overflow: hidden; border: 1px solid #7f93ab; border-radius: 4px; background: #ffffff; }
+.theme-demo::before { content: ''; height: 24px; background: var(--bar); border-bottom: 3px solid var(--bar-line); }
+.theme-demo i { height: 20px; margin: 0 10px; border: 1px solid #cddcea; border-radius: 3px; background: #eef6fb; }
+.theme-demo-dark { background: #080d17; }
+.theme-demo-dark i { background: #101a2c; border-color: #2d3f5f; }
+.colors-demo { height: 84px; }
+.colors-demo::before { background: var(--d-bar); border-bottom-color: var(--d-line); }
+.colors-demo::after { content: ''; position: absolute; right: 8px; bottom: 8px; width: 24px; height: 24px; border-radius: 5px; background: var(--d-fab); }
+.colors-demo-marino { --d-bar: #012357; --d-line: #eec14f; --d-fab: #eec14f; }
+.colors-demo-azul { --d-bar: #023e96; --d-line: #c5efff; --d-fab: #d9480f; }
+.colors-demo i { width: 46%; }

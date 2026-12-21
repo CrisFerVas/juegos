@@ -168,28 +168,37 @@ for (const desktop of [false, true]) test(`aspecto: Claro y Oscuro (los del disp
   await openApp(page, server.url);
   const css = (v) => page.evaluate((name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim(), v);
   const theme = () => page.evaluate(() => document.documentElement.dataset.theme);
-  assert.equal(await css('--bg'), '#0c0c10', 'sigue al dispositivo aunque un tema antiguo estuviera fijo en claro');
+  assert.equal(await css('--bg'), '#080d17', 'sigue al dispositivo aunque un tema antiguo estuviera fijo en claro');
   assert.equal(await page.evaluate(() => ['obraplan.theme', 'obraplan.themeConfig', 'obraplan.themeVars'].filter((k) => localStorage.getItem(k) != null).length), 0);
   await page.emulateMedia({ colorScheme: 'light' });
   await until(page, () => document.documentElement.dataset.theme === 'light'); // sin elegir nada, cambia con el dispositivo
   assert.equal(await css('--bg'), '#ffffff');
-  assert.equal(await page.getAttribute('meta[name=theme-color]', 'content'), '#171a4a');
+  assert.equal(await page.getAttribute('meta[name=theme-color]', 'content'), '#012357');
 
   // ⚙ › Apariencia: solo Claro y Oscuro; lo elegido manda sobre el dispositivo y se recuerda
   await page.goto(`${server.url}#/config/apariencia`);
   await page.waitForSelector('#sec-apariencia .theme-opt');
-  assert.deepEqual((await page.locator('.theme-opt').allInnerTexts()).map((x) => x.trim()), ['Claro', 'Oscuro']);
+  assert.deepEqual((await page.locator('[aria-label=Tema] .theme-opt').allInnerTexts()).map((x) => x.trim()), ['Claro', 'Oscuro']);
   assert.ok(await page.locator('.theme-opt input[value=light]').isChecked());
   await page.click('.theme-opt:has([value=dark])');
-  assert.equal(await css('--bg'), '#0c0c10');
+  assert.equal(await css('--bg'), '#080d17');
   await page.reload({ waitUntil: 'domcontentloaded' });
   assert.equal(await theme(), 'dark', 'oscuro desde el primer momento, con el dispositivo en claro');
   await page.waitForSelector('.theme-opt input[value=dark]:checked');
   await page.click('.theme-opt:has([value=light])');
   await page.emulateMedia({ colorScheme: 'dark' });
   assert.equal(await css('--bg'), '#ffffff');
+  // Dos combinaciones de colores a prueba (nº 228): se cambian al momento y se recuerdan
+  assert.ok(await page.locator('[name=colors][value=marino]').isChecked());
+  await page.click('.theme-opt:has([value=azul])');
+  assert.equal(await css('--bar'), '#023e96');
+  assert.equal(await page.getAttribute('meta[name=theme-color]', 'content'), '#023e96');
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  assert.equal(await css('--bar'), '#023e96');
+  await page.waitForSelector('[name=colors][value=azul]:checked');
   await page.evaluate(() => import('/js/core/prefs.js').then((m) => m.resetPrefs()));
-  assert.equal(await css('--bg'), '#0c0c10', 'al restablecer vuelve a seguir al dispositivo');
+  assert.equal(await css('--bg'), '#080d17', 'al restablecer vuelve a seguir al dispositivo');
+  assert.equal(await css('--bar'), '#012357');
 
   const lum = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255)
     .map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((a, v, i) => a + v * [0.2126, 0.7152, 0.0722][i], 0);
@@ -200,9 +209,12 @@ for (const desktop of [false, true]) test(`aspecto: Claro y Oscuro (los del disp
     await page.emulateMedia({ colorScheme });
     await until(page, (t) => document.documentElement.dataset.theme === t, colorScheme);
     for (const [a, b, min] of [['--text', '--bg', 7], ['--muted', '--bg', 4.5], ['--muted', '--surface-2', 4.5], ['--on-accent', '--accent', 7],
-      ['--side-text', '--side', 7], ['--side-on-text', '--side-on', 7], ['--bar-text', '--bar', 7], ['--danger-text', '--surface', 4.5], ['--on-danger', '--danger', 4.5], ['--danger-text', '--danger-soft', 4.5]]) {
-      const r = ratio(await css(a), await css(b));
-      assert.ok(r >= min, `${colorScheme}: ${a} sobre ${b} = ${r.toFixed(2)}`);
+      ['--side-text', '--side', 7], ['--side-on-text', '--side-on', 7], ['--bar-text', '--bar', 7], ['--on-fab', '--fab', 4], ['--danger-text', '--surface', 4.5], ['--on-danger', '--danger', 4.5], ['--danger-text', '--danger-soft', 4.5]]) {
+      for (const colors of ['azul', 'marino']) {
+        await page.evaluate((c) => { document.documentElement.dataset.colors = c; }, colors);
+        const r = ratio(await css(a), await css(b));
+        assert.ok(r >= min, `${colorScheme}, ${colors}: ${a} sobre ${b} = ${r.toFixed(2)}`);
+      }
     }
     // Nada con desenfoque, ni barras, menús o tarjetas translúcidos o con degradado
     for (const hash of ['#/', `#/p/${pid}/dashboard`, `#/p/${pid}/plans`, `#/p/${pid}/tasks`]) {
@@ -215,12 +227,12 @@ for (const desktop of [false, true]) test(`aspecto: Claro y Oscuro (los del disp
       }).map((e) => e.className));
       assert.deepEqual(bad, [], `${colorScheme} ${hash}`);
       const heads = await page.evaluate(() => [...document.querySelectorAll('.topbar, .appbar, .sidebar-head')].filter((e) => e.offsetParent).map((e) => getComputedStyle(e).backgroundColor));
-      assert.ok(heads.length && heads.every((c) => c === 'rgb(23, 26, 74)'), `${hash}: encabezados ${heads}`);
+      assert.ok(heads.length && heads.every((c) => c === 'rgb(1, 35, 87)'), `${hash}: encabezados ${heads}`);
     }
   }
   // Las ventanas y la ficha de tarea llevan el mismo encabezado, en claro y en oscuro
   const head = (sel) => page.locator(sel).evaluate((e) => [getComputedStyle(e).backgroundColor, getComputedStyle(e).color, getComputedStyle(e).borderBottomColor]);
-  const blue = ['rgb(23, 26, 74)', 'rgb(255, 255, 255)', 'rgb(197, 202, 214)'];
+  const blue = ['rgb(1, 35, 87)', 'rgb(255, 255, 255)', 'rgb(238, 193, 79)'];
   await page.click('.page-head .btn-primary');
   await page.waitForSelector('.modal-head h2');
   for (const colorScheme of ['light', 'dark']) {

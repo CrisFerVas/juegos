@@ -2217,3 +2217,11 @@ en el mismo commit que el cambio.
     El encabezado mide 3 px más y destapó un toque de `measure3d.test.mjs` justo en el borde muro/ventana: ahora va dentro del muro.
     La CI falló una vez en «tutoriales» (`page.reload` cancelado por el `history.back()` aún en curso de la capa cerrada): la prueba espera
     ahora a que `history.state.ovl` desaparezca antes de recargar.
+
+228. **Colores del icono, dos combinaciones a prueba, e iconos de Configuración en color (v234)**: el usuario pidió un ejemplo con los
+    colores del icono de la app y, tras ver dos, tener ambas dentro para decidir. Sustituyen a la plata (nº 227). `:root` = «marino»
+    (encabezado `#012357`, línea, «+» y avance amarillos `#eec14f`, por defecto) y `:root[data-colors="azul"]` (encabezado `#023e96`, línea
+    y sección abierta celestes, «+» naranja `#d9480f`). Clave `obraplan.colores` (se sincroniza y se restablece); `index.html` pone
+    `data-colors` antes de pintar; `theme-color` y el manifiesto siguen al encabezado. `--silver` pasa a `--bar-line`; nuevas `--fab` y
+    `--on-fab`. `appicons.js` recupera los dibujos y colores de antes del nº 225, con el recuadro liso. **Cuando elija**: dejar sus valores
+    en `:root` y quitar `data-colors`, `obraplan.colores`, `currentColors`/`setColors`, el bloque «Colores (a prueba)» y `.colors-demo*`.

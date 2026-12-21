@@ -12,6 +12,7 @@ import { logError } from './errors.js';
 /** Claves de localStorage que son preferencias del usuario (se sincronizan). */
 const SYNCED = {
   theme: 'obraplan.apariencia',
+  colors: 'obraplan.colores',
   photoQuality: 'obraplan.photoQuality',
   photoStamp: 'obraplan.photoStamp',
   equipCats: 'obraplan.equipCats',
