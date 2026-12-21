@@ -3,6 +3,9 @@
 // `npm run check` lo comprueba, así que cada versión nueva añade aquí lo que cambió para el usuario.
 
 export const CHANGES = [
+  { v: 235, date: '2026-12-21', items: [
+    { id: 'card-borders', text: 'Bordes más marcados y con el color del tema en todas las tarjetas: planos, carpetas, proyectos, Panel, tareas, equipos, personas, partes y Configuración. Azules en Claro; en Oscuro, dorados con «Marino y amarillo» y celestes con «Azul y celeste».' },
+  ] },
   { v: 234, date: '2026-12-21', items: [
     { id: 'icon-colors-trial', text: '⚙ › Apariencia › Colores (a prueba): dos combinaciones con los colores del icono de PlanMark para probarlas y quedarte con una. «1 · Marino y amarillo» y «2 · Azul y celeste», cada una en Claro y en Oscuro. Se cambian al momento.' },
     { id: 'config-icons-color', text: 'Configuración: los iconos vuelven a tener color, uno por sección.' },

@@ -2225,3 +2225,9 @@ en el mismo commit que el cambio.
     `data-colors` antes de pintar; `theme-color` y el manifiesto siguen al encabezado. `--silver` pasa a `--bar-line`; nuevas `--fab` y
     `--on-fab`. `appicons.js` recupera los dibujos y colores de antes del nº 225, con el recuadro liso. **Cuando elija**: dejar sus valores
     en `:root` y quitar `data-colors`, `obraplan.colores`, `currentColors`/`setColors`, el bloque «Colores (a prueba)» y `.colors-demo*`.
+
+229. **Tarjetas con el borde marcado y del color del tema (v235)**: a petición del usuario (captura de Planos con las tarjetas casi sin borde).
+    Variable `--card-line` por combinación y tema (marino `#3f6397` / oscuro `#a98d45`; azul `#3d86cf` / oscuro `#5a93bd`), 1,5 px, en una
+    sola lista al final de `styles.css` con todas las tarjetas; también la línea entre la miniatura y el nombre del plano y la de la
+    carpeta abierta. Los separadores y campos siguen con `--border`. Se conservan los bordes con significado (aviso de copia, zona de
+    peligro, lado izquierdo de los equipos). La prueba `aspecto:` lo comprueba en Inicio, Panel, Planos y Tareas, en claro y en oscuro.

@@ -227,6 +227,16 @@ for (const desktop of [false, true]) test(`aspecto: Claro y Oscuro (los del disp
       }).map((e) => e.className));
       assert.deepEqual(bad, [], `${colorScheme} ${hash}`);
       const heads = await page.evaluate(() => [...document.querySelectorAll('.topbar, .appbar, .sidebar-head')].filter((e) => e.offsetParent).map((e) => getComputedStyle(e).backgroundColor));
+      // Tarjetas con el borde del tema, más grueso que un separador (nº 229)
+      const cards = await page.evaluate(() => {
+        const probe = document.body.appendChild(document.createElement('i'));
+        probe.style.color = 'var(--card-line)';
+        const line = getComputedStyle(probe).color;
+        probe.remove();
+        return [...document.querySelectorAll('.card, .kpis, .folder-card, .sheet-card, .table-wrap')].filter((e) => e.offsetParent)
+          .filter((e) => getComputedStyle(e).borderTopColor !== line || parseFloat(getComputedStyle(e).borderTopWidth) < 1).map((e) => e.className);
+      });
+      assert.deepEqual(cards, [], `${colorScheme} ${hash}: tarjetas sin el borde del tema`);
       assert.ok(heads.length && heads.every((c) => c === 'rgb(1, 35, 87)'), `${hash}: encabezados ${heads}`);
     }
   }

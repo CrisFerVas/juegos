@@ -20,6 +20,7 @@
   --fab: #eec14f;
   --on-fab: #012357;
   --fill: #e0ac2b;
+  --card-line: #3f6397;
   --side: #ffffff;
   --side-text: #28415f;
   --side-on: #014fae;
@@ -48,6 +49,7 @@
   --accent-soft: #1b3557;
   --accent-hover: #e2f7ff;
   --fill: #eec14f;
+  --card-line: #a98d45;
   --side: #0c1424;
   --side-text: #c3d0e0;
   --danger: #e0776c;
@@ -66,11 +68,12 @@
   --fab: #d9480f;
   --on-fab: #ffffff;
   --fill: #5fb2d8;
+  --card-line: #3d86cf;
   --side-on: #c5efff;
   --side-on-text: #012357;
   --side-on-icon: #014fae;
 }
-:root[data-colors="azul"][data-theme="dark"] { --fill: #97cde4; }
+:root[data-colors="azul"][data-theme="dark"] { --fill: #97cde4; --card-line: #5a93bd; }
 
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; }
@@ -2875,3 +2878,17 @@ html.sel-menus label:has(> select:not([multiple]):not([size]):not([data-native])
 .colors-demo-marino { --d-bar: #012357; --d-line: #eec14f; --d-fab: #eec14f; }
 .colors-demo-azul { --d-bar: #023e96; --d-line: #c5efff; --d-fab: #d9480f; }
 .colors-demo i { width: 46%; }
+
+/* =========================================================================
+   Nº 229 · Tarjetas: borde marcado con el color del tema (`--card-line`). Toda tarjeta nueva se añade a esta lista. Se conservan
+   los bordes con significado: aviso de copia, zona de peligro y el lado izquierdo de color de los equipos.
+   ========================================================================= */
+:is(.card, .kpis, .folder-card, .sheet-card, .project-card, .model-card, .trash-item, .tr-item, .board-card, .table-wrap, .config-index, .config-nav,
+.tut-item, .news-list li, .diag-list li, .radio-card, .att-item, .ocr-option, .tpl-field, .bk-part, .eq-folder-btn, .version-list, .tv-grid, .plan-ref-thumb,
+.theme-opt) { border-color: var(--card-line); border-width: 1.5px; }
+.eq-row { border-color: var(--card-line) var(--card-line) var(--card-line) var(--c); border-width: 1.5px 1.5px 1.5px 4px; }
+.card.backup-warning { border-left: 4px solid var(--warn); }
+.card.config-danger { border-color: var(--danger); }
+:is(.sheet-card, .doc-card) .sheet-thumb { border-bottom: 1.5px solid var(--card-line); }
+.folder-body { border-top-color: var(--card-line); border-radius: 0 0 4px 4px; }
+.theme-opt:has(input:checked) { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
