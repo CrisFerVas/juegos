@@ -80,7 +80,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   **o** entradas en el registro de errores. Un archivo por área: `app` (pantallas, ventanas, avisos), `viewer` (visor y
   anotaciones), `camera`, `equipment`, `ocr`, `model3d`, `measure3d`, `plansmove`, `projectmenu`, `share`, `feedback`, `offline`,
   `memory`, `diagnostics`, `cloudbackup`, `devicebackup`, `photoreport`, `planscale`. Las pruebas de una función se hacen en teléfono **y** en PC.
-  Total actual: 42 pruebas del servidor + 149 e2e. Desde la v153 los archivos e2e corren **3 a la vez**
+  Total actual: 42 pruebas del servidor + 151 e2e. Desde la v153 los archivos e2e corren **3 a la vez**
   (`--test-concurrency=3`, ~3 min en total con `npm test`; antes ~6,5 min): cada archivo tiene su propio servidor y navegador,
   así que una prueba nueva no debe depender de otro archivo. Si un archivo crece mucho, partirlo por tema (como `viewer.test.mjs`).
 - CI: `.github/workflows/ci.yml` (Node 22, `npm ci`, `playwright install --with-deps chromium`, check + servidor + e2e).
@@ -159,6 +159,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 | `js/models3d/ifcgen.js`, `js/models3d/samplebuilding.js` | Generador IFC4 común y edificio de oficinas «Torre Mirador», modelo de ejemplo de la app (nº 139) |
 | `vendor/`, `scripts/vendor.mjs` | Librerías externas copiadas de `node_modules` (`npm run vendor`): pdf.js, pdf-lib, three.js, web-ifc, qrcode, tesseract.js |
 | `android/`, `scripts/android.mjs` | App Android de demostración: WebView con la web dentro (assets), cámara, archivos y descargas (`npm run android`, nº 118) |
+| `js/backup/backuppdf.js` | Copia .zip adjunta dentro de un PDF para compartirla (Chrome no comparte .zip): `wrapBackupPdf`, `unwrapBackup`, `shareFile` (nº 223) |
 | `js/backup/shareproject.js`, `js/views/receive.js` | Compartir un proyecto (copia .zip + enlace/QR) y «Recibir un proyecto» (`#/recibir`, share target de la app instalada, nº 128) |
 | `js/project/photoreport.js`, `reportpdf.js`, `reportdocx.js` | Informe fotográfico (Tareas › Informe, nº 212): ventana y preparación (fotos anotadas reducidas, recortes del plano), PDF con pdf-lib y Word .docx sin librerías |
 | `js/media/voicenote.js` | Notas de voz en los comentarios de las tareas (`audioId`, `dur`; grabar y reproducir, nº 212) |
@@ -167,13 +168,15 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 
 ## Historial
 
-El registro numerado de todo lo hecho (nº 1-222, con detalles, causas y pruebas) está en **`docs/historial.md`**. Los «nº N»
+El registro numerado de todo lo hecho (nº 1-223, con detalles, causas y pruebas) está en **`docs/historial.md`**. Los «nº N»
 de este archivo y del código remiten a él. Al terminar una funcionalidad, añadir ahí su entrada con el número siguiente
-(próximo: **nº 223**) y, si cambia la forma de trabajar, actualizar también este archivo.
+(próximo: **nº 224**) y, si cambia la forma de trabajar, actualizar también este archivo.
 
 ## Estado actual (para retomar)
-- Última versión publicada: **v227** (`CACHE` en `sw.js`; escala leída del plano, nº 222; estados de Equipos en desplegable, nº 221; visor 3D sin WebGL explicado, nº 220; seis temas nuevos, Laguna por defecto, nº 219), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v228** (`CACHE` en `sw.js`; copia en un solo archivo compartible (PDF), nº 223; escala leída del plano, nº 222; estados de Equipos en desplegable, nº 221; visor 3D sin WebGL explicado, nº 220; seis temas nuevos, Laguna por defecto, nº 219), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
+- **Copia en un solo archivo (nº 223)**: pendiente de confirmar en su teléfono que «Compartir copia…» abre WhatsApp con el PDF y que
+  se restaura desde el PDF descargado de WhatsApp; con copias grandes, si pide un segundo toque («Enviar»).
 - **Escala leída del plano (nº 222)**: pendiente de confirmar con sus planos reales (E-01 VENTILACIÓN VESTÍBULO, A0/A1) que encuentra
   la del cajetín y que mide bien; si sus PDF están reducidos respecto al papel de la escala, medirían mal (comprobar con Calibrar).
 - **Temas (nº 219)**: el usuario eligió los 6 de la presentación «Seis temas con carácter», con Laguna por defecto. Pendiente de confirmar
@@ -346,6 +349,8 @@ de este archivo y del código remiten a él. Al terminar una funcionalidad, aña
   estar **parado** (`store.js` guarda en memoria el último `seq` al abrir; con el servidor en marcha, sus cambios nuevos tendrían un `seq`
   menor que los datos creados). k6 envía estadísticas de uso a Grafana salvo con `--no-usage-report`. En los informes, nada de
   `Math.max(...lista)` con cientos de miles de valores (desborda la pila).
+- **Web Share en Chrome** solo comparte imágenes, audio, vídeo, texto y PDF: un .zip no pasa `canShare` (por eso las copias van
+  dentro de un PDF, nº 223). En las pruebas, simular `canShare` como Chrome, no uno que acepte todo.
 - `node --check` no detecta importaciones de nombres que no existen: por eso `scripts/check.mjs` las revisa aparte
   (análisis con expresiones regulares: `export const/function/class`, `export { }` y `export const { a, b } = obj`).
 - **CI de GitHub** (verde desde el nº 215; antes fallaba desde la v216 sin que se viera): es más lenta y con otras fuentes que el

@@ -3,6 +3,11 @@
 // `npm run check` lo comprueba, así que cada versión nueva añade aquí lo que cambió para el usuario.
 
 export const CHANGES = [
+  { v: 228, date: '2026-12-21', items: [
+    { id: 'backup-single-file', text: 'Copia de seguridad › «En un solo archivo»: toda la app (proyectos, planos, fotos y ajustes) en un archivo, como antes. «Compartir copia…» abre el menú del teléfono para enviarla por WhatsApp, correo o Drive; «Descargar copia (.zip)» la guarda en Descargas.' },
+    { id: 'backup-in-pdf', text: 'Para que WhatsApp la acepte, la copia compartida va dentro de un PDF (Chrome no deja compartir archivos .zip). Al abrirlo se ve una página que explica cómo restaurarla, y se restaura con «Restaurar desde archivos» eligiendo ese mismo PDF.' },
+    { id: 'share-project-pdf', text: 'Compartir proyecto: ahora sí abre el menú para enviarlo por WhatsApp (antes Chrome lo descargaba porque era un .zip). «Recibir un proyecto» acepta el PDF recibido, y la app instalada aparece al compartir un PDF.' },
+  ] },
   { v: 227, date: '2026-12-19', items: [
     { id: 'plan-scale-auto', text: 'Planos: la app lee la escala escrita en el plano («ESCALA: 1:50», «ESC. 1/100») y, si el plano aún no tiene escala, la aplica sola al abrirlo para que puedas medir enseguida. Prefiere la del cajetín a la de los detalles, y te avisa con un botón «Cambiar».' },
     { id: 'plan-scale-pick', text: 'Escala del plano: la ventana muestra las escalas escritas en el plano para elegirlas con un toque. Si el plano dice «S/E» o «Indicadas», o tiene varias escalas sin una clara, no se aplica ninguna sola. Si quitas la escala a mano, no se vuelve a poner.' },

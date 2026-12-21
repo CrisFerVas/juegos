@@ -29,7 +29,8 @@ test('compartir proyecto (teléfono): copia por el menú de compartir, enlace co
   const { page, context, errors } = await newPhone(browser);
   // Menú de compartir del teléfono simulado: guarda lo que se comparte
   await page.addInitScript(() => {
-    navigator.canShare = (d) => !!d?.files?.length;
+    // Como Chrome: solo deja compartir imágenes, audio, vídeo, texto y PDF (un .zip, no: nº 223)
+    navigator.canShare = (d) => !!d?.files?.length && d.files.every((f) => /\.(pdf|jpe?g|png|txt)$/i.test(f.name));
     navigator.share = async (d) => {
       window.__shared = d;
       if (d.files?.[0]) {
@@ -51,8 +52,10 @@ test('compartir proyecto (teléfono): copia por el menú de compartir, enlace co
   await page.click('[data-sh=send]');
   await page.waitForFunction(() => window.__zip, null, { timeout: 30000 });
   const shared = await page.evaluate(() => ({ name: window.__zip.name, type: window.__zip.type, text: window.__shared.text, b64: window.__zip.b64 }));
-  assert.equal(shared.name, 'PlanMark-OCN-26.zip');
-  assert.equal(shared.type, 'application/zip');
+  // La copia va dentro de un PDF (nº 223): Chrome no comparte .zip
+  assert.equal(shared.name, 'PlanMark-OCN-26.pdf');
+  assert.equal(shared.type, 'application/pdf');
+  assert.equal(Buffer.from(shared.b64, 'base64').subarray(0, 5).toString(), '%PDF-');
   assert.match(shared.text, /#\/recibir/);
   assert.match(await page.locator('.share-status').innerText(), /Copia enviada/);
   await expectNoErrors(page, errors);
@@ -64,7 +67,7 @@ test('compartir proyecto (teléfono): copia por el menú de compartir, enlace co
   await b.page.waitForSelector('#receive-pick');
   assert.match(await b.page.locator('.receive-hero').innerText(), /Fernando te ha compartido el proyecto «Oficinas Centro Norte»/);
   const [chooser] = await Promise.all([b.page.waitForEvent('filechooser'), b.page.click('#receive-pick')]);
-  await chooser.setFiles({ name: shared.name, mimeType: 'application/zip', buffer: Buffer.from(shared.b64, 'base64') });
+  await chooser.setFiles({ name: shared.name, mimeType: 'application/pdf', buffer: Buffer.from(shared.b64, 'base64') });
   await b.page.waitForSelector('.receive-list li');
   assert.match(await b.page.locator('.receive-list').innerText(), /Oficinas Centro Norte\s*2 planos · 10 tareas/);
   await b.page.click('#receive-open');
@@ -74,7 +77,7 @@ test('compartir proyecto (teléfono): copia por el menú de compartir, enlace co
   // Volver a recibirlo: avisa de que ya lo tiene y pide confirmación antes de reemplazar
   await b.page.goto(`${server.url}#/recibir`);
   const [ch2] = await Promise.all([b.page.waitForEvent('filechooser'), b.page.click('#receive-pick')]);
-  await ch2.setFiles({ name: shared.name, mimeType: 'application/zip', buffer: Buffer.from(shared.b64, 'base64') });
+  await ch2.setFiles({ name: shared.name, mimeType: 'application/pdf', buffer: Buffer.from(shared.b64, 'base64') });
   await b.page.waitForSelector('.receive-list li');
   assert.match(await b.page.locator('.receive-list').innerText(), /ya lo tienes/);
   await b.page.click('#receive-open');

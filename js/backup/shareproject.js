@@ -1,9 +1,11 @@
-// Compartir un proyecto sin servidor (nº 128): se envía una COPIA (.zip con planos, tareas, fotos…) por WhatsApp, correo, etc.,
+// Compartir un proyecto sin servidor (nº 128): se envía una COPIA (.zip con planos, tareas, fotos…, dentro de un PDF para que
+// Chrome deje compartirla, nº 223) por WhatsApp, correo, etc.,
 // y un enlace / código QR que abre PlanMark en «Recibir un proyecto» (#/recibir) para cargarla. No es colaboración en vivo:
 // cada persona trabaja en su copia (para eso hace falta el servidor de equipo).
 import { esc, modal, toast, userName, fmtSize } from '../core/ui.js';
 import { icon } from '../core/icons.js';
 import { buildBackupZip } from './devicebackup.js';
+import { wrapBackupPdf, shareFile } from './backuppdf.js';
 import { logError } from '../core/errors.js';
 
 const ascii = (s) => String(s || 'proyecto').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'proyecto';
@@ -29,7 +31,7 @@ async function qrSvg(text) {
 /** Ventana «Compartir proyecto»: enviar la copia y enlace + QR para que la otra persona la abra. */
 export async function shareProjectDialog(project) {
   const url = receiveUrl(project);
-  const canShare = typeof navigator.share === 'function';
+  const canShare = typeof navigator.share === 'function' && !!navigator.canShare?.({ files: [new File(['%PDF'], 'p.pdf', { type: 'application/pdf' })] });
   let zipFile = null;
   const { el } = modal({
     title: 'Compartir proyecto',
@@ -61,6 +63,7 @@ export async function shareProjectDialog(project) {
   qrSvg(url).then((svg) => (el.querySelector('.share-qr').innerHTML = svg)).catch(logError('QR del proyecto'));
   const status = el.querySelector('.share-status');
 
+  let pdfFile = null;
   el.querySelector('[data-sh=send]').addEventListener('click', async (e) => {
     const btn = e.currentTarget;
     btn.disabled = true;
@@ -69,18 +72,32 @@ export async function shareProjectDialog(project) {
         status.textContent = 'Preparando la copia...';
         const zip = await buildBackupZip((msg) => (status.textContent = msg), { projectId: project.id });
         zipFile = new File([zip], `PlanMark-${ascii(project.code || project.name)}.zip`, { type: 'application/zip' });
+        // Chrome no comparte .zip: para WhatsApp, correo… la copia va adjunta dentro de un PDF (nº 223)
+        pdfFile = new File([wrapBackupPdf(zip, {
+          title: `Proyecto «${project.name}» de PlanMark`,
+          zipName: zipFile.name,
+          lines: [
+            `${userName() && userName() !== 'Yo' ? `${userName()} te comparte` : 'Te comparten'} una copia de este proyecto: planos, tareas, fotos, partes y modelos.`,
+            `Para abrirla: entra en PlanMark (${url}) y elige este mismo archivo PDF en «Recibir un proyecto».`,
+            'Si tienes PlanMark instalada, también puedes compartir este archivo directamente a PlanMark.',
+            'No cambies este archivo: la copia va adjunta dentro del PDF.',
+          ],
+        })], zipFile.name.replace(/\.zip$/, '.pdf'), { type: 'application/pdf' });
       }
       const text = `Te comparto el proyecto «${project.name}» de PlanMark. Ábrelo aquí y elige este archivo: ${url}`;
-      if (canShare && navigator.canShare?.({ files: [zipFile] })) {
-        try {
-          await navigator.share({ files: [zipFile], title: project.name, text });
-          status.textContent = `✓ Copia enviada (${fmtSize(zipFile.size)}).`;
-        } catch (err) {
-          if (err?.name !== 'AbortError') throw err;
-          status.textContent = '';
-        }
-      } else {
-        // El teléfono no deja compartir este tipo de archivo: se descarga para enviarlo a mano
+      let sent;
+      try {
+        sent = await shareFile(pdfFile, { title: project.name, text });
+      } catch (err) {
+        if (err?.name !== 'NotAllowedError') throw err;
+        // Preparar la copia tardó: el navegador pide otro toque para abrir «Compartir»
+        status.textContent = `Copia lista (${fmtSize(pdfFile.size)}): vuelve a tocar el botón para enviarla.`;
+        return;
+      }
+      if (sent) status.textContent = `✓ Copia enviada (${fmtSize(pdfFile.size)}).`;
+      else if (sent === false) status.textContent = '';
+      else {
+        // El navegador no deja compartir archivos (p. ej. algunos de PC): se descarga para enviarla a mano
         const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(zipFile), download: zipFile.name });
         document.body.append(a);
         a.click();

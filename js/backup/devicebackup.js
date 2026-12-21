@@ -15,6 +15,7 @@ import { db, STORES } from '../core/db.js';
 import { exportPrefs, importPrefs } from '../core/prefs.js';
 import { logError } from '../core/errors.js';
 import { diffSnapshot, applyDelta, loadTarget, saveTarget } from './delta.js';
+import { unwrapBackup } from './backuppdf.js';
 
 const FOLDER_KEY = 'backupFolder';
 export const MIRROR = 'PlanMark-copia';
@@ -135,7 +136,9 @@ export async function restoreFromZips(list, onProgress = () => {}) {
   onProgress('Leyendo la copia...', undefined);
   const fulls = [];
   const deltas = [];
-  for (const file of list) {
+  for (const raw of list) {
+    // Copia en un solo PDF (nº 223): el .zip va adjunto dentro
+    const file = await unwrapBackup(raw);
     const entries = await readZip(file).catch(() => null);
     if (!entries) continue;
     if (entries.has('datos.json')) {
@@ -186,9 +189,9 @@ export async function restoreFromFolder(dir, onProgress = () => {}) {
   return restoreSnapshot(snap, blobOf, onProgress);
 }
 
-/** Qué proyectos trae una copia .zip, sin restaurar nada (para «Recibir un proyecto», nº 128). */
+/** Qué proyectos trae una copia (.zip o el PDF que la lleva dentro), sin restaurar nada (para «Recibir un proyecto», nº 128). */
 export async function zipProjects(file) {
-  const entries = await readZip(file);
+  const entries = await readZip(await unwrapBackup(file));
   const dataBlob = entries.get('datos.json');
   if (!dataBlob) throw new Error('El archivo no es una copia de PlanMark válida');
   const snap = JSON.parse(await dataBlob.text());

@@ -2159,3 +2159,16 @@ en el mismo commit que el cambio.
     la del cajetín marcada) y de dónde salió la automática. Limitación: se supone que el PDF está al tamaño de papel de la escala
     (un A1 a 1:50 reducido a A3 mediría la mitad); para comprobarlo, Calibrar sobre una cota. Prueba nueva `planscale.test.mjs`
     (teléfono y PC: cajetín 1:50 frente a detalle 1:20, pendiente 1:2 y fecha; quitarla no vuelve; hoja con 1:50 y 1:25 → elegir).
+
+223. **Copia de seguridad en un solo archivo, para compartirla por WhatsApp (v228)** (pedido del usuario: «guardar las copias de
+    seguridad como un solo archivo como se hacía antes, y poder compartirlo directamente por WhatsApp»). Causa de fondo: Chrome solo deja
+    compartir con Web Share imágenes, audio, vídeo, texto y PDF (lista `kPermitted` de `chrome/browser/webshare/share_service_impl.cc`);
+    un .zip no pasa `canShare`, así que «Compartir proyecto» (nº 128) en Android siempre acababa descargando en vez de abrir WhatsApp (su
+    prueba simulaba un `canShare` que aceptaba todo). Solución: `js/backup/backuppdf.js` mete el .zip **dentro de un PDF de verdad**
+    como adjunto (`/EmbeddedFiles`, sin comprimir, montado con trozos de Blob sin copiar el .zip en memoria), con una página A4 que explica
+    qué es y cómo restaurarlo; la 3.ª línea `%PlanMark-backup zip=… len=…` dice dónde está el .zip y `unwrapBackup` lo saca al restaurar
+    (`restoreFromZips` y `zipProjects`; un PDF normal da «es un PDF normal, no una copia»). Comprobado con pdf-lib, pdftotext y pdfdetach.
+    ⚙ › Copia de seguridad tiene el bloque «En un solo archivo»: «Compartir copia…» (PDF por el menú del sistema; si preparar tarda y
+    el navegador pide otro toque, `NotAllowedError` → aviso con «Enviar») y «Descargar copia (.zip)» (todo en un .zip, como antes).
+    «Restaurar desde archivos» y «Recibir un proyecto» aceptan .pdf; el manifiesto añade PDF al share target. Pruebas: nueva en
+    `devicebackup.test.mjs` (teléfono y PC) y `share.test.mjs` con un `canShare` como el de Chrome (falla con el .zip de antes).

@@ -44,7 +44,9 @@
             "application/zip",
             "application/x-zip-compressed",
             "application/octet-stream",
-            ".zip"
+            "application/pdf",
+            ".zip",
+            ".pdf"
           ]
         }
       ]

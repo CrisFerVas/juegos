@@ -5,9 +5,10 @@
 // la programación.
 import { logError } from '../core/errors.js';
 import { db } from '../core/db.js';
-import { esc, modal, toast, progressToast, confirmDialog, fmtDateTime, pickFiles, fmtSize } from '../core/ui.js';
+import { esc, modal, toast, progressToast, confirmDialog, fmtDateTime, pickFiles, fmtSize, download } from '../core/ui.js';
 import { driveConfigured, driveReady, backupState, setBackupState, connectDrive, disconnectDrive, connectionType, runBackup, restoreBackup, dayKey } from './drivebackup.js';
-import { canPickFolder, savedFolder, chooseFolder, forgetFolder, saveToDevice, restoreFromZips, restoreFromFolder, deviceChainInfo, MIRROR } from './devicebackup.js';
+import { canPickFolder, savedFolder, chooseFolder, forgetFolder, saveToDevice, restoreFromZips, restoreFromFolder, deviceChainInfo, MIRROR, buildBackupZip } from './devicebackup.js';
+import { wrapBackupPdf, shareFile } from './backuppdf.js';
 import {
   cloudReady, cloudAuto, cloudState, setCloudState, cloudLabel, connectCloud, disconnectCloud, runCloudBackup,
   listCloudBackups, deleteCloudBackup, restoreCloudBackup,
@@ -20,6 +21,16 @@ const CELLULAR_MAX = 20 * 1048576; // con datos móviles, si hay que subir más 
 const ICON_PHONE = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg>';
 const ICON_SERVER = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/></svg>';
 const ICON_CLOUD = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18a4.5 4.5 0 0 1-.5-9A6 6 0 0 1 18 8.5a4 4 0 0 1-.5 9.5z"/></svg>';
+
+const ICON_FILE = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg>';
+/** ¿Puede este navegador enviar un PDF con el menú «Compartir» (WhatsApp, correo…)? */
+const canShareFiles = () => {
+  try {
+    return typeof navigator.share === 'function' && !!navigator.canShare?.({ files: [new File(['%PDF'], 'copia.pdf', { type: 'application/pdf' })] });
+  } catch {
+    return false;
+  }
+};
 
 const changesText = (r) => (r.changes == null ? 'copia completa' : `${r.changes} cambio(s)`);
 
@@ -206,6 +217,64 @@ const restoreDone = (r, pt) => {
   setTimeout(() => location.reload(), r.gap ? 4000 : 1500);
 };
 
+// ---------- Copia en un solo archivo (nº 223) ----------
+const fileStamp = () => {
+  const d = new Date();
+  const p2 = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}-${p2(d.getHours())}${p2(d.getMinutes())}`;
+};
+/**
+ * Toda la app (proyectos, planos, fotos, ajustes) en un solo archivo, como las copias de antes. `share`: se envía con el menú
+ * «Compartir» del sistema dentro de un PDF (Chrome no comparte .zip); si no, se descarga el .zip.
+ */
+async function singleFileBackup({ share = false } = {}) {
+  const pt = progressToast('Copia en un solo archivo', 'Preparando...');
+  try {
+    const zip = await buildBackupZip((m, f) => pt.update(m, f));
+    const base = `PlanMark-copia-${fileStamp()}`;
+    if (!share) {
+      download(`${base}.zip`, zip);
+      pt.done(`${fmtSize(zip.size)} · Descargas › ${base}.zip`, 'Copia guardada');
+      return;
+    }
+    const when = new Date().toLocaleString('es', { dateStyle: 'long', timeStyle: 'short' });
+    const pdf = wrapBackupPdf(zip, {
+      title: 'Copia de seguridad de PlanMark',
+      zipName: `${base}.zip`,
+      lines: [
+        `Hecha el ${when}. Lleva todos los proyectos (planos, tareas, fotos, partes, modelos y equipos) y los ajustes de la app.`,
+        'Para restaurarla: abre PlanMark > Configuración (rueda dentada) > Copia de seguridad > «Restaurar desde archivos» y elige este mismo archivo PDF.',
+        'Los proyectos de la copia se añaden a los que ya tengas; los que ya existan se actualizan con la versión de la copia.',
+        'No cambies este archivo: la copia va adjunta dentro del PDF.',
+      ],
+    });
+    const file = new File([pdf], `${base}.pdf`, { type: 'application/pdf' });
+    const meta = { title: 'Copia de PlanMark', text: `Copia de seguridad de PlanMark (${when}). Para restaurarla: PlanMark › Configuración › Copia de seguridad › Restaurar desde archivos.` };
+    const send = async () => {
+      const r = await shareFile(file, meta);
+      if (r === null) {
+        download(file.name, file);
+        toast(`Tu navegador no deja compartir archivos: la copia está en Descargas › ${file.name}`, 'warn');
+      }
+      return r;
+    };
+    try {
+      const r = await send();
+      if (r === false) pt.close();
+      else pt.done(`${fmtSize(file.size)} · ${file.name}`, r ? 'Copia enviada' : 'Copia guardada');
+    } catch (err) {
+      if (err?.name !== 'NotAllowedError') throw err;
+      // Preparar la copia tardó y el navegador pide otro toque para abrir el menú «Compartir»
+      pt.close();
+      toast(`La copia está lista (${fmtSize(file.size)})`, 'ok', { title: 'Copia en un solo archivo', important: true, duration: 30000,
+        action: { label: 'Enviar', run: () => send().catch((e) => toast(e.message || 'No se pudo compartir', 'error')) } });
+    }
+  } catch (err) {
+    logError('Copia en un solo archivo')(err);
+    pt.fail(err.message || 'No se pudo preparar la copia', 'La copia no se completó');
+  }
+}
+
 export async function renderBackupCard(box) {
   const st = backupState();
   const folder = canPickFolder() ? await savedFolder() : null;
@@ -217,6 +286,17 @@ export async function renderBackupCard(box) {
       <input type="time" id="bk-time" value="${pad(st.hour)}:${pad(st.minute)}" class="bk-time" />
       <p class="muted small">La primera copia guarda todo; las siguientes, solo lo que cambió (tareas, anotaciones, planos y fotos nuevas…).
         Si no cambió nada, no se guarda nada. Si a esa hora la app está cerrada, se hace al abrirla.</p>
+    </div>
+
+    <div class="backup-block">
+      <p class="pop-title">${ICON_FILE} En un solo archivo</p>
+      <p class="muted small">Todo (proyectos, planos, fotos y ajustes) en un archivo, como antes: envíalo por WhatsApp, correo o Drive, o
+        guárdalo donde quieras. Se restaura con «Restaurar desde archivos».</p>
+      <div class="row-gap">
+        ${canShareFiles() ? '<button type="button" class="btn btn-primary btn-sm" id="bk-single-share">Compartir copia…</button>' : ''}
+        <button type="button" class="btn btn-sm${canShareFiles() ? '' : ' btn-primary'}" id="bk-single-download">Descargar copia (.zip)</button>
+      </div>
+      ${canShareFiles() ? '<p class="muted small">Para compartirla va dentro de un PDF (WhatsApp no recibe .zip desde el navegador). Al abrirlo se ve una página que explica cómo restaurarla.</p>' : ''}
     </div>
 
     <div class="backup-block">
@@ -284,8 +364,10 @@ export async function renderBackupCard(box) {
     await exclusive(() => doDeviceBackup({ full: true }));
     refresh();
   });
+  box.querySelector('#bk-single-share')?.addEventListener('click', () => exclusive(() => singleFileBackup({ share: true })));
+  box.querySelector('#bk-single-download').addEventListener('click', () => exclusive(() => singleFileBackup()));
   box.querySelector('#bk-device-restore').addEventListener('click', async () => {
-    const files = await pickFiles({ accept: '.zip,application/zip', multiple: true });
+    const files = await pickFiles({ accept: '.zip,.pdf,application/zip,application/pdf', multiple: true });
     if (!files.length) return;
     const what = files.length === 1 ? `«${files[0].name}»` : `estas ${files.length} copias`;
     if (!(await confirmDialog(`¿Restaurar ${what}? Se añadirán los proyectos de la copia y se actualizará lo que ya exista con la versión de la copia.`, { okLabel: 'Restaurar', danger: false }))) return;

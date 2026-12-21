@@ -1,4 +1,4 @@
-// «Recibir un proyecto» (#/recibir, nº 128): adonde lleva el enlace o el QR de «Compartir proyecto». Se elige el .zip recibido
+// «Recibir un proyecto» (#/recibir, nº 128): adonde lleva el enlace o el QR de «Compartir proyecto». Se elige el archivo recibido (.zip o el PDF que lo lleva dentro, nº 223)
 // (o llega solo si se compartió desde WhatsApp a la app instalada: el service worker lo guarda en la caché `obraplan-inbox`)
 // y se carga el proyecto. Si ya existía (mismo proyecto), se pregunta antes de reemplazarlo.
 import { db } from '../core/db.js';
@@ -16,7 +16,7 @@ async function inboxFile() {
     const res = await cache.match('compartido');
     if (!res) return null;
     const name = decodeURIComponent(res.headers.get('X-File-Name') || 'proyecto.zip');
-    return new File([await res.blob()], name, { type: 'application/zip' });
+    return new File([await res.blob()], name, { type: res.headers.get('Content-Type') || 'application/zip' });
   } catch {
     return null;
   }
@@ -43,13 +43,13 @@ export async function renderReceive(view, params) {
   const pickStep = () => {
     body.innerHTML = `
       <ol class="receive-steps">
-        <li><strong>Descarga el archivo .zip</strong> que te enviaron (en WhatsApp, tócalo para descargarlo).</li>
+        <li><strong>Descarga el archivo</strong> que te enviaron (.pdf o .zip; en WhatsApp, tócalo para descargarlo).</li>
         <li><strong>Elígelo aquí</strong> y el proyecto se cargará en este teléfono con sus planos, tareas y fotos.</li>
       </ol>
-      <button type="button" class="btn btn-primary btn-block" id="receive-pick">${icon('download', 18)} Elegir el archivo .zip</button>
+      <button type="button" class="btn btn-primary btn-block" id="receive-pick">${icon('download', 18)} Elegir el archivo</button>
       <p class="muted small">Es una copia: lo que cambies aquí no se envía a quien te la compartió.</p>`;
     body.querySelector('#receive-pick').addEventListener('click', async () => {
-      const [file] = await pickFiles({ accept: '.zip,application/zip,application/octet-stream' });
+      const [file] = await pickFiles({ accept: '.zip,.pdf,application/zip,application/pdf,application/octet-stream' });
       if (file) preview(file);
     });
   };

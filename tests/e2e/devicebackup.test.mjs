@@ -200,3 +200,63 @@ test('copia en una carpeta (PC): espejo que solo escribe lo nuevo, quita lo borr
   }
   await a.context.close();
 });
+
+for (const desktop of [false, true]) {
+  test(`copia en un solo archivo (${desktop ? 'PC' : 'teléfono'}): compartir por WhatsApp dentro de un PDF o descargar el .zip, y restaurarla (nº 223)`, async () => {
+    const a = await newPhone(browser, { desktop });
+    await a.context.addInitScript(() => {
+      // Menú «Compartir» como el de Chrome: solo imágenes, audio, vídeo, texto y PDF
+      navigator.canShare = (d) => !!d?.files?.length && d.files.every((f) => /\.(pdf|jpe?g|png|txt)$/i.test(f.name));
+      navigator.share = async (d) => {
+        const f = d.files[0];
+        const buf = new Uint8Array(await f.arrayBuffer());
+        let s = '';
+        for (let i = 0; i < buf.length; i += 0x8000) s += String.fromCharCode(...buf.subarray(i, i + 0x8000));
+        window.__shared = { name: f.name, type: f.type, text: d.text, b64: btoa(s) };
+      };
+    });
+    await openApp(a.page, web.url);
+    await loadDemo(a.page);
+    const files = await blobFiles(a.page);
+    await openBackupCard(a.page);
+    // Compartir: un PDF con la copia dentro
+    await a.page.click('#bk-single-share');
+    await a.page.waitForFunction(() => window.__shared, null, { timeout: 30000 });
+    const shared = await a.page.evaluate(() => window.__shared);
+    assert.match(shared.name, /^PlanMark-copia-\d{4}-\d\d-\d\d-\d{4}\.pdf$/);
+    assert.equal(shared.type, 'application/pdf');
+    assert.match(shared.text, /Restaurar desde archivos/);
+    const pdfFile = path.join(tmp, `${desktop}-${shared.name}`);
+    fs.writeFileSync(pdfFile, Buffer.from(shared.b64, 'base64'));
+    assert.equal(fs.readFileSync(pdfFile).subarray(0, 5).toString(), '%PDF-');
+    await a.page.waitForSelector('.toast:has-text("Copia enviada")');
+    // Descargar: el .zip de siempre, en un solo archivo
+    const [dl] = await Promise.all([a.page.waitForEvent('download', { timeout: 20000 }), a.page.click('#bk-single-download')]);
+    assert.match(dl.suggestedFilename(), /^PlanMark-copia-\d{4}-\d\d-\d\d-\d{4}\.zip$/);
+    const zipFile = path.join(tmp, `${desktop}-${dl.suggestedFilename()}`);
+    await dl.saveAs(zipFile);
+    await expectNoErrors(a.page, a.errors);
+    await a.context.close();
+
+    // Otro dispositivo vacío: un PDF cualquiera no vale; el PDF de la copia (o el .zip) lo recupera todo
+    const b = await newPhone(browser, { desktop });
+    await openApp(b.page, web.url);
+    await openBackupCard(b.page);
+    const restore = async (list) => {
+      const [chooser] = await Promise.all([b.page.waitForEvent('filechooser'), b.page.click('#bk-device-restore')]);
+      await chooser.setFiles(list);
+      await b.page.click('#modal-root > .modal-backdrop:last-child [type=submit]');
+    };
+    await restore([{ name: 'plano.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n%plano\n') }]);
+    await b.page.waitForSelector('.toast:has-text("es un PDF normal")');
+    await b.page.waitForFunction(() => !document.querySelector('#modal-root > *'));
+    const reloaded = b.page.waitForEvent('load', { timeout: 30000 });
+    await restore([desktop ? zipFile : pdfFile]);
+    await reloaded;
+    await b.page.waitForFunction(() => window.__obraplanBooted);
+    assert.equal(await countStore(b.page, 'projects'), 1);
+    assert.equal(await blobFiles(b.page), files);
+    await expectNoErrors(b.page, b.errors);
+    await b.context.close();
+  });
+}
