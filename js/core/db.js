@@ -81,6 +81,19 @@ function normalize(store, obj) {
   for (const k of TEXT_FIELDS[store] || []) if (obj[k] == null) obj[k] = DEFAULTS[store]?.[k]?.() ?? '';
   return obj;
 }
+// Datos que vienen de fuera (un proyecto que te comparten, una copia, el servidor): los identificadores, colores y números van a
+// atributos HTML y a estilos, y ahí no debe entrar nada que cierre el atributo (nº 237). Los textos se protegen al pintarlos con `esc()`.
+const CODE_KEY = /^(id|kind|type|color|status|number|w|h|x|y|cx|cy|r|width|height|fontSize|angle|rotation|points|at)$|(Id|Ids|At)$/;
+function cleanCodes(v, code = false) {
+  if (typeof v === 'string') return code && /["'<>`]/.test(v) ? v.replace(/["'<>`]/g, '') : v;
+  if (!v || typeof v !== 'object') return v;
+  if (Array.isArray(v)) {
+    for (let i = 0; i < v.length; i++) if (typeof v[i] !== 'number') v[i] = cleanCodes(v[i], code);
+  } else if (Object.getPrototypeOf(v) === Object.prototype) {
+    for (const k of Object.keys(v)) if (typeof v[k] !== 'number') v[k] = cleanCodes(v[k], CODE_KEY.test(k));
+  }
+  return v;
+}
 const normalizeAll = (store) => (list) => (ARRAY_FIELDS[store] || TEXT_FIELDS[store] ? list.map((o) => normalize(store, o)) : list);
 
 export const db = {
@@ -89,6 +102,7 @@ export const db = {
   byProject: (store, projectId) => run(store, 'readonly', (tx) => tx.objectStore(store).index('projectId').getAll(projectId)).then(normalizeAll(store)),
 
   async put(store, obj) {
+    if (STORES.includes(store)) cleanCodes(obj);
     if (!tracking || !STORES.includes(store)) {
       await run(store, 'readwrite', (tx) => tx.objectStore(store).put(obj));
       return obj;
@@ -116,7 +130,7 @@ export const db = {
   },
 
   // Escrituras que llegan del servidor: no generan cambios pendientes.
-  applyRemote: (store, obj) => run(store, 'readwrite', (tx) => tx.objectStore(store).put(obj)),
+  applyRemote: (store, obj) => run(store, 'readwrite', (tx) => tx.objectStore(store).put(cleanCodes(obj))),
   removeRemote: (store, id) => run(store, 'readwrite', (tx) => tx.objectStore(store).delete(id)),
 
   outboxAll: () => run('outbox', 'readonly', (tx) => tx.objectStore('outbox').getAll()),

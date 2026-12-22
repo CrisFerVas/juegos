@@ -18,7 +18,8 @@ const MIME = {
   '.png': 'image/png', '.jpg': 'image/jpeg', '.ico': 'image/x-icon', '.wasm': 'application/wasm',
 };
 const SESSION_TTL = 30 * 86400000;
-const MAX_JSON = 25 * 1024 * 1024;
+const MAX_JSON = 25 * 1024 * 1024; // sincronización y comprobación de copias (con sesión)
+const MAX_SMALL_JSON = 256 * 1024; // resto de rutas: acceso, cuenta, invitaciones… (nº 237: sin sesión se admitían 25 MB)
 const MAX_BACKUP_JSON = 200 * 1024 * 1024; // datos.json de una copia en la nube (sin los archivos)
 const SYNC_PAGE = 2000; // documentos como máximo por respuesta de /sync (nº 209): un dispositivo nuevo baja todo en varias
 const BACKUPS_KEPT = 10; // copias en la nube más recientes que se guardan por usuario
@@ -73,20 +74,27 @@ async function runHash(gate, args) {
     if (next) runHash(gate, next.args).then(next.resolve, next.reject);
   }
 }
-async function hashPassword(password, gate) {
+// Coste recomendado por OWASP para scrypt (nº 237): N=2^14, r=8, p=5. Va escrito en cada hash para poder subirlo más adelante; los
+// antiguos («scrypt$sal$hash», p=1) siguen valiendo y se renuevan solos la próxima vez que esa persona inicia sesión.
+const COST = { N: 16384, r: 8, p: 5 };
+const HASH_PREFIX = `scrypt$${COST.N}$${COST.r}$${COST.p}$`;
+const FREE_GATE = { slots: Infinity, queueMax: 0, busy: 0, queue: [] };
+export async function hashPassword(password, gate = FREE_GATE) {
   const salt = crypto.randomBytes(16);
-  const hash = await scrypt(gate, password, salt, 64);
-  return `scrypt$${salt.toString('hex')}$${hash.toString('hex')}`;
+  const hash = await scrypt(gate, password, salt, 64, COST);
+  return `${HASH_PREFIX}${salt.toString('hex')}$${hash.toString('hex')}`;
 }
 // Para un email que no existe se comprueba igualmente contra esta clave: así tarda lo mismo y no se puede averiguar qué
 // emails tienen cuenta midiendo el tiempo de respuesta.
-const DUMMY_HASH = `scrypt$${'0'.repeat(32)}$${'0'.repeat(128)}`;
+const DUMMY_HASH = `${HASH_PREFIX}${'0'.repeat(32)}$${'0'.repeat(128)}`;
 async function verifyPassword(password, stored, gate) {
   const known = !!stored;
-  const [, saltHex, hashHex] = (known ? String(stored) : DUMMY_HASH).split('$');
+  const parts = (known ? String(stored) : DUMMY_HASH).split('$');
+  const [saltHex, hashHex] = parts.slice(-2);
+  const cost = parts.length === 6 ? { N: Number(parts[1]), r: Number(parts[2]), p: Number(parts[3]) } : undefined;
   const expected = Buffer.from(hashHex || '', 'hex');
   if (!expected.length) return false;
-  const actual = await scrypt(gate, String(password), Buffer.from(saltHex, 'hex'), expected.length);
+  const actual = await scrypt(gate, String(password), Buffer.from(saltHex, 'hex'), expected.length, ...(cost ? [cost] : []));
   return known && crypto.timingSafeEqual(expected, actual);
 }
 function checkNewPassword(password) {
@@ -107,6 +115,8 @@ export const normalizeCode = (code) => String(code || '').toUpperCase().replace(
 export const hashCode = (code) => sha256(normalizeCode(code));
 /** Identificador público de una sesión a partir de su hash guardado (nunca se devuelve el token). */
 const sessionId = (hash) => hash.slice(0, 16);
+/** «ana@obra.pe» → «an***@obra.pe»: en los registros no se guardan emails completos (datos personales, nº 237). */
+const maskEmail = (email) => String(email || '').replace(/^(.{0,2})[^@]*/, '$1***').slice(0, 80);
 const fmtGB = (n) => `${Math.round(n / 1024 ** 3)} GB`;
 
 /** «Chrome · Android» a partir del User-Agent, para reconocer cada dispositivo. */
@@ -136,13 +146,14 @@ function isAssignee(q, task, user) {
 
 // ---------- Fusión de tareas ----------
 // Los comentarios y el historial se combinan para no perder lo escrito a la vez por varias personas.
+const rows = (v) => (Array.isArray(v) ? v.filter((x) => x && typeof x === 'object') : []); // datos del cliente: pueden venir mal formados
 function mergeTask(winner, other) {
   const out = { ...winner };
   const comments = new Map();
-  for (const c of [...(other.comments || []), ...(winner.comments || [])]) comments.set(c.id || `${c.at}|${c.text}`, c);
+  for (const c of [...rows(other.comments), ...rows(winner.comments)]) comments.set(c.id || `${c.at}|${c.text}`, c);
   out.comments = [...comments.values()].sort((a, b) => a.at - b.at);
   const activity = new Map();
-  for (const a of [...(other.activity || []), ...(winner.activity || [])]) activity.set(`${a.at}|${a.text}`, a);
+  for (const a of [...rows(other.activity), ...rows(winner.activity)]) activity.set(`${a.at}|${a.text}`, a);
   out.activity = [...activity.values()].sort((a, b) => a.at - b.at);
   return out;
 }
@@ -175,7 +186,9 @@ export function applyDelta(snap, delta) {
 /**
  * Crea el servidor. Opciones (también por variables de entorno en `index.js`):
  * - `trustProxy`: detrás de un proxy (Render, Fly.io, nginx…) la IP real llega en X-Forwarded-For; sin esto todos los usuarios
- *   compartían la IP del proxy y el límite de intentos de acceso (30 cada 10 min) bloqueaba a todos a la vez (nº 209).
+ *   compartían la IP del proxy y el límite de intentos de acceso (30 cada 10 min) bloqueaba a todos a la vez (nº 209). Es el
+ *   número de proxies propios (true = 1): cada uno añade al final la IP que ve, así que se cuenta desde el final. Lo que haya
+ *   antes lo escribe el cliente y puede ser falso (nº 237: con la primera IP se saltaba el límite inventando una cada vez).
  * - `corsOrigins`: orígenes que pueden usar la API desde otra web (la app en GitHub Pages, para la copia en la nube); '*' = todos.
  * - `backupQuota`: bytes de archivos de copia por usuario (por defecto 20 GB).
  */
@@ -197,7 +210,7 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = 
   // ---------- Utilidades HTTP ----------
   const send = (res, status, body, headers = {}) => {
     const data = body === undefined ? '' : JSON.stringify(body);
-    res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...headers });
+    res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', ...headers });
     res.end(data);
   };
 
@@ -218,18 +231,24 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = 
       req.on('error', reject);
     });
   }
-  async function readJSON(req) {
-    const buf = await readBody(req, MAX_JSON);
+  async function readJSON(req, limit = MAX_SMALL_JSON) {
+    const buf = await readBody(req, limit);
+    let body;
     try {
-      return buf.length ? JSON.parse(buf.toString('utf8')) : {};
+      body = buf.length ? JSON.parse(buf.toString('utf8')) : {};
     } catch {
       throw new HttpError(400, 'JSON no válido');
     }
+    if (!body || typeof body !== 'object') throw new HttpError(400, 'JSON no válido');
+    return body;
   }
 
-  /** IP del cliente (la primera de X-Forwarded-For si el servidor está detrás de un proxy de confianza). */
-  const clientIp = (req) =>
-    (trustProxy && String(req.headers['x-forwarded-for'] || '').split(',')[0].trim()) || req.socket.remoteAddress || 'unknown';
+  const hops = Math.max(0, Math.floor(Number(trustProxy)) || 0); // true → 1 proxy
+  /** IP del cliente: la que anotó el primero de los `hops` proxies de confianza (contando desde el final de X-Forwarded-For). */
+  const clientIp = (req) => {
+    const chain = hops ? String(req.headers['x-forwarded-for'] || '').split(',').map((s) => s.trim()).filter(Boolean) : [];
+    return chain.at(-Math.min(hops, chain.length)) || req.socket.remoteAddress || 'unknown';
+  };
 
   function throttle(req) {
     const ip = clientIp(req);
@@ -250,6 +269,25 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = 
     }
   }
   const failed = (email) => failures.set(email, [...(failures.get(email) || []), Date.now()]);
+  /**
+   * Comprueba una contraseña contando el intento ANTES de calcularla (nº 237): si se contaba después, muchas peticiones lanzadas
+   * a la vez pasaban todas el control de bloqueo. `key`: email al iniciar sesión, o `yo:<id>` al confirmar con la sesión abierta
+   * (aparte, para que quien robe una sesión no pueda bloquear el acceso de su dueño).
+   */
+  async function guardedVerify(key, password, stored, req) {
+    checkLocked(key);
+    failed(key);
+    let ok;
+    try {
+      ok = await verifyPassword(String(password || ''), stored, gate);
+    } catch (err) {
+      failures.get(key)?.pop(); // servidor ocupado: no es un fallo de la persona
+      throw err;
+    }
+    if (ok) failures.delete(key);
+    else log(`seguridad: contraseña incorrecta (${key.startsWith('yo:') ? key : maskEmail(key)}) desde ${clientIp(req)}`);
+    return ok;
+  }
 
   /**
    * Límite general de peticiones por minuto (nº 217). Con sesión se cuenta por sesión (`userLimit`): en una obra cientos de
@@ -450,7 +488,7 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = 
     }
     // POST /backups/check { files: [{ id, size }] } → cuáles hay que subir
     if (parts[1] === 'check' && parts.length === 2 && method === 'POST') {
-      const body = await readJSON(req);
+      const body = await readJSON(req, MAX_JSON);
       const files = Array.isArray(body.files) ? body.files.slice(0, 200000) : [];
       const missing = files.filter((f) => ID_RE.test(f?.id || '') && q.blob.get(user.id, f.id)?.size !== Number(f.size)).map((f) => f.id);
       return send(res, 200, { missing });
@@ -519,7 +557,7 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = 
           for (const f of metas) q.insertRef.run(id, user.id, f.id);
         });
         pruneBackups(user.id);
-        log(`copia en la nube: ${user.email} · ${projects} proyecto(s), ${metas.length} archivo(s)${changes == null ? '' : ` · ${changes} cambio(s)`}`);
+        log(`copia en la nube: ${maskEmail(user.email)} · ${projects} proyecto(s), ${metas.length} archivo(s)${changes == null ? '' : ` · ${changes} cambio(s)`}`);
         return send(res, 201, { backup: backupInfo(q.backup.get(id, user.id)) });
       } finally {
         backupBusy--;
@@ -609,7 +647,7 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = 
         let data = { ...ch.data, id: ch.id };
         if (ch.store !== 'projects') data.projectId = projectId;
         delete data.blob;
-        let rev = Number(ch.rev) || now;
+        let rev = Number.isSafeInteger(ch.rev) ? ch.rev : now;
 
         if (existing && existing.deleted) {
           echo.add(key); // no se resucitan documentos borrados
@@ -625,7 +663,7 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = 
             const canStatus = isAdminRole || isAssignee(q, current, user);
             const allowed = (a) => /^Comentario/.test(a.text || '') || (canStatus && /^Estado:/.test(a.text || ''));
             const statusChange = canStatus && data.status && data.status !== current.status && (isAdminRole || data.status !== 'verified');
-            data = mergeTask(current, { comments: data.comments, activity: (data.activity || []).filter(allowed) });
+            data = mergeTask(current, { comments: data.comments, activity: rows(data.activity).filter(allowed) });
             if (statusChange) {
               const v = ch.data;
               Object.assign(data, {
@@ -739,7 +777,7 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = 
         }
         if (link) acceptInvite(link, user.id);
       });
-      log(`registro: ${email}`);
+      log(`registro: ${maskEmail(email)}`);
       return send(res, 201, newSession(user, req));
     }
 
@@ -747,13 +785,9 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = 
       throttle(req);
       const body = await readJSON(req);
       const email = String(body.email || '').trim().toLowerCase();
-      checkLocked(email);
       const user = q.userByEmail.get(email);
-      if (!(await verifyPassword(String(body.password || ''), user?.pass, gate))) {
-        failed(email);
-        throw new HttpError(401, 'Email o contraseña incorrectos');
-      }
-      failures.delete(email);
+      if (!(await guardedVerify(email, body.password, user?.pass, req))) throw new HttpError(401, 'Email o contraseña incorrectos');
+      if (!user.pass.startsWith(HASH_PREFIX)) q.updateUserPass.run(await hashPassword(String(body.password), gate), user.id); // coste antiguo
       // Un inicio de sesión correcto no gasta intentos de su IP (nº 217): 40 personas de una obra tras la misma wifi que
       // entran por la mañana no deben bloquear a la 31.ª. Los intentos fallidos sí cuentan.
       attempts.get(clientIp(req))?.pop();
@@ -774,6 +808,7 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = 
       const viaRecovery = user && !viaReset && q.recoveryCode.get(user.id, hash);
       if (!viaReset && !viaRecovery) {
         failed(email);
+        log(`seguridad: código de recuperación incorrecto (${maskEmail(email)}) desde ${clientIp(req)}`);
         throw new HttpError(401, 'El email o el código no son correctos (o el código ya se usó o ha caducado)');
       }
       checkNewPassword(password);
@@ -785,7 +820,7 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = 
         q.deleteSessionsOf.run(user.id); // se cierran todas las sesiones abiertas
       });
       failures.delete(email);
-      log(`contraseña recuperada: ${email}`);
+      log(`contraseña recuperada: ${maskEmail(email)}`);
       return send(res, 200, { ...newSession(user, req), recoveryCodesLeft: q.recoveryCount.get(user.id).n });
     }
 
@@ -815,7 +850,7 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = 
     if (p === '/me/email' && method === 'POST') {
       const body = await readJSON(req);
       const email = String(body.email || '').trim().toLowerCase();
-      if (!(await verifyPassword(String(body.password || ''), q.userPass.get(user.id).pass, gate))) throw new HttpError(403, 'La contraseña no es correcta');
+      if (!(await guardedVerify(`yo:${user.id}`, body.password, q.userPass.get(user.id).pass, req))) throw new HttpError(403, 'La contraseña no es correcta');
       if (!EMAIL_RE.test(email) || email.length > 200) throw new HttpError(400, 'Introduce un email válido');
       const other = q.userByEmail.get(email);
       if (other && other.id !== user.id) throw new HttpError(409, 'Ya existe otra cuenta con ese email');
@@ -827,12 +862,12 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = 
           q.deleteInvitation.run(inv.project_id, email);
         }
       });
-      log(`cambio de email: ${user.email} → ${email}`);
+      log(`cambio de email: ${maskEmail(user.email)} → ${maskEmail(email)}`);
       return send(res, 200, { user: publicUser({ ...user, email }), projects: projectsList(user.id) });
     }
     if (p === '/me/password' && method === 'POST') {
       const body = await readJSON(req);
-      if (!(await verifyPassword(String(body.current || ''), q.userPass.get(user.id).pass, gate))) throw new HttpError(403, 'La contraseña actual no es correcta');
+      if (!(await guardedVerify(`yo:${user.id}`, body.current, q.userPass.get(user.id).pass, req))) throw new HttpError(403, 'La contraseña actual no es correcta');
       const next = String(body.password || '');
       checkNewPassword(next);
       const pass = await hashPassword(next, gate);
@@ -841,6 +876,7 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = 
         q.deleteOtherSessions.run(user.id, token); // por seguridad, se cierran los demás dispositivos
         q.deleteResetCodesOf.run(user.id);
       });
+      log(`contraseña cambiada: ${maskEmail(user.email)}`);
       return send(res, 200, { ok: true });
     }
     if (p === '/me/sessions' && method === 'GET') {
@@ -862,7 +898,7 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = 
     }
     if (p === '/me/recovery-codes' && method === 'POST') {
       const body = await readJSON(req);
-      if (!(await verifyPassword(String(body.password || ''), q.userPass.get(user.id).pass, gate))) throw new HttpError(403, 'La contraseña no es correcta');
+      if (!(await guardedVerify(`yo:${user.id}`, body.password, q.userPass.get(user.id).pass, req))) throw new HttpError(403, 'La contraseña no es correcta');
       const codes = Array.from({ length: 8 }, () => makeCode(2));
       store.transaction(() => {
         q.deleteRecoveryOf.run(user.id); // los anteriores dejan de valer
@@ -872,7 +908,7 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = 
     }
     if (p === '/me' && method === 'DELETE') {
       const body = await readJSON(req);
-      if (!(await verifyPassword(String(body.password || ''), q.userPass.get(user.id).pass, gate))) throw new HttpError(403, 'La contraseña no es correcta');
+      if (!(await guardedVerify(`yo:${user.id}`, body.password, q.userPass.get(user.id).pass, req))) throw new HttpError(403, 'La contraseña no es correcta');
       const blocking = blockingProjects(user.id);
       if (blocking.length) {
         throw new HttpError(409, `Eres el único administrador de: ${blocking.join(', ')}. Nombra a otro administrador (Equipo › Acceso) o elimina el proyecto antes de borrar tu cuenta.`);
@@ -889,7 +925,7 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = 
         q.deleteUser.run(user.id);
       });
       removeUserBackups(user.id); // sus copias en la nube también se borran
-      log(`cuenta eliminada: ${user.email}`);
+      log(`cuenta eliminada: ${maskEmail(user.email)}`);
       return send(res, 200, { ok: true });
     }
 
@@ -916,7 +952,7 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = 
       q.updateUserPrefs.run(json, user.id);
       return send(res, 200, { ok: true });
     }
-    if (method === 'POST' && p === '/sync') return send(res, 200, handleSync(user, await readJSON(req)));
+    if (method === 'POST' && p === '/sync') return send(res, 200, handleSync(user, await readJSON(req, MAX_JSON)));
 
     if (parts[0] === 'backups') return backupRoutes(req, res, parts, user);
 
@@ -1002,11 +1038,13 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = 
           if (!ROLES.includes(role)) throw new HttpError(400, 'Rol no válido');
           if (lastAdmin && role !== 'admin') throw new HttpError(400, 'El proyecto necesita al menos un administrador');
           q.setMembership.run(projectId, targetId, role, Date.now());
+          log(`acceso: ${user.id} cambia a ${targetId} de ${current.role} a ${role} en ${projectId}`);
           return send(res, 200, { ok: true });
         }
         if (method === 'DELETE') {
           if (lastAdmin) throw new HttpError(400, 'El proyecto necesita al menos un administrador');
           q.deleteMembership.run(projectId, targetId);
+          log(`acceso: ${user.id} quita a ${targetId} (${current.role}) de ${projectId}`);
           return send(res, 200, { ok: true });
         }
       }
@@ -1017,11 +1055,20 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = 
 
   // ---------- Archivos estáticos de la app ----------
   function serveStatic(req, res, url) {
-    let rel = decodeURIComponent(url.pathname).replace(/^\/+/, '') || 'index.html';
-    const top = rel.split('/')[0];
-    if (!PUBLIC_ENTRIES.has(top)) rel = 'index.html';
-    const full = path.resolve(ROOT, rel);
-    if (!full.startsWith(ROOT + path.sep) || !fs.existsSync(full) || !fs.statSync(full).isFile()) {
+    let rel;
+    try {
+      rel = decodeURIComponent(url.pathname).replace(/^\/+/, '') || 'index.html';
+    } catch {
+      throw new HttpError(400, 'Dirección no válida');
+    }
+    // Se resuelve la ruta y DESPUÉS se mira a qué carpeta lleva (nº 237): al revés, «/js/..%2fdata%2fobraplan.db» empezaba por
+    // «js» y servía cualquier archivo del proyecto, también la base de datos.
+    let full = path.resolve(ROOT, rel);
+    if (rel.includes('\0') || !PUBLIC_ENTRIES.has(path.relative(ROOT, full).split(path.sep)[0])) {
+      if (/(^|[\\/])\.\.([\\/]|$)|\0/.test(rel)) throw new HttpError(404, 'No encontrado');
+      full = path.join(ROOT, 'index.html');
+    }
+    if (!fs.existsSync(full) || !fs.statSync(full).isFile()) {
       res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
       return res.end('No encontrado');
     }
@@ -1029,6 +1076,12 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = 
       'Content-Type': MIME[path.extname(full)] || 'application/octet-stream',
       'Cache-Control': 'no-cache',
       'X-Content-Type-Options': 'nosniff',
+      'Referrer-Policy': 'strict-origin-when-cross-origin',
+      'X-Frame-Options': 'SAMEORIGIN',
+      'Permissions-Policy': 'camera=(self), microphone=(self), geolocation=(), payment=(), usb=()',
+      // Los scripts permitidos los fija la propia página (index.html): así vale también en GitHub Pages, que no deja poner cabeceras
+      ...(path.extname(full) === '.html' ? { 'Content-Security-Policy': "frame-ancestors 'self'; base-uri 'self'; object-src 'none'" } : {}),
+      ...(hops && /^https/i.test(req.headers['x-forwarded-proto'] || '') ? { 'Strict-Transport-Security': 'max-age=31536000' } : {}),
     });
   }
 

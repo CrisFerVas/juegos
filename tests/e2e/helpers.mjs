@@ -67,10 +67,11 @@ export async function launch() {
  * Página nueva como un teléfono (Pixel 7) en un contexto limpio (IndexedDB vacía).
  * Devuelve { page, context, errors }: `errors` acumula errores de JS de la página.
  */
-export async function newPhone(browser, { serviceWorkers = 'block', desktop = false } = {}) {
+export async function newPhone(browser, { serviceWorkers = 'block', desktop = false, bypassCSP = false } = {}) {
+  // bypassCSP: solo para pruebas que evalúan código como texto (measure3d); las demás corren con la política de seguridad puesta
   // desktop: PC con ratón (1440×900) en vez del teléfono
   const device = desktop ? { viewport: { width: 1440, height: 900 } } : devices['Pixel 7'];
-  const context = await browser.newContext({ ...device, deviceScaleFactor: 1, serviceWorkers, locale: 'es-ES' });
+  const context = await browser.newContext({ ...device, deviceScaleFactor: 1, serviceWorkers, bypassCSP, locale: 'es-ES' });
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   // Ningún CDN: pdf.js, pdf-lib, three.js y web-ifc van en vendor/ (si la app pidiera uno, la prueba fallaría)
   await context.route(/cdnjs\.cloudflare\.com|cdn\.jsdelivr\.net/, (route) => route.abort());

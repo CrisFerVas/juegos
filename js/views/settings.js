@@ -38,7 +38,7 @@ export function renderSettings(view, ctx) {
         <p class="muted small">Una por línea. Se usan para clasificar tareas (oficios, especialidades...).</p>
         ${adminNote}
         <fieldset class="plain" ${lock}>
-        <textarea name="categories" rows="8">${esc(p.categories.join('\n'))}</textarea>
+        <textarea name="categories" rows="8" aria-label="Categorías, una por línea">${esc(p.categories.join('\n'))}</textarea>
         <button class="btn btn-primary">Guardar categorías</button>
         </fieldset>
       </form>

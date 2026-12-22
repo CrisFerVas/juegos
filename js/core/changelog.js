@@ -3,6 +3,10 @@
 // `npm run check` lo comprueba, así que cada versión nueva añade aquí lo que cambió para el usuario.
 
 export const CHANGES = [
+  { v: 243, date: '2026-12-22', items: [
+    { id: 'security-audit', text: 'Más seguridad al recibir proyectos y restaurar copias: si el archivo trae código escondido, la app lo limpia y no lo ejecuta. No cambia nada de tus datos.' },
+    { id: 'print-form', text: 'Imprimir un parte: la ventana de impresión espera a que carguen las fotos. Si algo no se imprime bien, avísanos.' },
+  ] },
   { v: 242, date: '2026-12-22', items: [
     { id: 'manual-scale', text: 'La app ya no lee sola la escala del plano: solo cuenta la que pones tú, la general en Ajustes del proyecto o la de cada plano. Las que había puesto la app dejan de usarse: si un plano sale «Sin escala», ponla y sus medidas vuelven a calcularse.' },
   ] },

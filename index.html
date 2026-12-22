@@ -14,6 +14,17 @@
       try { t = localStorage.getItem('obraplan.apariencia'); c = localStorage.getItem('obraplan.colores'); } catch { /* sin almacenamiento */ }
       document.documentElement.dataset.theme = t === 'light' || t === 'dark' ? t : matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
       document.documentElement.dataset.colors = c === 'azul' ? 'azul' : 'marino';
+      // Política de seguridad (nº 237): solo se ejecutan los scripts de la app (y el de Google Drive), nunca uno metido en un texto, una
+      // foto o un proyecto recibido. Se pone desde aquí para no aplicarla en la vista previa de Claude, que añade los suyos.
+      // El «sha256» es el del importmap de más abajo: si cambia, `npm run check` dice cuál poner.
+      if (!/claude/.test(location.hostname)) {
+        const m = document.createElement('meta');
+        m.httpEquiv = 'Content-Security-Policy';
+        m.content = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://accounts.google.com 'sha256-SHxCwE7fxh3xkAXvRvuGFUh2OBkC0AZW8mvItgv1WFU='; style-src 'self' 'unsafe-inline' https://accounts.google.com; "
+          + "img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self' data: blob: https: http:; "
+          + "frame-src https://accounts.google.com; object-src 'none'; base-uri 'self'; form-action 'self'";
+        document.head.append(m);
+      }
     })();
   </script>
   <link rel="manifest" href="manifest.webmanifest" />

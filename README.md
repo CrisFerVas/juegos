@@ -66,7 +66,7 @@ Variables de entorno:
 | --- | --- | --- |
 | `PORT`, `HOST` | 3000, 0.0.0.0 | Dónde escucha |
 | `DATA_DIR` | `./data` | Base de datos SQLite, archivos subidos y copias en la nube |
-| `TRUST_PROXY` | (no) | Ponlo a `1` detrás de Render, Fly.io, nginx…: así el límite de intentos de acceso es por la IP real de cada persona y no bloquea a todos a la vez |
+| `TRUST_PROXY` | (no) | Número de proxies delante del servidor: `1` detrás de Render, Fly.io, nginx…; `2` si además usas Cloudflare: así el límite de intentos de acceso es por la IP real de cada persona y no bloquea a todos a la vez |
 | `CORS_ORIGINS` | `*` | Webs que pueden usar la API (la app en GitHub Pages para la copia en la nube), p. ej. `https://crisfervas.github.io` |
 | `BACKUP_QUOTA_GB` | 20 | Espacio de copias en la nube por usuario |
 | `SNAPSHOT_DAYS` | 7 | Copias diarias de la base de datos en `DATA_DIR/snapshots` (0 = ninguna). Los archivos (planos, fotos) necesitan la copia del disco del alojamiento |

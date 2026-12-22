@@ -4,9 +4,10 @@
 //     (un error aquí deja la app en blanco en el teléfono).
 //  3. La lista SHELL de sw.js coincide con los archivos reales (si no, falla el modo sin conexión).
 //  4. La versión de sw.js (CACHE), package.json, CLAUDE.md y la primera entrada de js/core/changelog.js coinciden.
-//  5. Lo que index.html carga existe.
+//  5. Lo que index.html carga existe y su política de seguridad deja pasar el importmap.
 //  6. Ninguna importación queda sin usar y nada se exporta si no lo usa otro archivo (restos de funciones quitadas).
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, statSync } from 'node:fs';
 import { join, dirname, posix } from 'node:path';
 import { ROOT, read, appScripts, expectedShell, readSW } from './project.mjs';
@@ -131,6 +132,11 @@ const html = read('index.html');
 for (const m of html.matchAll(/(?:src|href)="([^"#:]+)"/g)) {
   if (!existsSync(join(ROOT, dirname('index.html'), m[1]))) fail(`index.html carga «${m[1]}», que no existe`);
 }
+
+// Política de seguridad (nº 237): el importmap es el único script escrito dentro de la página que se permite, por su huella
+const importmap = html.match(/<script type="importmap">([\s\S]*?)<\/script>/)?.[1] ?? '';
+const mapHash = `'sha256-${createHash('sha256').update(importmap).digest('base64')}'`;
+if (!html.includes(mapHash)) fail(`index.html: la política de seguridad no lleva la huella del importmap (el visor 3D no cargaría): pon ${mapHash}`);
 
 // ---------- 6. Manifiesto: lo que Chrome Android necesita para instalar la app ----------
 try {

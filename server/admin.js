@@ -8,7 +8,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 import { openStore } from './store.js';
 import crypto from 'node:crypto';
-import { makeCode, hashCode } from './app.js';
+import { makeCode, hashCode, hashPassword } from './app.js';
 
 const dataDir = path.resolve(process.env.DATA_DIR || 'data');
 const file = path.join(dataDir, 'obraplan.db');
@@ -37,7 +37,7 @@ if (cmd === 'reset-password') {
   for (const r of rows) console.log(`${r.email}\t${r.name}\t${r.projects} proyecto(s)\t${new Date(r.created_at).toISOString().slice(0, 10)}`);
   if (!rows.length) console.log('No hay cuentas.');
 } else if (cmd === 'prueba-carga') {
-  loadTestData(args[0], Number(args[1]));
+  await loadTestData(args[0], Number(args[1]));
 } else {
   console.log('Uso:\n  npm run admin -- reset-password <email> [horas]\n  npm run admin -- users\n  npm run admin -- prueba-carga crear <usuarios> | borrar');
 }
@@ -48,7 +48,7 @@ if (cmd === 'reset-password') {
  * datos (registrar 10 000 cuentas por la API tardaría minutos y chocaría con los límites contra abusos). Se niega a hacerlo si
  * el servidor tiene cuentas reales: estas pruebas van contra un servidor de pruebas, nunca contra el que usan las personas.
  */
-function loadTestData(action, count) {
+async function loadTestData(action, count) {
   const TEST = '%@prueba.invalid';
   if (action === 'borrar') {
     const ids = db.prepare('SELECT id FROM users WHERE email LIKE ?').all(TEST).map((r) => r.id);
@@ -73,8 +73,7 @@ function loadTestData(action, count) {
   const TEAM = 20, TASKS = 100;
   // Una contraseña nueva y aleatoria en cada preparación (todas las cuentas de prueba la comparten)
   const password = `carga-${crypto.randomBytes(9).toString('base64url')}`;
-  const salt = crypto.randomBytes(16);
-  const pass = `scrypt$${salt.toString('hex')}$${crypto.scryptSync(password, salt, 64).toString('hex')}`;
+  const pass = await hashPassword(password);
   const now = Date.now();
   const exists = db.prepare('SELECT 1 FROM users WHERE email = ?');
   let made = 0;

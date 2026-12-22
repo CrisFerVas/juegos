@@ -1,0 +1,38 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><title>PlanMark · Informe de auditoría interna</title><style>
+@page{size:A4;margin:14mm 15mm 15mm}*{box-sizing:border-box}body{font:9.6pt/1.42 Inter,system-ui,sans-serif;color:#16233b;margin:0}
+h1{font-size:19pt;line-height:1.15;margin:0 0 3pt;color:#012357}h2{font-size:12pt;color:#012357;margin:13pt 0 5pt;break-after:avoid}p{margin:0 0 6pt}.sub{color:#56627a;margin-bottom:10pt}
+table{border-collapse:collapse;width:100%}th{background:#012357;color:#fff;text-align:left;font-weight:600;padding:4pt 6pt}td{border-bottom:1px solid #d5dbe6;padding:4.5pt 6pt;vertical-align:top}tr{break-inside:avoid}
+td:first-child{white-space:nowrap;font-weight:600}.ref{color:#56627a;font-size:8.2pt;white-space:nowrap}ul{margin:0;padding-left:14pt}li{margin-bottom:3.5pt}
+.box{border:1px solid #b9c3d6;border-radius:6px;padding:8pt 10pt}.box p:last-child{margin:0}</style></head><body>
+<h1>Informe de auditoría interna</h1>
+<p class="sub">PlanMark v242, corregida en la v243 · 22 de diciembre de 2026 · Alcance: servidor, app, pruebas, publicación y documentación</p>
+<div class="box"><p><b>Conclusión.</b> Se encontraron 10 problemas: 1 crítico, 2 altos, 4 medios y 3 bajos. Los 10 están corregidos. El crítico estaba en el servidor, que
+nunca se ha publicado: no llegó a exponer datos de nadie.</p><p><b>El servidor aún no debe publicarse</b> sin resolver el primer pendiente de la página 2. La app que usas en el teléfono, sin servidor, puede seguir usándose con normalidad.</p></div>
+<h2>Qué se encontró y qué se hizo</h2>
+<table><tr><th>Gravedad</th><th>Qué pasaba</th><th>Qué se hizo</th><th>Referencia</th></tr>
+<tr><td>Crítica</td><td>Con una dirección preparada, cualquiera podía descargar archivos internos del servidor, incluida la base de datos si estaba en su carpeta por defecto.</td><td>El servidor solo entrega los archivos de la app.</td><td class="ref">CWE-22<br>OWASP A01</td></tr>
+<tr><td>Alta</td><td>Un proyecto recibido y manipulado podía meter código en la pantalla del plano.</td><td>Los datos que llegan de fuera se limpian al guardarse y el navegador bloquea todo script que no sea de la app.</td><td class="ref">CWE-79<br>OWASP Inyección</td></tr>
+<tr><td>Alta</td><td>El límite de intentos de acceso se saltaba inventando una dirección de internet distinta cada vez.</td><td>Solo cuenta la dirección que anota el proxy del alojamiento.</td><td class="ref">CWE-348<br>CWE-307</td></tr>
+<tr><td>Media</td><td>Con una sesión robada, o enviando muchas peticiones a la vez, se podían probar contraseñas sin bloqueo.</td><td>Máximo 8 intentos cada 15 minutos, también en esos casos.</td><td class="ref">CWE-307</td></tr>
+<tr><td>Media</td><td>El cifrado de contraseñas estaba por debajo de lo que recomienda OWASP.</td><td>Coste 5 veces mayor. Las cuentas antiguas se actualizan solas al entrar.</td><td class="ref">CWE-916</td></tr>
+<tr><td>Media</td><td>Sin iniciar sesión se podían enviar mensajes de 25 MB y llenar la memoria.</td><td>Máximo 256 KB en acceso y cuenta.</td><td class="ref">CWE-770</td></tr>
+<tr><td>Media</td><td>Una tarea mal formada hacía fallar la sincronización de esa tarea para siempre.</td><td>Los datos mal formados se descartan.</td><td class="ref">CWE-20<br>ISO 25010</td></tr>
+<tr><td>Baja</td><td>Los registros guardaban emails completos y no anotaban los accesos fallidos.</td><td>Emails recortados. Se anotan fallos de contraseña y cambios de permisos.</td><td class="ref">ISO 27001 A.8.15<br>Ley 29733</td></tr>
+<tr><td>Baja</td><td>Faltaban cabeceras de seguridad, y las pruebas de GitHub no vigilaban las librerías externas.</td><td>Cabeceras añadidas. En cada subida se buscan fallos conocidos y se comprueba que las librerías son las oficiales.</td><td class="ref">CWE-693<br>NIST SSDF</td></tr>
+<tr><td>Baja</td><td>Accesibilidad: enlaces que solo se distinguían por el color, un botón pequeño y un campo sin nombre.</td><td>Corregidos en teléfono y PC, en claro y oscuro.</td><td class="ref">WCAG 2.2 AA</td></tr></table>
+<h2>Lo que ya estaba bien</h2>
+<ul><li>0 fallos conocidos en las librerías, y todas idénticas a las oficiales. Ninguna clave en los archivos actuales del repositorio.</li>
+<li>Permisos por proyecto comprobados en el servidor; consultas a la base de datos protegidas contra inyección.</li>
+<li>Cada cambio tiene número, motivo, pruebas y registro. Textos con contraste suficiente en las 13 pantallas medidas.</li></ul>
+<h2>Verificación</h2>
+<p>48 pruebas del servidor y 165 de la app, en teléfono y PC simulados, todas correctas. De ellas, 10 son nuevas. Las del servidor se ejecutaron también contra la versión anterior y allí fallan, como debe ser.</p>
+<h2>Qué queda pendiente</h2>
+<table><tr><th>Cuándo</th><th>Qué</th><th>Quién decide</th></tr>
+<tr><td>Antes de publicar<br>el servidor</td><td><b>Verificar el email al crear la cuenta.</b> Hoy, quien conozca el email de un invitado puede registrarse con él y entrar en su proyecto. Necesita un servicio de envío de correos.</td><td>Tú: qué servicio usar</td></tr>
+<tr><td>Antes de publicar<br>el servidor</td><td>Límite de espacio por proyecto: hoy un miembro puede llenar el disco subiendo archivos.</td><td>Tú: cuántos GB</td></tr>
+<tr><td>Antes de publicar<br>la app</td><td>Política de privacidad (Ley 29733) y licencia del código: el repositorio es público y no tiene ninguna.</td><td>Tú, con asesoría legal</td></tr>
+<tr><td>Más adelante</td><td>Fijar la versión exacta de las acciones de GitHub, dividir los dos archivos más grandes (visor de planos y visor 3D) y deshacer 3 dependencias circulares. No causan fallos hoy.</td><td>Mantenimiento</td></tr>
+<tr><td>Se acepta</td><td>El zoom de página está desactivado en los menús, contra la recomendación de WCAG. Fue decisión tuya; planos y fotos sí se amplían.</td><td>Ya decidido</td></tr></table>
+<h2>Qué no se revisó</h2>
+<p>La app Android de demostración, la conexión con Google Drive (sin activar) y el uso en tu teléfono real. Es una auditoría interna hecha con criterios de ISO 19011, 25010, 12207 y 27001, OWASP, NIST SSDF y WCAG 2.2. No es una certificación ni sustituye una prueba de intrusión de una empresa externa.</p>
+</body></html>

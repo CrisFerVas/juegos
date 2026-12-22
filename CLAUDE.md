@@ -31,14 +31,14 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   Rutas a `vendor/` con `new URL('../../vendor/…', import.meta.url)`. `npm run check` también falla con importaciones y
   exportaciones sin usar.
 - **Documentación**: `CLAUDE.md` (esta guía, lo vigente), `docs/historial.md` (registro numerado nº 1-…), `README.md` (uso),
-  `docs/prompt-obraplan.txt` (especificación para otras IA). Novedades para el usuario: `js/core/changelog.js`.
+  `docs/prompt-obraplan.txt` (especificación para otras IA), `docs/prompt-auditoria.md` (auditoría repetible, nº 237). Novedades para el usuario: `js/core/changelog.js`.
 - **Dos modos** (`js/core/sync.js` decide al arrancar):
   - *Local*: sin servidor (GitHub Pages, vista previa). Datos solo en IndexedDB del navegador.
   - *Equipo*: si responde `api/health`, pide login; sincroniza con el servidor.
 - **Servidor** (`server/`): Node ≥ 22.5, sin dependencias, SQLite integrado (`node:sqlite`).
-  `npm start` (PORT, HOST, DATA_DIR=./data; TRUST_PROXY=1 tras un proxy, CORS_ORIGINS, BACKUP_QUOTA_GB, nº 209; SNAPSHOT_DAYS, nº 211;
+  `npm start` (PORT, HOST, DATA_DIR=./data; TRUST_PROXY = número de proxies delante, CORS_ORIGINS, BACKUP_QUOTA_GB, nº 209; SNAPSHOT_DAYS, nº 211;
   IP_LIMIT, API_LIMIT, USER_LIMIT, nº 217: límite de peticiones por sesión, no por IP, y cola de contraseñas con 503 si se llena),
-  `npm run test:server` (42 tests: `api.test.js`, `account.test.js`, `robust.test.js`, `backup.test.js`), `npm run carga -- 200 100`
+  `npm run test:server` (48 tests: `api.test.js`, `account.test.js`, `robust.test.js`, `backup.test.js`, `security.test.js`), `npm run carga -- 200 100`
   (prueba de carga, también en la CI), `node scripts/carga1000.mjs 1000 5` + `node scripts/carga1000-informe.mjs` (prueba de 1000 usuarios con
   la app real en 3 teléfonos e informe PDF `docs/PlanMark-prueba-1000-usuarios.pdf`, nº 216; ~9 min; con escalones `1000,2500,…,15000 3`
   → `docs/PlanMark-prueba-15000-usuarios.pdf`, nº 217), **pruebas k6** en `pruebas/k6/` (`npm run pruebas:k6`, flujo de GitHub «Prueba
@@ -78,8 +78,8 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   `{ desktop: true }` PC 1440×900), **bloquea** los CDN (todo va en `vendor/`) y `expectNoErrors` falla si hubo errores de JS
   **o** entradas en el registro de errores. Un archivo por área: `app` (pantallas, ventanas, avisos), `viewer` (visor y
   anotaciones), `camera`, `equipment`, `ocr`, `model3d`, `measure3d`, `plansmove`, `projectmenu`, `share`, `feedback`, `offline`,
-  `metrados`, `memory`, `diagnostics`, `cloudbackup`, `devicebackup`, `photoreport`, `planscale`. Las pruebas de una función se hacen en teléfono **y** en PC.
-  Total actual: 42 pruebas del servidor + 161 e2e. Desde la v153 los archivos e2e corren **3 a la vez**
+  `metrados`, `memory`, `diagnostics`, `cloudbackup`, `devicebackup`, `photoreport`, `planscale`, `security`. Las pruebas de una función se hacen en teléfono **y** en PC.
+  Total actual: 48 pruebas del servidor + 165 e2e. Desde la v153 los archivos e2e corren **3 a la vez**
   (`--test-concurrency=3`, ~3 min en total con `npm test`; antes ~6,5 min): cada archivo tiene su propio servidor y navegador,
   así que una prueba nueva no debe depender de otro archivo. Si un archivo crece mucho, partirlo por tema (como `viewer.test.mjs`).
 - CI: `.github/workflows/ci.yml` (Node 22, `npm ci`, `playwright install --with-deps chromium`, check + servidor + e2e).
@@ -89,6 +89,10 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   crypto/zlib en una petición); archivos con `pipeline` (subidas cortadas y errores de lectura sin colgar ni tumbar el servidor);
   respuestas grandes por páginas (`/sync` envía como mucho 2000 documentos y `more: true`); cada consulta nueva con su índice
   (comprobar con `EXPLAIN QUERY PLAN`); contadores en memoria con limpieza; probar con `npm run carga`.
+- **Seguridad** (nº 237): la CSP de `index.html` bloquea scripts en línea, `onclick="…"`, `eval` y scripts de otras webs (un dominio nuevo hay que
+  añadirlo ahí; al cambiar el importmap, `npm run check` da la huella). Todo dato de fuera entra por `db.put`/`applyRemote` (`cleanCodes`). En el servidor:
+  comprobar una ruta **después** de resolverla, contraseñas siempre con `guardedVerify`, emails en registros con `maskEmail`. En pruebas,
+  `waitForFunction` con funciones, no con texto.
 - **Escuchas globales** (`document`/`window`) de una pantalla o capa: siempre con `listenWhile(ancla, …)` de `ui.js` (se sueltan
   solas al salir el ancla; antes cada plano y cada cámara quedaban retenidos en memoria, nº 177).
 - **Capas que tapan la pantalla**: registrarlas con `trackOverlay` (Atrás las cierra; `modal()` ya lo hace). Los toques que
@@ -178,12 +182,12 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 
 ## Historial
 
-El registro numerado de todo lo hecho (nº 1-236, con detalles, causas y pruebas) está en **`docs/historial.md`**. Los «nº N»
+El registro numerado de todo lo hecho (nº 1-237, con detalles, causas y pruebas) está en **`docs/historial.md`**. Los «nº N»
 de este archivo y del código remiten a él. Al terminar una funcionalidad, añadir ahí su entrada con el número siguiente
-(próximo: **nº 237**) y, si cambia la forma de trabajar, actualizar también este archivo.
+(próximo: **nº 238**) y, si cambia la forma de trabajar, actualizar también este archivo.
 
 ## Estado actual (para retomar)
-- Última versión publicada: **v242** (`CACHE` en `sw.js`; escala solo manual, nº 236; icono de wincha para Metrados, nº 235; metrados de vuelta como beta, nº 234; escala general de los planos en Ajustes del proyecto, nº 233; encabezados y botones en azul liso, nº 232; respuesta inmediata al tocar y esquinas redondeadas, nº 231; dos combinaciones de colores del icono a prueba en ⚙ › Apariencia, nº 228; copia compartida en partes de menos de 50 MB, nº 224; copia en un solo archivo compartible (PDF), nº 223; estados de Equipos en desplegable, nº 221; visor 3D sin WebGL explicado, nº 220), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v243** (`CACHE` en `sw.js`; auditoría de seguridad, nº 237; escala solo manual, nº 236; icono de wincha para Metrados, nº 235; metrados de vuelta como beta, nº 234; escala general de los planos en Ajustes del proyecto, nº 233; encabezados y botones en azul liso, nº 232; respuesta inmediata al tocar y esquinas redondeadas, nº 231; dos combinaciones de colores del icono a prueba en ⚙ › Apariencia, nº 228; copia compartida en partes de menos de 50 MB, nº 224; copia en un solo archivo compartible (PDF), nº 223; estados de Equipos en desplegable, nº 221; visor 3D sin WebGL explicado, nº 220), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Copia en un solo archivo (nº 223-224)**: en su teléfono falló con «Permission denied» (copia > 50 MB, límite de Chrome); desde la
   v230 va en partes. Pendiente de confirmar que envía cada parte por WhatsApp y que se restaura eligiendo todas las partes descargadas.
@@ -265,6 +269,8 @@ de este archivo y del código remiten a él. Al terminar una funcionalidad, aña
 - Los datos del usuario (proyectos, planos…) no están en el repo: viven en su teléfono; para eso está ⚙ › Copia de seguridad.
 
 ## Pendiente / ideas
+- ⚠️ **Antes de publicar el servidor** (auditoría nº 237): **verificar el email al registrarse** (hoy quien conozca el email de un invitado entra en su
+  proyecto) y poner un límite de espacio por proyecto. Antes de publicar la app: política de privacidad (Ley 29733) y licencia.
 - ⚠️ **RECORDATORIO PEDIDO POR EL USUARIO (30/11/2026): antes de publicar la app, recordarle que hay que cambiar el enlace de
   «Compartir proyecto» (nº 128, hoy solo envía una copia .zip) al modo cooperativo**: publicar el servidor de equipo y que el
   enlace/QR sea una invitación real al proyecto (`#/invite/<token>` del nº 30, con rol y caducidad), para trabajar todos sobre el

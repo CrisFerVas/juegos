@@ -59,7 +59,7 @@ async function tapAt(page, p, off = corner(p)) {
 }
 
 test('casa de ejemplo y mediciones 3D: distancia, área, ángulo, distancia mínima, retícula, unidades y vistas', async () => {
-  const { page, context, errors } = await newPhone(browser);
+  const { page, context, errors } = await newPhone(browser, { bypassCSP: true });
   await openApp(page, server.url);
   const pid = await loadDemo(page);
 
@@ -185,7 +185,7 @@ test('casa de ejemplo y mediciones 3D: distancia, área, ángulo, distancia mín
 });
 
 test('visor 3D: calidad de imagen básica, media y alta (automática por defecto, se recuerda)', async () => {
-  const { page, context, errors } = await newPhone(browser);
+  const { page, context, errors } = await newPhone(browser, { bypassCSP: true });
   await openApp(page, server.url);
   const pid = await loadDemo(page);
   await addHouse(page, pid);

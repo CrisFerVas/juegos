@@ -2293,3 +2293,26 @@ en el mismo commit que el cambio.
     `differentScale`, `.cal-pick`). `calibrationOf` queda en: la propia del plano → la general del proyecto → ninguna. Las que la app ya
     había guardado (`calibration.auto`) no se borran, pero **se ignoran** (mezclarían medidas sin comprobar con las del usuario): esos planos
     pasan a «Sin escala» si no hay general. `noAutoScale` y `planScale.written` ya no se usan.
+
+237. **Auditoría interna de procesos y código (v243)** (pedido del usuario: «crea un prompt para realizar una auditoría interna de procesos y de
+    codificación siguiendo los estándares internacionales, corrige y haz un informe breve»). Prompt reutilizable en `docs/prompt-auditoria.md`;
+    informe en `docs/PlanMark-auditoria-2026-12.pdf` (`node scripts/auditoria-pdf.mjs` desde `docs/auditoria-2026-12.html`).
+    **Servidor** (pruebas en `server/test/security.test.js`, las 6 fallan con la v242): (a) **crítico**, `serveStatic` miraba la primera carpeta
+    antes de resolver la ruta: `/js/..%2fdata%2fobraplan.db` entregaba la base de datos (CWE-22); ahora se resuelve y luego se mira. (b) La IP
+    tras un proxy era la **primera** de X-Forwarded-For, que escribe el cliente: ahora se cuenta desde el final y `TRUST_PROXY` es el número de
+    proxies. (c) `guardedVerify`: el intento se cuenta antes de calcular la contraseña (en paralelo pasaban todos) y también al confirmar la
+    contraseña con la sesión abierta (clave `yo:<id>`, aparte de la del acceso). (d) scrypt con p=5 (OWASP), coste escrito en el hash
+    (`scrypt$N$r$p$sal$hash`); los antiguos se renuevan al entrar. Cada contraseña cuesta ~170 ms en vez de ~35: `npm start` calcula hasta
+    4 a la vez (`hashSlots`), así que **las cifras de inicio de sesión del nº 217 ya no valen** (las de sincronizar, sí). (e) JSON de 256 KB como
+    máximo salvo `/sync` y `/backups/check`. (f) `mergeTask` admite comentarios mal formados (antes, 500 para siempre en esa tarea) y `rev` debe
+    ser entero. (g) Registros con email recortado, fallos de contraseña y cambios de acceso. (h) Cabeceras: X-Frame-Options,
+    Permissions-Policy, Referrer-Policy, HSTS tras un proxy https.
+    **App** (`tests/e2e/security.test.mjs`): un proyecto recibido y manipulado metía HTML en el visor (color de una partida). `cleanCodes` de `db.js`
+    quita `"'<>` y la comilla invertida de ids, colores y números en `db.put`/`applyRemote`; y **política de seguridad (CSP)** puesta por el primer
+    script de `index.html` (no en la vista previa de Claude): solo scripts propios, los de Google y el importmap por su huella (`npm run check` la
+    comprueba). La ventana de imprimir un parte hereda la política: se imprime desde la app en lugar de con un script dentro. Accesibilidad
+    (axe-core, 13 pantallas): enlaces subrayados dentro de frases, `button.link` de 24 px y nombre del campo Categorías.
+    **Procesos**: CI con `permissions: contents: read`, `npm audit --audit-level=high` y comprobación de que `vendor/` sale igual de los paquetes
+    oficiales. **Pendiente**: verificar el email al registrarse (quien conozca el email de un invitado puede registrarse con él y recibir su
+    acceso), límite de espacio por proyecto, política de privacidad y licencia, acciones de GitHub fijadas por commit, partir `viewer.js` y
+    `model3d.js`, ciclos `db↔sync` y `appsettings↔diagnostics↔feedback`.

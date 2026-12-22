@@ -7,6 +7,10 @@ on:
   pull_request:
   workflow_dispatch:
 
+# Solo lectura del código: estas pruebas no necesitan nada más (nº 237)
+permissions:
+  contents: read
+
 jobs:
   pruebas:
     runs-on: ubuntu-latest
@@ -22,6 +26,10 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Comprobaciones estáticas
         run: npm run check
+      - name: Librerías sin fallos de seguridad conocidos (graves)
+        run: npm audit --audit-level=high
+      - name: vendor/ es idéntico a las librerías oficiales
+        run: npm run vendor && git diff --exit-code --stat -- vendor
       - name: Pruebas del servidor
         run: npm run test:server
       - name: Prueba de carga (100 usuarios a la vez)

@@ -25,7 +25,7 @@ const phoneWithCamera = async (opts) => {
   return r;
 };
 // Número de capturas: el contador de la miniatura junto al disparador (ya no hay tira de miniaturas encima, nº 137)
-const countIs = (n) => `Number(document.querySelector('.camera-last:not([hidden]) span')?.textContent || 0) === ${n}`;
+const shots = (n) => Number(document.querySelector('.camera-last:not([hidden]) span')?.textContent || 0) === n;
 
 test('cámara: varias fotos con miniaturas, vista previa, borrar una y terminar', async () => {
   const { page, context, errors } = await phoneWithCamera();
@@ -38,7 +38,7 @@ test('cámara: varias fotos con miniaturas, vista previa, borrar una y terminar'
   assert.equal(await page.locator('.camera-modes').count(), 0, 'sin vídeo si no se pide');
   for (let i = 0; i < 3; i++) {
     await page.click('.camera-shutter');
-    await page.waitForFunction(countIs(i + 1), null, { timeout: 8000 });
+    await page.waitForFunction(shots, i + 1, { timeout: 8000 });
   }
   assert.match(await page.locator('.camera-last span').innerText(), /^3$/);
   assert.match(await page.locator('[data-cam=done]').innerText(), /Listo\s*3/);
@@ -90,7 +90,7 @@ test('cámara: modo vídeo graba con portada y duración, y se guarda en un punt
   await page.waitForTimeout(800);
   // Una foto y luego un vídeo de ~2 s
   await page.click('.camera-shutter');
-  await page.waitForFunction(countIs(1), null, { timeout: 8000 });
+  await page.waitForFunction(shots, 1, { timeout: 8000 });
   await page.click('.camera-modes [data-mode=video]');
   await page.waitForFunction(() => document.querySelector('.camera').dataset.mode === 'video' && !document.querySelector('.camera.switching'));
   await page.waitForTimeout(600);
@@ -101,7 +101,7 @@ test('cámara: modo vídeo graba con portada y duración, y se guarda en un punt
   await page.waitForTimeout(2200);
   assert.match(await page.locator('.camera-rec b').innerText(), /^00:0[2-3]$/);
   await page.click('.camera-shutter');
-  await page.waitForFunction(countIs(2), null, { timeout: 8000 });
+  await page.waitForFunction(shots, 2, { timeout: 8000 });
   assert.equal(await page.locator('.camera.recording').count(), 0);
   // Vista previa del vídeo con reproductor (la última captura) y su duración en las miniaturas de la vista previa
   await page.click('.camera-last');
@@ -142,7 +142,7 @@ test('cámara en PC: Espacio dispara, Esc cierra', async () => {
   await page.waitForSelector('.camera-shutter');
   await page.waitForTimeout(1000);
   await page.keyboard.press('Space');
-  await page.waitForFunction(countIs(1), null, { timeout: 8000 });
+  await page.waitForFunction(shots, 1, { timeout: 8000 });
   await page.keyboard.press('Escape');
   await page.waitForSelector('.camera', { state: 'detached' });
   assert.equal(await page.evaluate(() => window.__cam.then((f) => f.length)), 0, 'Esc = cancelar');
@@ -164,7 +164,7 @@ for (const desktop of [false, true]) {
       const v = await page.locator('.camera-video').boundingBox();
       assert.equal(Math.round(v.height), page.viewportSize().height);
       await page.click('.camera-shutter');
-      await page.waitForFunction(countIs(1), null, { timeout: 8000 });
+      await page.waitForFunction(shots, 1, { timeout: 8000 });
       await page.click('[data-cam=done]');
       return page.evaluate(async () => {
         const [shot] = await window.__cam;
@@ -260,7 +260,7 @@ for (const desktop of [false, true]) {
     await page.click('[data-cam=grid]');
     assert.equal(await page.evaluate(() => window.__focus.length), n);
     await page.click('[data-cam=shot]');
-    await page.waitForFunction(countIs(1), null, { timeout: 8000 });
+    await page.waitForFunction(shots, 1, { timeout: 8000 });
     await page.click('[data-cam=done]');
     assert.equal(await page.evaluate(() => window.__cam.then((f) => f.length)), 1);
     await expectNoErrors(page, errors);

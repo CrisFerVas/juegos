@@ -2961,3 +2961,8 @@ h1 .beta-tag { margin-left: 8px; }
   #view-rail [data-vgroup="runs"] { position: static; } /* se ancla a la barra entera, no a su botón */
   #view-rail .run-menu { bottom: 0; max-height: calc(100dvh - 112px - env(safe-area-inset-bottom, 0px)); z-index: 2; }
 }
+
+/* ---------- Accesibilidad (nº 237, WCAG 2.2: 1.4.1 y 2.5.8) ---------- */
+/* Un enlace dentro de una frase se distingue por el subrayado, no solo por el color; y los que van sueltos se pueden tocar bien */
+p .link, .muted .link { text-decoration: underline; }
+button.link { min-height: 24px; }

@@ -190,7 +190,10 @@ export async function printForm(form, project, members = []) {
   ${form.template.sections.map((s) => `<h2>${esc(s.title)}</h2>${s.fields.map((fd) => `<div class="row"><div class="label">${esc(fd.label)}</div><div>${valueHTML(fd)}</div></div>`).join('')}`).join('')}
   ${photos.filter(Boolean).length ? `<h2>Fotos</h2><div class="photos">${photos.filter(Boolean).map((u) => `<img src="${u}" alt="Foto">`).join('')}</div>` : ''}
   ${signature ? `<h2>Firma</h2><div class="sign"><img src="${signature}" alt="Firma"><div>${esc(form.signature.name || '')} · ${esc(fmtDateTime(form.signature.at))}</div></div>` : ''}
-  <script>window.onload=()=>setTimeout(()=>window.print(),300)<\/script></body></html>`);
+  </body></html>`);
   w.document.close();
+  // Se imprime desde aquí: la ventana hereda la política de seguridad de la app, que no deja ejecutar scripts sueltos (nº 237)
+  await Promise.all([...w.document.images].map((img) => img.decode().catch(() => {})));
+  setTimeout(() => !w.closed && w.print(), 300);
   return true;
 }
