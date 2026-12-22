@@ -1,5 +1,4 @@
-// Escala del plano leída de su texto (nº 222): «ESCALA: 1:50» del cajetín se aplica sola; con varias escalas sin una clara,
-// se proponen en «Escala del plano». Teléfono y PC.
+// Escala de los planos: siempre la pone el usuario, en cada plano (nº 236) o la general del proyecto (nº 233). Teléfono y PC.
 // Ejecutar: npm run test:e2e
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -47,7 +46,7 @@ async function measuring(page) {
 const calibration = (page, id) => page.evaluate((s) => import('/js/core/db.js').then((m) => m.db.get('sheets', s)).then((x) => x?.calibration || null), id);
 
 for (const desktop of [false, true]) {
-  test(`escala leída del plano: se aplica la del cajetín y se proponen las demás (nº 222, ${desktop ? 'PC' : 'teléfono'})`, async () => {
+  test(`la escala del plano solo la pone el usuario, no se lee del dibujo (nº 236, ${desktop ? 'PC' : 'teléfono'})`, async () => {
     const b64 = await samplePdf();
     const { page, context, errors } = await newPhone(browser, { desktop });
     await openApp(page, server.url);
@@ -66,47 +65,39 @@ for (const desktop of [false, true]) {
       }
     }, { p: pid, b64 });
 
-    // Hoja 1: toma sola la escala del cajetín (1:50, no la del detalle 1:20 ni la pendiente 1:2)
-    await page.goto(`${server.url}#/p/${pid}/plans/esc-1`);
-    await page.reload();
-    await page.waitForSelector('#scale-chip.scale-set', { state: 'attached', timeout: 15000 });
-    await measuring(page);
-    assert.equal(await page.locator('#scale-chip').innerText(), 'Escala 1:50');
-    const cal = await calibration(page, 'esc-1');
-    assert.equal(cal.auto, true);
-    assert.equal(cal.scale, 50);
-    assert.ok(Math.abs(cal.metersPerWidth - 21) < 0.05, `420 mm a 1:50 = 21 m de ancho (${cal.metersPerWidth})`);
-    assert.match(await page.locator('.toast', { hasText: 'leída del' }).innerText(), /Escala 1:50 leída del cajetín/);
-    // La ventana muestra de dónde salió y las escalas escritas, con la del cajetín primero
+    // Hoja 1: aunque el cajetín diga 1:50, queda sin escala; una guardada por la app en versiones anteriores tampoco cuenta
+    const noScale = async (id) => {
+      await page.goto(`${server.url}#/p/${pid}/plans/${id}`);
+      await page.reload();
+      await measuring(page);
+      await page.waitForTimeout(1200);
+      assert.equal(await page.locator('#scale-chip').innerText(), 'Sin escala');
+      assert.equal(await page.locator('.toast', { hasText: /escala/i }).count(), 0, 'sin avisos de escala');
+    };
+    await noScale('esc-1');
+    assert.equal(await calibration(page, 'esc-1'), null, 'no se guarda ninguna');
+    await page.evaluate(async () => {
+      const { db } = await import('/js/core/db.js');
+      const s = await db.get('sheets', 'esc-2');
+      await db.put('sheets', { ...s, calibration: { method: 'scale', scale: 25, metersPerWidth: 10.5, auto: true, source: 'cajetín' } });
+    });
+    await noScale('esc-2');
+    // La ventana solo pide la escala, sin sugerencias; la escrita a mano se usa y se puede quitar
     await page.click('#scale-chip');
-    await page.waitForSelector('.modal .cal-pick');
-    assert.deepEqual((await page.locator('.modal .cal-pick').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ')), ['1:50 cajetín', '1:20']);
-    assert.match(await page.locator('.modal').innerText(), /Leída del cajetín del plano/);
-    assert.equal(await page.locator('.modal .cal-pick.active').getAttribute('data-scale'), '50', 'la que está en uso, marcada');
-    // Quitarla a mano: no vuelve a aplicarse al abrir el plano
-    await page.click('.modal #cal-clear');
-    await page.waitForSelector('.modal', { state: 'detached' });
-    await until(page, (s) => import('/js/core/db.js').then((m) => m.db.get('sheets', s)).then((x) => !x.calibration && x.noAutoScale), 'esc-1');
-    await page.reload();
-    await measuring(page);
-    await page.waitForTimeout(1500);
-    assert.equal(await page.locator('#scale-chip').innerText(), 'Sin escala');
-
-    // Hoja 2: dos escalas sin cajetín → no se aplica ninguna; se eligen con un toque
-    await page.goto(`${server.url}#/p/${pid}/plans/esc-2`);
-    await measuring(page);
-    await page.waitForTimeout(1500);
-    assert.equal(await page.locator('#scale-chip').innerText(), 'Sin escala');
-    assert.equal(await calibration(page, 'esc-2'), null);
-    await page.click('#scale-chip');
-    await page.waitForSelector('.modal .cal-pick');
-    assert.deepEqual((await page.locator('.modal .cal-pick').allInnerTexts()).sort(), ['1:25', '1:50']);
-    await page.click('.modal .cal-pick[data-scale="25"]');
-    assert.equal(await page.locator('.modal #cal-scale').inputValue(), '25');
+    await page.waitForSelector('.modal #cal-scale');
+    assert.equal(await page.locator('.modal #cal-scale').inputValue(), '');
+    assert.doesNotMatch(await page.locator('.modal').innerText(), /Escrita en el plano|Leída/);
+    assert.equal(await page.locator('.modal #cal-clear').count(), 0);
+    await page.fill('.modal #cal-scale', '50');
     await page.click('.modal [type=submit]');
     await page.waitForSelector('.modal', { state: 'detached' });
-    await page.waitForFunction(() => document.querySelector('#scale-chip').textContent === 'Escala 1:25');
-    assert.equal((await calibration(page, 'esc-2')).auto, undefined, 'elegida a mano');
+    await page.waitForFunction(() => document.querySelector('#scale-chip').textContent === 'Escala 1:50');
+    const cal = await calibration(page, 'esc-2');
+    assert.equal(cal.auto, undefined, 'puesta a mano');
+    assert.ok(Math.abs(cal.metersPerWidth - 21) < 0.05, `420 mm a 1:50 = 21 m de ancho (${cal.metersPerWidth})`);
+    await page.click('#scale-chip');
+    await page.click('.modal #cal-clear');
+    await page.waitForFunction(() => document.querySelector('#scale-chip').textContent === 'Sin escala');
     await expectNoErrors(page, errors);
     await context.close();
   });
@@ -187,11 +178,14 @@ for (const desktop of [false, true]) {
     }, pid);
     assert.ok(Math.abs(mpw - 42.05) < 0.01, `841 mm a 1:50 = 42,05 m (${mpw})`);
 
-    // Un plano que dice otra escala: la general manda, pero se ofrece la suya
+    // Un plano que dice otra escala: manda la general, sin avisos; se le pone la suya a mano
     await page.goto(`${server.url}#/p/${pid}/plans/gen-3`);
     await measuring(page);
     await chip('Escala 1:50');
-    await page.click('.toast >> text=Usar 1:20');
+    assert.equal(await page.locator('.toast', { hasText: '1:20' }).count(), 0);
+    await page.click('#scale-chip');
+    await page.fill('.modal #cal-scale', '20');
+    await page.click('.modal [type=submit]');
     await chip('Escala 1:20');
     assert.equal((await calibration(page, 'gen-3')).scale, 20);
 

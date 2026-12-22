@@ -2714,14 +2714,6 @@ html.sel-menus label:has(> select:not([multiple]):not([size]):not([data-native])
 .eqs-item:not([style])::after { display: none; }
 .eqs-item.current { background: color-mix(in srgb, var(--c, var(--accent)) 16%, transparent); }
 
-/* nº 222 · Escalas escritas en el plano, para elegirlas en «Escala del plano» */
-.cal-found { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: -2px 0 10px; }
-.cal-pick { display: inline-flex; align-items: baseline; gap: 5px; min-height: 34px; padding: 0 12px; border-radius: var(--radius-sm); border: 1px solid var(--border);
-  background: var(--surface); color: var(--text); font: 650 .88rem var(--font); font-variant-numeric: tabular-nums; cursor: pointer; }
-.cal-pick small { color: var(--muted); font-weight: 600; font-size: .72rem; }
-.cal-pick.active { border-color: var(--accent); background: var(--accent-soft); }
-@media (hover: hover) and (pointer: fine) { .cal-pick:hover { border-color: var(--accent); } }
-
 /* nº 224: copia partida en varias partes para compartir (Chrome no comparte más de 50 MB de una vez) */
 .bk-parts { display: grid; gap: 8px; margin: 12px 0; }
 .bk-part { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 14px; border-radius: var(--radius); border: 1px solid var(--border);

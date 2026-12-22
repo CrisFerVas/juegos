@@ -5,7 +5,7 @@ import { db } from '../core/db.js';
 import { esc, modal, toast, userName, confirmDialog } from '../core/ui.js';
 import { isAdmin } from '../core/sync.js';
 import { pdfPageWidthMm } from '../plans/hires.js';
-import { calibrationOf, detectScale, generalFits, hasOwnScale, snapScale } from '../plans/planscale.js';
+import { calibrationOf, generalFits, hasOwnScale, snapScale } from '../plans/planscale.js';
 import { normPath, prettyPath } from '../plans/folders.js';
 import { sheetLabel } from './sheetpicker.js';
 
@@ -16,14 +16,10 @@ export const scaleText = (c) => (c.method === 'scale' ? `1:${nf.format(c.scale)}
 const generalText = (g) => (g.n ? `1:${nf.format(g.n)}` : 'medida sobre una imagen');
 
 /** Guarda (o quita, con null) la escala propia de un plano. */
-export async function saveSheetScale(ctx, sheet, calibration) {
+async function saveSheetScale(ctx, sheet, calibration) {
   const fresh = (await db.get('sheets', sheet.id)) || sheet;
   if (calibration) fresh.calibration = calibration;
-  else {
-    delete fresh.calibration;
-    // Quitada a mano sin otra que la sustituya: no volver a aplicar sola la leída del plano al abrirlo
-    if (!generalFits(fresh, ctx.project.planScale)) fresh.noAutoScale = true;
-  }
+  else delete fresh.calibration;
   await db.put('sheets', fresh);
   await ctx.reload();
 }
@@ -44,7 +40,6 @@ export async function measuredScaleDialog(ctx, sheet, points, { general = false,
   const { width: W, height: H } = sheet;
   const px = Math.hypot((points[1][0] - points[0][0]) * W, (points[1][1] - points[0][1]) * H);
   const paperMm = await pdfPageWidthMm(sheet);
-  const written = (await detectScale(sheet).catch(() => null))?.auto?.n || null;
   const admin = isAdmin(ctx.project.id);
   const metersPerWidth = (f) => (num(f.len) * Number(f.unit) * W) / px;
   const { el } = modal({
@@ -62,7 +57,7 @@ export async function measuredScaleDialog(ctx, sheet, points, { general = false,
       if (!(mpw > 0)) return toast('Escribe una medida válida', 'error'), false;
       const reference = `${v.len} ${({ 1: 'm', 0.01: 'cm', 0.001: 'mm' })[v.unit]}`;
       if (admin && v.all) {
-        const scale = paperMm ? { n: snapScale((mpw * 1000) / paperMm, written), ...(written ? { written } : {}) } : { mPerPx: mpw / W, w: W, h: H };
+        const scale = paperMm ? { n: snapScale((mpw * 1000) / paperMm) } : { mPerPx: mpw / W, w: W, h: H };
         // El plano medido pasa a usar la general, aunque tuviera una propia
         if (hasOwnScale(sheet)) {
           const fresh = await db.get('sheets', sheet.id);
@@ -83,22 +78,19 @@ export async function measuredScaleDialog(ctx, sheet, points, { general = false,
   const form = el.querySelector('form');
   form.addEventListener('input', () => {
     const mpw = metersPerWidth({ len: form.len.value, unit: form.unit.value });
-    const n = mpw > 0 && paperMm ? snapScale((mpw * 1000) / paperMm, written) : null;
-    el.querySelector('#cal-preview').innerHTML = !n ? '' : `Escala: <strong>1:${nf.format(n)}</strong>${written && Math.abs(n / written - 1) > 0.02
-      ? ` · el plano dice 1:${nf.format(written)}. Si el PDF no está a su tamaño original es normal; si no, revisa la medida.` : ''}`;
+    const n = mpw > 0 && paperMm ? snapScale((mpw * 1000) / paperMm) : null;
+    el.querySelector('#cal-preview').innerHTML = n ? `Escala: <strong>1:${nf.format(n)}</strong>` : '';
   });
 }
 
-/** Ventana «Escala del plano»: escribirla, elegir la del cajetín, medirla o volver a la general. `pages`: las de un documento. */
+/** Ventana «Escala del plano»: escribirla, medirla o volver a la general. `pages`: las de un documento. */
 export async function sheetScaleDialog(ctx, sheet, { pages = [sheet], onSaved, onMeasure }) {
   const paperMm = await pdfPageWidthMm(sheet);
   const c = calibrationOf(sheet, ctx.project, paperMm);
   const own = hasOwnScale(sheet);
   const fits = generalFits(sheet, ctx.project.planScale);
   const g = ctx.project.planScale;
-  const found = paperMm ? await detectScale(sheet).catch(() => ({ candidates: [], none: false })) : { candidates: [], none: false };
   const status = c?.general ? `Usa la <strong>escala general del proyecto</strong>${g.n ? ` (${generalText(g)})` : ''}. Si este plano tiene otra, cámbiala aquí: solo le afecta a él.`
-    : c?.auto ? (c.source === 'cajetín' ? 'Leída del cajetín del plano.' : `Leída del plano: «${esc(c.source)}».`)
     : own && fits ? `Este plano tiene su propia escala${c.method === 'scale' ? ` (${scaleText(c)})` : ''}; la general del proyecto es ${generalText(g)}.` : '';
   const { el, close } = modal({
     title: 'Escala del plano',
@@ -106,14 +98,11 @@ export async function sheetScaleDialog(ctx, sheet, { pages = [sheet], onSaved, o
       ${paperMm ? `
       <label class="field"><span>Escala del plano (1:N)</span>
         <input id="cal-scale" name="scale" inputmode="decimal" placeholder="Ej. 100" value="${c?.method === 'scale' ? c.scale : ''}" /></label>
-      ${found.candidates.length ? `<div class="cal-found"><span class="muted small">Escrita en el plano:</span>
-        ${found.candidates.map((f) => `<button type="button" class="cal-pick${c?.method === 'scale' && c.scale === f.n ? ' active' : ''}" data-scale="${f.n}" title="${esc(f.text)}">1:${nf.format(f.n)}${f.block ? ' <small>cajetín</small>' : ''}</button>`).join('')}</div>`
-        : found.none ? '<p class="muted small">El cajetín dice que el plano no está a escala (S/E): calibra con una cota.</p>' : ''}
       <p class="muted small">Tamaño del papel: ${nf.format(paperMm)} mm de ancho. Usa la escala de impresión que indica el cajetín del plano.</p>`
       : '<p class="muted small">Traza una línea sobre una distancia que conozcas (entre columnas o ejes) y escribe cuánto mide en la realidad.</p>'}
       <div class="actions-row">
         ${onMeasure ? '<button type="button" class="btn btn-sm" id="cal-measure">Medir en el plano</button>' : ''}
-        ${own || c?.auto ? `<button type="button" class="btn btn-sm" id="cal-clear">${fits ? 'Usar la escala general' : 'Quitar calibración'}</button>` : ''}
+        ${own ? `<button type="button" class="btn btn-sm" id="cal-clear">${fits ? 'Usar la escala general' : 'Quitar calibración'}</button>` : ''}
       </div>`,
     submitLabel: paperMm ? 'Guardar escala' : 'Entendido',
     onSubmit: async (v) => {
@@ -130,12 +119,6 @@ export async function sheetScaleDialog(ctx, sheet, { pages = [sheet], onSaved, o
       onSaved?.();
     },
   });
-  el.querySelectorAll('.cal-pick').forEach((b) => b.addEventListener('click', () => {
-    const input = el.querySelector('#cal-scale');
-    input.value = b.dataset.scale;
-    el.querySelectorAll('.cal-pick').forEach((x) => x.classList.toggle('active', x === b));
-    input.focus();
-  }));
   el.querySelector('#cal-measure')?.addEventListener('click', () => onMeasure(close));
   el.querySelector('#cal-clear')?.addEventListener('click', async () => {
     for (const s of pages) await saveSheetScale(ctx, s, null);
@@ -155,7 +138,7 @@ export function mountScaleCard(box, ctx) {
   const admin = isAdmin(ctx.project.id);
   const own = ctx.sheets.filter(hasOwnScale);
   const none = has ? ctx.sheets.filter((s) => !hasOwnScale(s) && !generalFits(s, g)) : [];
-  const links = (list) => `<ul class="scale-list">${list.map((s) => `<li><a class="link" href="#/p/${ctx.project.id}/plans/${s.id}">${esc(sheetLabel(s))}</a>${s.calibration ? ` <span class="muted small">${esc(scaleText(s.calibration))}</span>` : ''}</li>`).join('')}</ul>`;
+  const links = (list) => `<ul class="scale-list">${list.map((s) => `<li><a class="link" href="#/p/${ctx.project.id}/plans/${s.id}">${esc(sheetLabel(s))}</a>${hasOwnScale(s) ? ` <span class="muted small">${esc(scaleText(s.calibration))}</span>` : ''}</li>`).join('')}</ul>`;
   box.innerHTML = `
     <h3>Escala de los planos</h3>
     ${has ? `<p class="scale-now"><strong>${generalText(g)}</strong> <span class="muted small">${g.reference ? `medida en «${esc(g.sheetName)}» con ${esc(g.reference)}` : 'escrita a mano'}</span></p>
@@ -202,7 +185,7 @@ export function mountScaleCard(box, ctx) {
     },
   }));
   box.querySelector('#scale-clear')?.addEventListener('click', async () => {
-    if (!(await confirmDialog('¿Quitar la escala general? Los planos que la usan quedarán sin escala, salvo los que la digan en su cajetín.', { okLabel: 'Quitar' }))) return;
+    if (!(await confirmDialog('¿Quitar la escala general? Los planos que la usan quedarán sin escala, salvo los que tengan la suya.', { okLabel: 'Quitar' }))) return;
     await saveGeneral(ctx, null);
     refresh();
   });

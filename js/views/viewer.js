@@ -14,8 +14,8 @@ import { createMarkupLayer, MARKUP_COLORS } from '../plans/markup.js';
 import { openExportDialog } from '../plans/exportplan.js';
 import { createFindBar } from '../plans/findtext.js';
 import { mountAutoLinks } from '../plans/autolinks.js';
-import { calibrationOf, detectScale, differentScale, hasOwnScale } from '../plans/planscale.js';
-import { measuredScaleDialog, saveSheetScale, scaleText, sheetScaleDialog } from './scaledialogs.js';
+import { calibrationOf } from '../plans/planscale.js';
+import { measuredScaleDialog, scaleText, sheetScaleDialog } from './scaledialogs.js';
 import { mountEquipLayer, equipPinMenu } from '../plans/equiplayer.js';
 import { openEquipByKey, placeEquipPin, unplaceEquipPin } from './equipcard.js';
 import { newItemDialog, askNewCategory } from './equipdialogs.js';
@@ -32,7 +32,6 @@ import { loadLinkPins, linkPinsHTML, addLinkPin, addAttachPin, openAttachViewer,
 
 const TAP_TOLERANCE = 6;
 const LONG_PRESS_MS = 450;
-const scaleAsked = new Set(); // planos en los que ya se avisó de que dicen otra escala (en esta sesión)
 
 const RAIL_GROUPS = { draw: ['pen', 'marker', 'zone', 'clip', 'eraser'], shapes: ['line', 'polyline', 'arrow', 'rect', 'ellipse', 'cloud'], measure: ['measure', 'path', 'area', 'calibrate'] };
 
@@ -488,8 +487,7 @@ export async function renderViewer(view, ctx, sheetId, params) {
     const chip = view.querySelector('#scale-chip');
     chip.classList.toggle('scale-set', !!c);
     chip.textContent = !c ? 'Sin escala' : c.method === 'scale' ? `Escala ${scaleText(c)}` : 'Escala calibrada';
-    chip.title = c?.general ? 'Escala general del proyecto. Pulsa para poner otra a este plano'
-      : c?.auto ? `Escala leída ${c.source === 'cajetín' ? 'del cajetín' : `del plano («${c.source}»)`}. Pulsa para cambiarla` : 'Escala del plano para las mediciones';
+    chip.title = c?.general ? 'Escala general del proyecto. Pulsa para poner otra a este plano' : 'Escala del plano para las mediciones';
   }
   const scaleChanged = () => {
     runsRef?.refresh();
@@ -518,37 +516,10 @@ export async function renderViewer(view, ctx, sheetId, params) {
   }
   view.querySelector('#scale-chip').onclick = openScale;
   // Planos antiguos sin el ancho del papel guardado: se lee del PDF para poder aplicar la escala general
-  const paperReady = paperMm || !ctx.project.planScale ? Promise.resolve() : pdfPageWidthMm(sheet).then((mm) => {
+  if (!paperMm && ctx.project.planScale) pdfPageWidthMm(sheet).then((mm) => {
     paperMm = mm;
     if (mm && canvas.isConnected) scaleChanged();
-  });
-  // Escala leída del plano (nº 222): un plano sin escala toma sola la que dice su cajetín («ESC. 1:50»), con «Cambiar» en el aviso.
-  // No se vuelve a aplicar si se quitó a mano (`noAutoScale`); si hay varias escalas sin una clara, se proponen en la ventana.
-  // Con escala general (nº 233) manda ella; si el plano dice otra distinta, se propone una vez por sesión.
-  if (canEdit(ctx.project.id) && !calibrateFor && !hasOwnScale(currentSheet())) {
-    paperReady.then(() => detectScale(currentSheet())).then(async ({ auto }) => {
-      if (!auto || !canvas.isConnected || hasOwnScale(currentSheet())) return;
-      const where = auto.block ? 'del cajetín del plano' : `del plano («${auto.text}»)`;
-      if (calibration()?.general) {
-        const other = differentScale(ctx.project.planScale, auto);
-        if (!other || scaleAsked.has(sheet.id)) return;
-        scaleAsked.add(sheet.id);
-        toast(`Este plano dice 1:${other.written} y se está midiendo con la general, ${scaleText(calibration())}.`, 'warn', { title: 'Otra escala en este plano', key: 'auto-scale',
-          action: { label: `Usar 1:${other.written}`, run: async () => {
-            await saveSheetScale(ctx, sheet, { method: 'scale', scale: other.scale, metersPerWidth: (paperMm * other.scale) / 1000, by: userName(), at: Date.now() });
-            if (canvas.isConnected) scaleChanged();
-          } } });
-        return;
-      }
-      if (currentSheet().calibration || currentSheet().noAutoScale) return;
-      const mm = await pdfPageWidthMm(currentSheet());
-      if (!mm || !canvas.isConnected || calibration()) return;
-      const c = { method: 'scale', scale: auto.n, metersPerWidth: (mm * auto.n) / 1000, auto: true, source: auto.block ? 'cajetín' : auto.text, by: userName(), at: Date.now() };
-      await saveSheetScale(ctx, sheet, c);
-      scaleChanged();
-      toast(`Escala ${scaleText(c)} leída ${where}`, 'ok', { title: 'Escala del plano', key: 'auto-scale', action: { label: 'Cambiar', run: openScale } });
-    }).catch(logError('Visor: escala del plano'));
-  }
+  }).catch(logError('Visor: escala del plano'));
   markupBar.querySelectorAll('[data-color]').forEach((b) => (b.onclick = () => { markup.setColor(b.dataset.color); syncMarkupBar(); }));
   markupBar.querySelectorAll('[data-width]').forEach((b) => (b.onclick = () => { markup.setWidth(Number(b.dataset.width)); syncMarkupBar(); }));
   // Con un recorrido o una línea múltiple a medias, ↶ quita su último punto

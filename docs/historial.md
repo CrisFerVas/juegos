@@ -2286,3 +2286,10 @@ en el mismo commit que el cambio.
 
 235. **Icono propio para Metrados (v241)** (pedido del usuario: «debe ser diferente al de medir el plano»): icono `tape` (wincha o flexómetro) en el
     botón del visor, su menú, el menú lateral, la pantalla vacía y el tutorial. La regla (`ruler`) queda solo para medir y para la escala.
+
+236. **La escala solo la pone el usuario (v242)** (pedido: «que deje de leer automáticamente la escala del plano, que deje la configuración manual
+    del usuario es mejor»). Quitado todo lo del nº 222 y sus restos del nº 233: la escala que se aplicaba sola al abrir un plano, el aviso
+    «Este plano dice 1:20», las escalas sugeridas en «Escala del plano» y la comparación con el cajetín al medir (`detectScale`,
+    `differentScale`, `.cal-pick`). `calibrationOf` queda en: la propia del plano → la general del proyecto → ninguna. Las que la app ya
+    había guardado (`calibration.auto`) no se borran, pero **se ignoran** (mezclarían medidas sin comprobar con las del usuario): esos planos
+    pasan a «Sin escala» si no hay general. `noAutoScale` y `planScale.written` ya no se usan.

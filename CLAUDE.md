@@ -151,7 +151,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 | `js/core/errors.js`, `js/views/diagnostics.js` | `logError('Contexto')` para `.catch`; ⚙ › Diagnóstico (estado, errores, «Copiar informe») y `lastBackupAt()` |
 | `js/project/progresschart.js` | Gráfico «Avance de la obra» del Panel (curva, pendientes, ritmo, categorías; tabla) |
 | `js/plans/plantext.js` | Índice del texto de los PDF (posición de cada palabra) y búsqueda en los planos (nº 70) |
-| `js/plans/planscale.js` | Escala escrita en el plano («ESCALA: 1:50») leída del índice de textos; la del cajetín se aplica sola al abrir un plano sin escala (nº 222) |
+| `js/plans/planscale.js` | Qué escala usa cada plano: la suya → la general del proyecto → ninguna (nº 233 y 236) |
 | `js/views/scaledialogs.js` | Escala general del proyecto (`project.planScale`, tarjeta de Ajustes) y propia de cada plano (nº 233). Para medir usar siempre `calibrationOf(sheet, project, paperMm)` de `planscale.js`, nunca `sheet.calibration` directamente |
 | `js/plans/runs.js`, `js/plans/viewerruns.js`, `js/views/metrados.js` | Metrados (beta, nº 201 y 234): partidas, recorridos y avance pintado (datos y capa en `runs.js`; modos `run`/`runpaint`/`rununpaint` y barra en `viewerruns.js`) y pantalla `#/p/:id/metrados` con Excel |
 | `js/plans/autolinks.js` | Citas a otros planos dentro del dibujo («VER A-501») → zonas que abren ese plano (nº 132) |
@@ -178,17 +178,16 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 
 ## Historial
 
-El registro numerado de todo lo hecho (nº 1-235, con detalles, causas y pruebas) está en **`docs/historial.md`**. Los «nº N»
+El registro numerado de todo lo hecho (nº 1-236, con detalles, causas y pruebas) está en **`docs/historial.md`**. Los «nº N»
 de este archivo y del código remiten a él. Al terminar una funcionalidad, añadir ahí su entrada con el número siguiente
-(próximo: **nº 236**) y, si cambia la forma de trabajar, actualizar también este archivo.
+(próximo: **nº 237**) y, si cambia la forma de trabajar, actualizar también este archivo.
 
 ## Estado actual (para retomar)
-- Última versión publicada: **v241** (`CACHE` en `sw.js`; icono de wincha para Metrados, nº 235; metrados de vuelta como beta, nº 234; escala general de los planos en Ajustes del proyecto, nº 233; encabezados y botones en azul liso, nº 232; respuesta inmediata al tocar y esquinas redondeadas, nº 231; dos combinaciones de colores del icono a prueba en ⚙ › Apariencia, nº 228; copia compartida en partes de menos de 50 MB, nº 224; copia en un solo archivo compartible (PDF), nº 223; escala leída del plano, nº 222; estados de Equipos en desplegable, nº 221; visor 3D sin WebGL explicado, nº 220), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v242** (`CACHE` en `sw.js`; escala solo manual, nº 236; icono de wincha para Metrados, nº 235; metrados de vuelta como beta, nº 234; escala general de los planos en Ajustes del proyecto, nº 233; encabezados y botones en azul liso, nº 232; respuesta inmediata al tocar y esquinas redondeadas, nº 231; dos combinaciones de colores del icono a prueba en ⚙ › Apariencia, nº 228; copia compartida en partes de menos de 50 MB, nº 224; copia en un solo archivo compartible (PDF), nº 223; estados de Equipos en desplegable, nº 221; visor 3D sin WebGL explicado, nº 220), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Copia en un solo archivo (nº 223-224)**: en su teléfono falló con «Permission denied» (copia > 50 MB, límite de Chrome); desde la
   v230 va en partes. Pendiente de confirmar que envía cada parte por WhatsApp y que se restaura eligiendo todas las partes descargadas.
-- **Escala leída del plano (nº 222)**: pendiente de confirmar con sus planos reales (E-01 VENTILACIÓN VESTÍBULO, A0/A1) que encuentra
-  la del cajetín y que mide bien; si sus PDF están reducidos respecto al papel de la escala, medirían mal (comprobar con Calibrar).
+- **Escala (nº 236)**: solo la pone el usuario; leerla del plano se hizo (nº 222) y pidió quitarlo: no volver a proponerlo.
 - **Metrados (beta, nº 234)**: el usuario los pidió de vuelta tras quitarlos en la v209 (nº 203). Pendiente de que los pruebe en obra; cuando
   los dé por buenos, quitar `.beta-tag`, el primer paso del tutorial `metrar` y la línea de la pantalla.
 - **Escala general (nº 233)**: pendiente de confirmar con sus planos reales que, midiendo entre dos columnas en uno, los demás miden bien.
@@ -282,7 +281,7 @@ de este archivo y del código remiten a él. Al terminar una funcionalidad, aña
   repo** (pedírselo de nuevo si hace falta).
 - **Ideas nuevas dadas al usuario (01/12/2026)**, por hacer: (3) avance por zonas pintado en el plano con % por estado;
   (5) qué cambió entre versiones de un plano (texto añadido/quitado); (6) fotos antes/después en una tarea. Hechas: (1) equipos
-  (nº 141, 144, 145) y, a petición suya, el OCR del texto dibujado (nº 142-144); (4) informe fotográfico en PDF o Word (nº 212); (2) escala leída del plano (nº 222).
+  (nº 141, 144, 145) y, a petición suya, el OCR del texto dibujado (nº 142-144); (4) informe fotográfico en PDF o Word (nº 212).
 - **OCR, posibles mejoras** si sigue pareciendo lento: reconocer solo la pasada girada en los trozos donde haya rótulos verticales,
   bajar la escala en hojas A0, o un OCR con WebGPU (no sirve en su Android 10). El modelo `tessdata_fast` se probó y lee peor (nº 143).
   Imágenes sueltas (planos subidos como foto) aún no se pueden reconocer: `hasText` exige PDF.

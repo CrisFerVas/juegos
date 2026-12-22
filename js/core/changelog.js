@@ -3,6 +3,9 @@
 // `npm run check` lo comprueba, así que cada versión nueva añade aquí lo que cambió para el usuario.
 
 export const CHANGES = [
+  { v: 242, date: '2026-12-22', items: [
+    { id: 'manual-scale', text: 'La app ya no lee sola la escala del plano: solo cuenta la que pones tú, la general en Ajustes del proyecto o la de cada plano. Las que había puesto la app dejan de usarse: si un plano sale «Sin escala», ponla y sus medidas vuelven a calcularse.' },
+  ] },
   { v: 241, date: '2026-12-22', items: [
     { id: 'metrados-icon', text: 'Metrados tiene su propio icono, una wincha, en el plano y en el menú: ya no se confunde con la regla de medir.' },
   ] },
