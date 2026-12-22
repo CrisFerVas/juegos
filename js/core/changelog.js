@@ -3,6 +3,11 @@
 // `npm run check` lo comprueba, así que cada versión nueva añade aquí lo que cambió para el usuario.
 
 export const CHANGES = [
+  { v: 240, date: '2026-12-22', items: [
+    { id: 'metrados-beta', text: 'Metrados, función beta (en pruebas): botón de la regla en el plano para trazar el recorrido de cada partida y pintar lo ejecutado, y sección «Metrados» con los metros, el avance por semana y por mes y el Excel. Los recorridos que trazaste antes vuelven a verse. Comprueba los metros antes de usarlos en una valorización.' },
+    { id: 'tap-through', text: 'Al tocar algo del plano que abre una ventana, ese mismo toque ya no pulsa por error el botón que aparece bajo el dedo. En metrados podía abrir «Pintar avance» solo o cerrar la ficha.' },
+    { id: 'metrados-scale', text: 'Los metrados usan la escala general del proyecto: ya no hay que calibrar plano por plano. Si un plano no tiene escala, puedes ponerla desde la misma barra.' },
+  ] },
   { v: 239, date: '2026-12-22', items: [
     { id: 'general-scale', text: 'Escala general para todos los planos: en Ajustes del proyecto › «Escala de los planos», elige un plano, traza una línea entre dos columnas y escribe cuánto mide. Vale para todos, también para los que subas después.' },
     { id: 'sheet-own-scale', text: 'Si un plano tiene otra escala, cámbiala en su menú ⋮ › «Escala del plano» o en el botón «Escala» de medir: solo le afecta a él. Si su cajetín dice otra distinta, la app te avisa.' },

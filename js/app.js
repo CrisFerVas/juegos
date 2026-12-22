@@ -16,6 +16,7 @@ import { renderSettings } from './views/settings.js';
 import { renderTrash } from './views/trash.js';
 import { renderModels, isOldSampleHouse, purgeModel } from './views/models.js';
 import { renderEquipment } from './views/equipment.js';
+import { renderMetrados } from './views/metrados.js';
 import { renderAppSettings, appMenuHTML } from './views/appsettings.js';
 import { renderReceive } from './views/receive.js';
 import { startPrefsSync } from './core/prefs.js';
@@ -37,6 +38,7 @@ const NAV = [
   { id: 'tasks', label: 'Tareas', icon: 'tasks' },
   { id: 'equipment', label: 'Equipos', icon: 'fan' },
   { id: 'boards', label: 'Tableros', icon: 'grid' },
+  { id: 'metrados', label: 'Metrados', icon: 'ruler', beta: true },
   { id: 'models', label: 'Modelos 3D', icon: 'cube' },
   { id: 'forms', label: 'Partes e inspecciones', short: 'Partes', icon: 'forms' },
   { id: 'team', label: 'Equipo', icon: 'team' },
@@ -271,7 +273,7 @@ async function route() {
         <nav class="nav">
           ${NAV.map((n) => `
             <a href="#/p/${projectId}/${n.id}" class="nav-item ${section === n.id && !(n.id === 'tasks' && query) ? 'active' : ''}">
-              <span class="nav-icon">${icon(n.icon)}</span><span>${n.label}</span>
+              <span class="nav-icon">${icon(n.icon)}</span><span>${n.label}</span>${n.beta ? '<span class="beta-tag">Beta</span>' : ''}
             </a>`).join('')}
         </nav>
         <a href="#/p/${projectId}/trash" class="nav-item ${section === 'trash' ? 'active' : ''}" data-trash-link>
@@ -331,6 +333,7 @@ async function route() {
     models: () => renderModels(view, ctx),
     equipment: () => renderEquipment(view, ctx, new URLSearchParams(query)),
     boards: () => renderEquipment(view, ctx, new URLSearchParams(query), 'board'),
+    metrados: () => renderMetrados(view, ctx),
   };
   const render = renderers[section] || renderers.plans;
   ctx.rerender = async () => {

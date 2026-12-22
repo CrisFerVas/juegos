@@ -90,6 +90,14 @@ export const TUTORIALS = [
     ],
   },
   {
+    id: 'metrar', icon: 'ruler', title: 'Metrados (beta)', summary: 'Función en pruebas: metros de cada instalación y su avance',
+    steps: [
+      { title: 'Función beta', text: 'Metrar está <b>en pruebas</b>: puede fallar o cambiar. Comprueba los metros antes de usarlos en una valorización o en un pedido.' },
+      { title: 'Traza el recorrido', text: 'Crea una <b>partida</b> (por ejemplo, «Ducto de impulsión») y recorre la instalación tramo a tramo: cada arrastre sigue desde el final del anterior. Los metros salen de la <b>escala del plano</b>.' },
+      { title: 'Pinta el avance', text: 'Con <b>Pintar avance</b> pasa el dedo por lo ejecutado, o toca un tramo para marcarlo entero. En el menú <b>Metrados</b> verás el avance por semana y por mes, y el Excel.' },
+    ],
+  },
+  {
     id: 'fotos', icon: 'camera', title: 'Fotos y vídeos en el plano', summary: 'Hacer fotos o grabar vídeos y colocarlos donde se hicieron',
     steps: [
       { title: 'Colocar fotos y vídeos', text: 'Con el modo <b>fotos</b> activo, toca el punto del plano y elige la <b>cámara</b> o la galería. Puedes hacer varias fotos y vídeos seguidos.' },

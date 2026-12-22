@@ -289,6 +289,15 @@ export function modal({ title, body, submitLabel = 'Guardar', onSubmit, wide = f
   trackOverlay(wrap, close);
   // En pantallas táctiles, el "clic" que sigue al toque que abrió el diálogo no debe cerrarlo
   const openedAt = performance.now();
+  // …ni pulsar el botón que haya aparecido bajo el dedo (nº 234): solo valen los clics cuyo toque empezó dentro de la ventana
+  // (`detail` 0 = teclado o código)
+  let pressed = false;
+  wrap.addEventListener('pointerdown', () => (pressed = true), { capture: true, once: true });
+  wrap.addEventListener('click', (e) => {
+    if (pressed || !e.detail) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  }, true);
   wrap.addEventListener('click', (e) => {
     if (e.target.closest('[data-close]')) return close();
     if (e.target === wrap && performance.now() - openedAt > 400) close();

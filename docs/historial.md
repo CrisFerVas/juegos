@@ -2269,3 +2269,17 @@ en el mismo commit que el cambio.
     (salen de `viewer.js`); la exportación a PDF usa la misma regla. Solo el administrador cambia la general. `settings.js` guardaba el
     proyecto desde la copia leída al entrar: ahora usa `ctx.project`, para no borrar la escala recién puesta. Prueba nueva en
     `planscale.test.mjs` (teléfono y PC: medir en un A3, A1 sin ancho guardado, plano que dice 1:20, cambiar la general y volver a ella). `memory.test.mjs` contaba las escuchas a los 300 ms y la app las suelta a los 400: fallaba con la máquina cargada (también en la v238); ahora espera a que bajen.
+
+234. **Metrados, de vuelta como función beta (v240)** (pedido del usuario tras probar la escala general: «ahora sí aplica lo de metrar pero avisa
+    que es una función beta»). Recuperado del commit `0d42808` (nº 201-203): `js/plans/runs.js`, `js/plans/viewerruns.js`,
+    `js/views/metrados.js`, botón de la regla y barra del visor, sección del menú, estilos y prueba. Los recorridos y partidas guardados
+    antes de la v209 vuelven a verse. **Aviso de beta**: etiqueta `.beta-tag` en el menú lateral (`NAV … beta: true`), en el título y en el menú
+    de la regla; tutorial «Metrados (beta)» la primera vez que se abre ese menú (siempre, como «Recortar»), y una línea fija en la pantalla
+    con enlace a Enviar comentarios. Cambios respecto a la versión quitada:
+    (a) los metros usan `calibrationOf` (escala propia → **general del proyecto** → cajetín, nº 233), así que no hay que calibrar plano por
+    plano; sin escala, la barra ofrece «Sin escala · Ponerla». (b) **Fallo encontrado**: en táctil, el toque que abría la ficha de un recorrido
+    pulsaba también el botón que aparecía bajo el dedo («Pintar avance», «Marcar todo…» o «Eliminar»); posible motivo del «no funciona muy
+    bien». Arreglado en `modal()` para toda la app: se descartan los clics cuyo `pointerdown` no empezó dentro de la ventana. (c) En
+    horizontal el menú se salía de la pantalla: se ancla a la barra y se desplaza por dentro. (d) Nombres de plano largos: bajan de línea en
+    «Por plano» (la captura del nº 203). (e) Radios, sombras y colores según los nº 225-231. **Pendiente** igual que en el nº 201: tramos
+    verticales entre plantas. Quitar la etiqueta beta cuando el usuario lo dé por bueno.
