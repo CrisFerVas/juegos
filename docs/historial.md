@@ -2253,3 +2253,19 @@ en el mismo commit que el cambio.
     encabezados (barras, menú lateral, visor, visor 3D, ventanas, ficha de tarea, menú ⚙) y de los botones principales, en los dos temas y
     las dos combinaciones; también en las muestras de ⚙ › Apariencia. `--bar-line` queda solo para el contorno del foco con teclado.
     En oscuro, `.btn-primary` pasa de celeste a azul (`#1a61c2`, texto blanco). La prueba `aspecto:` comprueba las dos cosas.
+
+233. **Escala general de los planos del proyecto (v239)** (pedido del usuario: «en la configuración de un proyecto, me permita colocar escala
+    general para todos los planos […] introduciendo una medida real, generalmente usando las columnas»). Ajustes del proyecto › tarjeta
+    «Escala de los planos»: «Medir en un plano» (elige el plano y abre el visor con Calibrar puesta: `?calibrate=general&back=…`), línea entre
+    dos columnas, medida real y se guarda en `project.planScale = { n, written, sheetId, sheetName, reference, by, at }`. También «Escribir
+    1:N» y «Quitar». Se guarda la **escala 1:N**, no los metros por ancho, porque así vale para papeles de otro tamaño (A3 y A1); la medida a
+    mano se ajusta a la escala habitual (o a la del cajetín) si queda a menos del 1 %. Un plano de imagen no tiene papel conocido: su escala
+    general (`mPerPx`) solo vale para imágenes del mismo tamaño, y Ajustes lista los planos que quedan sin escala.
+    Qué escala manda (`calibrationOf` en `planscale.js`): la puesta a mano en el plano → la general → la leída del cajetín. La general **no se
+    copia a los planos** (al cambiarla cambian todos, y los nuevos ya la usan). Si el cajetín de un plano dice otra, el visor lo avisa una vez
+    por sesión con «Usar 1:20» (con PDF reducidos conserva la proporción: `differentScale`). La del plano se cambia en su menú ⋮ › «Escala del
+    plano» (nuevo) o en el botón «Escala» de medir, con «Usar la escala general» para volver. La ventana de medir enseña la escala que
+    resulta mientras se escribe y, al administrador, «Usar para todos los planos del proyecto». Ventanas y tarjeta en `views/scaledialogs.js`
+    (salen de `viewer.js`); la exportación a PDF usa la misma regla. Solo el administrador cambia la general. `settings.js` guardaba el
+    proyecto desde la copia leída al entrar: ahora usa `ctx.project`, para no borrar la escala recién puesta. Prueba nueva en
+    `planscale.test.mjs` (teléfono y PC: medir en un A3, A1 sin ancho guardado, plano que dice 1:20, cambiar la general y volver a ella). `memory.test.mjs` contaba las escuchas a los 300 ms y la app las suelta a los 400: fallaba con la máquina cargada (también en la v238); ahora espera a que bajen.

@@ -84,7 +84,7 @@ export const TUTORIALS = [
   {
     id: 'medir', icon: 'ruler', title: 'Medir distancias y áreas', summary: 'Calibrar la escala y medir sobre el plano',
     steps: [
-      { title: 'Primero, la escala', text: 'Toca <b>«Sin escala»</b> y elige la escala del plano (1:50, 1:100…) o traza una línea sobre una <b>cota conocida</b> con la herramienta Calibrar.' },
+      { title: 'Primero, la escala', text: 'Toca <b>«Sin escala»</b> y elige la escala del plano (1:50, 1:100…) o traza una línea sobre una <b>cota conocida</b> con la herramienta Calibrar. Si todos los planos tienen la misma, ponla una sola vez en <b>Ajustes</b> del proyecto.' },
       { title: 'Distancia', text: 'Arrastra de un punto a otro: la medida aparece en metros junto a la línea.' },
       { title: 'Recorrido y área', text: '<b>Recorrido</b>: toca cada punto y pulsa Terminar (suma los tramos). <b>Área</b>: toca los vértices y cierra tocando el primero.' },
     ],

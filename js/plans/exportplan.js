@@ -5,7 +5,8 @@
 // Usa pdf-lib (vendor/pdf-lib, va con la app; el service worker lo precarga).
 
 import { db, fileBlob, statusOf } from '../core/db.js';
-import { withDoc } from './hires.js';
+import { withDoc, pdfPageWidthMm } from './hires.js';
+import { calibrationOf } from './planscale.js';
 import { formatLength, formatArea } from './markup.js';
 import { esc, modal, toast, download } from '../core/ui.js';
 
@@ -398,7 +399,8 @@ export async function buildSheetsPdf(ctx, sheets, opts = { markups: true, tasks:
 
     const painter = createPainter(PDFLib, out, page, font, toPdf);
     if (opts.markups) {
-      const metersPerPx = s.calibration?.metersPerWidth ? s.calibration.metersPerWidth / W : null;
+      const cal = calibrationOf(s, ctx.project, await pdfPageWidthMm(s));
+      const metersPerPx = cal?.metersPerWidth ? cal.metersPerWidth / W : null;
       allMarkups
         .filter((m) => m.sheetId === s.id && !['photo', 'link', 'attach', 'run'].includes(m.type) && m.points?.length)
         .sort((a, b) => a.createdAt - b.createdAt)

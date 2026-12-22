@@ -1,6 +1,7 @@
 import { db, exportProject } from '../core/db.js';
 import { esc, toast, download } from '../core/ui.js';
 import { session, isAdmin } from '../core/sync.js';
+import { mountScaleCard } from './scaledialogs.js';
 import {
   remindersSupported, permission, getReminderSettings, saveReminderSettings, enableReminders, testReminder, reminderPlan, slotsFor, fmtMin,
 } from '../project/reminders.js';
@@ -13,7 +14,7 @@ export function renderSettings(view, ctx) {
   const lock = admin ? '' : 'disabled';
   const adminNote = admin ? '' : '<p class="muted small">Solo los administradores pueden cambiar esto.</p>';
   view.innerHTML = `
-    <div class="page-head"><div><h1 class="sec-title">Ajustes</h1><p class="muted">Datos del proyecto, categorías y exportación.</p></div></div>
+    <div class="page-head"><div><h1 class="sec-title">Ajustes</h1><p class="muted">Datos del proyecto, escala de los planos, categorías y exportación.</p></div></div>
 
     <div class="grid settings-grid">
       <form class="card" id="project-form">
@@ -29,6 +30,8 @@ export function renderSettings(view, ctx) {
         <button class="btn btn-primary">Guardar</button>
         </fieldset>
       </form>
+
+      <section class="card" id="scale-card"></section>
 
       <form class="card" id="cat-form">
         <h3>Categorías de tareas</h3>
@@ -61,12 +64,13 @@ export function renderSettings(view, ctx) {
       </section>
     </div>`;
 
+  mountScaleCard(view.querySelector('#scale-card'), ctx);
   view.querySelector('#project-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const v = Object.fromEntries(new FormData(e.target));
     if (!v.name.trim()) return toast('El nombre es obligatorio', 'error');
-    Object.assign(p, { name: v.name.trim(), code: v.code.trim(), client: v.client.trim(), address: v.address.trim(), updatedAt: Date.now() });
-    await db.put('projects', p);
+    Object.assign(ctx.project, { name: v.name.trim(), code: v.code.trim(), client: v.client.trim(), address: v.address.trim(), updatedAt: Date.now() });
+    await db.put('projects', ctx.project);
     toast('Proyecto actualizado');
     ctx.rerender();
   });
@@ -74,8 +78,8 @@ export function renderSettings(view, ctx) {
     e.preventDefault();
     const cats = [...new Set(e.target.categories.value.split('\n').map((s) => s.trim()).filter(Boolean))];
     if (!cats.length) return toast('Añade al menos una categoría', 'error');
-    p.categories = cats;
-    await db.put('projects', p);
+    ctx.project.categories = cats; // `ctx.project`, no `p`: cambia al guardar la escala general
+    await db.put('projects', ctx.project);
     toast('Categorías guardadas');
   });
   view.querySelector('#export').addEventListener('click', async (e) => {

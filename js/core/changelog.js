@@ -3,6 +3,10 @@
 // `npm run check` lo comprueba, así que cada versión nueva añade aquí lo que cambió para el usuario.
 
 export const CHANGES = [
+  { v: 239, date: '2026-12-22', items: [
+    { id: 'general-scale', text: 'Escala general para todos los planos: en Ajustes del proyecto › «Escala de los planos», elige un plano, traza una línea entre dos columnas y escribe cuánto mide. Vale para todos, también para los que subas después.' },
+    { id: 'sheet-own-scale', text: 'Si un plano tiene otra escala, cámbiala en su menú ⋮ › «Escala del plano» o en el botón «Escala» de medir: solo le afecta a él. Si su cajetín dice otra distinta, la app te avisa.' },
+  ] },
   { v: 238, date: '2026-12-22', items: [
     { id: 'plain-blue', text: 'Encabezados y botones principales en azul liso, sin la raya de color debajo, en Claro y en Oscuro y con las dos combinaciones de colores. En Oscuro, los botones principales pasan de celeste a azul.' },
   ] },

@@ -2857,3 +2857,11 @@ html.sel-menus label:has(> select:not([multiple]):not([size]):not([data-native])
 /* Nº 232 · En oscuro, los botones principales también en azul (el acento claro queda para textos, iconos y selección) */
 :where(:root[data-theme="dark"]) .btn-primary { background: #1a61c2; border-color: #1a61c2; color: #ffffff; }
 :where(:root[data-theme="dark"]) .btn-primary:hover { background: #2470d6; border-color: #2470d6; }
+
+/* Nº 233 · Escala general de los planos (Ajustes del proyecto) */
+.scale-now { margin: 0 0 4px; }
+.scale-now strong { font-size: 1.4rem; margin-right: 6px; }
+.scale-more { margin-top: 12px; }
+.scale-more summary { cursor: pointer; padding: 8px 0; font-weight: 600; }
+.scale-list { margin: 0 0 10px; padding: 0; list-style: none; max-height: 240px; overflow-y: auto; }
+.scale-list li { padding: 6px 0; border-bottom: 1px solid var(--border); }

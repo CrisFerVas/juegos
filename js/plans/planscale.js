@@ -70,3 +70,45 @@ export async function detectScale(sheet) {
   if (!hasText(sheet)) return { auto: null, candidates: [], none: false };
   return scalesInIndex(await sheetTextIndex(sheet));
 }
+
+// ---------- Escala general del proyecto (nº 233) ----------
+// `project.planScale = { n, written, mPerPx, w, h, sheetId, sheetName, reference, by, at }`:
+//  · `n`: escala real (1:n) medida sobre un plano PDF. Vale para cualquier tamaño de papel, porque se aplica al ancho de cada uno.
+//  · `written`: la que dice el cajetín del plano medido (si el PDF está reducido, no coincide con `n`).
+//  · `mPerPx`, `w`, `h`: cuando se midió en un plano de imagen (sin papel conocido): solo vale para imágenes del mismo tamaño.
+
+const isGeneral = (g) => !!(g && (g.n > 0 || g.mPerPx > 0));
+
+/** Escala propia del plano: puesta a mano (la leída sola del cajetín cede ante la general). */
+export const hasOwnScale = (sheet) => !!sheet.calibration && !sheet.calibration.auto;
+
+/** ¿La escala general sirve para este plano? (sin leer el PDF) */
+export const generalFits = (sheet, g) => isGeneral(g)
+  && (g.n ? !!(sheet.pageWidthMm || sheet.pdfFileId) : !sheet.pdfFileId && sheet.width === g.w && sheet.height === g.h);
+
+/** Calibración que usa un plano: la suya, la general del proyecto o la leída del cajetín, en ese orden. */
+export function calibrationOf(sheet, project, paperMm = sheet.pageWidthMm) {
+  if (hasOwnScale(sheet)) return sheet.calibration;
+  const g = project?.planScale;
+  if (generalFits(sheet, g)) {
+    if (!g.n) return { method: 'line', metersPerWidth: g.mPerPx * sheet.width, general: true };
+    if (paperMm) return { method: 'scale', scale: g.n, metersPerWidth: (paperMm * g.n) / 1000, general: true };
+  }
+  return sheet.calibration || null;
+}
+
+/** Escala 1:N de una medida a mano: si queda a menos de un 1 % de una habitual (o de la del cajetín), es esa. */
+export function snapScale(n, written = null) {
+  const near = [written, ...COMMON].filter((c) => c >= 10 && Math.abs(n / c - 1) <= 0.01);
+  return near.length ? near.reduce((a, b) => (Math.abs(n / b - 1) < Math.abs(n / a - 1) ? b : a)) : Math.round(n * 100) / 100;
+}
+
+/**
+ * Plano con otra escala escrita que la del plano con el que se midió la general: { written, scale } para proponerla, o null.
+ * Con PDF reducidos se mantiene la proporción (medido 1:71 donde dice 1:50 → uno que dice 1:20 mide 1:28,4).
+ */
+export function differentScale(g, auto) {
+  const base = g?.written || (COMMON.has(g?.n) ? g.n : null);
+  if (!base || !auto || Math.abs(auto.n / base - 1) < 0.02) return null;
+  return { written: auto.n, scale: Math.round(((g.n * auto.n) / base) * 100) / 100 };
+}

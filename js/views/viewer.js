@@ -14,7 +14,8 @@ import { createMarkupLayer, MARKUP_COLORS } from '../plans/markup.js';
 import { openExportDialog } from '../plans/exportplan.js';
 import { createFindBar } from '../plans/findtext.js';
 import { mountAutoLinks } from '../plans/autolinks.js';
-import { detectScale } from '../plans/planscale.js';
+import { calibrationOf, detectScale, differentScale, hasOwnScale } from '../plans/planscale.js';
+import { measuredScaleDialog, saveSheetScale, scaleText, sheetScaleDialog } from './scaledialogs.js';
 import { mountEquipLayer, equipPinMenu } from '../plans/equiplayer.js';
 import { openEquipByKey, placeEquipPin, unplaceEquipPin } from './equipcard.js';
 import { newItemDialog, askNewCategory } from './equipdialogs.js';
@@ -30,6 +31,7 @@ import { loadLinkPins, linkPinsHTML, addLinkPin, addAttachPin, openAttachViewer,
 
 const TAP_TOLERANCE = 6;
 const LONG_PRESS_MS = 450;
+const scaleAsked = new Set(); // planos en los que ya se avisó de que dicen otra escala (en esta sesión)
 
 const RAIL_GROUPS = { draw: ['pen', 'marker', 'zone', 'clip', 'eraser'], shapes: ['line', 'polyline', 'arrow', 'rect', 'ellipse', 'cloud'], measure: ['measure', 'path', 'area', 'calibrate'] };
 
@@ -265,11 +267,16 @@ export async function renderViewer(view, ctx, sheetId, params) {
   }
   const markupBtn = view.querySelector('#markup-mode');
   const currentSheet = () => ctx.sheet(sheet.id) || sheet;
+  // Escala con la que se mide: la del plano, la general del proyecto o la leída del cajetín (nº 233)
+  let paperMm = sheet.pageWidthMm || null;
+  const calibration = () => calibrationOf(currentSheet(), ctx.project, paperMm);
+  // Abierto para medir la escala: 'general' (desde Ajustes, para todos los planos) o 'plano' (desde el menú del plano)
+  let calibrateFor = canEdit(ctx.project.id) ? params.get('calibrate') : null;
   const markup = createMarkupLayer({
     ctx, sheet, stage,
     getScale: () => state.scale,
-    getCalibration: () => currentSheet().calibration,
-    onCalibrate: (points) => calibrateDialog(points),
+    getCalibration: () => calibration(),
+    onCalibrate: (points) => onMeasured(points).catch(logError('Visor: calibrar')),
     onRecord: () => recordHist({ src: 'markup' }),
     onColorShown: (c) => {
       hiddenColors = hiddenColors.filter((h) => h !== c);
@@ -370,7 +377,7 @@ export async function renderViewer(view, ctx, sheetId, params) {
     const s = markup.settings;
     markupBar.querySelectorAll('[data-tool]').forEach((b) => b.classList.toggle('active', b.dataset.tool === s.tool));
     if (['polyline', 'zone'].includes(s.tool)) maybeTutorial('formas');
-    else if (['measure', 'path', 'area', 'calibrate'].includes(s.tool)) maybeTutorial('medir');
+    else if (['measure', 'path', 'area', 'calibrate'].includes(s.tool) && !calibrateFor) maybeTutorial('medir');
     markupBar.querySelectorAll('[data-color]').forEach((b) => b.classList.toggle('active', b.dataset.color === s.color));
     markupBar.querySelectorAll('[data-width]').forEach((b) => b.classList.toggle('active', Number(b.dataset.width) === s.width));
     // Grupos de la barra: muestran la herramienta elegida (o la última usada del grupo)
@@ -401,7 +408,7 @@ export async function renderViewer(view, ctx, sheetId, params) {
     }
     if (s.tool !== 'clip') markup.clipCancel();
     updateScaleChip();
-    const needsScale = ['measure', 'path', 'area'].includes(s.tool) && !currentSheet().calibration;
+    const needsScale = ['measure', 'path', 'area'].includes(s.tool) && !calibration();
     const hints = {
       hand: 'Arrastra para mover el plano',
       text: 'Toca el plano donde quieres escribir',
@@ -411,7 +418,7 @@ export async function renderViewer(view, ctx, sheetId, params) {
       zone: markup.multiPending() ? 'Sigue el contorno · termina el último trazo sobre el primer punto ◯ para cerrar y resaltar' : 'Traza el contorno de la zona en tramos; ciérralo sobre el primer punto para resaltar el interior',
       polyline: markup.multiPending() ? 'El siguiente trazo sigue desde el final · pulsa Terminar al acabar' : 'Traza el primer tramo; los siguientes se unen al final del anterior',
       area: 'Toca los vértices; toca el primero (o Terminar) para cerrar',
-      calibrate: 'Traza una línea sobre una cota conocida del plano',
+      calibrate: calibrateFor === 'general' ? 'Traza una línea entre dos columnas (o ejes) cuya distancia conozcas' : 'Traza una línea sobre una cota conocida del plano',
       clip: 'Experimental · ajusta el recuadro sobre el resaltado; «Borrar dentro» quita lo que cubre',
     };
     if (needsScale) return showHint('Primero calibra la escala: pulsa «Sin escala» o usa la herramienta Calibrar');
@@ -471,96 +478,72 @@ export async function renderViewer(view, ctx, sheetId, params) {
   onTap(view.querySelector('#clip-cut'), () => applyClip('cut'));
   onTap(view.querySelector('#clip-keep'), () => applyClip('keep'));
   onTap(view.querySelector('#clip-help'), () => openTutorial('recortar'));
-  view.querySelector('#scale-chip').onclick = () => calibrateDialog(null);
 
-  // ---------- Escala / calibración ----------
-  const nfScale = new Intl.NumberFormat('es', { maximumFractionDigits: 2 });
+  // ---------- Escala / calibración (ventanas en scaledialogs.js; qué escala manda, en planscale.js) ----------
   function updateScaleChip() {
-    const c = currentSheet().calibration;
+    const c = calibration();
     const chip = view.querySelector('#scale-chip');
     chip.classList.toggle('scale-set', !!c);
-    chip.textContent = !c ? 'Sin escala' : c.method === 'scale' ? `Escala 1:${nfScale.format(c.scale)}` : 'Escala calibrada';
-    chip.title = c?.auto ? `Escala leída ${c.source === 'cajetín' ? 'del cajetín' : `del plano («${c.source}»)`}. Pulsa para cambiarla` : 'Escala del plano para las mediciones';
+    chip.textContent = !c ? 'Sin escala' : c.method === 'scale' ? `Escala ${scaleText(c)}` : 'Escala calibrada';
+    chip.title = c?.general ? 'Escala general del proyecto. Pulsa para poner otra a este plano'
+      : c?.auto ? `Escala leída ${c.source === 'cajetín' ? 'del cajetín' : `del plano («${c.source}»)`}. Pulsa para cambiarla` : 'Escala del plano para las mediciones';
   }
-  // Escala leída del plano (nº 222): un plano sin escala toma sola la que dice su cajetín («ESC. 1:50»), con «Cambiar» en el aviso.
-  // No se vuelve a aplicar si se quitó a mano (`noAutoScale`); si hay varias escalas sin una clara, se proponen en la ventana.
-  if (canEdit(ctx.project.id) && !currentSheet().calibration && !currentSheet().noAutoScale) {
-    detectScale(currentSheet()).then(async ({ auto }) => {
-      if (!auto || !canvas.isConnected || currentSheet().calibration) return;
-      const paperMm = await pdfPageWidthMm(currentSheet());
-      if (!paperMm || !canvas.isConnected || currentSheet().calibration) return;
-      const source = auto.block ? 'cajetín' : auto.text;
-      await saveCalibration({ method: 'scale', scale: auto.n, metersPerWidth: (paperMm * auto.n) / 1000, auto: true, source, by: userName(), at: Date.now() });
-      toast(`Escala 1:${nfScale.format(auto.n)} leída ${auto.block ? 'del cajetín del plano' : `del plano («${auto.text}»)`}`, 'ok', { title: 'Escala del plano', key: 'auto-scale',
-        action: { label: 'Cambiar', run: () => calibrateDialog(null) } });
-    }).catch(logError('Visor: escala del plano'));
-  }
-  async function saveCalibration(calibration) {
-    const fresh = (await db.get('sheets', sheet.id)) || currentSheet();
-    if (calibration) fresh.calibration = calibration;
-    else delete fresh.calibration;
-    // Quitada a mano: no volver a aplicar la escala leída del plano al abrirlo
-    if (!calibration) fresh.noAutoScale = true;
-    await db.put('sheets', fresh);
-    await ctx.reload();
+  const scaleChanged = () => {
     markup.render();
     syncMarkupBar();
-  }
-  async function calibrateDialog(points) {
-    const c = currentSheet().calibration;
-    const paperMm = await pdfPageWidthMm(currentSheet());
-    // Escalas escritas en el plano (nº 222), para elegirlas con un toque
-    const found = !points && paperMm ? await detectScale(currentSheet()).catch(() => ({ candidates: [], none: false })) : { candidates: [], none: false };
-    const pxLen = points ? Math.hypot((points[1][0] - points[0][0]) * W, (points[1][1] - points[0][1]) * H) : 0;
-    if (points && pxLen * state.scale < 10) return toast('Traza una línea más larga sobre la cota', 'error');
-    const { el } = modal({
-      title: 'Escala del plano',
-      body: points
-        ? `<p class="muted small">¿Cuánto mide en la realidad la línea que has trazado?</p>
-           <div class="row2">
-             <label class="field"><span>Medida real *</span><input id="cal-len" name="len" inputmode="decimal" required placeholder="Ej. 8,50" /></label>
-             <label class="field"><span>Unidad</span><select id="cal-unit" name="unit"><option value="1">m</option><option value="0.01">cm</option><option value="0.001">mm</option></select></label>
-           </div>`
-        : `${paperMm ? `
-           <label class="field"><span>Escala del plano (1:N)</span>
-             <input id="cal-scale" name="scale" inputmode="decimal" placeholder="Ej. 100" value="${c?.method === 'scale' ? c.scale : ''}" /></label>
-           ${found.candidates.length ? `<div class="cal-found"><span class="muted small">Escrita en el plano:</span>
-             ${found.candidates.map((f) => `<button type="button" class="cal-pick${c?.method === 'scale' && c.scale === f.n ? ' active' : ''}" data-scale="${f.n}" title="${esc(f.text)}">1:${nfScale.format(f.n)}${f.block ? ' <small>cajetín</small>' : ''}</button>`).join('')}</div>`
-             : found.none ? '<p class="muted small">El cajetín dice que el plano no está a escala (S/E): calibra con una cota.</p>' : ''}
-           ${c?.auto ? `<p class="muted small">${c.source === 'cajetín' ? 'Leída del cajetín del plano.' : `Leída del plano: «${esc(c.source)}».`}</p>` : ''}
-           <p class="muted small">Tamaño del papel: ${nfScale.format(paperMm)} mm de ancho. Usa la escala de impresión que indica el cajetín del plano.</p>
-           <p class="muted small">¿No conoces la escala? Usa la herramienta <strong>Calibrar</strong> y traza una línea sobre una cota del plano.</p>`
-          : `<p>Para medir, primero indica una medida conocida del plano.</p>
-             <p class="muted small">Elige la herramienta <strong>Calibrar</strong> en la barra y traza una línea sobre una cota (por ejemplo, una distancia entre ejes); después escribe cuánto mide en la realidad.</p>`}
-           ${c ? '<hr /><button type="button" class="btn btn-sm" id="cal-clear">Quitar calibración</button>' : ''}`,
-      submitLabel: points || paperMm ? 'Guardar escala' : 'Entendido',
-      onSubmit: async (v) => {
-        const num = (x) => Number(String(x || '').replace(/\s/g, '').replace(',', '.'));
-        if (points) {
-          const meters = num(v.len) * Number(v.unit);
-          if (!(meters > 0)) return toast('Escribe una medida válida', 'error'), false;
-          await saveCalibration({ method: 'line', metersPerWidth: (meters * W) / pxLen, reference: `${v.len} ${({ 1: 'm', 0.01: 'cm', 0.001: 'mm' })[v.unit]}`, by: userName(), at: Date.now() });
-          toast('Escala calibrada');
-        } else if (paperMm) {
-          const n = num(v.scale);
-          if (!(n > 0)) return toast('Escribe la escala, por ejemplo 100 para 1:100', 'error'), false;
-          await saveCalibration({ method: 'scale', scale: n, metersPerWidth: (paperMm * n) / 1000, by: userName(), at: Date.now() });
-          toast(`Escala 1:${nfScale.format(n)} guardada`);
-        }
+  };
+  const openScale = () => sheetScaleDialog(ctx, currentSheet(), {
+    onSaved: scaleChanged,
+    onMeasure: (close) => {
+      close();
+      if (state.mode !== 'draw') setMode('draw');
+      markup.setTool('calibrate');
+      syncMarkupBar();
+    },
+  });
+  async function onMeasured(points) {
+    if (Math.hypot((points[1][0] - points[0][0]) * W, (points[1][1] - points[0][1]) * H) * state.scale < 10) return toast('Traza una línea más larga sobre la cota', 'error');
+    await measuredScaleDialog(ctx, currentSheet(), points, {
+      general: calibrateFor === 'general',
+      onSaved: () => {
+        calibrateFor = null;
+        markup.setTool('measure'); // para comprobarla midiendo otra distancia
+        scaleChanged();
       },
     });
-    el.querySelectorAll('.cal-pick').forEach((b) => b.addEventListener('click', () => {
-      const input = el.querySelector('#cal-scale');
-      input.value = b.dataset.scale;
-      el.querySelectorAll('.cal-pick').forEach((x) => x.classList.toggle('active', x === b));
-      input.focus();
-    }));
-    el.querySelector('#cal-clear')?.addEventListener('click', async () => {
-      await saveCalibration(null);
-      el.remove();
-      toast('Calibración eliminada');
-    });
-    if (points) markup.setTool(markup.settings.tool === 'calibrate' ? 'measure' : markup.settings.tool);
+  }
+  view.querySelector('#scale-chip').onclick = openScale;
+  // Planos antiguos sin el ancho del papel guardado: se lee del PDF para poder aplicar la escala general
+  const paperReady = paperMm || !ctx.project.planScale ? Promise.resolve() : pdfPageWidthMm(sheet).then((mm) => {
+    paperMm = mm;
+    if (mm && canvas.isConnected) scaleChanged();
+  });
+  // Escala leída del plano (nº 222): un plano sin escala toma sola la que dice su cajetín («ESC. 1:50»), con «Cambiar» en el aviso.
+  // No se vuelve a aplicar si se quitó a mano (`noAutoScale`); si hay varias escalas sin una clara, se proponen en la ventana.
+  // Con escala general (nº 233) manda ella; si el plano dice otra distinta, se propone una vez por sesión.
+  if (canEdit(ctx.project.id) && !calibrateFor && !hasOwnScale(currentSheet())) {
+    paperReady.then(() => detectScale(currentSheet())).then(async ({ auto }) => {
+      if (!auto || !canvas.isConnected || hasOwnScale(currentSheet())) return;
+      const where = auto.block ? 'del cajetín del plano' : `del plano («${auto.text}»)`;
+      if (calibration()?.general) {
+        const other = differentScale(ctx.project.planScale, auto);
+        if (!other || scaleAsked.has(sheet.id)) return;
+        scaleAsked.add(sheet.id);
+        toast(`Este plano dice 1:${other.written} y se está midiendo con la general, ${scaleText(calibration())}.`, 'warn', { title: 'Otra escala en este plano', key: 'auto-scale',
+          action: { label: `Usar 1:${other.written}`, run: async () => {
+            await saveSheetScale(ctx, sheet, { method: 'scale', scale: other.scale, metersPerWidth: (paperMm * other.scale) / 1000, by: userName(), at: Date.now() });
+            if (canvas.isConnected) scaleChanged();
+          } } });
+        return;
+      }
+      if (currentSheet().calibration || currentSheet().noAutoScale) return;
+      const mm = await pdfPageWidthMm(currentSheet());
+      if (!mm || !canvas.isConnected || calibration()) return;
+      const c = { method: 'scale', scale: auto.n, metersPerWidth: (mm * auto.n) / 1000, auto: true, source: auto.block ? 'cajetín' : auto.text, by: userName(), at: Date.now() };
+      await saveSheetScale(ctx, sheet, c);
+      scaleChanged();
+      toast(`Escala ${scaleText(c)} leída ${where}`, 'ok', { title: 'Escala del plano', key: 'auto-scale', action: { label: 'Cambiar', run: openScale } });
+    }).catch(logError('Visor: escala del plano'));
   }
   markupBar.querySelectorAll('[data-color]').forEach((b) => (b.onclick = () => { markup.setColor(b.dataset.color); syncMarkupBar(); }));
   markupBar.querySelectorAll('[data-width]').forEach((b) => (b.onclick = () => { markup.setWidth(Number(b.dataset.width)); syncMarkupBar(); }));
@@ -1323,6 +1306,11 @@ export async function renderViewer(view, ctx, sheetId, params) {
   await new Promise((r) => requestAnimationFrame(r));
   fit();
   setMode(state.mode);
+  if (calibrateFor) {
+    setMode('draw');
+    markup.setTool('calibrate');
+    syncMarkupBar();
+  }
   if (params.get('compare')) compare.open(params.get('compare'));
   // ---------- Buscar texto escrito en el plano (nº 70; módulo findtext.js) ----------
   const finder = createFindBar({ view, sheet, W, H, maxScale: MAX_SCALE, canvas, stage, centerOn, fitScale, showHint });

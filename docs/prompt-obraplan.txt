@@ -105,7 +105,7 @@ numeradas y dime en qué orden van. Todo el texto de la interfaz y los comentari
   botón del que hablan).
 - PC con teclado: Ctrl+F buscar texto, Ctrl+Z / Ctrl+Y deshacer/rehacer, Supr eliminar y Ctrl+D copiar la
   anotación seleccionada, Intro terminar y Retroceso quitar el último tramo, Esc cerrar.
-- MEDICIONES: calibrar con una cota conocida o con escala 1:N usando el tamaño real del papel del PDF;
+- MEDICIONES: calibrar con una cota conocida o con escala 1:N usando el tamaño real del papel del PDF; escala general del proyecto (medida en un plano) con excepción por plano;
   medir distancia, recorrido (varios puntos) y área.
 - FOTOS EN EL PLANO: tocar un punto y elegir cámara o galería; icono de cámara con contador; visor a pantalla
   completa con deslizamiento y zoom; descripción; anotar la foto (mismas herramientas, sin mediciones);

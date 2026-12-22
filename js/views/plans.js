@@ -8,6 +8,7 @@ import { maybeTutorial } from '../core/tutorials.js';
 import { canEdit } from '../core/sync.js';
 import { fileToSheets, pdfPageCount, isPdf } from '../media/media.js';
 import { openExportDialog } from '../plans/exportplan.js';
+import { measureHref, sheetScaleDialog } from './scaledialogs.js';
 import {
   SUGGESTED_FOLDERS, allFolders, childFolders, sheetsIn, normPath, parentOf, baseName, cleanName, isInside, prettyPath,
   folderOptions, folderPickerHTML, folderFromForm, createFolder, moveFolder, deleteFolder,
@@ -330,6 +331,8 @@ function sheetActions(ctx, pages) {
     { icon: 'folderMove', label: 'Mover a otra carpeta', run: () => moveCopyDialog(ctx, pages, 'move') },
     { icon: 'copy', label: 'Copiar a otra carpeta', run: () => moveCopyDialog(ctx, pages, 'copy') },
     { icon: 'edit', label: isDoc ? 'Renombrar, páginas y separar' : 'Renombrar y versiones', run: () => (isDoc ? docDialog(ctx, first.docId) : editSheet(ctx, first)) },
+    { icon: 'ruler', label: isDoc ? 'Escala del documento' : 'Escala del plano', run: () => sheetScaleDialog(ctx, first, { pages,
+      ...(isDoc ? {} : { onMeasure: () => (location.hash = measureHref(ctx, first.id, 'plano', `#/p/${ctx.project.id}/plans`)) }) }) },
     { icon: 'trash', label: 'Mover a la papelera', danger: true, run: () => trashSheets(ctx, pages, { animateFrom: document.querySelector(isDoc ? `[data-doc-card="${CSS.escape(first.docId)}"]` : `[data-sheet-card="${CSS.escape(first.id)}"]`), label: name }) },
   ];
   const { el, close } = modal({
