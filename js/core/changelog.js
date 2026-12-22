@@ -3,6 +3,9 @@
 // `npm run check` lo comprueba, así que cada versión nueva añade aquí lo que cambió para el usuario.
 
 export const CHANGES = [
+  { v: 238, date: '2026-12-22', items: [
+    { id: 'plain-blue', text: 'Encabezados y botones principales en azul liso, sin la raya de color debajo, en Claro y en Oscuro y con las dos combinaciones de colores. En Oscuro, los botones principales pasan de celeste a azul.' },
+  ] },
   { v: 237, date: '2026-12-21', items: [
     { id: 'fast-nav', text: 'La app responde al momento: al cambiar de pantalla o cerrar una ventana ya puedes tocar lo siguiente sin esperar (antes se perdían los toques durante un instante). Menús, ventanas y fichas abren y cierran más rápido.' },
     { id: 'rounder', text: 'Esquinas más redondeadas en tarjetas, botones, ventanas y menús, y tarjetas otra vez con el borde fino de antes.' },

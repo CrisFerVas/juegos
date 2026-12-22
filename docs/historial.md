@@ -2248,3 +2248,8 @@ en el mismo commit que el cambio.
       equipos sin aparición escalonada; botones sin transición al pulsar; carpetas de Planos se abren sin animación.
     - **Esquinas**: `--radius-sm` 7, `--radius` 10, `--radius-lg` 14, `--radius-xl` 18 px en lugar de los 6 px fijos (los pines del plano no cambian).
     - Pruebas nuevas `respuesta:` (teléfono y PC).
+
+232. **Azul liso, sin raya debajo (v238)**: a petición del usuario (captura de Planos en PC) se quitó la línea amarilla/celeste de todos los
+    encabezados (barras, menú lateral, visor, visor 3D, ventanas, ficha de tarea, menú ⚙) y de los botones principales, en los dos temas y
+    las dos combinaciones; también en las muestras de ⚙ › Apariencia. `--bar-line` queda solo para el contorno del foco con teclado.
+    En oscuro, `.btn-primary` pasa de celeste a azul (`#1a61c2`, texto blanco). La prueba `aspecto:` comprueba las dos cosas.

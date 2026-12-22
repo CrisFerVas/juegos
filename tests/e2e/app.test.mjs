@@ -231,14 +231,17 @@ for (const desktop of [false, true]) test(`aspecto: Claro y Oscuro (los del disp
     }
   }
   // Las ventanas y la ficha de tarea llevan el mismo encabezado, en claro y en oscuro
-  const head = (sel) => page.locator(sel).evaluate((e) => [getComputedStyle(e).backgroundColor, getComputedStyle(e).color, getComputedStyle(e).borderBottomColor]);
-  const blue = ['rgb(1, 35, 87)', 'rgb(255, 255, 255)', 'rgb(238, 193, 79)'];
+  const head = (sel) => page.locator(sel).evaluate((e) => [getComputedStyle(e).backgroundColor, getComputedStyle(e).color, getComputedStyle(e).borderBottomWidth]);
+  const blue = ['rgb(1, 35, 87)', 'rgb(255, 255, 255)', '0px']; // azul liso, sin raya debajo (nº 232)
+  assert.equal(await page.locator('.page-head .btn-primary').evaluate((e) => getComputedStyle(e).boxShadow), 'none');
   await page.click('.page-head .btn-primary');
   await page.waitForSelector('.modal-head h2');
   for (const colorScheme of ['light', 'dark']) {
     await page.emulateMedia({ colorScheme });
     await until(page, (t) => document.documentElement.dataset.theme === t, colorScheme);
     assert.deepEqual(await head('.modal-head'), blue, `ventana, ${colorScheme}`);
+    const btn = colorScheme === 'dark' ? 'rgb(26, 97, 194)' : 'rgb(1, 79, 174)';
+    await until(page, (c) => getComputedStyle(document.querySelector('.modal-foot .btn-primary')).backgroundColor === c, btn); // azul en los dos temas
   }
   await page.keyboard.press('Escape');
   await page.locator('.modal').waitFor({ state: 'detached' });
