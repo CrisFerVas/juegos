@@ -120,16 +120,8 @@ const isZipStart = async (blob) => {
 };
 
 /**
- * Si `file` es una copia en PDF de PlanMark, devuelve el .zip que lleva dentro (como File); si es un .zip, el mismo archivo.
- * Un PDF cualquiera (un plano) da un error «esperado» (del usuario, no de la app).
- */
-export async function unwrapBackup(file) {
-  const [zip] = await unwrapBackups([file]);
-  return zip;
-}
-
-/**
- * Como `unwrapBackup` para varios archivos a la vez: las partes de una copia partida (nº 224) se unen en un solo .zip. Si falta
+ * De las copias en PDF de PlanMark saca el .zip que llevan dentro (como File); un .zip queda igual. Un PDF cualquiera (un plano) da un
+ * error «esperado» (del usuario, no de la app). Las partes de una copia partida (nº 224) se unen en un solo .zip. Si falta
  * alguna parte, error «esperado» que dice cuál.
  */
 export async function unwrapBackups(list) {

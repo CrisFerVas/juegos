@@ -4,7 +4,7 @@
 import { db } from '../core/db.js';
 import { esc, pickFiles, progressToast, confirmDialog, fmtSize } from '../core/ui.js';
 import { icon } from '../core/icons.js';
-import { restoreFromZip, zipProjects } from '../backup/devicebackup.js';
+import { restoreFromZips, zipProjects } from '../backup/devicebackup.js';
 import { logError } from '../core/errors.js';
 
 const INBOX = 'obraplan-inbox';
@@ -43,28 +43,30 @@ export async function renderReceive(view, params) {
   const pickStep = () => {
     body.innerHTML = `
       <ol class="receive-steps">
-        <li><strong>Descarga el archivo</strong> que te enviaron (.pdf o .zip; en WhatsApp, tócalo para descargarlo).</li>
+        <li><strong>Descarga el archivo</strong> que te enviaron (.pdf o .zip; en WhatsApp, tócalo para descargarlo). Si llegó en varias partes, descarga todas.</li>
         <li><strong>Elígelo aquí</strong> y el proyecto se cargará en este teléfono con sus planos, tareas y fotos.</li>
       </ol>
       <button type="button" class="btn btn-primary btn-block" id="receive-pick">${icon('download', 18)} Elegir el archivo</button>
       <p class="muted small">Es una copia: lo que cambies aquí no se envía a quien te la compartió.</p>`;
     body.querySelector('#receive-pick').addEventListener('click', async () => {
-      const [file] = await pickFiles({ accept: '.zip,.pdf,application/zip,application/pdf,application/octet-stream' });
-      if (file) preview(file);
+      const files = await pickFiles({ multiple: true });
+      if (files.length) preview(files);
     });
   };
 
-  const preview = async (file) => {
+  const preview = async (files) => {
+    const label = files.length === 1 ? files[0].name : `${files.length} archivos`;
     let projects;
     try {
-      projects = await zipProjects(file);
+      projects = await zipProjects(files);
     } catch (err) {
+      body.querySelector('.receive-error')?.remove();
       body.insertAdjacentHTML('afterbegin', `<p class="receive-error">${esc(err.message || 'No se pudo leer el archivo')}</p>`);
       return;
     }
     const existing = new Set((await db.all('projects')).map((p) => p.id));
     body.innerHTML = `
-      <p class="muted small">${esc(file.name)} · ${esc(fmtSize(file.size))}</p>
+      <p class="muted small">${esc(label)} · ${esc(fmtSize(files.reduce((a, f) => a + f.size, 0)))}</p>
       <ul class="receive-list">${projects.map((p) => `
         <li>${icon('plans', 20)}<span><strong>${esc(p.name)}</strong><small>${p.sheets} plano${p.sheets === 1 ? '' : 's'} · ${p.tasks} tarea${p.tasks === 1 ? '' : 's'}${existing.has(p.id) ? ' · <b>ya lo tienes</b>' : ''}</small></span></li>`).join('')}</ul>
       <button type="button" class="btn btn-primary btn-block" id="receive-open">${icon('check', 18)} Abrir ${projects.length > 1 ? `los ${projects.length} proyectos` : 'el proyecto'}</button>
@@ -74,21 +76,21 @@ export async function renderReceive(view, params) {
       const repeated = projects.filter((p) => existing.has(p.id));
       if (repeated.length && !(await confirmDialog(`Ya tienes «${repeated[0].name}» en este teléfono. ¿Reemplazarlo con la copia recibida? Se perderán los cambios que hayas hecho en tu versión.`, { okLabel: 'Reemplazar' }))) return;
       e.currentTarget.disabled = true;
-      const pt = progressToast('Recibiendo el proyecto', file.name);
+      const pt = progressToast('Recibiendo el proyecto', label);
       try {
-        const r = await restoreFromZip(file, (m, f) => pt.update(m, f));
+        const r = await restoreFromZips(files, (m, f) => pt.update(m, f));
         await clearInbox();
         pt.done(`${r.projects} proyecto${r.projects === 1 ? '' : 's'} y ${r.files} archivos`, 'Proyecto recibido');
         location.hash = r.projectIds?.length === 1 ? `#/p/${r.projectIds[0]}/plans` : '#/';
       } catch (err) {
-        logError('Recibir proyecto')(err);
+        if (!err.expected) logError('Recibir proyecto')(err);
         pt.fail(err.message || 'No se pudo cargar la copia');
-        e.currentTarget.disabled = false;
+        body.querySelector('#receive-open').disabled = false;
       }
     });
   };
 
   const shared = params.get('inbox') ? await inboxFile() : null;
-  if (shared) preview(shared);
+  if (shared) preview([shared]);
   else pickStep();
 }

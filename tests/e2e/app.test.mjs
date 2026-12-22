@@ -88,8 +88,8 @@ test('copia de seguridad .zip: se crea y se restaura en un teléfono vacío', as
   assert.equal(await countStore(b.page, 'projects'), 0);
   await b.page.evaluate(async (data) => {
     const bin = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
-    const { restoreFromZip } = await import('/js/backup/devicebackup.js');
-    await restoreFromZip(new File([bin], 'copia.zip', { type: 'application/zip' }));
+    const { restoreFromZips } = await import('/js/backup/devicebackup.js');
+    await restoreFromZips([new File([bin], 'copia.zip', { type: 'application/zip' })]);
   }, zipB64);
   for (const [s, n] of Object.entries(counts)) assert.equal(await countStore(b.page, s), n, `almacén ${s} restaurado`);
   await expectNoErrors(b.page, b.errors);

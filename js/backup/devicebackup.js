@@ -15,7 +15,7 @@ import { db, STORES } from '../core/db.js';
 import { exportPrefs, importPrefs } from '../core/prefs.js';
 import { logError } from '../core/errors.js';
 import { diffSnapshot, applyDelta, loadTarget, saveTarget } from './delta.js';
-import { unwrapBackup, unwrapBackups } from './backuppdf.js';
+import { unwrapBackups } from './backuppdf.js';
 
 const FOLDER_KEY = 'backupFolder';
 export const MIRROR = 'PlanMark-copia';
@@ -69,33 +69,74 @@ export async function buildBackupZip(onProgress = () => {}, { projectId = null, 
   return zip;
 }
 
-/** Lee las entradas de un .zip creado por la app: Map nombre → Blob (trozo del archivo, sin copiarlo). */
+const userError = (msg) => Object.assign(new Error(msg), { expected: true }); // del usuario (archivo equivocado), no de la app
+const INVALID = 'El archivo no es una copia de PlanMark válida';
+const isDamaged = (name) => userError(`«${name}» está incompleto: se cortó al descargarlo o al enviarlo. Vuelve a pasarlo`);
+
+/**
+ * Lee las entradas de un .zip: Map nombre → Blob (un trozo del archivo, sin copiarlo). También si otra app lo volvió a comprimir
+ * (Mis archivos, Windows…, nº 238): método «deflate» y todo dentro de una carpeta.
+ */
 async function readZip(file) {
+  const sig = new Uint8Array(await file.slice(0, 2).arrayBuffer());
+  if (sig[0] !== 0x50 || sig[1] !== 0x4b) throw userError(`«${file.name}» no es una copia de PlanMark`);
   const tail = new DataView(await file.slice(Math.max(0, file.size - 65557)).arrayBuffer());
   let eocd = -1;
   for (let i = tail.byteLength - 22; i >= 0; i--) if (tail.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
-  if (eocd < 0) throw new Error('El archivo no es una copia de PlanMark válida');
+  if (eocd < 0) throw isDamaged(file.name);
   const count = tail.getUint16(eocd + 10, true);
   const cdSize = tail.getUint32(eocd + 12, true);
   const cdOffset = tail.getUint32(eocd + 16, true);
+  if (cdOffset + cdSize > file.size) throw isDamaged(file.name);
   const cd = new DataView(await file.slice(cdOffset, cdOffset + cdSize).arrayBuffer());
   const dec = new TextDecoder();
   const out = new Map();
   let p = 0;
   for (let i = 0; i < count; i++) {
+    const method = cd.getUint16(p + 10, true);
     const size = cd.getUint32(p + 20, true);
     const nameLen = cd.getUint16(p + 28, true);
     const extraLen = cd.getUint16(p + 30, true);
     const commentLen = cd.getUint16(p + 32, true);
     const localOffset = cd.getUint32(p + 42, true);
-    const name = dec.decode(new Uint8Array(cd.buffer, cd.byteOffset + p + 46, nameLen));
+    const name = dec.decode(new Uint8Array(cd.buffer, cd.byteOffset + p + 46, nameLen)).replace(/\\/g, '/');
+    p += 46 + nameLen + extraLen + commentLen;
+    if (name.endsWith('/')) continue;
     const lh = new DataView(await file.slice(localOffset, localOffset + 30).arrayBuffer());
     const start = localOffset + 30 + lh.getUint16(26, true) + lh.getUint16(28, true);
-    out.set(name, file.slice(start, start + size));
-    p += 46 + nameLen + extraLen + commentLen;
+    const raw = file.slice(start, start + size);
+    if (method === 0) out.set(name, raw);
+    else if (method === 8) out.set(name, await new Response(raw.stream().pipeThrough(new DecompressionStream('deflate-raw'))).blob());
+    else throw userError(`«${file.name}» está comprimido de una forma que la app no puede leer: usa el archivo original`);
+  }
+  // «Mi carpeta/datos.json» → «datos.json»
+  const main = [...out.keys()].filter((n) => /(^|\/)(datos|cambios)\.json$/.test(n)).sort((a, b) => a.length - b.length)[0];
+  const prefix = main ? main.slice(0, main.lastIndexOf('/') + 1) : '';
+  return prefix ? new Map([...out].filter(([n]) => n.startsWith(prefix)).map(([n, b]) => [n.slice(prefix.length), b])) : out;
+}
+
+/** Abre los archivos elegidos (.zip, PDF con la copia dentro o sus partes, o un .zip que lleva dentro las copias): lista de Map. */
+async function openCopies(list, nested = false) {
+  const out = [];
+  let zips;
+  try {
+    zips = await unwrapBackups(list);
+  } catch (err) {
+    throw unreadable(err);
+  }
+  for (const file of zips) {
+    const entries = await readZip(file).catch((err) => {
+      throw unreadable(err);
+    });
+    const inside = [...entries].filter(([n]) => /\.(zip|pdf)$/i.test(n));
+    if (!nested && !entries.has('datos.json') && !entries.has('cambios.json') && inside.length) {
+      out.push(...(await openCopies(inside.map(([n, b]) => new File([b], n.split('/').pop())), true)));
+    } else out.push(entries);
   }
   return out;
 }
+/** El sistema no dejó leer el archivo (está en la nube, se movió o se borró): el error del navegador viene en inglés. */
+const unreadable = (err) => (/NotReadable|NotFound/.test(err?.name || '') ? userError('El teléfono no dejó leer el archivo. Descárgalo a «Descargas» y elígelo desde ahí') : err);
 
 const parseJson = async (blob) => {
   try {
@@ -127,7 +168,6 @@ async function restoreSnapshot(snap, blobOf, onProgress) {
   return { projects: (snap.stores.projects || []).length, projectIds: (snap.stores.projects || []).map((p) => p.id), files: restoredFiles, date: snap.exportedAt };
 }
 
-const INVALID = 'El archivo no es una copia de PlanMark válida';
 /**
  * Restaura una o varias copias .zip a la vez: la completa más reciente y, encima, sus copias de cambios en orden.
  * Devuelve { projects, files, date, changes, gap } (`gap`: falta alguna copia de cambios intermedia; se restaura hasta ahí).
@@ -137,9 +177,7 @@ export async function restoreFromZips(list, onProgress = () => {}) {
   const fulls = [];
   const deltas = [];
   // Copia en un PDF (nº 223) o partida en varios (nº 224): el .zip va adjunto dentro
-  for (const file of await unwrapBackups(list)) {
-    const entries = await readZip(file).catch(() => null);
-    if (!entries) continue;
+  for (const entries of await openCopies(list)) {
     if (entries.has('datos.json')) {
       const snap = await parseJson(entries.get('datos.json'));
       if (snap?.format === 'obraplan-drive') fulls.push({ snap, entries });
@@ -148,8 +186,7 @@ export async function restoreFromZips(list, onProgress = () => {}) {
       if (delta?.format === 'obraplan-delta') deltas.push({ delta, entries });
     }
   }
-  // Error del usuario (archivo equivocado), no de la app: no va al registro de errores
-  if (!fulls.length) throw Object.assign(new Error(deltas.length ? 'Falta la copia completa (PlanMark-copia-completa-….zip): elígela junto con las de cambios' : INVALID), { expected: true });
+  if (!fulls.length) throw userError(deltas.length ? 'Falta la copia completa (PlanMark-copia-completa-….zip): elígela junto con las de cambios' : INVALID);
   fulls.sort((a, b) => String(b.snap.exportedAt).localeCompare(String(a.snap.exportedAt)));
   const base = fulls[0];
   const chain = base.snap.chain?.id;
@@ -169,12 +206,11 @@ export async function restoreFromZips(list, onProgress = () => {}) {
     seq = d.delta.seq;
   }
   const blobOf = (id) => sources.map((e) => e.get(`archivos/${id}`)).find(Boolean);
-  const r = await restoreSnapshot(snap, blobOf, onProgress);
+  const r = await restoreSnapshot(snap, blobOf, onProgress).catch((err) => {
+    throw err?.name === 'QuotaExceededError' ? userError('No hay espacio suficiente en este dispositivo para la copia. Libera espacio y vuelve a intentarlo') : unreadable(err);
+  });
   return { ...r, changes: seq, gap };
 }
-
-/** Restaura una copia .zip (completa). */
-export const restoreFromZip = (file, onProgress) => restoreFromZips([file], onProgress);
 
 /** Restaura desde la carpeta espejo (la propia «PlanMark-copia» o la carpeta que la contiene). */
 export async function restoreFromFolder(dir, onProgress = () => {}) {
@@ -188,13 +224,11 @@ export async function restoreFromFolder(dir, onProgress = () => {}) {
   return restoreSnapshot(snap, blobOf, onProgress);
 }
 
-/** Qué proyectos trae una copia (.zip o el PDF que la lleva dentro), sin restaurar nada (para «Recibir un proyecto», nº 128). */
-export async function zipProjects(file) {
-  const entries = await readZip(await unwrapBackup(file));
-  const dataBlob = entries.get('datos.json');
-  if (!dataBlob) throw new Error('El archivo no es una copia de PlanMark válida');
-  const snap = JSON.parse(await dataBlob.text());
-  if (snap?.format !== 'obraplan-drive') throw new Error('El archivo no es una copia de PlanMark válida');
+/** Qué proyectos trae una copia (.zip, el PDF que la lleva dentro o todas sus partes), sin restaurar nada (para «Recibir un proyecto», nº 128). */
+export async function zipProjects(files) {
+  const entries = (await openCopies(files)).find((e) => e.has('datos.json'));
+  const snap = entries && (await parseJson(entries.get('datos.json')));
+  if (snap?.format !== 'obraplan-drive') throw userError(INVALID);
   const st = snap.stores || {};
   return (st.projects || []).map((p) => ({
     id: p.id, name: p.name, code: p.code || '',

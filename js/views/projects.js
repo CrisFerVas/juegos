@@ -4,6 +4,7 @@ import { esc, modal, toast, progressToast, pickFiles, fmtDateTime, MEMBER_COLORS
 import { demoFloorPlan } from '../media/media.js';
 import { session, roleOf, ROLE_LABELS } from '../core/sync.js';
 import { lastBackupAt } from './diagnostics.js';
+import { logError } from '../core/errors.js';
 import { addSelfToNewProjects } from '../core/profile.js';
 
 const BACKUP_WARN_DAYS = 7;
@@ -68,7 +69,7 @@ function welcome(view, openNew) {
         <div class="welcome-actions">
           <button type="button" class="btn btn-primary" data-w="demo">Ver un proyecto de ejemplo</button>
           <button type="button" class="btn" data-w="new">Crear mi primer proyecto</button>
-          <a class="link small" href="#/config/copia" data-w="restore">Tengo una copia de seguridad (.zip)</a>
+          <a class="link small" href="#/config/copia" data-w="restore">Tengo una copia de seguridad</a>
         </div>
       </div>`,
   });
@@ -140,13 +141,13 @@ export async function renderProjects(view) {
           <button class="btn" id="demo">Cargar proyecto de ejemplo</button>
           <button class="btn btn-primary" id="new2">+ Nuevo proyecto</button>
         </div>
-        <p class="small"><button class="link" id="import">Importar una copia (.zip o .json)</button></p>
+        <p class="small"><button class="link" id="import">Importar una copia de seguridad</button></p>
       </div>` : `
       <div class="home-sec-head home-projects-head" id="projects">
         <h2>Proyectos</h2>
         <div class="home-tools">
           ${projects.length > 3 ? `<label class="home-search">${icon('search', 16)}<input type="search" id="project-search" placeholder="Buscar" aria-label="Buscar proyectos" /></label>` : ''}
-          <button class="icon-btn home-tool" id="import" title="Importar un proyecto o una copia (.zip o .json)" aria-label="Importar un proyecto o una copia">${icon('download', 18)}</button>
+          <button class="icon-btn home-tool" id="import" title="Importar un proyecto o una copia (.zip, .pdf o .json)" aria-label="Importar un proyecto o una copia">${icon('download', 18)}</button>
           <button class="btn btn-primary btn-sm hide-sm" id="new">+ Nuevo proyecto</button>
         </div>
       </div>
@@ -232,18 +233,21 @@ export async function renderProjects(view) {
     })
   );
   view.querySelector('#import')?.addEventListener('click', async () => {
-    const [file] = await pickFiles({ accept: '.json,application/json,.zip,application/zip' });
-    if (!file) return;
-    // Copia .zip (de un proyecto o de toda la app): se restaura igual que en ⚙ › Copia de seguridad
-    if (/\.zip$/i.test(file.name) || file.type === 'application/zip') {
-      const pt = progressToast('Restaurando la copia', file.name);
+    // Sin filtro por tipo (nº 238): Android pone en gris los archivos cuyo tipo no reconoce, y la copia para compartir es un PDF (o varios)
+    const files = await pickFiles({ multiple: true });
+    if (!files.length) return;
+    const [file] = files;
+    // Copia de la app (.zip, PDF o sus partes): se restaura igual que en ⚙ › Copia de seguridad. Se mira el contenido, no el nombre
+    if ((await file.slice(0, 1).text().catch(() => '')) !== '{') {
+      const pt = progressToast('Restaurando la copia', files.length === 1 ? file.name : `${files.length} archivos`);
       try {
-        const { restoreFromZip } = await import('../backup/devicebackup.js');
-        const r = await restoreFromZip(file, (m, f) => pt.update(m, f));
+        const { restoreFromZips } = await import('../backup/devicebackup.js');
+        const r = await restoreFromZips(files, (m, f) => pt.update(m, f));
         pt.done(`${r.projects} proyecto${r.projects === 1 ? '' : 's'} y ${r.files} archivos`, 'Copia restaurada');
         renderProjects(view);
       } catch (err) {
-        pt.fail(err.message || 'No se pudo leer la copia');
+        if (!err.expected) logError('Importar copia')(err);
+        pt.fail(err.message || 'No se pudo leer la copia', 'No se pudo restaurar');
       }
       return;
     }

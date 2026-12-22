@@ -396,10 +396,8 @@ export function download(filename, content, type = 'application/octet-stream') {
   a.download = filename;
   document.body.appendChild(a);
   a.click();
-  setTimeout(() => {
-    URL.revokeObjectURL(a.href);
-    a.remove();
-  }, 500);
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000); // una copia grande tarda en empezar a guardarse (nº 238)
 }
 
 export function pickFiles({ accept = '*/*', multiple = false, capture } = {}) {

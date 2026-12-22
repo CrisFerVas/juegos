@@ -2316,3 +2316,12 @@ en el mismo commit que el cambio.
     oficiales. **Pendiente**: verificar el email al registrarse (quien conozca el email de un invitado puede registrarse con él y recibir su
     acceso), límite de espacio por proyecto, política de privacidad y licencia, acciones de GitHub fijadas por commit, partir `viewer.js` y
     `model3d.js`, ciclos `db↔sync` y `appsettings↔diagnostics↔feedback`.
+
+238. **La copia se lee en otro teléfono llegue como llegue (v244)** (el usuario: «descargué una copia de seguridad, quería implementarla en otro
+    teléfono y no lee el archivo»; sin nombre del archivo ni mensaje, así que la causa exacta está **por confirmar**). Encontrado: «Importar» de la
+    pantalla de inicio, lo primero que se ve en un teléfono nuevo, solo aceptaba .zip/.json (`accept`) y un archivo: la copia de compartir (PDF,
+    nº 223, o sus partes, nº 224) salía en gris o daba un error en inglés. Ahora los tres sitios (inicio, ⚙ › Copia de seguridad y «Recibir») usan
+    `restoreFromZips` con varios archivos, **sin `accept`** (Android pone en gris los tipos que no reconoce) y miran el contenido, no el nombre.
+    `readZip` lee además .zip recomprimidos por otra app (deflate, dentro de una carpeta) y un .zip con las copias dentro (`openCopies`), y dice
+    si el archivo está cortado, si no es una copia, si falta espacio o si el sistema no lo dejó leer (antes, siempre «no es una copia válida»).
+    `download()` mantiene la dirección 60 s (antes 0,5 s). `restoreFromZip` y `unwrapBackup` desaparecen. Pruebas: `restoreany.test.mjs`.

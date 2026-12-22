@@ -425,7 +425,7 @@ export async function renderBackupCard(box) {
   box.querySelector('#bk-single-share')?.addEventListener('click', () => exclusive(() => singleFileBackup({ share: true })));
   box.querySelector('#bk-single-download').addEventListener('click', () => exclusive(() => singleFileBackup()));
   box.querySelector('#bk-device-restore').addEventListener('click', async () => {
-    const files = await pickFiles({ accept: '.zip,.pdf,application/zip,application/pdf', multiple: true });
+    const files = await pickFiles({ multiple: true });
     if (!files.length) return;
     const what = files.length === 1 ? `«${files[0].name}»` : `estas ${files.length} copias`;
     if (!(await confirmDialog(`¿Restaurar ${what}? Se añadirán los proyectos de la copia y se actualizará lo que ya exista con la versión de la copia.`, { okLabel: 'Restaurar', danger: false }))) return;

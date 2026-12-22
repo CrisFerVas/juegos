@@ -3,6 +3,10 @@
 // `npm run check` lo comprueba, así que cada versión nueva añade aquí lo que cambió para el usuario.
 
 export const CHANGES = [
+  { v: 244, date: '2026-12-22', items: [
+    { id: 'restore-any', text: 'Pasar la copia a otro teléfono: «Importar» de la pantalla de inicio ya lee la copia en PDF (la de compartir por WhatsApp) y sus partes, elegidas todas juntas. También sirve si el archivo cambió de nombre o si otra app lo volvió a comprimir.' },
+    { id: 'restore-messages', text: 'Si una copia no se puede restaurar, el mensaje dice qué pasa: archivo incompleto, qué parte falta, sin espacio o que no es una copia.' },
+  ] },
   { v: 243, date: '2026-12-22', items: [
     { id: 'security-audit', text: 'Más seguridad al recibir proyectos y restaurar copias: si el archivo trae código escondido, la app lo limpia y no lo ejecuta. No cambia nada de tus datos.' },
     { id: 'print-form', text: 'Imprimir un parte: la ventana de impresión espera a que carguen las fotos. Si algo no se imprime bien, avísanos.' },
