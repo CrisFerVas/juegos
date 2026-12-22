@@ -38,7 +38,7 @@ const NAV = [
   { id: 'tasks', label: 'Tareas', icon: 'tasks' },
   { id: 'equipment', label: 'Equipos', icon: 'fan' },
   { id: 'boards', label: 'Tableros', icon: 'grid' },
-  { id: 'metrados', label: 'Metrados', icon: 'ruler', beta: true },
+  { id: 'metrados', label: 'Metrados', icon: 'tape', beta: true },
   { id: 'models', label: 'Modelos 3D', icon: 'cube' },
   { id: 'forms', label: 'Partes e inspecciones', short: 'Partes', icon: 'forms' },
   { id: 'team', label: 'Equipo', icon: 'team' },

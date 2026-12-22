@@ -92,7 +92,7 @@ export function viewerHTML({ ctx, sheet, src, W, H, versions, docSiblings, pageI
                 <div class="flyout flyout-labeled equip-menu" id="equip-menu" role="menu" aria-label="Agregar"></div>
               </div>
               <div class="rail-group write" data-vgroup="runs">
-                <button class="rail-btn" id="run-btn" title="Metrados (beta): trazar recorridos y pintar el avance" aria-label="Metrados" aria-expanded="false">${icon('ruler')}</button>
+                <button class="rail-btn" id="run-btn" title="Metrados (beta): trazar recorridos y pintar el avance" aria-label="Metrados" aria-expanded="false">${icon('tape')}</button>
                 <div class="flyout flyout-labeled run-menu" id="run-menu" role="menu" aria-label="Metrados"></div>
               </div>
               <div class="rail-group write" data-vgroup="links">

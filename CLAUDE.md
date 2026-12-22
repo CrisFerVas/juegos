@@ -178,12 +178,12 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 
 ## Historial
 
-El registro numerado de todo lo hecho (nº 1-234, con detalles, causas y pruebas) está en **`docs/historial.md`**. Los «nº N»
+El registro numerado de todo lo hecho (nº 1-235, con detalles, causas y pruebas) está en **`docs/historial.md`**. Los «nº N»
 de este archivo y del código remiten a él. Al terminar una funcionalidad, añadir ahí su entrada con el número siguiente
-(próximo: **nº 235**) y, si cambia la forma de trabajar, actualizar también este archivo.
+(próximo: **nº 236**) y, si cambia la forma de trabajar, actualizar también este archivo.
 
 ## Estado actual (para retomar)
-- Última versión publicada: **v240** (`CACHE` en `sw.js`; metrados de vuelta como beta, nº 234; escala general de los planos en Ajustes del proyecto, nº 233; encabezados y botones en azul liso, nº 232; respuesta inmediata al tocar y esquinas redondeadas, nº 231; dos combinaciones de colores del icono a prueba en ⚙ › Apariencia, nº 228; copia compartida en partes de menos de 50 MB, nº 224; copia en un solo archivo compartible (PDF), nº 223; escala leída del plano, nº 222; estados de Equipos en desplegable, nº 221; visor 3D sin WebGL explicado, nº 220), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v241** (`CACHE` en `sw.js`; icono de wincha para Metrados, nº 235; metrados de vuelta como beta, nº 234; escala general de los planos en Ajustes del proyecto, nº 233; encabezados y botones en azul liso, nº 232; respuesta inmediata al tocar y esquinas redondeadas, nº 231; dos combinaciones de colores del icono a prueba en ⚙ › Apariencia, nº 228; copia compartida en partes de menos de 50 MB, nº 224; copia en un solo archivo compartible (PDF), nº 223; escala leída del plano, nº 222; estados de Equipos en desplegable, nº 221; visor 3D sin WebGL explicado, nº 220), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Copia en un solo archivo (nº 223-224)**: en su teléfono falló con «Permission denied» (copia > 50 MB, límite de Chrome); desde la
   v230 va en partes. Pendiente de confirmar que envía cada parte por WhatsApp y que se restaura eligiendo todas las partes descargadas.

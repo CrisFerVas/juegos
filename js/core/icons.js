@@ -35,6 +35,7 @@ const PATHS = {
   stop: '<rect x="6" y="6" width="12" height="12" rx="2"/>',
   pencil: '<path d="M4 20l4-1L19 8a2.1 2.1 0 0 0-3-3L5 16z"/><path d="M14 7l3 3"/>',
   shapes: '<rect x="3" y="9" width="12" height="12" rx="1"/><path d="M9 9V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-5"/>',
+  tape: '<path d="M3 19V11a7 7 0 0 1 14 0v8z"/><circle cx="10" cy="11.5" r="2.6"/><path d="M17 19h5v-3"/>', // wincha: metrados (la regla es medir)
   ruler: '<path d="M3 17L17 3l4 4L7 21z"/><path d="M7 13l2 2M10 10l2 2M13 7l2 2"/>',
   undo: '<path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/>',
   redo: '<path d="M15 14l5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h3"/>',

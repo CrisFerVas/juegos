@@ -1,5 +1,5 @@
 // Metrados (nº 201): metros lineales de cada partida trazados en los planos y su avance pintado, por semana y por mes.
-// Ruta #/p/:id/metrados. Los recorridos se trazan en el visor (barra lateral › regla); aquí está el resumen y el Excel.
+// Ruta #/p/:id/metrados. Los recorridos se trazan en el visor (barra lateral › wincha); aquí está el resumen y el Excel.
 
 import { esc, modal, toast, confirmDialog, download, logError, fileSafe } from '../core/ui.js';
 import { icon } from '../core/icons.js';
@@ -137,13 +137,13 @@ export async function renderMetrados(view, ctx) {
     if (!items.length) {
       body.innerHTML = `
         <div class="empty mt-empty">
-          <div class="trash-empty-ico">${icon('ruler', 44)}</div>
+          <div class="trash-empty-ico">${icon('tape', 44)}</div>
           <h2>Aún no hay metrados</h2>
           <p class="muted">Traza en los planos el recorrido de cada instalación (ductos, tuberías, bandejas…) y pinta lo que se va ejecutando: aquí verás los metros y el avance de cada semana y de cada mes.</p>
           <ol class="mt-steps muted small">
             <li><strong>Escala</strong>: en <a class="link" href="#/p/${ctx.project.id}/settings">Ajustes</a> › «Escala de los planos», una sola vez para todos.</li>
-            <li><strong>Trazar</strong>: botón ${icon('ruler', 14)} de la barra del plano › «Nueva partida…» y recorre la instalación tramo a tramo.</li>
-            <li><strong>Avance</strong>: ${icon('ruler', 14)} › «Pintar avance» y pasa el dedo por lo ejecutado.</li>
+            <li><strong>Trazar</strong>: botón ${icon('tape', 14)} de la barra del plano › «Nueva partida…» y recorre la instalación tramo a tramo.</li>
+            <li><strong>Avance</strong>: ${icon('tape', 14)} › «Pintar avance» y pasa el dedo por lo ejecutado.</li>
           </ol>
           ${editable ? `<div class="actions"><button class="btn btn-primary" id="mt-new">${icon('plus', 18)} Nueva partida</button></div>` : ''}
         </div>`;
@@ -158,7 +158,7 @@ export async function renderMetrados(view, ctx) {
     const anyRuns = data.items.some((i) => i.runs);
     body.innerHTML = `
       ${noScale ? `<div class="mt-warn">${icon('alert', 14)} ${noScale} recorrido${noScale === 1 ? '' : 's'} en planos sin escala: no cuentan en los metros. Ponles escala en <a class="link" href="#/p/${ctx.project.id}/settings">Ajustes</a> o al abrirlos.</div>` : ''}
-      ${!anyRuns ? `<div class="mt-warn mt-info">Aún no hay recorridos. Abre un plano y usa el botón ${icon('ruler', 14)} de la barra para trazarlos.</div>` : ''}
+      ${!anyRuns ? `<div class="mt-warn mt-info">Aún no hay recorridos. Abre un plano y usa el botón ${icon('tape', 14)} de la barra para trazarlos.</div>` : ''}
       <section class="card mt-card">
         <h3>Avance por partida</h3>
         <div class="mt-total">

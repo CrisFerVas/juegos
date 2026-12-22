@@ -90,7 +90,7 @@ export const TUTORIALS = [
     ],
   },
   {
-    id: 'metrar', icon: 'ruler', title: 'Metrados (beta)', summary: 'Función en pruebas: metros de cada instalación y su avance',
+    id: 'metrar', icon: 'tape', title: 'Metrados (beta)', summary: 'Función en pruebas: metros de cada instalación y su avance',
     steps: [
       { title: 'Función beta', text: 'Metrar está <b>en pruebas</b>: puede fallar o cambiar. Comprueba los metros antes de usarlos en una valorización o en un pedido.' },
       { title: 'Traza el recorrido', text: 'Crea una <b>partida</b> (por ejemplo, «Ducto de impulsión») y recorre la instalación tramo a tramo: cada arrastre sigue desde el final del anterior. Los metros salen de la <b>escala del plano</b>.' },

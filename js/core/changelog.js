@@ -3,6 +3,9 @@
 // `npm run check` lo comprueba, así que cada versión nueva añade aquí lo que cambió para el usuario.
 
 export const CHANGES = [
+  { v: 241, date: '2026-12-22', items: [
+    { id: 'metrados-icon', text: 'Metrados tiene su propio icono, una wincha, en el plano y en el menú: ya no se confunde con la regla de medir.' },
+  ] },
   { v: 240, date: '2026-12-22', items: [
     { id: 'metrados-beta', text: 'Metrados, función beta (en pruebas): botón de la regla en el plano para trazar el recorrido de cada partida y pintar lo ejecutado, y sección «Metrados» con los metros, el avance por semana y por mes y el Excel. Los recorridos que trazaste antes vuelven a verse. Comprueba los metros antes de usarlos en una valorización.' },
     { id: 'tap-through', text: 'Al tocar algo del plano que abre una ventana, ese mismo toque ya no pulsa por error el botón que aparece bajo el dedo. En metrados podía abrir «Pintar avance» solo o cerrar la ficha.' },

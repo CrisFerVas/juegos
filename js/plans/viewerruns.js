@@ -127,7 +127,7 @@ export function bindViewerRuns({ view, ctx, sheet, stage, canvas, state, setMode
         ${has ? `<p class="flyout-title flyout-title-sep">Avance</p>
         <button class="flyout-item" role="menuitem" data-run-act="paint"><span class="run-dot" style="--rc:#22c55e"></span><span>Pintar avance</span></button>
         <button class="flyout-item" role="menuitem" data-run-act="unpaint"><span class="run-dot run-dot-off" style="--rc:#ef4444"></span><span>Quitar avance</span></button>` : ''}
-        <a class="flyout-item" role="menuitem" href="#/p/${ctx.project.id}/metrados">${icon('ruler')}<span>Ver metrados</span></a>`;
+        <a class="flyout-item" role="menuitem" href="#/p/${ctx.project.id}/metrados">${icon('tape')}<span>Ver metrados</span></a>`;
     }
     group.classList.toggle('open', open);
     btn.setAttribute('aria-expanded', String(open));

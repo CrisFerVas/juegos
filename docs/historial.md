@@ -2283,3 +2283,6 @@ en el mismo commit que el cambio.
     horizontal el menú se salía de la pantalla: se ancla a la barra y se desplaza por dentro. (d) Nombres de plano largos: bajan de línea en
     «Por plano» (la captura del nº 203). (e) Radios, sombras y colores según los nº 225-231. **Pendiente** igual que en el nº 201: tramos
     verticales entre plantas. Quitar la etiqueta beta cuando el usuario lo dé por bueno.
+
+235. **Icono propio para Metrados (v241)** (pedido del usuario: «debe ser diferente al de medir el plano»): icono `tape` (wincha o flexómetro) en el
+    botón del visor, su menú, el menú lateral, la pantalla vacía y el tutorial. La regla (`ruler`) queda solo para medir y para la escala.
