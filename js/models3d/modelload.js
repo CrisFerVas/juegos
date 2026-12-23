@@ -152,6 +152,34 @@ export async function extractIfcProps(api, modelID, elements, cancelled = () => 
     d.attrs = { Name: ifcVal(l.Name), ObjectType: ifcVal(l.ObjectType), Tag: ifcVal(l.Tag), Description: ifcVal(l.Description), PredefinedType: ifcVal(l.PredefinedType), GlobalId: ifcVal(l.GlobalId) };
     if (await tick()) return null;
   }
+  // Piso (planta que lo contiene, directamente o a través de un conjunto o un espacio) y sistemas (nº 239)
+  const storeys = new Map(ids(W.IFCBUILDINGSTOREY).map((sid) => {
+    const l = line(sid);
+    return [sid, { name: ifcVal(l.Name) || ifcVal(l.LongName) || 'Piso', elev: Number(l.Elevation?.value) || 0 }];
+  }));
+  const parent = new Map();
+  for (const [type, up, down] of [[W.IFCRELAGGREGATES, 'RelatingObject', 'RelatedObjects'], [W.IFCRELCONTAINEDINSPATIALSTRUCTURE, 'RelatingStructure', 'RelatedElements']]) {
+    for (const rid of ids(type)) {
+      const r = line(rid), to = refs(r[up])[0];
+      for (const o of refs(r[down])) parent.set(o, to);
+      if (await tick()) return null;
+    }
+  }
+  for (const [id, d] of data) {
+    let x = id;
+    for (let k = 0; k < 20 && x != null && !storeys.has(x); k++) x = parent.get(x);
+    d.storey = storeys.get(x) || null;
+    d.systems = [];
+  }
+  for (const rid of ids(W.IFCRELASSIGNSTOGROUP)) {
+    const r = line(rid);
+    const name = ifcVal(line(refs(r.RelatingGroup)[0]).Name);
+    if (name) for (const o of refs(r.RelatedObjects)) {
+      const d = data.get(o);
+      if (d && !d.systems.includes(name)) d.systems.push(name);
+    }
+    if (await tick()) return null;
+  }
   // Conjuntos de propiedades (cada uno se lee una vez aunque lo compartan muchos elementos)
   const psetCache = new Map();
   const pset = (pid) => {

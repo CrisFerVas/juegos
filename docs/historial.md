@@ -2325,3 +2325,19 @@ en el mismo commit que el cambio.
     `readZip` lee además .zip recomprimidos por otra app (deflate, dentro de una carpeta) y un .zip con las copias dentro (`openCopies`), y dice
     si el archivo está cortado, si no es una copia, si falta espacio o si el sistema no lo dejó leer (antes, siempre «no es una copia válida»).
     `download()` mantiene la dirección 60 s (antes 0,5 s). `restoreFromZip` y `unwrapBackup` desaparecen. Pruebas: `restoreany.test.mjs`.
+
+239. **Tareas y buscador en el modelo 3D (v245)** (propuesta de mejoras del 3D; el usuario: «empieza por el 1 y 2»).
+    **Tareas** (`js/models3d/modeltasks.js`): la tarea lleva `modelId` y `modelPin` `{ p, el, name, cam, clip }`, en coordenadas del propio modelo
+    (`holder.worldToLocal`): el pin aguanta el cambio de eje vertical. Se crean con «Tarea» en el panel del elemento o tocando un punto (botón del pin);
+    el piso va en «Ubicación». Los pines son HTML colocados tras cada dibujo (`place`), se ven siempre (aunque los tape una pared) y desaparecen en la
+    parte cortada. La ficha se abre encima del visor (z-index 59) y «Ver en el modelo» recupera cámara, corte y elemento; si algo tapa el punto, se
+    atenúa lo demás. Desde Editar: reubicar, quitar o ubicar una tarea existente. `openModel` pasa las tareas al visor como puente (sin importar vistas
+    desde `models3d/`) y la pantalla de debajo se refresca al cerrar. Lista (filtro «En un modelo 3D»), CSV e informe fotográfico lo muestran. La foto se
+    añade en la ficha, como en las demás tareas.
+    **Buscador** (`js/models3d/modelsearch.js`, Ctrl + F): sin tildes, «600 × 400» = «600x400», «VEX03» = «VEX-03», un número suelto es ese número,
+    sinónimos de obra (ducto/conducto, columna/pilar); si no está en nombre, tipo, marca, piso o sistema, busca en todas las propiedades. Árbol por pisos,
+    sistemas y tipos (IFC) o por capas (FBX/GLB: esos formatos no traen pisos ni sistemas). `extractIfcProps` lee ahora la planta de cada elemento
+    (también a través de conjuntos) y sus sistemas (`IfcRelAssignsToGroup`). Atenuar: un solo material casi transparente y lo resaltado, opaco, dibujado
+    después; con `flatShading`, porque el IFC no trae normales y salía negro. El edificio de ejemplo escribe sus sistemas (los ya creados no los tienen:
+    borrarlo y crearlo de nuevo). `isolate` admite grupos. Al restaurar una copia se renuevan también `modelId` de
+    las tareas y `thumbId` de los modelos (esto último ya fallaba: la miniatura se perdía). Pruebas: `modeltasks.test.mjs` (5; IFC en teléfono y PC, y GLB).

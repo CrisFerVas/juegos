@@ -1,12 +1,13 @@
 // Modelos 3D del proyecto (nº 86): lista, subir (FBX de Navisworks, IFC de Revit, GLB/glTF, OBJ), renombrar, descargar,
 // papelera y abrir en el visor 3D (`model3d.js`). Documentos del almacén `models`:
 //   { id, projectId, name, format, fileId, size, thumbId, views: [{ id, name, pos, target, clip }], upZ, createdAt, author }
-import { db, uid, saveFile, fileUrl, fileBlob, deleteFile } from '../core/db.js';
+import { db, uid, saveTask, saveFile, fileUrl, fileBlob, deleteFile, statusOf } from '../core/db.js';
 import { esc, toast, modal, confirmDialog, pickFiles, userName, fmtDateTime, download, logError, fmtSize } from '../core/ui.js';
 import { icon } from '../core/icons.js';
 import { canEdit } from '../core/sync.js';
 import { openModelViewer } from '../models3d/model3d.js';
 import { modelFormat, packOf, zipModel, FORMAT_LABEL, MODEL_EXT } from '../models3d/modelload.js';
+import { newTaskForm, openTaskDrawer } from './taskDetail.js';
 import { maybeTutorial } from '../core/tutorials.js';
 
 /** Espacio libre que el navegador deja a la app (bytes), o null si no se sabe. */
@@ -18,10 +19,30 @@ async function freeSpace() {
 }
 
 
-/** Abre un modelo del proyecto en el visor 3D. */
-export function openModel(ctx, model, onChange) {
+/** Abre un modelo del proyecto en el visor 3D. `focus`: id de la tarea a la que ir; `place`: la que hay que colocar en él (nº 239). */
+export async function openModel(ctx, model, onChange, { focus, place } = {}) {
   maybeTutorial('modelos3d-visor');
-  return openModelViewer({ model, canEdit: canEdit(ctx.project.id), onChange });
+  let dirty = false;
+  // Las fichas de tarea que se abren sobre el modelo refrescan sus pines; la pantalla de debajo se actualiza al cerrar el visor
+  const over = Object.assign(Object.create(ctx), {
+    onTaskChanged() {
+      dirty = true;
+      document.querySelector('.m3d:not(.closing)')?._m3d()?.tasks?.refresh().catch(logError('Visor 3D: tareas'));
+    },
+  });
+  const tasks = {
+    canEdit: canEdit(ctx.project.id), focus, place,
+    list: async () => (await db.byProject('tasks', ctx.project.id)).filter((t) => t.modelId === model.id && !t.trashedAt),
+    create: (preset) => newTaskForm(over, { ...preset, modelId: model.id }),
+    open: (id) => openTaskDrawer(over, id),
+    async move(id, modelPin) {
+      const t = await db.get('tasks', id);
+      dirty = true;
+      await saveTask(Object.assign(t, { modelId: model.id, modelPin }), `Ubicada en el modelo «${model.name}»`, userName());
+    },
+  };
+  await openModelViewer({ model, canEdit: tasks.canEdit, onChange, tasks });
+  if (dirty) await (ctx.onTaskChanged ? ctx.onTaskChanged() : ctx.rerender());
 }
 
 /** Elige archivos y los guarda como modelos. Devuelve los documentos creados. */
@@ -121,6 +142,8 @@ export async function renderModels(view, ctx) {
   const models = [...ctx.models].sort((a, b) => (a.name || '').localeCompare(b.name || '', 'es', { numeric: true }));
   const thumbs = Object.fromEntries(await Promise.all(models.map(async (m) => [m.id, m.thumbId ? await fileUrl(m.thumbId).catch(() => '') : ''])));
 
+  const openTasks = (m) => ctx.tasks.filter((t) => t.modelId === m.id && statusOf(t.status).open).length;
+
   view.innerHTML = `
     <div class="page-head">
       <div>
@@ -138,7 +161,7 @@ export async function renderModels(view, ctx) {
                 <span class="model-format">${esc(FORMAT_LABEL[m.format] || m.format)}</span></div>
               <div class="model-meta">
                 <strong title="${esc(m.name)}">${esc(m.name)}</strong>
-                <small class="muted">${fmtSize(m.size)}${m.pack ? " comprimido" : ""} · ${esc(fmtDateTime(m.createdAt))}${m.views?.length ? ` · ${m.views.length} vista${m.views.length === 1 ? '' : 's'}` : ''}</small>
+                <small class="muted">${fmtSize(m.size)}${m.pack ? " comprimido" : ""} · ${esc(fmtDateTime(m.createdAt))}${m.views?.length ? ` · ${m.views.length} vista${m.views.length === 1 ? '' : 's'}` : ''}${openTasks(m) ? ` · ${openTasks(m)} tarea${openTasks(m) === 1 ? '' : 's'}` : ''}</small>
               </div>
             </button>
             <button type="button" class="icon-btn model-more" data-more="${esc(m.id)}" aria-label="Opciones de ${esc(m.name)}">${icon('more')}</button>

@@ -115,12 +115,33 @@ const sheetOptions = (ctx, selected) =>
   `<option value="">Sin plano</option>` +
   ctx.sheets.map((s) => `<option value="${s.id}" ${s.id === selected ? 'selected' : ''}>${esc(s.name)}</option>`).join('');
 
-/** Formulario rápido para crear una tarea. `preset` permite fijar plano y coordenadas. */
-export function newTaskForm(ctx, preset = {}) {
+/** Abre el modelo 3D de una tarea en su sitio (nº 239) o, con `place`, para colocarla tocando un punto. */
+async function openTaskModel(ctx, task, modelId = task.modelId, place = false) {
+  const model = ctx.models.find((m) => m.id === modelId);
+  if (!model) return;
+  closeTaskDrawer();
+  const viewer = document.querySelector('.m3d:not(.closing)')?._m3d()?.tasks;
+  if (viewer) return place ? viewer.start(task.id) : viewer.focus(task.id); // ya está abierto debajo
+  const { openModel } = await import('./models.js');
+  await openModel(ctx, model, null, place ? { place: task.id } : { focus: task.id });
+}
+const bindTaskModel = (ctx, task) => {
+  drawer.querySelector('[data-act=model]')?.addEventListener('click', () => openTaskModel(ctx, task));
+  drawer.querySelector('[data-act=model-place]')?.addEventListener('click', () => openTaskModel(ctx, task, drawer.querySelector('#place-model')?.value || task.modelId, true));
+};
+const modelThumb = async (m) => ((m?.thumbId && (await fileUrl(m.thumbId).catch(() => ''))) || '');
+const modelRefHTML = (task, model, thumb) => `<div class="plan-ref-thumb plan-ref-model">${thumb ? `<img src="${thumb}" alt="" />` : icon('cube', 40)}</div>
+  <div><strong>${esc(model.name)}</strong>${task.modelPin?.name ? `<span class="small">${esc(task.modelPin.name)}</span>` : ''}`;
+
+/**
+ * Formulario rápido para crear una tarea. `preset` permite fijar plano y coordenadas, o modelo 3D y punto; `suggest`: valores que se pueden
+ * cambiar en el formulario.
+ */
+export function newTaskForm(ctx, { suggest = {}, ...preset } = {}) {
   return new Promise((resolve) => {
     let created = null;
     const m = modal({
-      title: preset.sheetId ? 'Nueva tarea en plano' : 'Nueva tarea',
+      title: preset.modelId ? 'Nueva tarea en el modelo' : preset.sheetId ? 'Nueva tarea en plano' : 'Nueva tarea',
       body: `
         <label class="field"><span>Título *</span><input name="title" required placeholder="Describe brevemente el trabajo o incidencia" /></label>
         <div class="field"><span>Prioridad / estado</span>
@@ -134,9 +155,9 @@ export function newTaskForm(ctx, preset = {}) {
         </div>
         <div class="row2">
           <label class="field"><span>Vencimiento</span><input type="date" name="dueDate" /></label>
-          <label class="field"><span>Ubicación</span><input name="location" placeholder="Ej. Planta 2, baño" /></label>
+          <label class="field"><span>Ubicación</span><input name="location" placeholder="Ej. Planta 2, baño" value="${esc(suggest.location || '')}" /></label>
         </div>
-        ${preset.sheetId ? '' : `<label class="field"><span>Plano</span><select name="sheetId">${sheetOptions(ctx, '')}</select></label>`}
+        ${preset.sheetId || preset.modelId ? '' : `<label class="field"><span>Plano</span><select name="sheetId">${sheetOptions(ctx, '')}</select></label>`}
         <label class="field"><span>Descripción</span><textarea name="description" rows="3"></textarea></label>`,
       submitLabel: 'Crear tarea',
       onSubmit: async (v) => {
@@ -302,6 +323,8 @@ async function renderView(ctx, task) {
   const doneCount = task.checklist.filter((c) => c.done).length;
   const media = await mediaList(task.photoIds);
   const sheetThumb = sheet ? await fileUrl(sheet.thumbId || sheet.fileId) : '';
+  const model = ctx.models?.find((m) => m.id === task.modelId);
+  const modelImg = await modelThumb(model);
   const creator = task.createdBy || task.activity?.[0]?.by || '';
   const row = (label, value) => (value ? `<div class="tv-row"><dt>${label}</dt><dd>${value}</dd></div>` : '');
   const me = userName();
@@ -343,6 +366,12 @@ async function renderView(ctx, task) {
           </div>
           <div><strong>${esc(sheet.name)}</strong><span class="muted small">Ver en el plano ›</span></div>
         </a>
+      </section>` : ''}
+
+      ${model ? `
+      <section class="drawer-section">
+        <h4>Modelo 3D</h4>
+        <button type="button" class="plan-ref plan-ref-btn" data-act="model">${modelRefHTML(task, model, modelImg)}<span class="muted small">Ver en el modelo ›</span></div></button>
       </section>` : ''}
 
       ${task.checklist.length ? `
@@ -395,6 +424,7 @@ async function renderView(ctx, task) {
   });
   drawer.querySelector('[data-verify=reject]')?.addEventListener('click', () => rejectDialog(ctx, task, () => renderDrawer(ctx, task)));
   bindComments(ctx, task, me, () => renderDrawer(ctx, task));
+  bindTaskModel(ctx, task);
 }
 
 /** Al tocar una foto de la tarea: verla con zoom (y anotarla si se puede modificar la tarea). */
@@ -429,6 +459,8 @@ async function renderEdit(ctx, task) {
   const doneCount = task.checklist.filter((c) => c.done).length;
   const media = await mediaList(task.photoIds);
   const sheetThumb = sheet ? await fileUrl(sheet.thumbId || sheet.fileId) : '';
+  const model = ctx.models?.find((m) => m.id === task.modelId);
+  const modelImg = await modelThumb(model);
   const me = userName();
 
   drawer.innerHTML = `
@@ -479,6 +511,24 @@ async function renderEdit(ctx, task) {
             <button class="btn btn-sm" data-act="place">Ubicar en plano</button>
           </div>`}
       </section>
+
+      ${ctx.models?.length ? `
+      <section class="drawer-section">
+        <h4>Modelo 3D</h4>
+        ${model ? `
+          <div class="plan-ref">${modelRefHTML(task, model, modelImg)}
+              <div class="actions">
+                <button type="button" class="btn btn-sm" data-act="model">Ver en 3D</button>
+                <button type="button" class="btn btn-sm" data-act="model-place">Reubicar</button>
+                <button type="button" class="btn btn-sm" data-act="model-off">Quitar</button>
+              </div>
+            </div>
+          </div>` : `
+          <div class="row-gap">
+            <select id="place-model" aria-label="Modelo 3D">${ctx.models.map((m) => `<option value="${esc(m.id)}">${esc(m.name)}</option>`).join('')}</select>
+            <button type="button" class="btn btn-sm" data-act="model-place">Ubicar en el modelo</button>
+          </div>`}
+      </section>` : ''}
 
       <section class="drawer-section">
         <h4>Descripción</h4>
@@ -624,5 +674,11 @@ async function renderEdit(ctx, task) {
   );
 
   bindComments(ctx, task, me, () => renderDrawer(ctx, task));
+  bindTaskModel(ctx, task);
+  drawer.querySelector('[data-act=model-off]')?.addEventListener('click', async () => {
+    delete task.modelId;
+    delete task.modelPin;
+    await save('Quitada del modelo 3D');
+  });
 }
 

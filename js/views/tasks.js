@@ -25,7 +25,8 @@ function applyFilters(ctx) {
     if (filters.assignee === '_none' && ctx.member(t.assigneeId)) return false;
     if (filters.assignee && filters.assignee !== '_none' && t.assigneeId !== filters.assignee) return false;
     if (filters.sheet === '_none' && t.sheetId) return false;
-    if (filters.sheet && filters.sheet !== '_none' && t.sheetId !== filters.sheet) return false;
+    if (filters.sheet === '_model' && !t.modelId) return false;
+    if (filters.sheet && !['_none', '_model'].includes(filters.sheet) && t.sheetId !== filters.sheet) return false;
     if (filters.overdue && !isOverdue(t)) return false;
     if (q) {
       const hay = `#${t.number} ${t.title} ${t.description} ${t.location} ${t.tags.join(' ')} ${ctx.member(t.assigneeId)?.name || ''}`.toLowerCase();
@@ -79,7 +80,7 @@ export function renderTasks(view, ctx, params) {
       </select>
       <select id="f-category" aria-label="Categoría">${opt('', 'Todas las categorías', filters.category)}${ctx.project.categories.map((c) => opt(c, c, filters.category)).join('')}</select>
       <select id="f-assignee" aria-label="Responsable">${opt('', 'Todos los responsables', filters.assignee)}${opt('_none', 'Sin asignar', filters.assignee)}${ctx.members.map((m) => opt(m.id, m.name, filters.assignee)).join('')}</select>
-      <select id="f-sheet" aria-label="Plano">${opt('', 'Todos los planos', filters.sheet)}${opt('_none', 'Sin plano', filters.sheet)}${ctx.sheets.map((s) => opt(s.id, s.name, filters.sheet)).join('')}</select>
+      <select id="f-sheet" aria-label="Plano">${opt('', 'Todos los planos', filters.sheet)}${opt('_none', 'Sin plano', filters.sheet)}${ctx.models.length ? opt('_model', 'En un modelo 3D', filters.sheet) : ''}${ctx.sheets.map((s) => opt(s.id, s.name, filters.sheet)).join('')}</select>
       <select id="f-sort" aria-label="Ordenar">${opt('number', 'Más recientes', filters.sort)}${opt('due', 'Vencimiento', filters.sort)}${opt('status', 'Estado', filters.sort)}${opt('updated', 'Última modificación', filters.sort)}</select>
       <label class="check-label"><input type="checkbox" id="f-overdue" ${filters.overdue ? 'checked' : ''} /> Sólo vencidas</label>
     </div>
@@ -211,6 +212,8 @@ export function renderTasks(view, ctx, params) {
   });
 }
 
+const modelName = (ctx, t) => (t.modelId && ctx.models.find((m) => m.id === t.modelId)?.name) || '';
+
 function listHTML(ctx, list) {
   if (!list.length) return `<div class="empty"><div class="empty-icon">${icon('tasks', 40)}</div><h2>No hay tareas con estos filtros</h2></div>`;
   return `
@@ -235,7 +238,7 @@ function listHTML(ctx, list) {
               </td>
               <td><span class="status-pill" style="--c:${st.color}">${st.short}</span></td>
               <td class="hide-sm">${esc(t.category)}</td>
-              <td class="hide-sm">${sheet ? `<a href="#/p/${ctx.project.id}/plans/${sheet.id}?task=${t.id}" class="link">${esc(sheet.name)}</a>` : '<span class="muted">—</span>'}</td>
+              <td class="hide-sm">${sheet ? `<a href="#/p/${ctx.project.id}/plans/${sheet.id}?task=${t.id}" class="link">${esc(sheet.name)}</a>` : modelName(ctx, t) ? `${icon('cube', 13)} ${esc(modelName(ctx, t))}` : '<span class="muted">—</span>'}</td>
               <td class="${isOverdue(t) ? 'text-danger' : ''}">${esc(fmtDate(t.dueDate)) || '<span class="muted">—</span>'}</td>
               <td>${avatar(ctx.member(t.assigneeId))}</td>
             </tr>`;
@@ -260,6 +263,7 @@ function boardHTML(ctx, list) {
               <div class="task-sub">
                 ${t.dueDate ? `<span class="small ${isOverdue(t) ? 'text-danger' : 'muted'}">${icon('calendar', 13)} ${esc(fmtDate(t.dueDate))}</span>` : ''}
                 ${t.sheetId ? `<span class="muted small" title="Ubicada en un plano">${icon('plans', 13)}</span>` : ''}
+                ${t.modelId ? `<span class="muted small" title="Ubicada en un modelo 3D">${icon('cube', 13)}</span>` : ''}
                 ${t.photoIds.length ? `<span class="muted small">${icon('camera', 13)} ${t.photoIds.length}</span>` : ''}
               </div>
             </article>`).join('') || '<p class="muted small center">Vacío</p>'}
@@ -269,13 +273,13 @@ function boardHTML(ctx, list) {
 }
 
 function exportCSV(ctx, list) {
-  const cols = ['Número', 'Título', 'Estado', 'Categoría', 'Responsable', 'Empresa', 'Inicio', 'Vencimiento', 'Ubicación', 'Plano', 'Descripción', 'Checklist', 'Fotos', 'Comentarios', 'Etiquetas', 'Creada', 'Actualizada'];
+  const cols = ['Número', 'Título', 'Estado', 'Categoría', 'Responsable', 'Empresa', 'Inicio', 'Vencimiento', 'Ubicación', 'Plano', 'Modelo 3D', 'Descripción', 'Checklist', 'Fotos', 'Comentarios', 'Etiquetas', 'Creada', 'Actualizada'];
   const q = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
   const rows = list.map((t) => {
     const m = ctx.member(t.assigneeId);
     return [
       t.number, t.title, statusOf(t.status).label, t.category, m?.name || '', m?.company || '',
-      t.startDate, t.dueDate, t.location, ctx.sheet(t.sheetId)?.name || '', t.description,
+      t.startDate, t.dueDate, t.location, ctx.sheet(t.sheetId)?.name || '', [modelName(ctx, t), t.modelPin?.name].filter(Boolean).join(' · '), t.description,
       t.checklist.length ? `${t.checklist.filter((c) => c.done).length}/${t.checklist.length}` : '',
       t.photoIds.length, t.comments.length, t.tags.join(', '),
       new Date(t.createdAt).toISOString(), new Date(t.updatedAt).toISOString(),

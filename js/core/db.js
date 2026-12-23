@@ -358,6 +358,7 @@ export async function createTask(project, data, author = '') {
     checklist: data.checklist || [],
     photoIds: data.photoIds || [],
     ...(data.photoPinId ? { photoPinId: data.photoPinId } : {}), // creada desde las fotos de ese punto (se dibuja pegada a él)
+    ...(data.modelId ? { modelId: data.modelId, modelPin: data.modelPin } : {}), // anclada en un modelo 3D (nº 239)
     comments: [],
     activity: [{ at: now, by: author, text: 'Tarea creada' }],
     createdById: data.createdById || currentUserId(), // quién la creó: solo esa persona puede modificarla
@@ -477,7 +478,7 @@ export async function importProject(backup) {
       ...(m.fileIds ? { fileIds: m.fileIds.map(remap) } : {}), ...(m.targetSheetId ? { targetSheetId: remap(m.targetSheetId) } : {}), ...(m.targetModelId ? { targetModelId: remap(m.targetModelId) } : {}), ...(m.itemId ? { itemId: remap(m.itemId) } : {}) });
   }
   for (const f of backup.folders || []) await db.put('folders', { ...f, id: remap(f.id), projectId: pid });
-  for (const m of backup.models || []) await db.put('models', { ...m, id: remap(m.id), projectId: pid, fileId: remap(m.fileId) });
+  for (const m of backup.models || []) await db.put('models', { ...m, id: remap(m.id), projectId: pid, fileId: remap(m.fileId), ...(m.thumbId ? { thumbId: remap(m.thumbId) } : {}) });
   for (const e of backup.equipment || []) {
     await db.put('equipment', { ...e, id: remap(e.id), projectId: pid, photoIds: (e.photoIds || []).map(remap), ...(e.pins ? { pins: e.pins.map((x) => ({ ...x, sheetId: remap(x.sheetId) })) } : {}) });
   }
@@ -507,6 +508,7 @@ export async function importProject(backup) {
       photoIds: (t.photoIds || []).map(remap),
       comments: (t.comments || []).map((c) => (c.audioId ? { ...c, audioId: remap(c.audioId) } : c)), // notas de voz (nº 212)
       ...(t.photoPinId ? { photoPinId: remap(t.photoPinId) } : {}),
+      ...(t.modelId ? { modelId: remap(t.modelId) } : {}), // ubicada en un modelo 3D (nº 239)
     });
   }
   return project;

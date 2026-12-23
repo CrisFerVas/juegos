@@ -5,7 +5,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { gzipSync, deflateRawSync, crc32 } from 'node:zlib';
-import { serveApp, launch, newPhone, openApp, loadDemo, expectNoErrors, until, settle } from './helpers.mjs';
+import { serveApp, launch, newPhone, openApp, loadDemo, expectNoErrors, until, settle, makeGlb } from './helpers.mjs';
 
 let server;
 let browser;
@@ -17,41 +17,6 @@ after(async () => {
   await browser?.close();
   await server?.close();
 });
-
-/** GLB mínimo: un cubo (8 vértices) usado por varios nodos con nombre, posición y escala. */
-function makeGlb(nodes) {
-  const pos = new Float32Array([-0.5, -0.5, -0.5, 0.5, -0.5, -0.5, 0.5, 0.5, -0.5, -0.5, 0.5, -0.5, -0.5, -0.5, 0.5, 0.5, -0.5, 0.5, 0.5, 0.5, 0.5, -0.5, 0.5, 0.5]);
-  const idx = new Uint16Array([0, 2, 1, 0, 3, 2, 4, 5, 6, 4, 6, 7, 0, 1, 5, 0, 5, 4, 2, 3, 7, 2, 7, 6, 1, 2, 6, 1, 6, 5, 0, 4, 7, 0, 7, 3]);
-  const bin = Buffer.concat([Buffer.from(pos.buffer), Buffer.from(idx.buffer)]);
-  const binPadded = Buffer.concat([bin, Buffer.alloc((4 - (bin.length % 4)) % 4)]);
-  const json = {
-    asset: { version: '2.0' },
-    scene: 0,
-    scenes: [{ nodes: nodes.map((_, i) => i) }],
-    nodes: nodes.map((n) => ({ name: n.name, mesh: 0, translation: n.t, scale: n.s })),
-    meshes: [{ primitives: [{ attributes: { POSITION: 0 }, indices: 1, material: 0 }] }],
-    materials: [{ name: 'Hormigón', pbrMetallicRoughness: { baseColorFactor: [0.7, 0.72, 0.75, 1], metallicFactor: 0, roughnessFactor: 1 } }],
-    buffers: [{ byteLength: binPadded.length }],
-    bufferViews: [{ buffer: 0, byteOffset: 0, byteLength: pos.byteLength }, { buffer: 0, byteOffset: pos.byteLength, byteLength: idx.byteLength }],
-    accessors: [
-      { bufferView: 0, componentType: 5126, count: 8, type: 'VEC3', min: [-0.5, -0.5, -0.5], max: [0.5, 0.5, 0.5] },
-      { bufferView: 1, componentType: 5123, count: idx.length, type: 'SCALAR' },
-    ],
-  };
-  let js = Buffer.from(JSON.stringify(json));
-  js = Buffer.concat([js, Buffer.alloc((4 - (js.length % 4)) % 4, 0x20)]);
-  const header = Buffer.alloc(12);
-  header.writeUInt32LE(0x46546c67, 0);
-  header.writeUInt32LE(2, 4);
-  header.writeUInt32LE(12 + 8 + js.length + 8 + binPadded.length, 8);
-  const chunk = (type, data) => {
-    const h = Buffer.alloc(8);
-    h.writeUInt32LE(data.length, 0);
-    h.writeUInt32LE(type, 4);
-    return Buffer.concat([h, data]);
-  };
-  return Buffer.concat([header, chunk(0x4e4f534a, js), chunk(0x004e4942, binPadded)]);
-}
 
 async function upload(page, files) {
   const chooser = page.waitForEvent('filechooser');
@@ -450,7 +415,7 @@ test('visor 3D en el teléfono: barra plegada abajo a la derecha, crece hacia ar
   });
   assert.ok(fit, 'los botones del panel caben completos');
   // nº 104: sin botón «Quitar»; el ✕ del panel cierra los detalles (quita la selección)
-  assert.equal(await page.locator('.m3d-info-actions .btn').count(), 3);
+  assert.equal(await page.locator('.m3d-info-actions .btn').count(), 4); // Tarea (nº 239), Centrar, Ocultar y Aislar
   await page.click('.m3d-info-x');
   await page.waitForSelector('.m3d:not(.has-sel)', { state: 'attached' });
   assert.equal(await page.evaluate(() => document.querySelector('.m3d')._m3d().selected()), null);
@@ -594,6 +559,7 @@ test('visor 3D en horizontal (teléfono): panel estrecho a la derecha, barra en 
   assert.ok(fit.y < toggle.y && Math.abs(fit.x - toggle.x) < 2, 'columna que crece hacia arriba');
   rail = await box('.m3d-rail');
   assert.ok(rail.y >= 0 && rail.y + rail.height <= 384);
+  assert.ok(await page.evaluate(() => { const t = document.querySelector('.m3d-rail-tools'); return t.scrollHeight <= t.clientHeight + 1; }), 'todas las herramientas a la vista (nº 239)');
   // Los menús se abren hacia arriba junto a la barra
   await page.click('[data-pop=views]');
   const pop = await box('.m3d-pop');

@@ -124,6 +124,7 @@ export function writeIfc(elements, meta) {
   const mats = new Map();
 
   const psetCache = new Map();
+  const systems = new Map(); // sistema o partida (`group`) → elementos
   for (const e of elements) {
     const parts = e.parts || [{ s: e.solid, c: e.c }];
     const items = parts.map((p) => {
@@ -138,6 +139,7 @@ export function writeIfc(elements, meta) {
       ? L(`${e.ifc}(${head},${fmt(e.oh)},${fmt(e.ow)},.${e.pre}.,${e.ifc === 'IFCDOOR' ? '.SINGLE_SWING_LEFT.' : '.SINGLE_PANEL.'},$)`)
       : L(`${e.ifc}(${head},.${e.pre}.)`);
     st.items.push(el);
+    if (e.group) systems.has(e.group) ? systems.get(e.group).push(el) : systems.set(e.group, [el]);
     for (const h of e.holes || []) {
       const it = solid(h);
       const op = L(`IFCOPENINGELEMENT(${G()},$,${ifcStr('Hueco')},$,$,${place(pl)},${shape([it])},$,.OPENING.)`);
@@ -165,6 +167,7 @@ export function writeIfc(elements, meta) {
   }
   for (const p of psetCache.values()) L(`IFCRELDEFINESBYPROPERTIES(${G()},$,$,$,(${p.els.join(',')}),${p.id})`);
   for (const st of Object.values(storeys)) if (st.items.length) L(`IFCRELCONTAINEDINSPATIALSTRUCTURE(${G()},$,$,$,(${st.items.join(',')}),${st.id})`);
+  for (const [name, els] of systems) L(`IFCRELASSIGNSTOGROUP(${G()},$,$,$,(${els.join(',')}),$,${L(`IFCSYSTEM(${G()},$,${ifcStr(name)},$,$)`)})`);
   for (const m of mats.values()) L(`IFCRELASSOCIATESMATERIAL(${G()},$,$,$,(${m.els.join(',')}),${m.id})`);
   return [
     'ISO-10303-21;', 'HEADER;', "FILE_DESCRIPTION(('ViewDefinition [ReferenceView]'),'2;1');",

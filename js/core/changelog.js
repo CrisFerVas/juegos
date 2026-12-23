@@ -3,6 +3,11 @@
 // `npm run check` lo comprueba, así que cada versión nueva añade aquí lo que cambió para el usuario.
 
 export const CHANGES = [
+  { v: 245, date: '2026-12-22', items: [
+    { id: 'model-tasks', text: 'Tareas en el modelo 3D: elige un ducto o un equipo y pulsa «Tarea», o toca un punto desde el botón del pin. Queda su número en ese sitio y, desde la ficha de la tarea, «Ver en el modelo» te lleva allí con la misma vista.' },
+    { id: 'model-search', text: 'Buscar en el modelo 3D (botón de la lupa): por nombre, medida, piso o cualquier propiedad. Resalta lo encontrado y atenúa lo demás, o lo deja solo con «Aislar».' },
+    { id: 'model-tree', text: 'El modelo por pisos, sistemas y tipos: abre la lupa sin escribir nada para ver un piso o un sistema completo.' },
+  ] },
   { v: 244, date: '2026-12-22', items: [
     { id: 'restore-any', text: 'Pasar la copia a otro teléfono: «Importar» de la pantalla de inicio ya lee la copia en PDF (la de compartir por WhatsApp) y sus partes, elegidas todas juntas. También sirve si el archivo cambió de nombre o si otra app lo volvió a comprimir.' },
     { id: 'restore-messages', text: 'Si una copia no se puede restaurar, el mensaje dice qué pasa: archivo incompleto, qué parte falta, sin espacio o que no es una copia.' },
