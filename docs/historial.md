@@ -2382,3 +2382,13 @@ en el mismo commit que el cambio.
     `.viewer-canvas` lleva `overflow: clip`: con `hidden`, los vecinos de los lados lo hacían desplazable al enfocar algo y los toques caían corridos.
     Medido con la CPU ×4 y ×6 y planos de 16 Mpx: los 3 pasos rápidos cuentan y ningún trabajo largo cae durante el movimiento (el que queda, ~58 ms a ×6,
     con el plano ya quieto); con 300 anotaciones por plano, sin destellos (`Page.startScreencast`). Pruebas: `swipe.test.mjs`.
+
+244. **El nombre y las barras no parpadean al pasar de plano (v250)** (el usuario: «solo cambia la última parte del nombre… pero se actualiza todo
+    (parpadea)… haz que solo cambien las letras del nuevo nombre»). Medido comparando fotogramas: el nombre centrado se recolocaba 0,3 px con cada
+    texto (se repintaba entero), el visor nuevo traía otro nombre y otras barras, y lo que flota sobre el plano cambiaba de capa al empezar y terminar la
+    animación. Ahora el nombre (`js/plans/sheetname.js`) es una pieza de `#view` (`.stc-host`, del tamaño del lienzo) que **no se rehace**: `swapViewer`
+    cambia solo `.viewer`, y `set()` escribe en el mismo nodo de texto. Borde izquierdo en px enteros que se conserva entre nombres que empiezan igual
+    (se recentra si queda a más de 14 px del centro), cifras de ancho fijo (`tabular-nums`) y texto alineado a la izquierda. Nombre, barra de arriba,
+    versión, herramientas y páginas tienen capa propia siempre (`will-change: opacity`; no `transform`, que cambia la referencia de los `fixed`).
+    Resultado: en todo el paso solo cambia el recuadro de la cifra (9×12 px). Como el nombre ya no está dentro de `.viewer-canvas`, las reglas que lo
+    ocultan van con `:where(#view):has(…)`. De paso: con nombres largos ya no pisa la versión (PC y horizontal) y en vertical caben 4 líneas. Prueba en `swipe.test.mjs`.

@@ -957,7 +957,7 @@ a.folder-card.folder-row { display: flex; }
   display: flex; align-items: center; gap: 6px; height: 40px; padding: 0 10px 0 14px; border: 0; border-radius: var(--radius);
   background: var(--surface); color: var(--text); font: 500 .9rem var(--font); box-shadow: var(--shadow-sm); cursor: pointer;
 }
-.version-chip:disabled { cursor: default; padding-right: 14px; opacity: .9; }
+.version-chip:disabled { cursor: default; padding-right: 14px; opacity: 1; }
 .viewer-canvas:has(#compare-bar:not(.hidden)) .version-chip { display: none; }
 .viewer-canvas.mode-draw .version-chip { display: none; }
 @media (pointer: coarse), (max-width: 900px) { .tool-rail .desk-only { display: none; } }
@@ -2216,38 +2216,39 @@ html[data-nav="sheet"] #view > *, #view.entered > *, #view.entered .folder-body 
 /* nº 127 · Nombre completo del plano abajo en el centro, con lápiz para renombrarlo. Se oculta con «ver solo el plano»
    (teléfono y PC), al anotar, con una anotación seleccionada y al comparar versiones. */
 .sheet-title-chip {
-  position: absolute; z-index: 4; left: 50%; transform: translateX(-50%);
-  bottom: calc(12px + env(safe-area-inset-bottom, 0px)); max-width: min(56%, 620px);
+  position: absolute; left: 0; width: max-content; pointer-events: auto;
+  bottom: calc(12px + env(safe-area-inset-bottom, 0px)); max-width: min(56%, 620px, 100% - 2 * 218px);
   display: flex; align-items: center; gap: 2px; min-height: 40px; padding: 4px 4px 4px 14px; border-radius: var(--radius);
   background: var(--bar); color: var(--bar-text);
   border: 1px solid var(--border); box-shadow: var(--shadow-sm);
-  animation: stc-in .15s var(--ease-out, ease) both;
+  animation: stc-in .15s var(--ease-out, ease) backwards;
 }
-@keyframes stc-in { from { opacity: 0; transform: translateX(-50%) translateY(8px); } }
+@keyframes stc-in { from { opacity: 0; transform: translateY(8px); } }
+.stc-host { position: absolute; z-index: 4; pointer-events: none; animation: none !important; }
 .stc-name {
   font: 600 .9rem/1.25 var(--font); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
-  word-break: break-word; text-align: center; padding-right: 4px;
+  word-break: break-word; padding-right: 4px; font-variant-numeric: tabular-nums;
 }
 .stc-edit { flex: none; width: 36px; height: 36px; display: grid; place-items: center; border: 0; border-radius: var(--radius); background: transparent; color: inherit; cursor: pointer; opacity: .85; }
 .stc-edit:hover, .stc-edit:focus-visible { background: var(--surface-2); opacity: 1; outline: none; }
 .readonly .sheet-title-chip { padding-right: 14px; }
 /* PC: si es un documento, ‹ Pág. › ya ocupa el centro de abajo → el nombre va justo encima */
-.viewer-canvas:has(.page-nav) .sheet-title-chip { bottom: calc(60px + env(safe-area-inset-bottom, 0px)); }
+:where(#view):has(.page-nav) .sheet-title-chip { bottom: calc(60px + env(safe-area-inset-bottom, 0px)); }
 /* Teléfono en vertical: centrado justo encima de la fila del chip de versión y la barra */
 @media (max-width: 900px) and (orientation: portrait), (max-width: 600px) {
-  .sheet-title-chip, .viewer-canvas:has(.page-nav) .sheet-title-chip { bottom: calc(64px + env(safe-area-inset-bottom, 0px)); max-width: calc(100% - 32px); width: max-content; }
-  .stc-name { -webkit-line-clamp: 3; }
+  .sheet-title-chip, :where(#view):has(.page-nav) .sheet-title-chip { bottom: calc(64px + env(safe-area-inset-bottom, 0px)); max-width: calc(100% - 32px); width: max-content; }
+  .stc-name { -webkit-line-clamp: 4; }
   /* Con la barra desplegada (columna a la derecha) se estrecha para no quedar debajo */
-  .viewer-canvas:has(#view-rail:not(.collapsed)) .sheet-title-chip { max-width: calc(100% - 2 * 74px); }
+  :where(#view):has(#view-rail:not(.collapsed)) .sheet-title-chip { max-width: calc(100% - 2 * 74px); }
 }
 /* Teléfono en horizontal: abajo en el centro, entre el chip de versión y la barra */
 @media (orientation: landscape) and (max-height: 540px) {
-  .sheet-title-chip, .viewer-canvas:has(.page-nav) .sheet-title-chip { bottom: calc(8px + env(safe-area-inset-bottom, 0px)); max-width: calc(100% - 2 * 190px); min-height: 36px; }
+  .sheet-title-chip, :where(#view):has(.page-nav) .sheet-title-chip { bottom: calc(8px + env(safe-area-inset-bottom, 0px)); max-width: calc(100% - 2 * 218px); min-height: 36px; }
   .stc-name { font-size: .84rem; -webkit-line-clamp: 2; }
 }
-.viewer.viewer-full .sheet-title-chip, .shell.viewer-focus .sheet-title-chip,
-.viewer-canvas.mode-draw .sheet-title-chip, .viewer-canvas:has(#sel-bar:not(.hidden)) .sheet-title-chip,
-.viewer-canvas:has(#compare-bar:not(.hidden)) .sheet-title-chip { display: none; }
+:where(#view):has(.viewer-full) .sheet-title-chip, .shell.viewer-focus .sheet-title-chip,
+:where(#view):has(.viewer-canvas.mode-draw) .sheet-title-chip, :where(#view):has(#sel-bar:not(.hidden)) .sheet-title-chip,
+:where(#view):has(#compare-bar:not(.hidden)) .sheet-title-chip { display: none; }
 
 /* nº 128 · Compartir un proyecto (copia .zip + enlace / QR) y «Recibir un proyecto» */
 .share-proj { display: flex; flex-direction: column; gap: 14px; }
@@ -2458,7 +2459,6 @@ html[data-nav="sheet"] #view > *, #view.entered > *, #view.entered .folder-body 
 .stage > .stage-ghost { width: 100%; height: 100%; z-index: 4; }
 .stage-ghost > .markups { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; }
 .stage.arriving > :is(.markups, .pins) { visibility: hidden; }
-#view.entered .sheet-title-chip, html[data-nav="sheet"] .sheet-title-chip { animation: none; }
 #view-rail.intro-off .rail-tools { animation: none; }
 
 /* nº 169-170 · Equipos por carpeta: botón desplegable con la carpeta elegida y menú con el árbol de carpetas y subcarpetas
@@ -2882,7 +2882,7 @@ svg.runs .run-vertex.first { r: calc(var(--px, 1) * 7px); fill: var(--rc); }
 .run-bar .run-text span { font-size: .78rem; color: var(--muted); }
 .run-bar .icon-btn { width: 44px; height: 44px; flex: none; }
 .run-bar .btn { flex: none; min-height: 40px; }
-.viewer-canvas:has(#run-bar:not(.hidden)) :is(.version-chip, .sheet-title-chip, .page-nav) { display: none; }
+.viewer-canvas:has(#run-bar:not(.hidden)) :is(.version-chip, .page-nav), :where(#view):has(#run-bar:not(.hidden)) .sheet-title-chip { display: none; }
 @media (orientation: landscape) and (max-height: 540px) {
   .run-bar { bottom: 8px; padding: 4px 6px 4px 10px; width: min(620px, calc(100% - 20px)); }
   .run-bar .icon-btn { width: 40px; height: 40px; }
@@ -2972,3 +2972,8 @@ button.link { min-height: 24px; }
 
 /* nº 242: cargar el proyecto de ejemplo cuando ya hay otros proyectos */
 .home-demo { display: flex; margin: 16px auto 0; }
+
+/* nº 244 · Lo que va encima del plano tiene siempre su propia capa: al empezar o terminar de deslizar no se vuelve a pintar.
+   (`opacity` y no `transform`, que cambiaría la referencia de los menús con posición fija) */
+.shell-full .view { position: relative; }
+.stc-host, .viewer-toolbar, .version-chip, .viewer-canvas > .tool-rail, .page-nav { will-change: opacity; }

@@ -10,6 +10,7 @@ import { createPdfLayer, pdfPageWidthMm } from '../plans/hires.js';
 import { createSheetSwipe } from '../plans/sheetnav.js';
 import { bindViewerCompare } from '../plans/viewercompare.js';
 import { photoOfTask, taskPosition, pinsHTML } from '../plans/sheetpins.js';
+import { mountSheetName, swapViewer } from '../plans/sheetname.js';
 import { fitBox, mountArrival } from '../plans/sheetpreview.js';
 import { loadPhotoPins, addPhotoPin, openPhotoViewer, photoPinMenu, deletePhotoPin } from '../plans/photopins.js';
 import { createMarkupLayer, MARKUP_COLORS } from '../plans/markup.js';
@@ -72,7 +73,7 @@ export async function renderViewer(view, ctx, sheetId, params) {
   // Abierto desde otra pantalla que pide volver a ella (nº 162, p. ej. la ficha de un equipo): la ← vuelve atrás en el historial
   const back = params.get('back') || '';
   const backHref = back.startsWith(`#/p/${ctx.project.id}/`) ? back : '';
-  view.innerHTML = viewerHTML({ ctx, sheet, src, W, H, versions, docSiblings, pageIdx, pageHref, vDate, backHref });
+  swapViewer(view, viewerHTML({ ctx, sheet, src, W, H, versions, docSiblings, pageIdx, pageHref, vDate, backHref }));
   if (backHref) {
     view.querySelector('#viewer-back').addEventListener('click', (e) => {
       e.preventDefault();
@@ -83,6 +84,7 @@ export async function renderViewer(view, ctx, sheetId, params) {
   const canvas = view.querySelector('#canvas');
   const stage = view.querySelector('#stage');
   const pinsEl = view.querySelector('#pins');
+  const plate = mountSheetName(view, canvas, sheetLabel(sheet));
   const listEl = view.querySelector('#list');
   const hint = view.querySelector('#hint');
   const addBtn = view.querySelector('#add-mode');
@@ -753,7 +755,8 @@ export async function renderViewer(view, ctx, sheetId, params) {
 
   // Plano siguiente o anterior del proyecto (nº 160, 179): deslizando (abajo, en endPointer) o con el teclado en PC
   const showName = (s) => {
-    for (const sel of ['#stc-name', '.sheet-switch-name']) view.querySelector(sel).textContent = sheetLabel(s);
+    plate.set(sheetLabel(s));
+    view.querySelector('.sheet-switch-name').textContent = sheetLabel(s);
   };
   /** Anotaciones y pines de un plano vecino, para que asome completo. */
   const neighborOverlay = async (s) => {
@@ -1280,8 +1283,6 @@ export async function renderViewer(view, ctx, sheetId, params) {
   view.querySelector('#sheet-switch').onclick = (e) => openSheetPicker(ctx, sheet.id, e.currentTarget);
   // Nombre completo del plano abajo en el centro, con lápiz para renombrarlo (nº 127). En un documento de varias páginas
   // se renombra el documento (todas sus páginas).
-  const stc = view.querySelector('#sheet-title-chip');
-  stc.addEventListener('pointerdown', (e) => e.stopPropagation());
   view.querySelector('#stc-rename').onclick = () => {
     if (!canEdit(ctx.project.id)) return;
     const isDoc = !!sheet.docId;
@@ -1304,8 +1305,7 @@ export async function renderViewer(view, ctx, sheetId, params) {
           await db.put('sheets', sheet);
         }
         const label = sheetLabel(sheet);
-        view.querySelector('#stc-name').textContent = label;
-        view.querySelector('#stc-name').title = label;
+        plate.set(label);
         view.querySelector('.sheet-switch-name').textContent = label;
         document.title = `${label} · ${ctx.project.name} · PlanMark`;
       },

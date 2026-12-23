@@ -61,10 +61,22 @@ test('deslizar planos: varios seguidos sin esperar cuentan todos, y lo que asoma
         else if (st.classList.contains('covered') && st.querySelector('.sheet-cover')) window.__covered++;
       }).observe(document.getElementById('app'), { childList: true, subtree: true });
     });
+    // El nombre es la misma pieza todo el rato y no se mueve: solo cambian las letras distintas (nº 244)
+    await page.evaluate(() => {
+      const chip = document.querySelector('#sheet-title-chip'), text = document.querySelector('#stc-name').firstChild;
+      const left = chip.getBoundingClientRect().left;
+      window.__plate = { moved: 0, same: () => chip.isConnected && document.querySelector('#stc-name').firstChild === text };
+      const look = () => {
+        if (chip.getBoundingClientRect().left !== left || chip.getAnimations().length) window.__plate.moved++;
+        requestAnimationFrame(look);
+      };
+      look();
+    });
     for (let i = 0; i < 3; i++) await flick(1); // antes, el segundo y el tercero se perdían
     await waitAt(5);
     for (let i = 0; i < 4; i++) await flick(-1);
     await waitAt(1);
+    assert.deepEqual(await page.evaluate(() => [window.__plate.same(), window.__plate.moved]), [true, 0], 'el nombre se rehízo o se movió');
     assert.equal(await page.evaluate(() => window.__blank), 0, 'la pantalla se quedó vacía al cambiar de plano');
     assert.ok(await page.evaluate(() => window.__covered) > 0, 'el visor nuevo no empezó con la vista del carrusel');
     // Con el plano quieto queda la imagen completa y nada de lo provisional

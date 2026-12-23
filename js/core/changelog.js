@@ -3,6 +3,9 @@
 // `npm run check` lo comprueba, así que cada versión nueva añade aquí lo que cambió para el usuario.
 
 export const CHANGES = [
+  { v: 250, date: '2026-12-23', items: [
+    { id: 'steady-name', text: 'Al pasar de plano, el nombre de abajo ya no parpadea ni se mueve: solo cambian las letras que son distintas. Las barras y los botones se quedan quietos.' },
+  ] },
   { v: 249, date: '2026-12-23', items: [
     { id: 'smooth-swipe', text: 'Pasar de plano deslizando es más fluido: el plano sigue al dedo y termina de pasar con la misma velocidad, sin quedarse parado. Puedes pasar varios seguidos sin esperar o cogerlo en marcha.' },
     { id: 'swipe-neighbors', text: 'El plano que asoma al deslizar ya trae sus tareas, fotos y anotaciones, en vez de aparecer de golpe al llegar.' },
