@@ -13,8 +13,8 @@ const MEDIA_EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp
 // Nombre de descarga solo en ASCII (Chrome descarta los nombres con tildes en algunos casos)
 import { trashPin, trashPart } from '../project/trashitems.js';
 
-export async function loadPhotoPins(projectId, sheetId) {
-  return (await db.byProject('markups', projectId)).filter((m) => m.type === 'photo' && m.sheetId === sheetId && !m.trashedAt);
+export async function loadPhotoPins(projectId, sheetId, docs = null) {
+  return (docs || (await db.byProject('markups', projectId))).filter((m) => m.type === 'photo' && m.sheetId === sheetId && !m.trashedAt);
 }
 
 /** HTML de los iconos de cámara (en la capa de pines, tamaño constante en pantalla). */

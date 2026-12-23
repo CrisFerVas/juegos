@@ -917,7 +917,8 @@ for (const desktop of [false, true]) {
     // Espera a que el visor del plano nuevo esté pintado (el cambio de dirección llega antes que la pantalla)
     const waitAt = async (id) => {
       const name = `Z-${id.slice(-2)}`;
-      await page.waitForFunction((n) => (document.querySelector('#stc-name')?.textContent || '').includes(n) && document.querySelectorAll('#canvas').length === 1, name, { timeout: 8000 });
+      await page.waitForFunction((x) => location.hash.endsWith(x), id, { timeout: 8000 }); // el nombre cambia ya al soltar
+      await page.waitForFunction((n) => (document.querySelector('#stc-name')?.textContent || '').includes(n) && document.querySelectorAll('#canvas').length === 1 && !document.querySelector('.stage.arriving') && !document.documentElement.dataset.nav, name, { timeout: 8000 });
       assert.equal(await current(), id);
       await page.waitForSelector('#stage img');
       await settle(page);
@@ -929,12 +930,17 @@ for (const desktop of [false, true]) {
       const box = await page.locator('.viewer-canvas').boundingBox();
       const y = box.y + box.height / 2, x0 = box.x + box.width / 2;
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x0, y }] });
-      for (let i = 1; i <= 3; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x0 - i * 15, y }] });
-      assert.equal(await page.locator('.sheet-peek').count(), 1);
+      for (let i = 1; i <= 3; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x0 - i * 45, y }] });
+      const peeking = () => page.evaluate(() => {
+        const c = document.querySelector('#canvas').getBoundingClientRect();
+        return [...document.querySelectorAll('.sheet-peek')].filter((el) => { const q = el.getBoundingClientRect(); return q.right > c.left + 1 && q.left < c.right - 1; }).length;
+      });
+      assert.equal(await peeking(), 1);
       assert.match(await page.locator('#stage').evaluate((el) => el.style.translate), /^-\d+px/);
       await page.waitForTimeout(250); // despacio: no es un gesto rápido
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-      await page.waitForFunction(() => !document.querySelector('.sheet-peek') && !document.querySelector('#stage').style.translate);
+      await page.waitForFunction(() => !document.querySelector('#stage').style.translate && !document.querySelector('#stage').getAnimations().length);
+      assert.equal(await peeking(), 0);
       assert.equal(await current(), seq[0]);
     }
     // El plano nuevo está ajustado a la pantalla desde su primer fotograma (nº 166: antes se pintaba a tamaño real → destello)

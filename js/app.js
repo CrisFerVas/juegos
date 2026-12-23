@@ -263,7 +263,9 @@ async function route() {
   const fullBleed = section === 'plans' && rest[0];
   const shortcuts = taskShortcuts(ctx);
   const sectionLabel = section === 'trash' ? 'Papelera' : NAV.find((n) => n.id === section)?.label || '';
-  app.innerHTML = `
+  // Deslizando entre planos se conserva la pantalla y solo se cambia el visor (nº 243): el plano a la vista no desaparece ni un fotograma
+  const keepShell = reuse && fullBleed && !!document.querySelector('#view > .viewer');
+  if (!keepShell) app.innerHTML = `
     <div class="shell ${fullBleed ? 'shell-full' : ''}">
       <aside class="sidebar" aria-label="Menú del proyecto">
         <div class="sidebar-head">
@@ -309,9 +311,10 @@ async function route() {
         <div id="view" class="view"></div>
       </main>
     </div>`;
-  app.querySelector('[data-drawer]')?.addEventListener('click', openDrawer);
-
-  bindChrome();
+  if (!keepShell) {
+    app.querySelector('[data-drawer]')?.addEventListener('click', openDrawer);
+    bindChrome();
+  }
   const view = document.getElementById('view');
   const label = section === 'trash' ? 'Papelera' : NAV.find((n) => n.id === section)?.label || '';
   document.title = `${label} · ${ctx.project.name} · PlanMark`;

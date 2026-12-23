@@ -4,6 +4,8 @@
 // documento van seguidas, en su orden.
 import { childFolders, sheetsIn } from './folders.js';
 import { fileUrl } from '../core/db.js';
+import { listenWhile } from '../core/ui.js';
+import { fitBox, sheetPreview, setArrival } from './sheetpreview.js';
 
 /** Planos de una lista con las páginas de cada documento juntas y en orden. */
 function withDocPages(ctx, sheets) {
@@ -34,182 +36,254 @@ export function projectSequence(ctx) {
   return out;
 }
 
-// ---------- Deslizar como un carrusel (nº 165) ----------
-// El plano sigue al dedo y el vecino asoma al lado (su imagen, ajustada igual que la abrirá el visor). Al soltar, según la
-// distancia y la velocidad, termina de pasar (y se abre el vecino sin otra animación: ya está en su sitio) o vuelve con muelle.
+// ---------- Deslizar como un carrusel (nº 165; rehecho en el nº 243) ----------
+// Una fila de planos: el del visor (`stage`) y sus vecinos ya colocados a los lados (`.sheet-peek`, con su vista ligera). El dedo
+// mueve la fila; al soltar, sigue con la misma velocidad hasta el plano que toca. La animación la hace el compositor, así que nada
+// de lo que ocupe a la página la frena. En cualquier momento se puede volver a coger o pasar a otro plano: el visor del plano nuevo
+// se monta solo cuando la fila está quieta y sin dedos encima, y en el mismo sitio, sin que se note.
 
-const GAP = 28; // separación entre un plano y el siguiente mientras se desliza
-const PASS_MS = 250; // duración de la animación al pasar de plano (elegida por el usuario, nº 168)
+const GAP = 28; // separación entre un plano y el siguiente
+const FLICK = 0.3; // px/ms a partir de los que un gesto corto ya pasa de plano
 
 /**
- * Controla el deslizamiento entre planos del visor. `begin/move/end` con la posición X del dedo; `go({ dir })` para el teclado;
- * `cancel()` si entra un segundo dedo.
+ * Controla el deslizamiento entre planos del visor. `begin/move/end` con la posición X del dedo; `go(dir)` para el teclado y los
+ * botones; `cancel()` si entra un segundo dedo. `overlay(sheet)` da las anotaciones y pines de un vecino (elemento o null);
+ * `onTarget(sheet)` avisa del plano al que se va.
  */
-export function createSheetSwipe({ ctx, sheet, canvas, stage, onEdge }) {
+export function createSheetSwipe({ ctx, sheet, canvas, stage, overlay, onEdge, onTarget }) {
   const list = projectSequence(ctx);
-  const i = list.findIndex((s) => s.id === sheet.id);
-  const urls = new Map(); // id del plano → { full, thumb }
-  const loadUrls = (s) => {
-    if (!s || urls.has(s.id)) return;
-    urls.set(s.id, {});
-    Promise.all([fileUrl(s.fileId), s.thumbId ? fileUrl(s.thumbId) : '']).then(([full, thumb]) => urls.set(s.id, { full, thumb })).catch(() => {});
-  };
-  loadUrls(list[i - 1]);
-  loadUrls(list[i + 1]);
+  const home = list.findIndex((s) => s.id === sheet.id); // el del visor
+  let cw = canvas.clientWidth, ch = canvas.clientHeight;
+  const slides = new Map(); // índice → { el, ghost }
+  const down = new Set(); // dedos sobre el plano
+  let x = 0; // posición de la fila (0 = el plano del visor centrado)
+  let target = home; // plano al que se va
+  let dragging = false, moving = false, mounting = false;
+  let anims = [], turn = 0;
+  let grabX = 0, grabRow = 0, from = home, samples = [];
 
-  let settling = null, peek = null, peekIdx = -1, startX = 0, dx = 0, samples = [], busy = false, active = false;
-  const cw = () => canvas.getBoundingClientRect().width;
+  const step = () => cw + GAP;
+  const restAt = (k) => (home - k) * step();
+  const offset = (k) => (k - home) * step();
 
-  const dropPeek = () => {
-    peek?.remove();
-    peek = null;
-    peekIdx = -1;
+  // ---------- Vecinos ----------
+  const layout = (k, el) => {
+    const b = fitBox(list[k], cw, ch);
+    Object.assign(el.style, { left: `${b.left}px`, top: `${b.top}px`, width: `${b.width}px`, height: `${b.height}px` });
+    el.style.translate = `${x + offset(k)}px 0`;
+    el.firstElementChild.style.transform = `scale(${b.k})`;
+    return b;
   };
-  // Vecino ajustado a la pantalla como lo hará `fit()` del visor (95 %, centrado)
-  const showPeek = (idx) => {
-    if (idx === peekIdx) return;
-    dropPeek();
-    const s = list[idx];
-    if (!s) return;
-    loadUrls(s);
-    const r = canvas.getBoundingClientRect();
-    const k = Math.min(r.width / s.width, r.height / s.height) * 0.95;
-    const w = s.width * k, h = s.height * k;
-    peek = document.createElement('div');
-    peek.className = 'sheet-peek';
-    peek.setAttribute('aria-hidden', 'true');
-    Object.assign(peek.style, { left: `${(r.width - w) / 2}px`, top: `${(r.height - h) / 2}px`, width: `${w}px`, height: `${h}px` });
-    const set = () => {
-      const u = urls.get(s.id) || {};
-      if (u.thumb) peek.style.backgroundImage = `url("${u.thumb}")`;
-      if (u.full && !peek.firstChild) peek.innerHTML = `<img src="${u.full}" alt="" draggable="false" decoding="async" />`;
-      return u.full;
-    };
-    if (!set()) fileUrl(s.fileId).then((full) => {
-      if (peek && peekIdx === idx) urls.set(s.id, { ...urls.get(s.id), full }), set();
-    });
-    peekIdx = idx;
-    stage.after(peek);
+  const paint = (k, slide) => {
+    const p = sheetPreview(list[k], cw, ch);
+    const show = () => p.canvas && slides.get(k) === slide && slide.paper.after(p.canvas);
+    if (p.canvas) show();
+    else p.promise.then(show);
   };
-  const place = (x, dir) => {
-    stage.style.translate = `${x}px 0`;
-    if (peek) peek.style.translate = `${x + dir * (cw() + GAP)}px 0`;
+  const addSlide = (k) => {
+    if (k === home || !list[k] || slides.has(k)) return;
+    const s = list[k];
+    const el = document.createElement('div');
+    el.className = 'sheet-peek';
+    el.inert = true;
+    el.setAttribute('aria-hidden', 'true');
+    // La hoja, con el tamaño y la escala que tendrá en el visor: así la sombra es la misma
+    const paper = document.createElement('div');
+    paper.className = 'sheet-paper';
+    Object.assign(paper.style, { width: `${s.width}px`, height: `${s.height}px` });
+    el.append(paper);
+    const slide = { el, paper, ghost: null };
+    slides.set(k, slide);
+    layout(k, el);
+    paint(k, slide);
+    if (s.thumbId) fileUrl(s.thumbId).then((u) => u && (paper.style.backgroundImage = `url("${u}")`)).catch(() => {});
+    stage.after(el);
   };
-  // `upTo` = fracción del tiempo tras la que se resuelve: al pasar de plano se abre el siguiente un poco antes del final, cuando
-  // con la curva de frenada ya está prácticamente en su sitio (se ahorra la espera sin que se note el salto)
-  const animate = (x, dir, ms, ease, upTo = 1) =>
-    new Promise((res) => {
-      const t = `translate ${ms}ms ${ease}`;
-      stage.style.transition = t;
-      if (peek) peek.style.transition = t;
-      place(x, dir);
-      setTimeout(res, ms * upTo + (upTo < 1 ? 0 : 20));
-    });
-  const reset = () => {
-    stage.style.transition = stage.style.translate = '';
-    dropPeek();
-    busy = active = false;
+  const addGhost = async (k) => {
+    const slide = slides.get(k);
+    if (!slide || slide.ghost || !overlay) return;
+    const ghost = await overlay(list[k]);
+    if (!ghost || slides.get(k) !== slide || slide.ghost) return;
+    slide.ghost = ghost;
+    ghost.style.transform = `scale(${fitBox(list[k], cw, ch).k})`;
+    slide.el.append(ghost);
   };
-  let committing = false, epoch = 0;
-  const commit = async (idx, dir, ms) => {
-    busy = committing = true;
-    await animate(-dir * (cw() + GAP), dir, ms, 'cubic-bezier(.1,.75,.2,1)', 0.8);
-    // El vecino ya está donde lo pondrá el visor: se abre sin transición de pantalla
-    goToSheet(ctx, list[idx]);
+  const dropFar = () => {
+    for (const [k, s] of slides) {
+      if (Math.abs(k - target) <= 1 || Math.abs(k - home) <= 1) continue;
+      s.el.remove();
+      slides.delete(k);
+    }
   };
+  const around = (k) => {
+    addSlide(k - 1);
+    addSlide(k + 1);
+  };
+  // Con el plano recién abierto ya en pantalla, se preparan los de al lado: el primer gesto los encuentra listos
+  let prepTimer = 0;
+  const prepare = (ms) => {
+    clearTimeout(prepTimer);
+    prepTimer = setTimeout(async () => {
+      if (!canvas.isConnected || !cw || target !== home) return;
+      if (dragging || moving) return prepare(200);
+      around(home);
+      sheetPreview(sheet, cw, ch); // la propia, para cuando se vuelva a este
+      for (const k of [home + 1, home - 1]) await addGhost(k).catch(() => {});
+    }, ms);
+  };
+
+  // ---------- Movimiento ----------
+  const place = (nx) => {
+    x = nx;
+    stage.style.translate = x ? `${x}px 0` : '';
+    for (const [k, s] of slides) s.el.style.translate = `${x + offset(k)}px 0`;
+  };
+  /** Detiene la fila donde esté en este instante. */
+  const freeze = () => {
+    turn++;
+    if (!moving) return;
+    const now = parseFloat(getComputedStyle(stage).translate) || 0;
+    anims.forEach((a) => a.cancel());
+    anims = [];
+    moving = false;
+    place(now);
+  };
+  /** Lleva la fila hasta `to` saliendo a la velocidad `v` (px/ms) que traía. Devuelve si llegó (o la cogieron antes). */
+  const glide = async (to, v = 0) => {
+    freeze();
+    const my = turn;
+    const start = x, dist = Math.abs(to - start);
+    if (dist < 0.5) {
+      place(to);
+      return true;
+    }
+    const speed = Math.max(0, v * Math.sign(to - start));
+    let ms = 170 + 110 * Math.min(1, dist / step());
+    if (speed) ms = Math.min(ms, Math.max(150, (2.4 * dist) / speed));
+    // La curva empieza con la pendiente de esa velocidad y frena suave, sin rebote
+    const y1 = Math.min(1, Math.max(0.3, (0.25 * speed * ms) / dist));
+    const opts = { duration: ms, easing: `cubic-bezier(.25,${y1.toFixed(3)},.3,1)` };
+    const run = (el, off) => el.animate([{ translate: `${start + off}px 0` }, { translate: `${to + off}px 0` }], opts);
+    moving = true;
+    anims = [run(stage, 0), ...[...slides].map(([k, s]) => run(s.el, offset(k)))];
+    place(to); // donde queda al terminar la animación
+    await anims[0].finished.catch(() => {});
+    if (my !== turn) return false;
+    anims = [];
+    moving = false;
+    return true;
+  };
+  const aim = (k) => {
+    if (k === target) return;
+    target = k;
+    onTarget?.(list[k]);
+  };
+  /** Va al plano `k` y, cuando llega y no hay dedos encima, lo abre. */
+  const travel = async (k, v) => {
+    aim(k);
+    addSlide(k);
+    dropFar();
+    if (k !== home) around(k); // por si se sigue pasando
+    if (await glide(restAt(k), v)) settle();
+  };
+  const settle = () => {
+    if (moving || dragging || mounting || down.size || !canvas.isConnected) return;
+    if (target === home) return prepare(150);
+    const slide = slides.get(target);
+    mounting = true;
+    setArrival({ sheetId: list[target].id, canvas: slide?.el.querySelector('canvas') || null, ghost: slide?.ghost || null });
+    goToSheet(ctx, list[target]);
+  };
+  canvas.addEventListener('pointerdown', (e) => down.add(e.pointerId), true);
+  for (const ev of ['pointerup', 'pointercancel']) {
+    listenWhile(canvas, window, ev, (e) => {
+      if (down.delete(e.pointerId)) setTimeout(settle); // después de que el visor atienda el gesto
+    }, true);
+  }
+  // Giro del teléfono o cambio de tamaño: todo se recoloca al nuevo tamaño
+  new ResizeObserver(() => {
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    if (!canvas.isConnected || (w === cw && h === ch)) return;
+    cw = w;
+    ch = h;
+    if (!w || !h) return;
+    freeze();
+    dragging = false;
+    for (const [k, s] of slides) {
+      const b = layout(k, s.el);
+      if (s.ghost) s.ghost.style.transform = `scale(${b.k})`;
+      paint(k, s);
+    }
+    place(restAt(target));
+    settle();
+  }).observe(canvas);
+  if (list.length > 1) prepare(350);
 
   return {
-    available: list.length > 1,
+    available: list.length > 1 && home >= 0,
     /** Plano anterior (dir = -1) o siguiente (dir = 1) del proyecto, o null en los extremos. */
-    neighbor: (dir) => (i < 0 ? null : list[i + dir] || null),
-    isBusy: () => committing,
-    begin(x, t = performance.now()) {
-      if (committing) return;
-      // Se vuelve a coger mientras regresa con el muelle: sigue desde donde está
-      const now = parseFloat(getComputedStyle(stage).translate) || 0;
-      epoch++;
-      settling = null;
-      busy = false;
-      stage.style.transition = '';
-      if (peek) peek.style.transition = '';
-      active = true;
-      startX = x - now;
-      dx = 0;
-      samples = [{ x, t }];
+    neighbor: (dir) => (home < 0 ? null : list[home + dir] || null),
+    /** En pantalla hay (o va a haber) otro plano que el del visor: lo que se toque no es de este. */
+    isBusy: () => target !== home,
+    isMoving: () => dragging || moving || mounting || down.size > 0,
+    begin(px, t = performance.now()) {
+      if (mounting) return;
+      freeze();
+      dragging = true;
+      from = target;
+      grabX = px;
+      grabRow = x;
+      samples = [{ x: px, t }];
+      around(from);
+      // Se cogió en marcha: también los que aún se ven al pasar
+      addSlide(from);
     },
-    move(x, now = performance.now()) {
-      if (!active || busy) return;
-      dx = x - startX;
-      samples.push({ x, t: now });
-      while (samples.length > 2 && now - samples[0].t > 100) samples.shift();
-      const dir = dx < 0 ? 1 : -1;
-      const idx = i + dir;
-      if (list[idx]) {
-        showPeek(idx);
-        place(dx, dir);
-      } else {
-        // Primer o último plano: se resiste (como una goma)
-        dropPeek();
-        const w = cw();
-        place((dx * 0.35) / (1 + Math.abs(dx) / w), dir);
-      }
+    move(px, t = performance.now()) {
+      if (!dragging) return;
+      samples.push({ x: px, t });
+      while (samples.length > 2 && t - samples[0].t > 80) samples.shift();
+      let nx = grabRow + px - grabX;
+      // Antes del primero o después del último: se resiste, como una goma
+      const max = restAt(0), min = restAt(list.length - 1);
+      const over = nx > max ? nx - max : nx < min ? nx - min : 0;
+      if (over) nx = nx - over + (over * 0.35) / (1 + Math.abs(over) / cw);
+      place(nx);
     },
-    async end(x, t) {
-      if (!active || busy) return;
-      this.move(x, t);
-      active = false;
+    end(px, t) {
+      if (!dragging) return;
+      this.move(px, t);
+      dragging = false;
       const first = samples[0], last = samples[samples.length - 1];
-      const v = last.t > first.t ? (last.x - first.x) / (last.t - first.t) : 0; // px/ms
-      const dir = dx < 0 ? 1 : -1;
-      const idx = i + dir;
-      const w = cw();
-      const flick = Math.abs(v) > 0.35 && Math.sign(v) === Math.sign(dx) && Math.abs(dx) > 24;
-      if (list[idx] && (Math.abs(dx) > w * 0.28 || flick)) {
-        return commit(idx, dir, PASS_MS);
+      const v = last.t > first.t ? (last.x - first.x) / (last.t - first.t) : 0;
+      const moved = px - grabX;
+      const dir = moved < 0 ? 1 : -1;
+      let k = from;
+      if (Math.abs(v) > FLICK && Math.abs(moved) > 16) k = Math.sign(v) === Math.sign(moved) ? from + dir : from;
+      else if (Math.abs(moved) > cw * 0.28) k = from + dir;
+      if (!list[k]) {
+        if (Math.abs(moved) > 50) onEdge?.(dir);
+        k = from;
       }
-      busy = true;
-      if (!list[idx] && Math.abs(dx) > 50) onEdge?.(dir);
-      const my = ++epoch;
-      settling = animate(0, dir, 300, 'cubic-bezier(.25,1.25,.5,1)').then(() => {
-        if (my !== epoch) return; // se volvió a coger antes de terminar
-        reset();
-        settling = null;
-      });
-      return settling;
+      return travel(k, v);
     },
+    /** Vuelve al plano del que partió (segundo dedo o gesto interrumpido por el sistema). */
     cancel() {
-      if (!active || busy) return;
-      reset();
+      if (!dragging) return;
+      dragging = false;
+      return travel(from, 0);
     },
-    /** Teclado (dir = ±1) o un índice exacto. */
-    async go({ dir, index }) {
-      if (settling) await settling; // tecla pulsada mientras vuelve del borde: se hace después
-      if (busy) return;
-      const idx = index ?? i + dir;
-      const d = idx > i ? 1 : -1;
-      if (idx === i) return;
-      if (!list[idx]) {
-        onEdge?.(d);
-        busy = true;
-        const my = ++epoch;
-        settling = (async () => {
-          await animate(-d * 36, d, 140, 'ease-out');
-          if (my === epoch) await animate(0, d, 280, 'cubic-bezier(.25,1.25,.5,1)');
-          if (my !== epoch) return;
-          reset();
-          settling = null;
-        })();
-        return settling;
-      }
-      showPeek(idx);
-      place(0, d);
-      await new Promise((r) => requestAnimationFrame(r)); // que la imagen del vecino empiece a pintarse en su sitio
-      commit(idx, d, PASS_MS);
+    /** Teclado y botones ‹ › (dir = ±1). Se puede repetir sin esperar a que termine. */
+    async go(dir) {
+      if (dragging || mounting) return;
+      if (list[target + dir]) return travel(target + dir, 0);
+      onEdge?.(dir);
+      if (moving) return;
+      if (await glide(x - dir * 28, 0)) return travel(target, 0);
     },
   };
 }
 
-/** Abre otro plano de la carpeta sin transición de pantalla (el deslizamiento ya lo llevó a su sitio). */
+/** Abre otro plano sin transición de pantalla (el deslizamiento ya lo llevó a su sitio). */
 function goToSheet(ctx, target) {
   document.documentElement.dataset.navNext = 'sheet';
   const back = new URLSearchParams(location.hash.split('?')[1] || '').get('back');

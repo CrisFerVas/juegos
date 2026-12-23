@@ -3,13 +3,15 @@ import { esc, toast, avatar, fmtDate, userName, modal, listenWhile } from '../co
 import { icon } from '../core/icons.js';
 import { openTaskDrawer, newTaskForm, canModifyTask } from './taskDetail.js';
 import { canEdit } from '../core/sync.js';
-import { createViewport } from '../plans/viewport.js';
+import { createViewport, pinScaleFor } from '../plans/viewport.js';
 import { createViewerHistory } from '../plans/viewerhistory.js';
 import { bindViewerRail, bindViewerFocus } from '../plans/viewerfocus.js';
 import { createPdfLayer, pdfPageWidthMm } from '../plans/hires.js';
 import { createSheetSwipe } from '../plans/sheetnav.js';
 import { bindViewerCompare } from '../plans/viewercompare.js';
-import { loadPhotoPins, photoPinsHTML, addPhotoPin, openPhotoViewer, photoPinMenu, deletePhotoPin } from '../plans/photopins.js';
+import { photoOfTask, taskPosition, pinsHTML } from '../plans/sheetpins.js';
+import { fitBox, mountArrival } from '../plans/sheetpreview.js';
+import { loadPhotoPins, addPhotoPin, openPhotoViewer, photoPinMenu, deletePhotoPin } from '../plans/photopins.js';
 import { createMarkupLayer, MARKUP_COLORS } from '../plans/markup.js';
 import { openExportDialog } from '../plans/exportplan.js';
 import { createFindBar } from '../plans/findtext.js';
@@ -28,7 +30,7 @@ import { maybeTutorial, tutorialSeen, openTutorial } from '../core/tutorials.js'
 import { createLoupe } from '../plans/loupe.js';
 import { openSheetPicker, sheetLabel } from './sheetpicker.js';
 import { viewerHTML, TOOL } from './viewertpl.js';
-import { loadLinkPins, linkPinsHTML, addLinkPin, addAttachPin, openAttachViewer, linkPinMenu, deleteLinkPin, openLinkTarget } from '../plans/linkpins.js';
+import { loadLinkPins, addLinkPin, addAttachPin, openAttachViewer, linkPinMenu, deleteLinkPin, openLinkTarget } from '../plans/linkpins.js';
 
 const TAP_TOLERANCE = 6;
 const LONG_PRESS_MS = 450;
@@ -92,16 +94,35 @@ export async function renderViewer(view, ctx, sheetId, params) {
   const reloadLinks = async () => {
     linkPins = await loadLinkPins(ctx.project.id, sheet.id);
   };
-  const reloadPhotos = async () => {
-    photoPins = await loadPhotoPins(ctx.project.id, sheet.id);
-    linkPins = await loadLinkPins(ctx.project.id, sheet.id); // enlaces y adjuntos viven en el mismo almacén
+  const reloadPhotos = async (docs = null) => {
+    docs ||= await db.byProject('markups', ctx.project.id); // fotos, enlaces y adjuntos viven en el mismo almacén
+    photoPins = await loadPhotoPins(ctx.project.id, sheet.id, docs);
+    linkPins = await loadLinkPins(ctx.project.id, sheet.id, docs);
   };
+  // Una sola lectura al abrir: sirve para este plano y para los vecinos que se preparan justo después (nº 243)
+  let openingDocs = db.byProject('markups', ctx.project.id);
+  setTimeout(() => (openingDocs = null), 1500);
 
   // ---------- Transformación (zoom y desplazamiento: viewport.js) ----------
   let pdfLayer = null;
   let markupRef = null;
   let runsRef = null; // metrados (nº 201), se crea más abajo
   let compareRef = null;
+  // Llegado deslizando: se sigue viendo lo del carrusel hasta que lo de este visor está listo (nº 243)
+  const pointers = new Map(); // dedos sobre el plano
+  let touched = false; // ya se movió o amplió: no recolocar el plano al terminar de cargar
+  let swipeRef = null;
+  const arrival = mountArrival(sheet, stage, () => pointers.size > 0 || !!swipeRef?.isMoving());
+  // Con el plano entero a la vista, su capa se guarda ya pintada para moverla sin repintar; al ampliar se suelta (se vería borroso)
+  let layerScale = 0, layerTimer = 0;
+  const keepLayer = () => {
+    if (state.scale === layerScale) return;
+    layerScale = state.scale;
+    stage.classList.remove('still');
+    clearTimeout(layerTimer);
+    if (state.scale <= fitScale() * 1.08) layerTimer = setTimeout(() => stage.classList.add('still'), 200);
+    else arrival.zoomed();
+  };
   const { apply, fit, fitAnimated, fitScale, zoomAt, zoomCenter, centerOn, toPlan } = createViewport({
     state, stage, canvas, W, H, maxScale: MAX_SCALE,
     onApply: () => {
@@ -109,6 +130,7 @@ export async function renderViewer(view, ctx, sheetId, params) {
       markupRef?.refreshSelection();
       markupRef?.refreshClipWin();
       compareRef?.update();
+      keepLayer();
     },
   });
   // Ajustado a la pantalla desde el primer fotograma (nº 166): si no, mientras se cargaban fotos y anotaciones el plano se
@@ -117,37 +139,15 @@ export async function renderViewer(view, ctx, sheetId, params) {
   const inside = (p) => p.x >= 0 && p.x <= 1 && p.y >= 0 && p.y <= 1;
 
   // ---------- Pines y lista ----------
-  // Tareas creadas desde las fotos de un punto (nº 123): se dibujan pegadas al icono de la cámara, como una insignia,
-  // para que se vea que la tarea está en esa foto. Las de antes (sin `photoPinId`) se reconocen porque se colocaban
-  // a la misma altura que el punto y un poco a su derecha. Si el punto ya no está, la tarea queda donde se guardó.
-  const photoOf = (t) => {
-    if (t.photoPinDetached) return null;
-    if (t.photoPinId) return photoPins.find((p) => p.id === t.photoPinId) || null;
-    if (!t.photoIds?.length || t.x == null) return null;
-    return photoPins.find((p) => Math.abs(p.points[0][1] - t.y) < 1e-6 && t.x - p.points[0][0] > 0 && t.x - p.points[0][0] < 0.25) || null;
-  };
-  /** Posición de la tarea en el plano (la del punto de fotos si va pegada a él). */
-  const taskPos = (t) => {
-    const ph = photoOf(t);
-    return ph ? { x: ph.points[0][0], y: ph.points[0][1] } : { x: t.x, y: t.y };
-  };
+  const photoOf = (t) => photoOfTask(t, photoPins);
+  const taskPos = (t) => taskPosition(t, photoPins);
   const drawPins = () => {
     const tasks = sheetTasks().filter((t) => !state.hidden.has(t.status));
-    const onPhoto = new Map(); // punto de fotos → nº de tareas ya pegadas (se ponen en fila)
-    pinsEl.innerHTML = tasks
-      .sort((a, b) => a.number - b.number)
-      .map((t) => {
-        const st = statusOf(t.status);
-        const ph = photoOf(t);
-        const k = ph ? onPhoto.get(ph.id) || 0 : 0;
-        if (ph) onPhoto.set(ph.id, k + 1);
-        const { x, y } = taskPos(t);
-        return `<button class="pin ${isOverdue(t) ? 'pin-overdue' : ''} ${t.id === state.placeTaskId ? 'pin-placing' : ''} ${ph ? 'pin-on-photo' : ''}" data-pin="${t.id}"
-          ${ph ? `data-on-photo="${esc(ph.id)}"` : ''} style="left:${x * W}px;top:${y * H}px;--c:${st.color}${ph ? `;--k:${k}` : ''}"
-          title="#${t.number} ${esc(t.title)}${ph ? ' · en la foto' : ''}">${t.number}</button>`;
-      })
-      .join('') + (state.photosVisible || state.movePhotoId ? photoPinsHTML(photoPins, W, H) : '')
-      + (state.linksVisible || state.moveLinkId ? linkPinsHTML(linkPins, ctx, W, H) : '');
+    pinsEl.innerHTML = pinsHTML({
+      ctx, sheet, tasks, photoPins, placingId: state.placeTaskId,
+      photos: state.photosVisible || state.movePhotoId ? photoPins : null,
+      links: state.linksVisible || state.moveLinkId ? linkPins : null,
+    });
     if (state.moveLinkId) pinsEl.querySelector(`[data-link-pin="${CSS.escape(state.moveLinkId)}"], [data-attach-pin="${CSS.escape(state.moveLinkId)}"]`)?.classList.add('pin-moving');
     if (state.movePhotoId) pinsEl.querySelector(`[data-photo-pin="${CSS.escape(state.movePhotoId)}"]`)?.classList.add('pin-moving');
     const all = sheetTasks();
@@ -552,7 +552,6 @@ export async function renderViewer(view, ctx, sheetId, params) {
   };
 
   // ---------- Interacción ----------
-  const pointers = new Map();
   let gesture = null;
   let autoLinkAt = () => null; // citas a otros planos (nº 132), se define más abajo
   let equipAt = () => null; // códigos de equipos (nº 141), se define más abajo
@@ -563,6 +562,11 @@ export async function renderViewer(view, ctx, sheetId, params) {
     if (e.button !== 0 && e.pointerType === 'mouse') return;
     canvas.setPointerCapture(e.pointerId);
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (swipe.isBusy() && gesture?.type !== 'swipe') {
+      // Aún está pasando a otro plano: solo se puede volver a coger la fila para seguir deslizando
+      gesture = pointers.size === 1 ? { type: 'waiting', startX: e.clientX, startY: e.clientY, touch: e.pointerType === 'touch' } : null;
+      return;
+    }
     loupeOn = e.pointerType !== 'mouse' && pointers.size === 1;
     if (pointers.size > 1) loupe.hide();
     clearTimeout(longPress);
@@ -695,17 +699,22 @@ export async function renderViewer(view, ctx, sheetId, params) {
     }
     if (gesture.type === 'erase') return void markup.eraseAt(toPlan(e.clientX, e.clientY)).then(syncMarkupBar);
     if (gesture.type === 'swipe') return swipe.move(e.clientX, e.timeStamp);
+    if (gesture.type === 'waiting') {
+      const dx = e.clientX - gesture.startX, dy = e.clientY - gesture.startY;
+      if (!gesture.touch || Math.abs(dx) <= TAP_TOLERANCE || Math.abs(dx) <= Math.abs(dy)) return;
+      gesture = { type: 'swipe' };
+      return swipe.begin(e.clientX, e.timeStamp);
+    }
     if (gesture.type === 'pan') {
       if (!gesture.moved && Math.hypot(e.clientX - gesture.startX, e.clientY - gesture.startY) > TAP_TOLERANCE) {
         gesture.moved = true;
         // Deslizar en horizontal con un dedo y el plano sin ampliar: carrusel de planos de la carpeta (nº 160, 165)
         const dx = e.clientX - gesture.startX, dy = e.clientY - gesture.startY;
-        if (gesture.touch && pointers.size === 1 && state.mode === 'view' && !gesture.pinId && swipe.available && !swipe.isBusy() &&
+        if (gesture.touch && pointers.size === 1 && state.mode === 'view' && !gesture.pinId && swipe.available &&
           state.scale <= fitScale() * 1.08 && Math.abs(dx) > Math.abs(dy)) {
           clearTimeout(longPress);
           gesture = { type: 'swipe' };
-          swipe.begin(e.clientX - dx, e.timeStamp - 16);
-          return swipe.move(e.clientX, e.timeStamp);
+          return swipe.begin(e.clientX, e.timeStamp); // desde aquí: sin el salto de los píxeles que costó reconocer el gesto
         }
       }
       if (!gesture.moved) return;
@@ -721,6 +730,7 @@ export async function renderViewer(view, ctx, sheetId, params) {
         gesture.pinEl.classList.remove('pin-on-photo'); // al arrastrarla se separa de la foto
         gesture.dragging = true;
       } else {
+        touched = true;
         state.tx += e.clientX - gesture.lastX;
         state.ty += e.clientY - gesture.lastY;
         apply();
@@ -728,6 +738,7 @@ export async function renderViewer(view, ctx, sheetId, params) {
       gesture.lastX = e.clientX;
       gesture.lastY = e.clientY;
     } else if (gesture.type === 'pinch' && pointers.size === 2) {
+      touched = true;
       const [a, b] = [...pointers.values()];
       const dist = Math.hypot(a.x - b.x, a.y - b.y);
       const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
@@ -741,11 +752,38 @@ export async function renderViewer(view, ctx, sheetId, params) {
   });
 
   // Plano siguiente o anterior del proyecto (nº 160, 179): deslizando (abajo, en endPointer) o con el teclado en PC
+  const showName = (s) => {
+    for (const sel of ['#stc-name', '.sheet-switch-name']) view.querySelector(sel).textContent = sheetLabel(s);
+  };
+  /** Anotaciones y pines de un plano vecino, para que asome completo. */
+  const neighborOverlay = async (s) => {
+    const el = document.createElement('div');
+    el.className = 'stage-ghost';
+    const { k } = fitBox(s, canvas.clientWidth, canvas.clientHeight);
+    const inv = pinScaleFor(Math.max(s.width, s.height) * k);
+    el.classList.toggle('pins-compact', inv < 0.7);
+    el.style.cssText = `width:${s.width}px;height:${s.height}px;--inv:${inv / k};--px:${1 / k}`;
+    const docs = await (openingDocs || db.byProject('markups', ctx.project.id));
+    const photos = await loadPhotoPins(ctx.project.id, s.id, docs), links = await loadLinkPins(ctx.project.id, s.id, docs);
+    const pins = document.createElement('div');
+    pins.className = 'pins';
+    pins.innerHTML = pinsHTML({ ctx, sheet: s, tasks: ctx.tasks.filter((t) => t.sheetId === s.id && t.x != null), photoPins: photos, links });
+    el.append(pins);
+    if (markupsVisible) {
+      const layer = createMarkupLayer({ ctx, sheet: s, stage: el, getScale: () => k, getCalibration: () => calibrationOf(s, ctx.project, s.pageWidthMm || null) });
+      layer.setHiddenColors(hiddenColors);
+      await layer.load(docs);
+    }
+    return el;
+  };
   const swipe = createSheetSwipe({
     ctx, sheet, canvas, stage,
+    overlay: neighborOverlay,
+    onTarget: showName,
     onEdge: (dir) => toast(dir > 0 ? 'Es el último plano del proyecto' : 'Es el primer plano del proyecto', 'info', { important: true, key: 'sheet-edge', duration: 1800 }),
   });
-  const swipeSheet = (dir) => swipe.go({ dir });
+  swipeRef = swipe;
+  const swipeSheet = (dir) => swipe.go(dir);
   const sheetKeys = (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('input, textarea, select, [contenteditable]')) return;
     if (document.querySelector('#modal-root > *, .drawer, .sheet-picker-wrap, .camera, .tut-wrap') || state.mode !== 'view' || markup.selected()) return;
@@ -787,6 +825,10 @@ export async function renderViewer(view, ctx, sheetId, params) {
       gesture = null;
       if (e.type === 'pointercancel') return runsRef.gestures.cancel();
       return runsRef.gestures.up();
+    }
+    if (g?.type === 'waiting') {
+      gesture = null;
+      return;
     }
     if (g?.type === 'swipe') {
       gesture = null;
@@ -1296,12 +1338,14 @@ export async function renderViewer(view, ctx, sheetId, params) {
 
   // ---------- Estado inicial ----------
   drawPins(); // las tareas ya están cargadas: se ven a la vez que el plano (las fotos y enlaces llegan justo después)
-  await reloadPhotos();
+  const docs = await (openingDocs || db.byProject('markups', ctx.project.id));
+  await reloadPhotos(docs);
   drawPins();
   applyVisible();
-  await markup.load();
+  await markup.load(docs);
+  arrival.ready();
   await new Promise((r) => requestAnimationFrame(r));
-  fit();
+  if (!touched) fit();
   setMode(state.mode);
   if (calibrateFor) {
     setMode('draw');

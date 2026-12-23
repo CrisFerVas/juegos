@@ -3,6 +3,10 @@
 // `npm run check` lo comprueba, así que cada versión nueva añade aquí lo que cambió para el usuario.
 
 export const CHANGES = [
+  { v: 249, date: '2026-12-23', items: [
+    { id: 'smooth-swipe', text: 'Pasar de plano deslizando es más fluido: el plano sigue al dedo y termina de pasar con la misma velocidad, sin quedarse parado. Puedes pasar varios seguidos sin esperar o cogerlo en marcha.' },
+    { id: 'swipe-neighbors', text: 'El plano que asoma al deslizar ya trae sus tareas, fotos y anotaciones, en vez de aparecer de golpe al llegar.' },
+  ] },
   { v: 248, date: '2026-12-23', items: [
     { id: 'demo-torre', text: 'El proyecto de ejemplo ahora es la Torre Mirador, con su modelo 3D, un plano por piso y tareas en los planos. Se carga desde la pantalla de inicio.' },
     { id: 'model-sample-only-demo', text: 'El edificio 3D de ejemplo ya no se ofrece dentro de tus otros proyectos: solo está en el proyecto de ejemplo.' },

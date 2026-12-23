@@ -298,9 +298,10 @@ export function createMarkupLayer({ ctx, sheet, stage, getScale, getCalibration 
     renderSelection();
   }
 
-  async function load() {
+  /** `docs`: las anotaciones del proyecto si ya se leyeron (leerlas todas cuesta con muchas, nº 243). */
+  async function load(docs = null) {
     if (edit) return; // no interrumpir una edición en curso
-    items = (await db.byProject('markups', ctx.project.id)).filter((m) => m.sheetId === sheet.id && !['photo', 'link', 'attach', 'run'].includes(m.type)).sort((a, b) => a.createdAt - b.createdAt);
+    items = (docs || (await db.byProject('markups', ctx.project.id))).filter((m) => m.sheetId === sheet.id && !['photo', 'link', 'attach', 'run'].includes(m.type)).sort((a, b) => a.createdAt - b.createdAt);
     if (sel) {
       sel = items.find((m) => m.id === sel.id) || null;
       if (!sel) onSelect(null);

@@ -22,8 +22,8 @@ export const ICON_ATTACH = '<svg viewBox="0 0 24 24" width="22" height="22" fill
 const ICON_VIDEO = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="6" width="13" height="12" rx="2"/><path d="M15.5 10.5l6-3.5v10l-6-3.5z"/></svg>';
 const ICON_FILE = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5"/></svg>';
 
-export async function loadLinkPins(projectId, sheetId) {
-  return (await db.byProject('markups', projectId)).filter((m) => (m.type === 'link' || m.type === 'attach') && m.sheetId === sheetId && !m.trashedAt);
+export async function loadLinkPins(projectId, sheetId, docs = null) {
+  return (docs || (await db.byProject('markups', projectId))).filter((m) => (m.type === 'link' || m.type === 'attach') && m.sheetId === sheetId && !m.trashedAt);
 }
 
 

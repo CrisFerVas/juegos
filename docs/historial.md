@@ -2366,3 +2366,19 @@ en el mismo commit que el cambio.
     bajo la lista mientras no exista (`project.sample === 'torre3d'`, que también lleva el creado con la v246). En Modelos 3D ya no hay botón de ejemplo.
     Lo ya creado no se toca. El ejemplo antiguo queda solo para las pruebas (`tests/e2e/fixtures/demoproject.mjs`, lo usa `loadDemo`: pequeño y rápido).
     Pruebas: `demoproject.test.mjs`.
+
+243. **Deslizar entre planos sin paradas (v249)** (el usuario: «efectos un poco extraños, como si se paralizara por un breve período… que sea lo más
+    fluido que puedas»). Causas: (1) al 80 % de la animación se rehacía toda la pantalla (`app.innerHTML`) y hasta montar el visor nuevo se ignoraba el
+    dedo: de 3 deslizamientos rápidos solo contaban 2; (2) el vecino era la imagen completa (16 Mpx, 64 MB), que se descodificaba al empezar el gesto y
+    otra vez al llegar; (3) curva y duración fijas, ajenas a la velocidad del dedo; (4) pines y anotaciones aparecían de golpe al llegar.
+    Ahora (`js/plans/sheetnav.js`, rehecho): fila de planos con los vecinos ya colocados a los lados (`.sheet-peek`); animación con `el.animate` sobre
+    `translate` (compositor), que sale con la velocidad del dedo y frena sin rebote (150-280 ms; sustituye a los 250 ms fijos del nº 168). Se puede coger
+    en marcha (`freeze`) o encadenar pasos; el visor solo se monta con la fila quieta y sin dedos (`settle`). Mientras tanto, `isBusy()` hace que un toque
+    no actúe sobre el plano anterior (gesto `waiting`). **Vista ligera** (`sheetpreview.js` + `previewworker.js`): lienzo al tamaño exacto de pantalla
+    hecho en un worker, 6 en memoria. **Llegada** (`mountArrival`): ese lienzo pasa al visor nuevo (`.sheet-cover`) y se quita cuando el plano lleva quieto
+    0,6 s o se amplía, con la imagen completa ya descodificada debajo; las anotaciones y pines del vecino (`.stage-ghost`) se cambian por los propios a la
+    vez. `route()` conserva la pantalla y solo cambia el visor. La capa del plano se guarda pintada con el plano entero (`.stage.still`) y se suelta al
+    ampliar (si no, borroso). Las anotaciones del proyecto se leen una vez al abrir, no tres. Pines comunes en `sheetpins.js`.
+    `.viewer-canvas` lleva `overflow: clip`: con `hidden`, los vecinos de los lados lo hacían desplazable al enfocar algo y los toques caían corridos.
+    Medido con la CPU ×4 y ×6 y planos de 16 Mpx: los 3 pasos rápidos cuentan y ningún trabajo largo cae durante el movimiento (el que queda, ~58 ms a ×6,
+    con el plano ya quieto); con 300 anotaciones por plano, sin destellos (`Page.startScreencast`). Pruebas: `swipe.test.mjs`.

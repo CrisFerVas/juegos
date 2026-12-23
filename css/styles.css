@@ -2447,12 +2447,17 @@ html[data-nav="sheet"] #view > *, #view.entered > *, #view.entered .folder-body 
 
 /* nº 165 · Carrusel al deslizar entre planos (los puntitos se quitaron en el nº 180) */
 /* El vecino que asoma al deslizar: mismo aspecto que .stage */
-.sheet-peek {
-  position: absolute; background: #fff center / 100% 100% no-repeat; box-shadow: var(--shadow-lg);
-  pointer-events: none; will-change: translate;
-}
-.sheet-peek img { display: block; width: 100%; height: 100%; }
-.viewer-canvas:has(.sheet-peek) .stage { will-change: translate; }
+.sheet-peek { position: absolute; pointer-events: none; will-change: translate; }
+.sheet-paper { position: absolute; left: 0; top: 0; transform-origin: 0 0; background: #fff center / 100% 100% no-repeat; box-shadow: var(--shadow-lg); }
+.sheet-peek > canvas, .stage > .sheet-cover { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
+/* nº 243 · Vista ligera de los planos vecinos y paso al visor nuevo sin que se note */
+.viewer-canvas { overflow: clip; } /* con «hidden», enfocar algo desplazaba el lienzo hacia los planos vecinos y los toques caían en otro punto */
+.stage.still { will-change: translate; }
+.stage.covered > img { visibility: hidden; }
+.stage-ghost { position: absolute; left: 0; top: 0; transform-origin: 0 0; pointer-events: none; }
+.stage > .stage-ghost { width: 100%; height: 100%; z-index: 4; }
+.stage-ghost > .markups { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; }
+.stage.arriving > :is(.markups, .pins) { visibility: hidden; }
 #view.entered .sheet-title-chip, html[data-nav="sheet"] .sheet-title-chip { animation: none; }
 #view-rail.intro-off .rail-tools { animation: none; }
 
