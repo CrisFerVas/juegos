@@ -139,6 +139,7 @@ export function writeIfc(elements, meta) {
       ? L(`${e.ifc}(${head},${fmt(e.oh)},${fmt(e.ow)},.${e.pre}.,${e.ifc === 'IFCDOOR' ? '.SINGLE_SWING_LEFT.' : '.SINGLE_PANEL.'},$)`)
       : L(`${e.ifc}(${head},.${e.pre}.)`);
     st.items.push(el);
+    e.line = Number(el.slice(1)); // su número en el archivo (expressID): lo usan las tareas de ejemplo (nº 240)
     if (e.group) systems.has(e.group) ? systems.get(e.group).push(el) : systems.set(e.group, [el]);
     for (const h of e.holes || []) {
       const it = solid(h);

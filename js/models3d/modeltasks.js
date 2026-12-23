@@ -1,5 +1,5 @@
-// Tareas ancladas en el modelo 3D (nº 239). La tarea lleva `modelId` y `modelPin`: { p: [x, y, z], el, name, cam: [posición, objetivo], clip }
-// (coordenadas del propio modelo, así valen aunque se cambie su eje vertical). `el`: número del elemento en el archivo.
+// Tareas ancladas en el modelo 3D (nº 239). La tarea lleva `modelId` y `modelPin`: { p: [x, y, z], el, name, cam: [posición, objetivo], clip, site }
+// (`site`: el mismo punto en metros del IFC, para llevarlo a los planos, nº 240; coordenadas del propio modelo, así valen aunque se cambie su eje vertical). `el`: número del elemento en el archivo.
 // Pines numerados con el color de su estado, lista del modelo, crear tocando un punto, y volver al sitio con la misma vista.
 import { esc, toast, logError } from '../core/ui.js';
 import { statusOf, isOverdue } from '../core/db.js';
@@ -9,7 +9,7 @@ const hasPin = (t) => isPoint(t?.modelPin?.p);
 
 /**
  * `tasks`: puente con el proyecto { list(), create(preset), open(id), move(id, pin), canEdit }. `view`: lo que ofrece el visor
- * { toScreen(p) → { x, y } | null, goTo(pin), pinAt(clientX, clientY) → { pin, storey } | null, onPlacing(activo) }.
+ * { toScreen(p) → { x, y } | null, goTo(pin), complete(tarea), pinAt(clientX, clientY) → { pin, storey } | null, onPlacing(activo) }.
  */
 export function createModelTasks({ stage, tasks, view }) {
   const layer = document.createElement('div');
@@ -38,7 +38,7 @@ export function createModelTasks({ stage, tasks, view }) {
     }
   }
   async function refresh() {
-    list = (await tasks.list()).sort((a, b) => b.number - a.number);
+    list = (await tasks.list()).map(view.complete).sort((a, b) => b.number - a.number);
     draw();
   }
   function focus(id) {
@@ -58,7 +58,7 @@ export function createModelTasks({ stage, tasks, view }) {
   });
 
   async function create({ pin, storey }) {
-    const t = await tasks.create({ modelPin: pin, suggest: { location: storey || '' } });
+    const t = await tasks.create({ modelPin: pin, storey, suggest: { location: storey || '' } });
     if (!t) return;
     active = t.id;
     await refresh();
@@ -87,7 +87,7 @@ export function createModelTasks({ stage, tasks, view }) {
     const { move } = placing;
     cancel();
     if (!move) return create(at);
-    await tasks.move(move, at.pin).catch(logError('Visor 3D: mover tarea'));
+    await tasks.move(move, at.pin, at.storey).catch(logError('Visor 3D: mover tarea'));
     await refresh();
     active = move;
     draw();

@@ -364,6 +364,8 @@ async function parseIfc(THREE, buf) {
       geo.delete();
     }
   });
+  // El lector lleva el modelo cerca del origen y pone la altura en Y: `origin` es ese desplazamiento, para volver a los metros del archivo
+  const origin = Array.from(api.GetCoordinationMatrix(modelID)).slice(12, 15);
   const root = new THREE.Group();
   root.name = 'IFC';
   const groups = new Map();
@@ -395,7 +397,7 @@ async function parseIfc(THREE, buf) {
   // Los espacios (habitaciones) tapan todo: empiezan ocultos
   for (const [type, grp] of groups) if (/^IFC(SPACE|OPENINGELEMENT)$/i.test(type)) grp.visible = false;
   for (const grp of groups.values()) grp.userData.count = new Set(grp.children.flatMap((m) => m.userData.ifcBucket.ranges.map((r) => r.id))).size;
-  return { root, ifc: { api, modelID, elements } };
+  return { root, ifc: { api, modelID, elements, origin } };
 }
 
 /** Elemento IFC al que pertenece un triángulo tocado. */

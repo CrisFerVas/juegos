@@ -2966,3 +2966,6 @@ h1 .beta-tag { margin-left: 8px; }
 /* Un enlace dentro de una frase se distingue por el subrayado, no solo por el color; y los que van sueltos se pueden tocar bien */
 p .link, .muted .link { text-decoration: underline; }
 button.link { min-height: 24px; }
+
+/* nº 240: crear el proyecto de prueba 3D desde la pantalla de inicio */
+.home-demo3d { display: flex; align-items: center; gap: 8px; margin: 16px auto 0; }

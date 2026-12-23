@@ -3,6 +3,10 @@
 // `npm run check` lo comprueba, así que cada versión nueva añade aquí lo que cambió para el usuario.
 
 export const CHANGES = [
+  { v: 246, date: '2026-12-23', items: [
+    { id: 'demo-3d', text: 'Proyecto de prueba 3D: en la pantalla de inicio, «Crear proyecto de prueba 3D con sus planos» prepara el edificio de ejemplo, un plano por piso y cinco tareas.' },
+    { id: 'model-to-plan', text: 'En ese proyecto, la tarea que creas en el modelo 3D aparece también en el plano de su piso, en el mismo punto. Desde su ficha pasas del plano al modelo y al revés.' },
+  ] },
   { v: 245, date: '2026-12-22', items: [
     { id: 'model-tasks', text: 'Tareas en el modelo 3D: elige un ducto o un equipo y pulsa «Tarea», o toca un punto desde el botón del pin. Queda su número en ese sitio y, desde la ficha de la tarea, «Ver en el modelo» te lleva allí con la misma vista.' },
     { id: 'model-search', text: 'Buscar en el modelo 3D (botón de la lupa): por nombre, medida, piso o cualquier propiedad. Resalta lo encontrado y atenúa lo demás, o lo deja solo con «Aislar».' },

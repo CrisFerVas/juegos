@@ -2341,3 +2341,13 @@ en el mismo commit que el cambio.
     después; con `flatShading`, porque el IFC no trae normales y salía negro. El edificio de ejemplo escribe sus sistemas (los ya creados no los tienen:
     borrarlo y crearlo de nuevo). `isolate` admite grupos. Al restaurar una copia se renuevan también `modelId` de
     las tareas y `thumbId` de los modelos (esto último ya fallaba: la miniatura se perdía). Pruebas: `modeltasks.test.mjs` (5; IFC en teléfono y PC, y GLB).
+
+240. **Proyecto de prueba 3D: planos del modelo y tareas reflejadas en ellos (v246)** (el usuario: «crea los planos del 3D en un proyecto de prueba…
+    así podré ver las tareas creadas en el 3D reflejadas en los planos»). Botón en la pantalla de inicio (`#demo3d`; con proyectos se oculta si ya existe,
+    `project.sample = 'torre3d'`). `js/project/modeldemo.js` crea la Torre Mirador, un PDF vectorial de 10 páginas (`js/models3d/sampleplans.js`: A2 a 1:75,
+    corte a 1,20 m, con ejes, cotas, rótulos y leyenda, dibujado con los mismos elementos del IFC), escala general 1:75 y 5 tareas de ejemplo.
+    **Unión plano-modelo** (`js/models3d/modelplans.js`): `sheet.fromModel = { modelId, storey, z, m }`; `modelPin.site` guarda el punto en metros del IFC
+    (el lector desplaza el modelo: `ifc.origin`, de `GetCoordinationMatrix`), y `planSpot` da la hoja y la posición. La tarea queda ubicada de verdad en
+    ese plano (`sheetId`, `x`, `y`): listas, informe y «Ver en plano» funcionan sin cambios. Manda el piso del elemento; si el punto está a otra altura,
+    el plano de esa altura. Reubicar en el 3D mueve también el pin del plano; al revés no (de un plano no sale la altura). `importProject` renueva
+    `fromModel.modelId`. Planos propios: aún no se pueden unir a un modelo (faltaría marcar dos puntos comunes). Pruebas: `modelplans.test.mjs`.

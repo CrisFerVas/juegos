@@ -1,6 +1,7 @@
 // Modelos 3D del proyecto (nº 86): lista, subir (FBX de Navisworks, IFC de Revit, GLB/glTF, OBJ), renombrar, descargar,
 // papelera y abrir en el visor 3D (`model3d.js`). Documentos del almacén `models`:
 //   { id, projectId, name, format, fileId, size, thumbId, views: [{ id, name, pos, target, clip }], upZ, createdAt, author }
+import { planSpot } from '../models3d/modelplans.js';
 import { db, uid, saveTask, saveFile, fileUrl, fileBlob, deleteFile, statusOf } from '../core/db.js';
 import { esc, toast, modal, confirmDialog, pickFiles, userName, fmtDateTime, download, logError, fmtSize } from '../core/ui.js';
 import { icon } from '../core/icons.js';
@@ -33,12 +34,13 @@ export async function openModel(ctx, model, onChange, { focus, place } = {}) {
   const tasks = {
     canEdit: canEdit(ctx.project.id), focus, place,
     list: async () => (await db.byProject('tasks', ctx.project.id)).filter((t) => t.modelId === model.id && !t.trashedAt),
-    create: (preset) => newTaskForm(over, { ...preset, modelId: model.id }),
+    // Si el modelo tiene planos (nº 240), la tarea queda también en el plano de su piso
+    create: ({ storey, ...preset }) => newTaskForm(over, { ...preset, ...planSpot(ctx.sheets, model.id, preset.modelPin, storey), modelId: model.id }),
     open: (id) => openTaskDrawer(over, id),
-    async move(id, modelPin) {
+    async move(id, modelPin, storey) {
       const t = await db.get('tasks', id);
       dirty = true;
-      await saveTask(Object.assign(t, { modelId: model.id, modelPin }), `Ubicada en el modelo «${model.name}»`, userName());
+      await saveTask(Object.assign(t, { modelId: model.id, modelPin }, planSpot(ctx.sheets, model.id, modelPin, storey)), `Ubicada en el modelo «${model.name}»`, userName());
     },
   };
   await openModelViewer({ model, canEdit: tasks.canEdit, onChange, tasks });
@@ -87,9 +89,9 @@ const SAMPLE = { id: 'torre', name: 'Torre Mirador (ejemplo)', file: 'torre-mira
 const isCurrentSample = (m) => m.sample === SAMPLE.id;
 
 /** Crea el modelo de ejemplo en el proyecto. Devuelve el documento creado. */
-export async function addSampleModel(projectId) {
+export async function addSampleModel(projectId, ifcText = null) {
   const { buildingIfc } = await import('../models3d/samplebuilding.js');
-  let blob = new Blob([buildingIfc()], { type: 'application/octet-stream' });
+  let blob = new Blob([ifcText || buildingIfc()], { type: 'application/octet-stream' });
   let pack = null;
   if (typeof CompressionStream === 'function') {
     try {

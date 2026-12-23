@@ -400,9 +400,22 @@ function buildOffice() {
   return els;
 }
 
+/** Datos del edificio para dibujar sus planos y situar las tareas de ejemplo (nº 240). */
+export function buildingData() {
+  return {
+    elements: buildOffice(), gx: GX, gy: GY, levels: [...LEVELS, { name: ROOF, z: ZROOF, h: 4 }],
+    /** Centro de la primera pieza de un elemento (cajas y tubos). */
+    centerOf(e) {
+      const s = e.parts?.[0].s || e.solid;
+      const [a, b] = s.cyl ? [s.p0, s.p1] : [s.aabb.slice(0, 3), s.aabb.slice(3)];
+      return a.map((v, i) => (v + b[i]) / 2);
+    },
+  };
+}
+
 /** Texto IFC4 del edificio de oficinas de ejemplo. */
-export function buildingIfc() {
-  return writeIfc(buildOffice(), {
+export function buildingIfc(elements = buildOffice()) {
+  return writeIfc(elements, {
     project: ['Torre Mirador (ejemplo PlanMark)', 'Edificio de oficinas de 7 plantas con sótano, para probar el visor 3D'],
     site: 'Parcela', building: 'Torre Mirador', file: 'torre-mirador-ejemplo.ifc',
     storeys: [...LEVELS.map((l) => [l.name, l.z]), [ROOF, ZROOF]],

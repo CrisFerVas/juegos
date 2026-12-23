@@ -141,6 +141,7 @@ export async function renderProjects(view) {
           <button class="btn" id="demo">Cargar proyecto de ejemplo</button>
           <button class="btn btn-primary" id="new2">+ Nuevo proyecto</button>
         </div>
+        <p class="small"><button class="link" id="demo3d">Proyecto de prueba con modelo 3D y sus planos</button></p>
         <p class="small"><button class="link" id="import">Importar una copia de seguridad</button></p>
       </div>` : `
       <div class="home-sec-head home-projects-head" id="projects">
@@ -181,6 +182,7 @@ export async function renderProjects(view) {
           </a>`;
         }).join('')}
       </div>
+      ${projects.some((p) => p.sample === 'torre3d') ? '' : `<button type="button" class="btn btn-sm home-demo3d" id="demo3d">${icon('cube', 16)} Crear proyecto de prueba 3D con sus planos</button>`}
       ${backupWarning(projects.length > 0)}
       <button class="fab mobile-only" id="new-fab" aria-label="Nuevo proyecto">${icon('plus', 28)}</button>`}
   `;
@@ -220,6 +222,20 @@ export async function renderProjects(view) {
     const p = await seedDemo();
     toast('Proyecto de ejemplo creado');
     location.hash = `#/p/${p.id}/plans`;
+  });
+  view.querySelector('#demo3d')?.addEventListener('click', async (e) => {
+    e.currentTarget.disabled = true;
+    const pt = progressToast('Proyecto de prueba 3D', 'Generando el edificio');
+    try {
+      const [{ createModelDemo }, { addSampleModel }] = await Promise.all([import('../project/modeldemo.js'), import('./models.js')]);
+      const { project } = await createModelDemo(addSampleModel, (msg, f) => pt.update(msg, f));
+      pt.done('Proyecto creado');
+      if (view.isConnected && !location.hash.startsWith('#/p/')) location.hash = `#/p/${project.id}/plans`;
+    } catch (err) {
+      logError('Proyecto de prueba 3D')(err);
+      pt.fail(err.message || 'No se pudo crear');
+      renderProjects(view);
+    }
   });
   if (!projects.length && shouldWelcome()) welcome(view, openNew);
   // ⋮ de cada proyecto (nº 116): ajustes, copia del proyecto y eliminar (sin abrir el proyecto)

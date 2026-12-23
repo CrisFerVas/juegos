@@ -469,7 +469,7 @@ export async function importProject(backup) {
   for (const m of backup.members || []) await db.put('members', { ...m, id: remap(m.id), projectId: pid });
   for (const s of backup.sheets || []) {
     const files = (v) => ({ fileId: remap(v.fileId), thumbId: remap(v.thumbId), pdfFileId: remap(v.pdfFileId) });
-    await db.put('sheets', { ...s, id: remap(s.id), projectId: pid, ...files(s), versions: (s.versions || []).map((v) => ({ ...v, ...files(v) })) });
+    await db.put('sheets', { ...s, id: remap(s.id), projectId: pid, ...files(s), ...(s.fromModel ? { fromModel: { ...s.fromModel, modelId: remap(s.fromModel.modelId) } } : {}), versions: (s.versions || []).map((v) => ({ ...v, ...files(v) })) });
   }
   for (const m of backup.markups || []) {
     // Las anotaciones de fotos apuntan a la foto ('photo:<id>'), no a un plano

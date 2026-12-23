@@ -1425,6 +1425,9 @@ export function openModelViewer({ model = null, blob = null, name = '', canEdit 
       const obj = meshesOf()[n];
       return obj ? { kind: 'obj', obj, key: obj.uuid } : null;
     };
+    // Metros del IFC (Z hacia arriba) ↔ coordenadas del visor
+    const toSite = ([x, y, z]) => [x - ifc.origin[0], ifc.origin[2] - z, y - ifc.origin[1]];
+    const fromSite = ([x, y, z]) => [x + ifc.origin[0], z + ifc.origin[1], ifc.origin[2] - y];
     /** Lo que guarda una tarea de su sitio en el modelo: punto, elemento, cámara y corte. */
     function pinOf(s, point) {
       holder.updateMatrixWorld(true);
@@ -1432,6 +1435,7 @@ export function openModelViewer({ model = null, blob = null, name = '', canEdit 
         pin: {
           p: native(point), el: s.kind === 'ifc' ? s.id : meshesOf().indexOf(s.obj), name: elementName(s),
           cam: [native(camera.position), native(controls.target)], ...(clip.on ? { clip: { ...clip } } : {}),
+          ...(ifc ? { site: toSite(native(point)) } : {}),
         },
         storey: ifc?.props?.get(s.id)?.storey?.name || '',
       };
@@ -1464,6 +1468,8 @@ export function openModelViewer({ model = null, blob = null, name = '', canEdit 
             return { x: ((w.x + 1) / 2) * stage.clientWidth, y: ((1 - w.y) / 2) * stage.clientHeight };
           },
           goTo: goToPin,
+          // Tareas de ejemplo: solo traen el punto en metros del edificio (nº 240)
+          complete: (t) => (ifc && !t.modelPin?.p && t.modelPin?.site ? { ...t, modelPin: { ...t.modelPin, p: fromSite(t.modelPin.site) } } : t),
           pinAt(x, y) {
             const hit = pickAt(x, y);
             if (!hit) return null;
