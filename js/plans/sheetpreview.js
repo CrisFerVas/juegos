@@ -81,31 +81,35 @@ let arriving = null; // { sheetId, canvas, ghost }: lo que se veía en el carrus
 export const setArrival = (a) => (arriving = a);
 
 /**
- * Coloca en el visor nuevo lo mismo que ya se veía en el carrusel, y no lo quita hasta que lo suyo está listo: la imagen completa
- * se descodifica debajo cuando el usuario ya no se mueve, y las anotaciones y pines se cambian todos a la vez.
+ * Coloca en el visor nuevo lo mismo que ya se veía en el carrusel. La vista ligera se queda siempre debajo de la imagen completa
+ * (nº 245): cuando el navegador tiene que volver a descodificar los 16 Mpx (al empezar a ampliar, o si los soltó por memoria) deja
+ * huecos mientras tanto, y por ellos se ve el plano en vez de un destello blanco. La imagen completa no se pinta hasta que el
+ * usuario deja de moverse, y las anotaciones y pines del carrusel se cambian por los propios todos a la vez.
  */
-export function mountArrival(sheet, stage, isMoving) {
+export function mountArrival(sheet, stage, container, isMoving) {
   const a = arriving?.sheetId === sheet.id ? arriving : null;
   arriving = null;
   const img = stage.querySelector('img');
-  const cover = a?.canvas || null;
-  let revealed = !cover;
-  const reveal = (delay = 250) => {
-    if (revealed) return;
-    revealed = true;
-    stage.classList.remove('covered');
-    img.decode().catch(() => {}).then(() => setTimeout(() => cover.parentNode === stage && cover.remove(), delay));
+  const putBase = (canvas) => {
+    if (!canvas || !img.isConnected) return;
+    canvas.className = 'sheet-base';
+    img.before(canvas);
   };
-  if (cover) {
-    cover.className = 'sheet-cover';
-    img.after(cover);
+  const reveal = () => stage.classList.remove('covered');
+  if (a?.canvas) {
+    putBase(a.canvas);
     stage.classList.add('covered');
     const calm = () => {
-      if (!stage.isConnected || revealed) return;
+      if (!stage.isConnected || !stage.classList.contains('covered')) return;
       if (isMoving()) setTimeout(calm, 300);
       else reveal();
     };
     setTimeout(calm, 600);
+  } else {
+    // Abierto desde la lista: en cuanto la imagen ya se ve, se prepara la vista ligera
+    img.decode().catch(() => {}).then(() => {
+      if (stage.isConnected && container.clientWidth) sheetPreview(sheet, container.clientWidth, container.clientHeight).promise.then(putBase);
+    });
   }
   if (a?.ghost) {
     a.ghost.removeAttribute('style');
@@ -114,7 +118,7 @@ export function mountArrival(sheet, stage, isMoving) {
   }
   return {
     /** Se va a ampliar: hace falta la imagen completa. */
-    zoomed: () => reveal(60),
+    zoomed: reveal,
     /** Las anotaciones y los pines propios ya están pintados. */
     ready() {
       a?.ghost?.remove();

@@ -2375,8 +2375,8 @@ en el mismo commit que el cambio.
     `translate` (compositor), que sale con la velocidad del dedo y frena sin rebote (150-280 ms; sustituye a los 250 ms fijos del nº 168). Se puede coger
     en marcha (`freeze`) o encadenar pasos; el visor solo se monta con la fila quieta y sin dedos (`settle`). Mientras tanto, `isBusy()` hace que un toque
     no actúe sobre el plano anterior (gesto `waiting`). **Vista ligera** (`sheetpreview.js` + `previewworker.js`): lienzo al tamaño exacto de pantalla
-    hecho en un worker, 6 en memoria. **Llegada** (`mountArrival`): ese lienzo pasa al visor nuevo (`.sheet-cover`) y se quita cuando el plano lleva quieto
-    0,6 s o se amplía, con la imagen completa ya descodificada debajo; las anotaciones y pines del vecino (`.stage-ghost`) se cambian por los propios a la
+    hecho en un worker, 6 en memoria. **Llegada** (`mountArrival`): ese lienzo pasa al visor nuevo (desde el nº 245 se queda debajo de la imagen
+    completa, que se pinta cuando el plano lleva quieto 0,6 s o se amplía); las anotaciones y pines del vecino (`.stage-ghost`) se cambian por los propios a la
     vez. `route()` conserva la pantalla y solo cambia el visor. La capa del plano se guarda pintada con el plano entero (`.stage.still`) y se suelta al
     ampliar (si no, borroso). Las anotaciones del proyecto se leen una vez al abrir, no tres. Pines comunes en `sheetpins.js`.
     `.viewer-canvas` lleva `overflow: clip`: con `hidden`, los vecinos de los lados lo hacían desplazable al enfocar algo y los toques caían corridos.
@@ -2392,3 +2392,10 @@ en el mismo commit que el cambio.
     versión, herramientas y páginas tienen capa propia siempre (`will-change: opacity`; no `transform`, que cambia la referencia de los `fixed`).
     Resultado: en todo el paso solo cambia el recuadro de la cifra (9×12 px). Como el nombre ya no está dentro de `.viewer-canvas`, las reglas que lo
     ocultan van con `:where(#view):has(…)`. De paso: con nombres largos ya no pisa la versión (PC y horizontal) y en vertical caben 4 líneas. Prueba en `swipe.test.mjs`.
+
+245. **Sin destello al empezar a ampliar (v251)** (el usuario: «pule ese parpadeo al hacer zoom inicialmente sobre un plano, no ocurre siempre»).
+    Causa probable (no se reproduce en Chromium sin interfaz, ni con poca memoria): al cambiar la escala se vuelve a pintar la hoja y Chrome descodifica
+    otra vez la imagen de 16 Mpx si la había soltado; mientras tanto no la dibuja y se ve el fondo blanco. Ahora la vista ligera del nº 243 (lienzo a tamaño
+    de pantalla, con su textura propia, que no hay que descodificar) se queda **siempre debajo** de la imagen (`canvas.sheet-base`, antes `.sheet-cover`
+    encima y retirada a los 0,6 s, otro momento con posible destello). Los planos abiertos desde la lista también la reciben. Comprobado ocultando la
+    imagen completa: el plano se sigue viendo igual. Si aún parpadea en su teléfono, mirar el cambio del lienzo `.hires`. Prueba en `swipe.test.mjs`.

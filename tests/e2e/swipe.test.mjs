@@ -58,7 +58,7 @@ test('deslizar planos: varios seguidos sin esperar cuentan todos, y lo que asoma
       new MutationObserver(() => {
         const st = document.querySelector('#stage');
         if (!st) window.__blank++;
-        else if (st.classList.contains('covered') && st.querySelector('.sheet-cover')) window.__covered++;
+        else if (st.classList.contains('covered') && st.querySelector('.sheet-base')) window.__covered++;
       }).observe(document.getElementById('app'), { childList: true, subtree: true });
     });
     // El nombre es la misma pieza todo el rato y no se mueve: solo cambian las letras distintas (nº 244)
@@ -80,7 +80,7 @@ test('deslizar planos: varios seguidos sin esperar cuentan todos, y lo que asoma
     assert.equal(await page.evaluate(() => window.__blank), 0, 'la pantalla se quedó vacía al cambiar de plano');
     assert.ok(await page.evaluate(() => window.__covered) > 0, 'el visor nuevo no empezó con la vista del carrusel');
     // Con el plano quieto queda la imagen completa y nada de lo provisional
-    await page.waitForFunction(() => !document.querySelector('.sheet-cover, .stage > .stage-ghost, .stage.covered'), null, { timeout: 8000 });
+    await page.waitForFunction(() => !document.querySelector('.stage > .stage-ghost, .stage.covered'), null, { timeout: 8000 });
     assert.equal(await page.locator('#stage > .markups .markups-saved > *').count(), 1);
     await expectNoErrors(page, errors);
   } finally {
@@ -114,7 +114,7 @@ test('deslizar planos: se coge en marcha, y un segundo dedo o girar el teléfono
     await waitAt(3);
     const scale = () => page.locator('#stage').evaluate((el) => +/scale\(([\d.]+)/.exec(el.style.transform)[1]);
     const zoomed = await scale();
-    await page.waitForFunction(() => !document.querySelector('.sheet-cover'));
+    await page.waitForFunction(() => !document.querySelector('.stage.covered'));
     assert.equal(await page.locator('#stage').evaluate((el) => el.classList.contains('still')), false, 'ampliado, la capa guardada se vería borrosa');
     assert.ok(zoomed * (await page.locator('#stage').evaluate((el) => el.offsetWidth)) > box.width, 'el pellizco no amplió');
     // Los vecinos de los lados no hacen desplazable el lienzo (los toques caerían en otro punto)
@@ -140,6 +140,41 @@ test('deslizar planos en PC: las flechas se pueden repetir sin esperar', async (
     await waitAt(4);
     await page.click('#stc-next');
     await waitAt(5);
+    await expectNoErrors(page, errors);
+  } finally {
+    await context.close();
+  }
+});
+
+test('ampliar un plano: debajo de la imagen completa siempre hay otra ligera, sin huecos en blanco (nº 245)', async () => {
+  const { page, context, errors, waitAt, touch, flick, mid } = await open();
+  // Lo que se vería si el navegador soltara la imagen completa: ¿hay plano o un hueco blanco?
+  const base = () => page.evaluate(() => {
+    const img = document.querySelector('#stage > img'), c = img.previousElementSibling;
+    if (!c?.matches('canvas.sheet-base') || getComputedStyle(c).visibility !== 'visible' || Math.abs(c.offsetWidth - img.offsetWidth) > 1) return 0;
+    const t = Object.assign(document.createElement('canvas'), { width: 200, height: 140 }), g = t.getContext('2d');
+    g.drawImage(c, 0, 0, 200, 140);
+    const d = g.getImageData(0, 0, 200, 140).data;
+    let ink = 0;
+    for (let i = 0; i < d.length; i += 4) if (d[i] < 235) ink++;
+    return ink;
+  });
+  const pinch = async () => {
+    await touch('touchStart', [mid.x - 40, mid.y], [mid.x + 40, mid.y]);
+    for (let i = 1; i <= 5; i++) await touch('touchMove', [mid.x - 40 - i * 20, mid.y], [mid.x + 40 + i * 20, mid.y]);
+  };
+  try {
+    await page.waitForSelector('#stage > .sheet-base', { state: 'attached' });
+    assert.ok(await base() > 100, 'abierto desde la lista');
+    // Recién llegado deslizando y ampliando enseguida, con los dedos aún puestos
+    await flick(1);
+    await waitAt(3);
+    await pinch();
+    assert.ok(await base() > 100, 'durante el pellizco');
+    assert.equal(await page.locator('#stage.covered').count(), 0, 'al ampliar hace falta la imagen completa');
+    await touch('touchEnd');
+    await page.waitForTimeout(500);
+    assert.ok(await base() > 100, 'después de ampliar');
     await expectNoErrors(page, errors);
   } finally {
     await context.close();

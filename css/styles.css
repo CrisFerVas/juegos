@@ -2450,10 +2450,11 @@ html[data-nav="sheet"] #view > *, #view.entered > *, #view.entered .folder-body 
 /* El vecino que asoma al deslizar: mismo aspecto que .stage */
 .sheet-peek { position: absolute; pointer-events: none; will-change: translate; }
 .sheet-paper { position: absolute; left: 0; top: 0; transform-origin: 0 0; background: #fff center / 100% 100% no-repeat; box-shadow: var(--shadow-lg); }
-.sheet-peek > canvas, .stage > .sheet-cover { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
+.sheet-peek > canvas, .stage > .sheet-base { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
 /* nº 243 · Vista ligera de los planos vecinos y paso al visor nuevo sin que se note */
 .viewer-canvas { overflow: clip; } /* con «hidden», enfocar algo desplazaba el lienzo hacia los planos vecinos y los toques caían en otro punto */
 .stage.still { will-change: translate; }
+.stage > img { position: relative; } /* encima de la vista ligera (nº 245) */
 .stage.covered > img { visibility: hidden; }
 .stage-ghost { position: absolute; left: 0; top: 0; transform-origin: 0 0; pointer-events: none; }
 .stage > .stage-ghost { width: 100%; height: 100%; z-index: 4; }

@@ -3,6 +3,9 @@
 // `npm run check` lo comprueba, así que cada versión nueva añade aquí lo que cambió para el usuario.
 
 export const CHANGES = [
+  { v: 251, date: '2026-12-23', items: [
+    { id: 'zoom-no-flash', text: 'Al empezar a ampliar un plano ya no debería parpadear en blanco: mientras se prepara la imagen completa se sigue viendo el plano.' },
+  ] },
   { v: 250, date: '2026-12-23', items: [
     { id: 'steady-name', text: 'Al pasar de plano, el nombre de abajo ya no parpadea ni se mueve: solo cambian las letras que son distintas. Las barras y los botones se quedan quietos.' },
   ] },
