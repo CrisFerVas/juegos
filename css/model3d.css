@@ -272,7 +272,7 @@ body.m3d-open { overflow: hidden; }
   .m3d.phone .m3d-measure { right: calc(62px + var(--dock-r, 0px)); }
   .m3d-hint { max-width: calc(100vw - var(--dock-r, 0px) - 90px); }}
 
-/* ---------- nº 239: buscador y tareas en el modelo 3D ---------- */
+/* ---------- nº 239: buscador del modelo 3D ---------- */
 .m3d-search {
   grid-column: 1; grid-row: 2; align-self: start; justify-self: start; position: relative; z-index: 4; margin: 10px; width: 340px; max-width: calc(100% - 20px);
   max-height: calc(100% - 20px); min-height: 0; display: flex; flex-direction: column; border-radius: var(--radius); color: var(--text);
@@ -303,31 +303,16 @@ body.m3d-open { overflow: hidden; }
 .m3d-gname small { color: var(--muted); font-variant-numeric: tabular-nums; }
 .m3d-search .m3d-chip-sm { min-height: 32px; }
 .m3d-sub { padding-left: 14px; margin-left: 9px; border-left: 1px solid var(--border); }
-.m3d-item, .m3d-task > span { display: grid; min-width: 0; }
+.m3d-item { display: grid; min-width: 0; }
 .m3d-item span { overflow-wrap: anywhere; }
-.m3d-item small, .m3d-task small { color: var(--muted); font-size: .78rem; }
+.m3d-item small { color: var(--muted); font-size: .78rem; }
 .m3d-item.active { background: color-mix(in srgb, var(--accent) 14%, transparent); }
 .m3d-more { margin: 8px 6px; }
 .m3d.immersive .m3d-search { margin-left: calc(62px + env(safe-area-inset-left, 0px)); max-width: calc(100% - 72px); }
 @media (orientation: portrait) { .m3d.phone .m3d-search { width: auto; justify-self: stretch; max-height: 58%; }}
 @media (orientation: landscape) and (max-height: 540px) { .m3d.phone .m3d-search { width: 290px; margin: 6px; max-height: calc(100% - 12px); }}
 
-.m3d-pins { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
-.m3d-pin {
-  position: absolute; left: 0; top: 0; min-width: 28px; height: 28px; padding: 0 5px; border-radius: 14px; border: 2px solid #fff; background: var(--c); color: #fff;
-  font: 700 12px/1 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; cursor: pointer; pointer-events: auto; box-shadow: var(--shadow-sm);
-}
-.m3d-pin::after { content: ""; position: absolute; inset: -9px; }
-.m3d-pin.active { z-index: 2; outline: 3px solid var(--accent); outline-offset: 1px; }
-.m3d-pin.overdue:not(.active) { outline: 3px solid #d0a050; }
-.m3d.measuring .m3d-pins { display: none; }
-.m3d-task { display: flex; align-items: flex-start; gap: 10px; }
-.m3d-task i { flex: none; min-width: 26px; height: 26px; display: grid; place-items: center; border-radius: 13px; background: var(--c); color: #fff; font: 700 12px/1 system-ui, sans-serif; }
-body.m3d-open .drawer { z-index: 59; }
-.plan-ref-btn { width: 100%; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-.plan-ref > div:last-child > :is(strong, .small) { display: block; overflow-wrap: anywhere; }
-.plan-ref-model { display: grid; place-items: center; min-height: 80px; color: var(--muted); }
-/* En horizontal, las nueve herramientas caben enteras sin desplazar */
+/* En horizontal, las ocho herramientas caben enteras sin desplazar */
 @media (orientation: landscape) and (max-height: 540px) {
   .m3d.phone .m3d-rail-tools { gap: 0; }
-  .m3d.phone .m3d-tool { height: clamp(32px, calc((100dvh - 36px) / 9), 40px); }}
+  .m3d.phone .m3d-tool { height: clamp(32px, calc((100dvh - 36px) / 8), 40px); }}

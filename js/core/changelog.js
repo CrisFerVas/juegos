@@ -3,6 +3,9 @@
 // `npm run check` lo comprueba, así que cada versión nueva añade aquí lo que cambió para el usuario.
 
 export const CHANGES = [
+  { v: 247, date: '2026-12-23', items: [
+    { id: 'no-model-tasks', text: 'Se quitaron del 3D las tareas dentro del modelo, los planos por piso y el proyecto de prueba. Lo que ya habías creado no se borra: esas tareas siguen en la lista de Tareas.' },
+  ] },
   { v: 246, date: '2026-12-23', items: [
     { id: 'demo-3d', text: 'Proyecto de prueba 3D: en la pantalla de inicio, «Crear proyecto de prueba 3D con sus planos» prepara el edificio de ejemplo, un plano por piso y cinco tareas.' },
     { id: 'model-to-plan', text: 'En ese proyecto, la tarea que creas en el modelo 3D aparece también en el plano de su piso, en el mismo punto. Desde su ficha pasas del plano al modelo y al revés.' },

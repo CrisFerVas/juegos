@@ -358,7 +358,6 @@ export async function createTask(project, data, author = '') {
     checklist: data.checklist || [],
     photoIds: data.photoIds || [],
     ...(data.photoPinId ? { photoPinId: data.photoPinId } : {}), // creada desde las fotos de ese punto (se dibuja pegada a él)
-    ...(data.modelId ? { modelId: data.modelId, modelPin: data.modelPin } : {}), // anclada en un modelo 3D (nº 239)
     comments: [],
     activity: [{ at: now, by: author, text: 'Tarea creada' }],
     createdById: data.createdById || currentUserId(), // quién la creó: solo esa persona puede modificarla
@@ -469,7 +468,7 @@ export async function importProject(backup) {
   for (const m of backup.members || []) await db.put('members', { ...m, id: remap(m.id), projectId: pid });
   for (const s of backup.sheets || []) {
     const files = (v) => ({ fileId: remap(v.fileId), thumbId: remap(v.thumbId), pdfFileId: remap(v.pdfFileId) });
-    await db.put('sheets', { ...s, id: remap(s.id), projectId: pid, ...files(s), ...(s.fromModel ? { fromModel: { ...s.fromModel, modelId: remap(s.fromModel.modelId) } } : {}), versions: (s.versions || []).map((v) => ({ ...v, ...files(v) })) });
+    await db.put('sheets', { ...s, id: remap(s.id), projectId: pid, ...files(s), versions: (s.versions || []).map((v) => ({ ...v, ...files(v) })) });
   }
   for (const m of backup.markups || []) {
     // Las anotaciones de fotos apuntan a la foto ('photo:<id>'), no a un plano
@@ -508,7 +507,6 @@ export async function importProject(backup) {
       photoIds: (t.photoIds || []).map(remap),
       comments: (t.comments || []).map((c) => (c.audioId ? { ...c, audioId: remap(c.audioId) } : c)), // notas de voz (nº 212)
       ...(t.photoPinId ? { photoPinId: remap(t.photoPinId) } : {}),
-      ...(t.modelId ? { modelId: remap(t.modelId) } : {}), // ubicada en un modelo 3D (nº 239)
     });
   }
   return project;

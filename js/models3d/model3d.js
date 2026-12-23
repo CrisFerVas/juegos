@@ -14,7 +14,6 @@ import { db, uid, fileBlob, saveFile } from '../core/db.js';
 import { createMeasure, UNITS } from './measure3d.js';
 import { createMouseNav } from './mousenav.js';
 import { createModelSearch } from './modelsearch.js';
-import { createModelTasks } from './modeltasks.js';
 import { maybeTutorial } from '../core/tutorials.js';
 import {
   FORMAT_LABEL, modelFormat, packOf, unpackModel, loadThree, libLoadMessage, releaseIfcApi, extractIfcProps,
@@ -26,10 +25,9 @@ import { QUALITY, qualityPref, setQualityPref, autoQuality, STD_VIEWS } from './
  * Abre el visor 3D a pantalla completa.
  * - `model`: documento del almacén `models` ({ id, name, format, fileId, size, views, upZ, thumbId }) o
  * - `blob` + `name`: un archivo suelto (p. ej. un adjunto del plano), sin vistas guardadas.
- * `tasks`: puente con las tareas del proyecto (modeltasks.js, nº 239), con `focus` o `place` (id) para ir a una o colocarla al abrir.
  * `canEdit`: permite guardar vistas y el eje vertical. Devuelve una promesa que se resuelve al cerrarlo.
  */
-export function openModelViewer({ model = null, blob = null, name = '', canEdit = false, onChange, tasks = null } = {}) {
+export function openModelViewer({ model = null, blob = null, name = '', canEdit = false, onChange } = {}) {
   const title = model?.name || name || 'Modelo 3D';
   const format = model?.format || modelFormat(name);
   const wrap = document.createElement('div');
@@ -51,7 +49,6 @@ export function openModelViewer({ model = null, blob = null, name = '', canEdit 
       <div class="m3d-rail-tools">
       <button type="button" class="m3d-tool" data-act="fit" title="Ajustar (F)" aria-label="Ajustar el modelo a la pantalla">${icon('fit')}</button>
       <button type="button" class="m3d-tool" data-act="search" title="Buscar (Ctrl + F)" aria-label="Buscar en el modelo">${icon('search')}</button>
-      ${tasks ? `<button type="button" class="m3d-tool" data-pop="tasks" title="Tareas" aria-label="Tareas en el modelo">${icon('pin')}</button>` : ''}
       <button type="button" class="m3d-tool" data-pop="views" title="Vistas" aria-label="Vistas">${icon('views')}</button>
       <button type="button" class="m3d-tool" data-pop="layers" title="Capas" aria-label="Capas">${icon('layers')}</button>
       <button type="button" class="m3d-tool" data-pop="section" title="Plano de corte" aria-label="Plano de corte">${icon('section')}</button>
@@ -125,11 +122,6 @@ export function openModelViewer({ model = null, blob = null, name = '', canEdit 
   let api = null;
   function onKey(e) {
     if (e.target.closest?.('input, textarea, select') || document.querySelector('.modal-backdrop:not(.closing), .tut-wrap:not(.closing)')) return;
-    const drawer = document.querySelector('.drawer:not(.closing)'); // ficha de una tarea abierta encima del modelo
-    if (drawer) {
-      if (e.key === 'Escape') drawer.querySelector('[data-act=close]')?.click();
-      return;
-    }
     if (api && (e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'f') {
       e.preventDefault();
       return api.search.open();
@@ -253,12 +245,7 @@ export function openModelViewer({ model = null, blob = null, name = '', canEdit 
       return;
     }
     wrap.querySelector('.m3d-loading').remove();
-    const thumb = model && !model.thumbId && canEdit ? api.saveThumb().catch(logError('Visor 3D: miniatura')) : null;
-    if (api.tasks) Promise.all([api.tasks.refresh(), thumb]).then(() => {
-      if (closed) return;
-      if (tasks.focus) api.tasks.focus(tasks.focus);
-      else if (tasks.place) api.tasks.start(tasks.place);
-    }).catch(logError('Visor 3D: tareas'));
+    if (model && !model.thumbId && canEdit) api.saveThumb().catch(logError('Visor 3D: miniatura'));
     if (!localStorage.getItem('obraplan.m3dHint')) showHint();
   })();
 
@@ -294,7 +281,6 @@ export function openModelViewer({ model = null, blob = null, name = '', canEdit 
           <li><strong>Elegir</strong>: un toque muestra el nombre, el tipo y las propiedades; puedes ocultarlo o aislarlo.</li>
           <li><strong>Buscar</strong> (Ctrl + F): escribe un nombre, una medida (600x400) o un piso; el modelo resalta lo encontrado y atenúa lo demás. Sin
             escribir nada, el árbol por pisos, sistemas y tipos: <strong>Ver</strong> los resalta y <strong>Aislar</strong> deja solo esos.</li>
-          ${tasks ? '<li><strong>Tareas</strong>: elige un elemento y pulsa <strong>Tarea</strong>, o crea una desde el botón del pin. Toca su número para abrirla.</li>' : ''}
           <li><strong>Panel de propiedades</strong>: el botón ▯ de la barra (tecla I) lo muestra a un lado, sin tapar el modelo, o lo apaga.
             En PC se ensancha arrastrando su borde.</li>
           <li><strong>Corte</strong>: secciona el modelo en planta o en alzado para ver el interior. Con <strong>Cara</strong> tocas (o haces clic en) una cara del modelo y el corte sale desde ella, paralelo; la barra lo desplaza.</li>
@@ -350,7 +336,7 @@ export function openModelViewer({ model = null, blob = null, name = '', canEdit 
 
     // Render bajo demanda (no se dibuja si nada cambia: ahorra batería)
     let queued = false;
-    let measureTool = null, taskLayer = null;
+    let measureTool = null;
     const render = () => {
       queued = false;
       if (closed || renderer.getContext().isContextLost()) return; // ya cerrado (o el sistema retiró el contexto)
@@ -360,7 +346,6 @@ export function openModelViewer({ model = null, blob = null, name = '', canEdit 
       camera.updateProjectionMatrix();
       if (pivotMark.visible) pivotMark.scale.setScalar(camera.position.distanceTo(pivotMark.position) * 0.011);
       renderer.render(scene, camera);
-      taskLayer?.place();
       measureTool?.afterRender(); // cotas y lupa: justo después de dibujar (la lupa copia el lienzo)
     };
     const requestRender = () => {
@@ -500,10 +485,6 @@ export function openModelViewer({ model = null, blob = null, name = '', canEdit 
     };
     const pickAt = (clientX, clientY) => {
       setRay(clientX, clientY);
-      return firstHit();
-    };
-    /** Lo primero que se ve en la dirección del rayo. */
-    const firstHit = () => {
       const hits = raycaster.intersectObject(root, true);
       for (const h of hits) {
         if (!h.object.isMesh || h.object.userData.isHighlight || !visibleChain(h.object)) continue;
@@ -681,10 +662,8 @@ export function openModelViewer({ model = null, blob = null, name = '', canEdit 
     let selToken = 0;
     const infoBody = info.querySelector('.m3d-info-body');
     const EMPTY_INFO = `<p class="m3d-info-empty">${matchMedia('(pointer: coarse)').matches ? 'Toca' : 'Haz clic en'} un elemento para ver sus propiedades.</p>`;
-    let selPoint = null; // punto tocado del elemento elegido (ahí se crea su tarea)
-    async function select(s, { ghost = false, point = null } = {}) {
+    async function select(s, { ghost = false } = {}) {
       sel = s;
-      selPoint = point;
       setGhost(!!s && (ghost || (ghostOn && !!search?.isOpen()))); // mientras se busca, lo demás sigue atenuado
       highlight(s);
       requestRender();
@@ -714,7 +693,6 @@ export function openModelViewer({ model = null, blob = null, name = '', canEdit 
             <dl>${sec.rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`).join('')}
         </div>
         <div class="m3d-info-actions">
-          ${tasks?.canEdit ? '<button type="button" class="btn btn-sm" data-info="task" aria-label="Nueva tarea en este elemento"><span class="lbl-long">＋ Tarea</span><span class="lbl-short">Tarea</span></button>' : ''}
           <button type="button" class="btn btn-sm" data-info="focus">Centrar</button>
           <button type="button" class="btn btn-sm" data-info="hide">Ocultar</button>
           <button type="button" class="btn btn-sm" data-info="isolate">Aislar</button>
@@ -741,7 +719,7 @@ export function openModelViewer({ model = null, blob = null, name = '', canEdit 
           /* sin almacenamiento */
         }
       }
-      if (on) select(sel, { ghost: ghostOn, point: selPoint });
+      if (on) select(sel, { ghost: ghostOn });
     }
     const togglePanel = () => {
       setPanel(!panelOn);
@@ -787,7 +765,6 @@ export function openModelViewer({ model = null, blob = null, name = '', canEdit 
       if (act === 'panel-off') togglePanel();
       else if (act === 'close') select(null);
       else if (act === 'focus') focusOn(hlMeshes);
-      else if (act === 'task') taskLayer.create(pinOf(sel, selPoint || centerOf(hlMeshes)));
       else if (act === 'hide') {
         hideSel([sel]);
         select(null);
@@ -856,7 +833,7 @@ export function openModelViewer({ model = null, blob = null, name = '', canEdit 
       for (const o of hiddenObjs) o.visible = true;
       hiddenObjs.clear();
       if (ifc) applyIfcHidden();
-      if (sel) select(sel, { point: selPoint });
+      if (sel) select(sel);
       requestRender();
     }
     const boxOf = (objs) => {
@@ -941,7 +918,6 @@ export function openModelViewer({ model = null, blob = null, name = '', canEdit 
       down = null;
       if (moved > 8 || long || e.button > 0) return;
       if (facePick) return pickFace(e.clientX, e.clientY);
-      if (taskLayer?.placing()) return taskLayer.tap(e.clientX, e.clientY);
       if (measureTool.active()) return measureTool.tap(e.clientX, e.clientY);
       const now = performance.now();
       const dbl = now - lastTap.t < 320 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 30;
@@ -957,7 +933,7 @@ export function openModelViewer({ model = null, blob = null, name = '', canEdit 
       // Con ratón, el clic en un elemento lo elige y fija el punto de giro y de zoom (otro clic en él: nuevo punto)
       const mouse = e.pointerType === 'mouse';
       const next = hit ? (!mouse && sel?.key === hit.sel.key ? null : hit.sel) : null;
-      select(next, { point: next && hit.hit.point.clone() });
+      select(next);
       if (next && mouse) setPivot(hit.hit.point);
     };
     canvas.addEventListener('pointerup', endPointer);
@@ -1010,7 +986,6 @@ export function openModelViewer({ model = null, blob = null, name = '', canEdit 
     let facePick = false, faceToast = null;
     function startFacePick() {
       closePop();
-      taskLayer?.cancel();
       if (measureTool.active()) toggleMeasure();
       facePick = true;
       canvas.classList.add('m3d-picking');
@@ -1020,7 +995,6 @@ export function openModelViewer({ model = null, blob = null, name = '', canEdit 
       });
     }
     function cancelFacePick() {
-      if (taskLayer?.cancel()) return true;
       if (!facePick) return false;
       facePick = false;
       canvas.classList.remove('m3d-picking');
@@ -1061,7 +1035,6 @@ export function openModelViewer({ model = null, blob = null, name = '', canEdit 
       pop.classList.remove('hidden');
     };
     function drawPop(kind) {
-      if (kind === 'tasks') pop.innerHTML = taskLayer.popHTML();
       if (kind === 'views') {
         pop.innerHTML = `
           <h3 class="pop-title">Vistas</h3>
@@ -1109,15 +1082,7 @@ export function openModelViewer({ model = null, blob = null, name = '', canEdit 
     pop.addEventListener('click', async (e) => {
       const t = e.target.closest('button');
       if (!t) return;
-      if (t.dataset.task) {
-        closePop();
-        taskLayer.focus(t.dataset.task);
-      } else if ('newtask' in t.dataset) {
-        closePop();
-        if (measureTool.active()) toggleMeasure();
-        cancelFacePick();
-        taskLayer.start();
-      } else if (t.dataset.view) {
+      if (t.dataset.view) {
         viewFrom(STD_VIEWS.find((v) => v.id === t.dataset.view).dir);
         closePop();
       } else if (t.dataset.saved) {
@@ -1190,11 +1155,7 @@ export function openModelViewer({ model = null, blob = null, name = '', canEdit 
     });
     pop.addEventListener('change', (e) => {
       const t = e.target;
-      if ('pins' in t.dataset) taskLayer.setShown(t.checked);
-      else if ('verified' in t.dataset) {
-        taskLayer.setAll(t.checked);
-        drawPop('tasks');
-      } else if (t.dataset.layer != null) {
+      if (t.dataset.layer != null) {
         pop._layers[+t.dataset.layer].visible = t.checked;
         if (sel && !t.checked) select(null);
         requestRender();
@@ -1382,7 +1343,7 @@ export function openModelViewer({ model = null, blob = null, name = '', canEdit 
     };
     wrap.querySelector('[data-act=measure]').addEventListener('click', toggleMeasure);
 
-    // ---------- Buscador (modelsearch.js) y tareas (modeltasks.js), nº 239 ----------
+    // ---------- Buscador (modelsearch.js), nº 239 ----------
     let propsDone;
     const propsReady = new Promise((r) => (propsDone = r)); // propiedades del IFC leídas (o no se pudo)
     async function searchables() {
@@ -1417,69 +1378,6 @@ export function openModelViewer({ model = null, blob = null, name = '', canEdit 
       if (measureTool.active()) toggleMeasure();
       if (!search.close()) search.open();
     });
-
-    const native = (v) => holder.worldToLocal(v.clone()).toArray();
-    const world = (p) => holder.localToWorld(new THREE.Vector3(...p));
-    const selOf = (n) => {
-      if (ifc) return ifc.elements.has(n) ? { kind: 'ifc', id: n, key: `ifc:${n}` } : null;
-      const obj = meshesOf()[n];
-      return obj ? { kind: 'obj', obj, key: obj.uuid } : null;
-    };
-    // Metros del IFC (Z hacia arriba) ↔ coordenadas del visor
-    const toSite = ([x, y, z]) => [x - ifc.origin[0], ifc.origin[2] - z, y - ifc.origin[1]];
-    const fromSite = ([x, y, z]) => [x + ifc.origin[0], z + ifc.origin[1], ifc.origin[2] - y];
-    /** Lo que guarda una tarea de su sitio en el modelo: punto, elemento, cámara y corte. */
-    function pinOf(s, point) {
-      holder.updateMatrixWorld(true);
-      return {
-        pin: {
-          p: native(point), el: s.kind === 'ifc' ? s.id : meshesOf().indexOf(s.obj), name: elementName(s),
-          cam: [native(camera.position), native(controls.target)], ...(clip.on ? { clip: { ...clip } } : {}),
-          ...(ifc ? { site: toSite(native(point)) } : {}),
-        },
-        storey: ifc?.props?.get(s.id)?.storey?.name || '',
-      };
-    }
-    function goToPin(pin) {
-      holder.updateMatrixWorld(true);
-      const p = world(pin.p);
-      if (pin.clip) Object.assign(clip, pin.clip);
-      else clip.on = false;
-      applyClip();
-      const cam = Array.isArray(pin.cam) && pin.cam.flat().length === 6 && pin.cam.flat().every(Number.isFinite) ? pin.cam.map(world) : null;
-      const from = cam ? cam[0] : p.clone().add(camera.position.clone().sub(controls.target).setLength(size * 0.15));
-      flyTo(from, cam ? cam[1] : p);
-      const s = selOf(pin.el);
-      // Si desde esa vista algo lo tapa (p. ej. se creó con elementos ocultos), se atenúa lo demás
-      raycaster.set(from, p.clone().sub(from).normalize());
-      const hit = firstHit();
-      const covered = !!hit && hit.sel.key !== s?.key && hit.hit.distance < from.distanceTo(p) - size * 1e-3;
-      select(s, { ghost: covered, point: p });
-    }
-    if (tasks) {
-      taskLayer = createModelTasks({
-        stage, tasks,
-        view: {
-          toScreen(p) {
-            const w = world(p);
-            if (clip.on && clipPlane.distanceToPoint(w) < -size * 1e-3) return null; // en la parte cortada
-            w.project(camera);
-            if (Math.abs(w.x) > 1.05 || Math.abs(w.y) > 1.05 || w.z > 1 || w.z < -1) return null;
-            return { x: ((w.x + 1) / 2) * stage.clientWidth, y: ((1 - w.y) / 2) * stage.clientHeight };
-          },
-          goTo: goToPin,
-          // Tareas de ejemplo: solo traen el punto en metros del edificio (nº 240)
-          complete: (t) => (ifc && !t.modelPin?.p && t.modelPin?.site ? { ...t, modelPin: { ...t.modelPin, p: fromSite(t.modelPin.site) } } : t),
-          pinAt(x, y) {
-            const hit = pickAt(x, y);
-            if (!hit) return null;
-            select(hit.sel, { point: hit.hit.point.clone() });
-            return pinOf(hit.sel, hit.hit.point);
-          },
-          onPlacing: (on) => canvas.classList.toggle('m3d-picking', on),
-        },
-      });
-    }
 
     // ---------- Calidad de imagen ----------
     const quality = { pref: startPref, auto: autoQuality(gpu), level: 'medium' };
@@ -1655,7 +1553,6 @@ export function openModelViewer({ model = null, blob = null, name = '', canEdit 
       clearPivot: () => nav.setPivot(null),
       cancelFacePick,
       search,
-      tasks: taskLayer,
       measure: measureTool,
       toggleMeasure,
       async saveThumb() {

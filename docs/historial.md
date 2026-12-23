@@ -2351,3 +2351,10 @@ en el mismo commit que el cambio.
     ese plano (`sheetId`, `x`, `y`): listas, informe y «Ver en plano» funcionan sin cambios. Manda el piso del elemento; si el punto está a otra altura,
     el plano de esa altura. Reubicar en el 3D mueve también el pin del plano; al revés no (de un plano no sale la altura). `importProject` renueva
     `fromModel.modelId`. Planos propios: aún no se pueden unir a un modelo (faltaría marcar dos puntos comunes). Pruebas: `modelplans.test.mjs`.
+
+241. **Fuera las tareas en el modelo 3D y los planos del modelo (v247)** (el usuario: «no siento que sea de mucha utilidad, mejor quita estas últimas
+    modificaciones que hicimos del 3D, lo de las tareas y lo de los planos»). Se quitan enteros el nº 240 (proyecto de prueba 3D, planos por piso) y la
+    parte de tareas del nº 239 (pines, «Ver en el modelo», filtro y columna de Tareas, línea del informe). Se conservan el buscador con árbol por pisos,
+    sistemas y tipos, porque no lo nombró, y el arreglo de `importProject` que mantiene la miniatura del modelo al restaurar. Sin migración: las tareas
+    creadas en el 3D siguen como tareas normales (con su plano, si lo tenían) y `modelId`, `modelPin` y `sheet.fromModel` se ignoran; el proyecto de
+    prueba ya creado es un proyecto normal, que se borra desde su menú. Para recuperarlo: commits `7beb4a5` y `3292fe1`.

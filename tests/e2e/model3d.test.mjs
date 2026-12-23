@@ -415,7 +415,7 @@ test('visor 3D en el teléfono: barra plegada abajo a la derecha, crece hacia ar
   });
   assert.ok(fit, 'los botones del panel caben completos');
   // nº 104: sin botón «Quitar»; el ✕ del panel cierra los detalles (quita la selección)
-  assert.equal(await page.locator('.m3d-info-actions .btn').count(), 4); // Tarea (nº 239), Centrar, Ocultar y Aislar
+  assert.equal(await page.locator('.m3d-info-actions .btn').count(), 3); // Centrar, Ocultar y Aislar
   await page.click('.m3d-info-x');
   await page.waitForSelector('.m3d:not(.has-sel)', { state: 'attached' });
   assert.equal(await page.evaluate(() => document.querySelector('.m3d')._m3d().selected()), null);

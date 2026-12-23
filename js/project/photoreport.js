@@ -215,7 +215,6 @@ async function prepareReport(ctx, items, { periodLabel = '' } = {}, onProgress =
           ['Categoría', t.category],
           ['Responsable', m ? `${m.name}${m.company ? ` (${m.company})` : ''}` : 'Sin asignar'],
           ['Ubicación', t.location],
-          ['Modelo 3D', t.modelId ? [ctx.models?.find((m) => m.id === t.modelId)?.name, t.modelPin?.name].filter(Boolean).join(' · ') : ''],
           ['Vencimiento', t.dueDate ? fmtDay(`${t.dueDate}T12:00`) : ''],
           ['Creada', `${fmtStamp(t.createdAt)}${t.createdBy ? ` · ${t.createdBy}` : ''}`],
         ].filter(([, v]) => v),
