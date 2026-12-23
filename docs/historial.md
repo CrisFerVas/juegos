@@ -2358,3 +2358,11 @@ en el mismo commit que el cambio.
     sistemas y tipos, porque no lo nombró, y el arreglo de `importProject` que mantiene la miniatura del modelo al restaurar. Sin migración: las tareas
     creadas en el 3D siguen como tareas normales (con su plano, si lo tenían) y `modelId`, `modelPin` y `sheet.fromModel` se ignoran; el proyecto de
     prueba ya creado es un proyecto normal, que se borra desde su menú. Para recuperarlo: commits `7beb4a5` y `3292fe1`.
+
+242. **La Torre Mirador es el proyecto de ejemplo y su 3D solo está ahí (v248)** (el usuario: «ese modelo 3D no debe aparecer dentro de todos los
+    proyectos, sino solo en el de prueba con sus planos… ese proyecto debe ser el predeterminado»). `js/project/modeldemo.js` (`createDemoProject`)
+    vuelve del nº 240 sin las tareas dentro del 3D: modelo, 10 planos (`sampleplans.js`), escala general 1:75 y 9 tareas normales puestas en los planos,
+    con fechas repartidas. Sustituye a «Oficinas Centro Norte» en «Cargar proyecto de ejemplo» y en la bienvenida; con otros proyectos, el botón sale
+    bajo la lista mientras no exista (`project.sample === 'torre3d'`, que también lleva el creado con la v246). En Modelos 3D ya no hay botón de ejemplo.
+    Lo ya creado no se toca. El ejemplo antiguo queda solo para las pruebas (`tests/e2e/fixtures/demoproject.mjs`, lo usa `loadDemo`: pequeño y rápido).
+    Pruebas: `demoproject.test.mjs`.

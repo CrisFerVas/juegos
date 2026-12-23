@@ -1824,8 +1824,6 @@ html[data-nav="sheet"] #view > *, #view.entered > *, #view.entered .folder-body 
 @media (prefers-reduced-motion: reduce) { .model-card { animation: none; } }
 
 .model-empty-actions { justify-content: center; }
-.model-sample-btn { margin-top: 14px; }
-.model-sample-note { margin-top: 10px; }
 /* Con ratón no hay forma cómoda de deslizar la fila de herramientas: en PC se reparten en varias líneas */
 
 /* Teléfono en vertical: el panel va abajo y solo ocupa sitio con un elemento elegido */
@@ -2966,3 +2964,6 @@ h1 .beta-tag { margin-left: 8px; }
 /* Un enlace dentro de una frase se distingue por el subrayado, no solo por el color; y los que van sueltos se pueden tocar bien */
 p .link, .muted .link { text-decoration: underline; }
 button.link { min-height: 24px; }
+
+/* nº 242: cargar el proyecto de ejemplo cuando ya hay otros proyectos */
+.home-demo { display: flex; margin: 16px auto 0; }

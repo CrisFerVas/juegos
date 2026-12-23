@@ -58,48 +58,8 @@ async function uploadModels(ctx) {
   return created;
 }
 
-// ---------- Modelo de ejemplo (nº 110, nº 139) ----------
-// Edificio de oficinas «Torre Mirador» generado en el propio teléfono (js/models3d/samplebuilding.js): IFC4 de ~2.200 elementos con
-// estructura, fachada, núcleo e instalaciones completas, con propiedades, cantidades y materiales en español, sin descargar
-// nada. Se guarda comprimido (gzip). Sustituye a la vivienda de dos plantas (v116-v143), que sigue para las pruebas.
-const SAMPLE = { id: 'torre', name: 'Torre Mirador (ejemplo)', file: 'torre-mirador-ejemplo.ifc' };
-const isCurrentSample = (m) => m.sample === SAMPLE.id;
-
-/** Crea el modelo de ejemplo en el proyecto. Devuelve el documento creado. */
-export async function addSampleModel(projectId) {
-  const { buildingIfc } = await import('../models3d/samplebuilding.js');
-  let blob = new Blob([buildingIfc()], { type: 'application/octet-stream' });
-  let pack = null;
-  if (typeof CompressionStream === 'function') {
-    try {
-      blob = await new Response(blob.stream().pipeThrough(new CompressionStream('gzip'))).blob();
-      pack = 'gz';
-    } catch {
-      /* sin compresión: se guarda tal cual */
-    }
-  }
-  const doc = {
-    id: uid(), projectId, name: SAMPLE.name, format: 'ifc', fileId: await saveFile(projectId, blob, pack ? `${SAMPLE.file}.gz` : SAMPLE.file),
-    size: blob.size, ...(pack ? { pack } : {}), views: [], upZ: false, sample: SAMPLE.id, author: 'PlanMark', createdAt: Date.now(), updatedAt: Date.now(),
-  };
-  await db.put('models', doc);
-  return doc;
-}
-
 /** La casa de ejemplo de versiones anteriores (v93–v96) ya no se usa: se quita del dispositivo (nº 91). */
 export const isOldSampleHouse = (m) => m.sample && /^Casa de ejemplo/.test(m.name || '');
-
-async function createSample(ctx, btn, refresh) {
-  btn.disabled = true;
-  try {
-    await addSampleModel(ctx.project.id);
-    toast('Ábrelo para girarlo, cortarlo, medir y ver las propiedades de cada elemento', 'ok', { title: 'Edificio de ejemplo listo' });
-    await refresh();
-  } catch (e) {
-    btn.disabled = false;
-    logError('Modelos 3D: modelo de ejemplo')(e);
-  }
-}
 
 async function trashModel(model) {
   await db.put('models', { ...model, trashedAt: Date.now(), trashedBy: userName() });
@@ -154,11 +114,8 @@ export async function renderModels(view, ctx) {
           <li><strong>Otros</strong>: GLB (glTF en un solo archivo) u OBJ.</li>
           <li>También comprimidos: <strong>.ifczip</strong> (Revit), <strong>.zip</strong> o <strong>.gz</strong>. Se guardan comprimidos y ocupan menos.</li>
         </ul>
-        ${editable ? `<div class="row-gap model-empty-actions"><button class="btn btn-primary" id="add-model-empty">${icon('upload', 18)} Subir modelo</button>
-          <button class="btn" data-sample>${icon('cube', 18)} Probar con el modelo de ejemplo</button></div>
-        <p class="muted small model-sample-note">Ejemplo: un <strong>edificio de oficinas de 7 plantas con sótano</strong> (unos 2.200 elementos): estructura, fachada de muro cortina, ascensores, escaleras y todas las instalaciones (climatización, agua helada, rociadores, electricidad e iluminación) con sus propiedades. Se crea al momento, sin descargar nada.</p>` : ''}
+        ${editable ? `<div class="row-gap model-empty-actions"><button class="btn btn-primary" id="add-model-empty">${icon('upload', 18)} Subir modelo</button></div>` : ''}
       </div>`}
-    ${models.length && editable && !models.some(isCurrentSample) ? `<button type="button" class="btn btn-sm model-sample-btn" data-sample>${icon('cube', 16)} Añadir el modelo de ejemplo (edificio de oficinas)</button>` : ''}
     ${editable ? `<button class="fab write mobile-only" id="models-fab" aria-label="Subir modelo 3D">${icon('plus', 28)}</button>` : ''}`;
 
   const refresh = async () => {
@@ -169,7 +126,6 @@ export async function renderModels(view, ctx) {
     if ((await uploadModels(ctx)).length) await refresh();
   };
   view.querySelectorAll('#add-model, #add-model-empty, #models-fab').forEach((b) => b.addEventListener('click', add));
-  view.querySelectorAll('[data-sample]').forEach((b) => b.addEventListener('click', () => createSample(ctx, b, refresh)));
   const byId = (id) => models.find((m) => m.id === id);
   view.querySelectorAll('[data-open]').forEach((b) =>
     b.addEventListener('click', async () => {

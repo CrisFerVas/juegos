@@ -78,8 +78,8 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   `{ desktop: true }` PC 1440×900), **bloquea** los CDN (todo va en `vendor/`) y `expectNoErrors` falla si hubo errores de JS
   **o** entradas en el registro de errores. Un archivo por área: `app` (pantallas, ventanas, avisos), `viewer` (visor y
   anotaciones), `camera`, `equipment`, `ocr`, `model3d`, `measure3d`, `plansmove`, `projectmenu`, `share`, `feedback`, `offline`,
-  `metrados`, `memory`, `diagnostics`, `cloudbackup`, `devicebackup`, `photoreport`, `planscale`, `security`, `restoreany`, `modelsearch`. Las pruebas de una función se hacen en teléfono **y** en PC.
-  Total actual: 48 pruebas del servidor + 172 e2e. Desde la v153 los archivos e2e corren **3 a la vez**
+  `metrados`, `memory`, `diagnostics`, `cloudbackup`, `devicebackup`, `photoreport`, `planscale`, `security`, `restoreany`, `modelsearch`, `demoproject`. Las pruebas de una función se hacen en teléfono **y** en PC.
+  Total actual: 48 pruebas del servidor + 174 e2e. Desde la v153 los archivos e2e corren **3 a la vez**
   (`--test-concurrency=3`, ~3 min en total con `npm test`; antes ~6,5 min): cada archivo tiene su propio servidor y navegador,
   así que una prueba nueva no debe depender de otro archivo. Si un archivo crece mucho, partirlo por tema (como `viewer.test.mjs`).
 - CI: `.github/workflows/ci.yml` (Node 22, `npm ci`, `playwright install --with-deps chromium`, check + servidor + e2e).
@@ -167,6 +167,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 | `js/core/tutorials.js` | Tutoriales en pasos de cada función: catálogo, `maybeTutorial` (la primera vez), `openTutorial` (nº 84) |
 | `js/models3d/model3d.js`, `js/models3d/modelload.js`, `js/views/models.js` | Visor 3D (`model3d.js`), carga de formatos/comprimidos/IFC con three.js + web-ifc bajo demanda (`modelload.js`, nº 109) y sección «Modelos 3D» (nº 86) |
 | `js/models3d/modelsearch.js` | Buscador del visor 3D con árbol por pisos, sistemas y tipos (nº 239) |
+| `js/project/modeldemo.js`, `js/models3d/sampleplans.js` | Proyecto de ejemplo «Torre Mirador» (`createDemoProject`): modelo 3D, un plano PDF por piso dibujado con sus elementos y tareas (nº 242). Las pruebas usan otro más pequeño (`loadDemo`) |
 | `js/models3d/mousenav.js`, `css/model3d.css` | Ratón al estilo Navisworks del visor 3D (nº 95-96) y los estilos del visor 3D (se cargan tras `styles.css`; nº 147) |
 | `js/models3d/measure3d.js` | Mediciones 3D al estilo Navisworks (nº 87); la casa de prueba está en `tests/e2e/fixtures/samplehouse.mjs` (nº 91) |
 | `js/core/changelog.js`, `js/views/feedback.js` | Novedades por versión con «Funciona / No funciona» y Enviar comentarios (nº 110) |
@@ -183,17 +184,17 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 
 ## Historial
 
-El registro numerado de todo lo hecho (nº 1-241, con detalles, causas y pruebas) está en **`docs/historial.md`**. Los «nº N»
+El registro numerado de todo lo hecho (nº 1-242, con detalles, causas y pruebas) está en **`docs/historial.md`**. Los «nº N»
 de este archivo y del código remiten a él. Al terminar una funcionalidad, añadir ahí su entrada con el número siguiente
-(próximo: **nº 242**) y, si cambia la forma de trabajar, actualizar también este archivo.
+(próximo: **nº 243**) y, si cambia la forma de trabajar, actualizar también este archivo.
 
 ## Estado actual (para retomar)
-- Última versión publicada: **v247** (`CACHE` en `sw.js`; tareas y planos del modelo 3D quitados, nº 241; buscador del modelo 3D, nº 239; restaurar copias en cualquier formato, nº 238; auditoría de seguridad, nº 237; escala solo manual, nº 236; icono de wincha para Metrados, nº 235; metrados de vuelta como beta, nº 234; escala general de los planos en Ajustes del proyecto, nº 233; encabezados y botones en azul liso, nº 232; respuesta inmediata al tocar y esquinas redondeadas, nº 231; dos combinaciones de colores del icono a prueba en ⚙ › Apariencia, nº 228; copia compartida en partes de menos de 50 MB, nº 224; copia en un solo archivo compartible (PDF), nº 223; estados de Equipos en desplegable, nº 221; visor 3D sin WebGL explicado, nº 220), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v248** (`CACHE` en `sw.js`; la Torre Mirador como proyecto de ejemplo y su 3D solo ahí, nº 242; tareas dentro del modelo 3D quitadas, nº 241; buscador del modelo 3D, nº 239; restaurar copias en cualquier formato, nº 238; auditoría de seguridad, nº 237; escala solo manual, nº 236; icono de wincha para Metrados, nº 235; metrados de vuelta como beta, nº 234; escala general de los planos en Ajustes del proyecto, nº 233; encabezados y botones en azul liso, nº 232; respuesta inmediata al tocar y esquinas redondeadas, nº 231; dos combinaciones de colores del icono a prueba en ⚙ › Apariencia, nº 228; copia compartida en partes de menos de 50 MB, nº 224; copia en un solo archivo compartible (PDF), nº 223; estados de Equipos en desplegable, nº 221; visor 3D sin WebGL explicado, nº 220), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Copia en un solo archivo (nº 223-224)**: en su teléfono falló con «Permission denied» (copia > 50 MB, límite de Chrome); desde la
   v230 va en partes. Pendiente de confirmar que envía cada parte por WhatsApp y que se restaura eligiendo todas las partes descargadas.
-- **Modelo 3D (nº 241)**: el usuario probó las tareas ancladas en el modelo y los planos por piso (nº 239-240) y los quitó por poco útiles: **no volver a
-  proponerlos**. Queda el buscador con pisos y sistemas (nº 239). En sus datos pueden quedar `task.modelId`/`modelPin` y `sheet.fromModel`: se ignoran.
+- **Modelo 3D (nº 241)**: el usuario probó las tareas ancladas en el modelo (nº 239-240) y las quitó por poco útiles: **no volver a proponerlas**.
+  El edificio de ejemplo y sus planos solo van en el proyecto de ejemplo (nº 242), nunca se ofrecen en otros proyectos. Queda el buscador con pisos y sistemas (nº 239). En sus datos pueden quedar `task.modelId`/`modelPin` y `sheet.fromModel`: se ignoran.
 - **Restaurar en otro teléfono (nº 238)**: al usuario no le leyó la copia; arreglado lo encontrado, pendiente de que confirme (si falla, pedirle el
   nombre del archivo y el mensaje). Los selectores de copias van sin `accept`.
 - **Escala (nº 236)**: solo la pone el usuario; leerla del plano se hizo (nº 222) y pidió quitarlo: no volver a proponerlo.

@@ -30,6 +30,10 @@ export function serveApp(overrides = {}) {
       res.writeHead(200, { 'Content-Type': MIME[extname(path)] || 'text/plain', 'Cache-Control': 'no-store' });
       return res.end(overrides[path]);
     }
+    if (path === '/__demo.mjs') {
+      res.writeHead(200, { 'Content-Type': MIME['.mjs'], 'Cache-Control': 'no-store' });
+      return res.end(await readFile(new URL('./fixtures/demoproject.mjs', import.meta.url)));
+    }
     const file = normalize(join(ROOT, path.endsWith('/') ? `${path}index.html` : path));
     if (!file.startsWith(ROOT) || /[\\/](node_modules|server|tests|\.git)[\\/]/.test(file.slice(ROOT.length - 1))) {
       res.writeHead(404);
@@ -116,7 +120,11 @@ export async function openApp(page, url, hash = '#/') {
 
 /** Crea el proyecto de ejemplo desde la pantalla de inicio y espera a estar en sus planos. */
 export async function loadDemo(page) {
-  await page.click('#demo');
+  await page.waitForSelector('#demo');
+  await page.evaluate(async () => {
+    const p = await (await import('/__demo.mjs')).seedDemo();
+    location.hash = `#/p/${p.id}/plans`;
+  });
   await page.waitForURL(/#\/p\/[^/]+\/plans/, { timeout: 15000 });
   await page.waitForSelector('.folder-card, .sheet-card', { timeout: 15000 });
   return page.evaluate(() => location.hash.split('/')[2]);

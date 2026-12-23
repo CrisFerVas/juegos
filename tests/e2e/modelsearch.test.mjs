@@ -29,8 +29,8 @@ async function openWith(page, kind) {
       await db.put('models', { id: 'dos', projectId: p, name: 'Dos cajas', format: 'glb', fileId, size: bytes.length, views: [], createdAt: Date.now() });
     }, [pid, [...glb]]);
   }
+  else await page.evaluate(async (p) => (await import('/js/project/modeldemo.js')).addSampleModel(p), pid);
   await page.goto(`${server.url}#/p/${pid}/models`);
-  if (kind !== 'glb') await page.click('.model-empty [data-sample]');
   await page.click('.model-card [data-open]');
   await waitViewer(page);
   return pid;

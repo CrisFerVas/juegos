@@ -506,10 +506,12 @@ test('modelo de ejemplo: el edificio de oficinas se crea sin descargar nada, com
   await page.goto(`${server.url}#/p/${pid}/models`);
   await page.waitForSelector('.model-empty');
   await until(page, () => import('/js/core/db.js').then((m) => m.db.get('models', 'casa-vieja')).then((d) => !d)); // la casa antigua se quitó
-  assert.match(await page.locator('.model-empty').innerText(), /edificio de oficinas de 7 plantas/);
-  assert.doesNotMatch(await page.locator('.model-empty').innerText(), /Snowdon/);
+  // El edificio de ejemplo solo está en su proyecto: los demás no lo ofrecen (nº 242)
+  assert.doesNotMatch(await page.locator('#view').innerText(), /ejemplo/i);
 
-  await page.click('.model-empty [data-sample]');
+  await page.evaluate(async (p) => (await import('/js/project/modeldemo.js')).addSampleModel(p), pid);
+  await page.goto(`${server.url}#/p/${pid}/tasks`);
+  await page.goto(`${server.url}#/p/${pid}/models`);
   await page.waitForSelector('.model-card', { timeout: 15000 });
   const [doc] = await page.evaluate(async (p) => (await import('/js/core/db.js')).db.byProject('models', p), pid);
   assert.equal(doc.name, 'Torre Mirador (ejemplo)');
@@ -517,7 +519,6 @@ test('modelo de ejemplo: el edificio de oficinas se crea sin descargar nada, com
   assert.equal(doc.sample, 'torre');
   assert.equal(doc.pack, 'gz', 'se guarda comprimido');
   assert.ok(doc.size > 200_000 && doc.size < 1_500_000, `tamaño comprimido: ${doc.size}`);
-  assert.equal(await page.locator('[data-sample]').count(), 0, 'ya no se ofrece otra vez');
   await page.click(`[data-open="${doc.id}"]`);
   await page.waitForFunction(() => document.querySelector('.m3d canvas') && !document.querySelector('.m3d-loading') && document.querySelector('.m3d')._m3d(), null, { timeout: 30000 });
   await page.click('[data-pop=layers]');
@@ -537,7 +538,7 @@ test('visor 3D en horizontal (teléfono): panel estrecho a la derecha, barra en 
   await context.addInitScript(() => localStorage.setItem('obraplan.railPhoneOpen', '0'));
   await openApp(page, server.url);
   const pid = await loadDemo(page);
-  await page.evaluate(async (p) => (await import('/js/views/models.js')).addSampleModel(p), pid);
+  await page.evaluate(async (p) => (await import('/js/project/modeldemo.js')).addSampleModel(p), pid);
   await page.setViewportSize({ width: 832, height: 384 });
   await page.goto(`${server.url}#/p/${pid}/models`);
   await page.click('.model-card [data-open]');
@@ -584,7 +585,7 @@ test('visor 3D en PC: «solo el modelo» y Esc para salir', async () => {
   const { page, context, errors } = await newPhone(browser, { desktop: true });
   await openApp(page, server.url);
   const pid = await loadDemo(page);
-  await page.evaluate(async (p) => (await import('/js/views/models.js')).addSampleModel(p), pid);
+  await page.evaluate(async (p) => (await import('/js/project/modeldemo.js')).addSampleModel(p), pid);
   await page.goto(`${server.url}#/p/${pid}/models`);
   await page.click('.model-card [data-open]');
   await waitViewer(page);
