@@ -4,8 +4,8 @@ import { saveFile, storeThumb } from '../core/db.js';
 import { isVideo, canCompressVideo, needsCompression, compressVideo } from './video.js';
 import { toast, progressToast, fmtSize } from '../core/ui.js';
 
-// pdf.js 4.x (versión «legacy», compatible con navegadores algo más antiguos). Desde la 4.2 corrige la vulnerabilidad
-// CVE-2024-4367; se mantiene además `isEvalSupported: false` en cada getDocument. Es un módulo ES: se carga con import().
+// pdf.js 6 (versión «legacy», compatible con navegadores algo más antiguos). Es un módulo ES: se carga con import().
+// `pdf.renderer` dibuja en un worker: ampliar un plano pesado no frena los dedos (nº 257).
 // Va con la app en vendor/pdfjs (nº 110, `npm run vendor`): no depende de ningún CDN y el service worker lo precarga.
 const PDFJS_BASE = new URL('../../vendor/pdfjs', import.meta.url).href;
 let pdfjsPromise;
@@ -15,7 +15,8 @@ export function loadPdfJs() {
   if (pdfjsPromise) return pdfjsPromise;
   pdfjsPromise = import(/* @vite-ignore */ `${PDFJS_BASE}/pdf.min.mjs`)
     .then((lib) => {
-      lib.GlobalWorkerOptions.workerSrc = `${PDFJS_BASE}/pdf.worker.min.mjs`; // worker de módulo del mismo origen
+      lib.GlobalWorkerOptions.workerSrc = `${PDFJS_BASE}/pdf.worker.min.mjs`; // workers de módulo del mismo origen
+      lib.GlobalWorkerOptions.rendererSrc = `${PDFJS_BASE}/pdf.renderer.min.mjs`;
       window.pdfjsLib = lib;
       return lib;
     })
@@ -24,6 +25,12 @@ export function loadPdfJs() {
       throw new Error(`No se pudo cargar el lector de PDF: ${err?.message || err}`);
     });
   return pdfjsPromise;
+}
+
+/** Abre un PDF. `offThread`: se dibuja en el worker (planos a la vista); al subir no, para no tener dos veces la hoja en memoria. */
+export async function openPdf(blob, { offThread = false } = {}) {
+  const pdfjs = await loadPdfJs();
+  return pdfjs.getDocument({ data: new Uint8Array(await blob.arrayBuffer()), wasmUrl: `${PDFJS_BASE}/wasm/`, disableWorkerRendering: !offThread }).promise;
 }
 
 const canvasToBlob = (canvas, type = 'image/jpeg', quality = 0.9) =>
@@ -94,18 +101,16 @@ async function thumbFrom(source, w, h, max = 480) {
 export const isPdf = (file) => file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
 export async function pdfPageCount(file) {
   if (!isPdf(file)) return 0;
-  const pdfjs = await loadPdfJs();
-  const pdf = await pdfjs.getDocument({ data: await file.arrayBuffer(), isEvalSupported: false }).promise;
+  const pdf = await openPdf(file);
   const n = pdf.numPages;
-  await pdf.destroy();
+  await pdf.loadingTask.destroy();
   return n;
 }
 
 export async function fileToSheets(file, onProgress = () => {}) {
   const base = file.name.replace(/\.[^.]+$/, '');
   if (file.type === 'application/pdf' || /\.pdf$/i.test(file.name)) {
-    const pdfjs = await loadPdfJs();
-    const pdf = await pdfjs.getDocument({ data: await file.arrayBuffer(), isEvalSupported: false }).promise;
+    const pdf = await openPdf(file);
     const sheets = [];
     for (let i = 1; i <= pdf.numPages; i++) {
       onProgress(i, pdf.numPages);
@@ -134,7 +139,7 @@ export async function fileToSheets(file, onProgress = () => {}) {
       c.width = c.height = 0;
       page.cleanup();
     }
-    await pdf.destroy();
+    await pdf.loadingTask.destroy();
     return { pdf: file, sheets };
   }
   if (file.type.startsWith('image/')) {

@@ -2501,3 +2501,17 @@ en el mismo commit que el cambio.
     - El PDF se empieza a leer 300 ms después de abrir. La imagen completa y el redibujado nítido al ampliar siguen igual.
     - Medido con un A0 de 60 000 líneas y la CPU frenada 4×: de 290-450 ms (con blanco) a 120-175 ms (sin ningún fotograma en blanco).
     - Pruebas: `openplan.test.mjs` (fotograma a fotograma, teléfono y PC).
+
+257. **Nitidez al ampliar, ~20 veces más rápida (v261)** (el usuario: «tarda mucho para que el plano alcance su máxima resolución al acercar», y sin
+    imágenes en blanco). Causa: en cada ampliación o movimiento pdf.js repasaba **todos** los trazos de la hoja aunque en pantalla hubiera un rincón,
+    y cualquier movimiento lo cancelaba y empezaba de cero.
+    - **Solo lo visible**: pdf.js 4.10.38 → **6.5.438**, que anota qué parte de la hoja ocupa cada trazo (`mapPage`, una vez, en segundo plano, al abrir el
+      plano) y dibuja solo los de la zona (`regionFilter`). También en «Comparar» y en el OCR. El resultado es idéntico píxel a píxel (probado).
+    - **Fuera del hilo principal**: `pdf.renderer.min.mjs` dibuja en un worker; los gestos no se frenan. Al subir un plano, no (memoria).
+    - **Sin saltos**: margen alrededor de lo visible (mover un poco no redibuja nada), espera de 200 → 90 ms, y el nuevo aparece encima en 0,12 s sin quitar
+      antes el anterior.
+    - Cambios de pdf.js 6: se cierra con `doc.loadingTask.destroy()` (`doc.destroy()` ya no existe y el fallo quedaba tapado por un `catch`); `constructPath` lleva
+      los tramos en otro sitio (`needsOcr`); JPEG 2000, JBIG2 y color en `vendor/pdfjs/wasm`; `vendor.mjs` admite barras escapadas ante un carácter de control.
+    - Medido con un A0 de 26 000 grupos de trazos y la CPU frenada 4×: ampliar de 2,8-5,8 s a 0,25-0,3 s; mover poco, de 4 s a 0,01 s; ningún fotograma sin
+      el dibujo nítido. Si se amplía nada más abrir un plano pesado hay que esperar a la primera lectura.
+    - Pruebas: `sharpzoom.test.mjs` (teléfono, PC y comparación de zonas con la hoja entera).

@@ -158,7 +158,7 @@ El servidor comprueba el rol de cada cambio, guarda la versión más reciente de
 comentarios e historial) y renumera tareas con número repetido. Los planos y fotos se suben aparte (`PUT /api/files/:id`) y
 los demás dispositivos los descargan cuando los necesitan.
 
-Los PDF se procesan con [pdf.js](https://mozilla.github.io/pdf.js/) 4.10.38, que va dentro de la app (`vendor/pdfjs`) y funciona sin conexión.
+Los PDF se procesan con [pdf.js](https://mozilla.github.io/pdf.js/) 6.5.438, que va dentro de la app (`vendor/pdfjs`) y funciona sin conexión.
 
 ## Limitaciones actuales y próximos pasos
 

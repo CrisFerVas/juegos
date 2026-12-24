@@ -13,7 +13,8 @@ const cssFiles = () => readdirSync(join(ROOT, 'css')).filter((f) => f.endsWith('
 /** Archivos que el service worker guarda para funcionar sin conexión (además de todos los js/). */
 export const STATIC_SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-64.png', 'icons/icon-192.png', ...cssFiles(),
   // Lector y generador de PDF: hacen falta sin conexión desde el primer día (three.js y web-ifc se guardan al usarlos)
-  'vendor/pdfjs/pdf.min.mjs', 'vendor/pdfjs/pdf.worker.min.mjs', 'vendor/pdf-lib/pdf-lib.min.js'];
+  'vendor/pdfjs/pdf.min.mjs', 'vendor/pdfjs/pdf.worker.min.mjs', 'vendor/pdfjs/pdf.renderer.min.mjs',
+  'vendor/pdfjs/wasm/openjpeg.wasm', 'vendor/pdfjs/wasm/jbig2.wasm', 'vendor/pdfjs/wasm/qcms_bg.wasm', 'vendor/pdf-lib/pdf-lib.min.js'];
 
 /** Todos los .js de la app (rutas relativas con «/»), ordenados. */
 export function appScripts() {

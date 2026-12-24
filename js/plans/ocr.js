@@ -7,7 +7,7 @@
 
 import { db } from '../core/db.js';
 import { esc, modal, toast, progressToast, logError } from '../core/ui.js';
-import { withDoc } from './hires.js';
+import { withDoc, mapPage, regionFilter } from './hires.js';
 import { hasText, ocrKeyOf, forgetTextMemo, fold, sheetTextIndex } from './plantext.js';
 import { loadPdfJs } from '../media/media.js';
 
@@ -188,7 +188,8 @@ async function ocrPage(sheet, doc, { onProgress = () => {}, isCancelled = () => 
     const g = c.getContext('2d');
     g.fillStyle = '#fff';
     g.fillRect(0, 0, st.w, st.h);
-    await page.render({ canvasContext: g, viewport: page.getViewport({ scale, offsetX: -st.x, offsetY: -st.y }) }).promise;
+    const operationsFilter = regionFilter(page, st.x / W, st.y / H, (st.x + st.w) / W, (st.y + st.h) / H); // solo lo de esta franja
+    await page.render({ canvasContext: g, operationsFilter, viewport: page.getViewport({ scale, offsetX: -st.x, offsetY: -st.y }) }).promise;
     return c;
   };
   const read = (st, canvas) => Promise.all(st.tiles.map(async ([tx, ty, w, h]) => {
@@ -215,6 +216,7 @@ async function ocrPage(sheet, doc, { onProgress = () => {}, isCancelled = () => 
   }));
   let done = 0;
   onProgress(0, total);
+  await mapPage(page);
   let next = render(strips[0]);
   for (let i = 0; i < strips.length; i++) {
     const canvas = await next;
@@ -259,7 +261,7 @@ export async function needsOcr(sheet) {
   let segments = 0, images = 0;
   for (let i = 0; i < ops.fnArray.length; i++) {
     const f = ops.fnArray[i];
-    if (f === OPS.constructPath) segments += ops.argsArray[i]?.[0]?.length || 0;
+    if (f === OPS.constructPath) segments += (ops.argsArray[i]?.[1]?.[0]?.length || 0) / 3; // cada tramo recto son 3 números
     else if (f === OPS.paintImageXObject || f === OPS.paintInlineImageXObject || f === OPS.paintImageMaskXObject) images++;
   }
   return segments >= 3000 || (images > 0 && text < 20);

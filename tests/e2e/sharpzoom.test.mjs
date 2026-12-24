@@ -1,0 +1,179 @@
+// Nitidez al ampliar (nº 257): solo se dibuja la zona visible, sin huecos entre un dibujo y el siguiente.
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { PDFDocument, PDFName, StandardFonts, degrees } from 'pdf-lib';
+import { serveApp, launch, newPhone, openApp, expectNoErrors } from './helpers.mjs';
+
+let server, browser, pdf;
+before(async () => {
+  server = await serveApp();
+  browser = await launch();
+  pdf = await planPdf();
+});
+after(async () => {
+  await browser?.close();
+  await server?.close();
+});
+
+/** Plano A1 girado 270° con miles de trazos, recortes y textos (como los que salen de AutoCAD). */
+async function planPdf() {
+  const doc = await PDFDocument.create();
+  const font = await doc.embedFont(StandardFonts.Helvetica);
+  const page = doc.addPage([1684, 2384]);
+  page.setRotation(degrees(270));
+  const f = page.node.newFontDictionary('F1', font.ref).toString();
+  let seed = 7;
+  const rnd = (max) => ((seed = (seed * 16807) % 2147483647) / 2147483647) * max;
+  const ops = [];
+  for (let i = 0; i < 5000; i++) {
+    const x = 20 + rnd(1600), y = 20 + rnd(2300);
+    ops.push(`q ${x.toFixed(1)} ${y.toFixed(1)} 40 24 re W n .4 w ${rnd(1).toFixed(2)} .2 .4 RG`);
+    for (let k = 0; k < 4; k++) ops.push(`${(x + k * 9).toFixed(1)} ${y.toFixed(1)} m ${(x + k * 9 + 12).toFixed(1)} ${(y + 24).toFixed(1)} l S`);
+    ops.push('Q');
+    if (i % 5 === 0) ops.push(`BT ${f} 6 Tf ${x.toFixed(1)} ${y.toFixed(1)} Td (DUCTO ${i}) Tj ET`);
+  }
+  page.node.set(PDFName.of('Contents'), doc.context.register(doc.context.flateStream(ops.join('\n'))));
+  return Buffer.from(await doc.save()).toString('base64');
+}
+
+async function openPlan(page) {
+  const pid = await page.evaluate(async (b64) => {
+    const { db, createProject, saveFile } = await import('/js/core/db.js');
+    const { fileToSheets } = await import('/js/media/media.js');
+    const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+    const r = await fileToSheets(new File([bytes], 'plano.pdf', { type: 'application/pdf' }));
+    const p = await createProject({ name: 'Nitidez' });
+    const s = r.sheets[0];
+    await db.put('sheets', {
+      id: 'nit', projectId: p.id, name: 'Plano', folder: '', version: 1, width: s.width, height: s.height, createdAt: 1, pdfPage: 1,
+      fileId: await saveFile(p.id, s.blob, 'a.png'), thumbId: await saveFile(p.id, s.thumb, 'b.jpg'), pdfFileId: await saveFile(p.id, r.pdf, 'a.pdf'),
+    });
+    return p.id;
+  }, pdf);
+  await page.evaluate((id) => { location.hash = `#/p/${id}/plans/nit`; }, pid);
+  await page.waitForSelector('#stage > img');
+}
+
+for (const desktop of [false, true]) {
+  test(`ampliar: nítido, sin huecos y sin redibujar al mover un poco (${desktop ? 'PC' : 'teléfono'})`, async () => {
+    const { page, context, errors } = await newPhone(browser, { desktop });
+    await openApp(page, server.url);
+    await openPlan(page);
+    const box = await page.locator('#stage').evaluate((s) => {
+      const r = s.parentElement.getBoundingClientRect();
+      return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+    });
+    const zoomIn = async (n) => {
+      if (desktop) {
+        await page.mouse.move(box.x, box.y);
+        for (let i = 0; i < n; i++) await page.mouse.wheel(0, -240);
+        return;
+      }
+      const cdp = await context.newCDPSession(page);
+      const pts = (d) => [{ x: box.x - d, y: box.y, id: 1 }, { x: box.x + d, y: box.y, id: 2 }];
+      for (let j = 0; j < n / 4; j++) {
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: pts(40) });
+        for (let i = 1; i <= 6; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: pts(40 + i * 18) });
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      }
+      await cdp.detach();
+    };
+    // Lienzo nítido con la resolución de la pantalla y que cubre todo lo visible
+    const sharp = () => page.waitForFunction(() => {
+      const list = document.querySelectorAll('#stage canvas.hires'), c = list[0];
+      if (list.length !== 1) return false; // ya sin el anterior debajo
+      const r = c.getBoundingClientRect(), v = document.querySelector('#stage').parentElement.getBoundingClientRect();
+      const p = document.querySelector('#stage > img').getBoundingClientRect();
+      return Math.abs(c.width / r.width / devicePixelRatio - 1) < 0.03
+        && r.left <= Math.max(v.left, p.left) + 1 && r.right >= Math.min(v.right, p.right) - 1
+        && r.top <= Math.max(v.top, p.top) + 1 && r.bottom >= Math.min(v.bottom, p.bottom) - 1;
+    }, null, { timeout: 15000 });
+    await zoomIn(12);
+    await sharp();
+
+    // Mover un poco: el mismo lienzo ya lo cubre
+    await page.evaluate(() => {
+      document.querySelector('#stage canvas.hires').dataset.mark = '1';
+      window.__gap = 0;
+      const look = () => {
+        if (!document.querySelector('#stage canvas.hires')) window.__gap++;
+        requestAnimationFrame(look);
+      };
+      look();
+    });
+    await page.mouse.move(box.x, box.y);
+    await page.mouse.down();
+    for (let i = 1; i <= 4; i++) await page.mouse.move(box.x + i * 10, box.y);
+    await page.mouse.up();
+    await page.waitForTimeout(600);
+    assert.equal(await page.locator('#stage canvas.hires[data-mark]').count(), 1, 'se redibujó sin hacer falta');
+
+    // Ampliar más: el nuevo sustituye al anterior sin ningún fotograma sin lienzo nítido
+    await zoomIn(4);
+    await page.waitForFunction(() => document.querySelector('#stage canvas.hires:not([data-mark])'));
+    await sharp();
+    assert.equal(await page.evaluate(() => window.__gap), 0, 'hubo fotogramas sin el dibujo nítido');
+    await expectNoErrors(page, errors);
+    await context.close();
+  });
+}
+
+test('dibujar solo la zona visible da exactamente lo mismo que dibujar la hoja entera; los PDF que ya no se usan se cierran', async () => {
+  const { page, context, errors } = await newPhone(browser);
+  await openApp(page, server.url);
+  const r = await page.evaluate(async (b64) => {
+    const { withDoc, mapPage, regionFilter } = await import('/js/plans/hires.js');
+    const { createProject, saveFile } = await import('/js/core/db.js');
+    const p = await createProject({ name: 'Zonas' });
+    const file = new Blob([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], { type: 'application/pdf' });
+    const ids = [];
+    for (let i = 0; i < 4; i++) ids.push(await saveFile(p.id, file, `${i}.pdf`));
+    let first;
+    const out = await withDoc(ids[0], async (doc) => {
+      first = doc;
+      const pg = await doc.getPage(1);
+      await mapPage(pg);
+      const vp = pg.getViewport({ scale: 4 });
+      const res = [];
+      for (const [x, y] of [[0, 0], [3100, 2200], [8600, 5900]]) {
+        let kept = 0, total = 0;
+        const draw = async (filter) => {
+          const canvas = document.createElement('canvas');
+          canvas.width = 900;
+          canvas.height = 800;
+          await pg.render({ canvas, viewport: vp, transform: [1, 0, 0, 1, -x, -y], operationsFilter: filter }).promise;
+          const c = document.createElement('canvas');
+          c.width = 900;
+          c.height = 800;
+          const g = c.getContext('2d');
+          g.drawImage(canvas, 0, 0);
+          return g.getImageData(0, 0, 900, 800).data;
+        };
+        const f = regionFilter(pg, x / vp.width, y / vp.height, (x + 900) / vp.width, (y + 800) / vp.height);
+        const a = await draw((i) => {
+          total++;
+          return f(i) && !!++kept;
+        });
+        const b = await draw();
+        let diff = 0, ink = 0;
+        for (let i = 0; i < a.length; i += 4) {
+          if (Math.abs(a[i] - b[i]) > 8 || Math.abs(a[i + 1] - b[i + 1]) > 8) diff++;
+          if (b[i + 1] < 200) ink++;
+        }
+        res.push({ diff, ink, share: kept / total });
+      }
+      return res;
+    });
+    for (const id of ids.slice(1)) await withDoc(id, async () => {});
+    await new Promise((ok) => { setTimeout(ok, 500); });
+    return { out, closed: first.loadingTask.destroyed };
+  }, pdf);
+  for (const z of r.out) {
+    assert.equal(z.diff, 0, 'la zona no coincide con la hoja entera');
+    assert.ok(z.ink > 1000, 'la zona de prueba está vacía');
+    assert.ok(z.share < 0.25, `se dibujó demasiado (${z.share})`);
+  }
+  assert.equal(r.closed, true, 'el PDF más antiguo sigue abierto');
+  await expectNoErrors(page, errors);
+  await context.close();
+});

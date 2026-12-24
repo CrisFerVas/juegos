@@ -3,10 +3,11 @@
 // real de la pantalla, de modo que líneas y textos se ven nítidos a cualquier ampliación.
 // Mientras tanto (o sin conexión, si el lector de PDF no está disponible) se ve la imagen base.
 
-import { loadPdfJs } from '../media/media.js';
+import { openPdf } from '../media/media.js';
 import { fileBlob } from '../core/db.js';
 
 const MAX_CANVAS_PIXELS = 16_000_000; // límite de lienzo en navegadores móviles
+const MARGIN_PIXELS = 8_000_000; // con el margen de alrededor, no más de esto
 // Documentos PDF abiertos (caché pequeña, nº 206). Un documento que se está usando no se cierra nunca: antes, con muchos
 // planos, la lectura del texto en segundo plano abría otros PDF y cerraba el del plano a la vista en plena nitidez
 // («Cannot read properties of null (reading 'sendWithPromise')»). `users` = trabajos en curso (`withDoc`); `holders` = capas
@@ -24,8 +25,7 @@ function entry(fileId) {
   const promise = (async () => {
     const blob = await fileBlob(fileId);
     if (!blob) throw new Error('PDF no disponible');
-    const pdfjs = await loadPdfJs();
-    return pdfjs.getDocument({ data: new Uint8Array(await blob.arrayBuffer()), isEvalSupported: false }).promise;
+    return openPdf(blob, { offThread: true });
   })();
   e = { promise, users: 0, holders: new Set() };
   promise.catch(() => docs.get(fileId) === e && docs.delete(fileId));
@@ -41,7 +41,7 @@ function prune() {
     for (const alive of [...e.holders]) if (!alive()) e.holders.delete(alive);
     if (e.users || e.holders.size) continue;
     docs.delete(id);
-    e.promise.then((d) => d.destroy()).catch(() => {});
+    e.promise.then((d) => d.loadingTask.destroy()).catch(() => {});
   }
 }
 
@@ -78,6 +78,38 @@ export async function pdfPageWidthMm(sheet) {
   }
 }
 
+// ---------- Dibujar solo lo que se ve (nº 257) ----------
+// Un plano de climatización son cientos de miles de trazos y antes se repasaban todos en cada ampliación, aunque en pantalla
+// hubiera un rincón: varios segundos en el teléfono. Una sola vez, en segundo plano, se anota qué parte de la hoja ocupa cada
+// trazo (`recordedBBoxes` de pdf.js) y después solo se dibujan los de la zona visible.
+const maps = new WeakMap(); // página → promesa
+export function mapPage(page) {
+  if (page.recordedBBoxes) return Promise.resolve();
+  let p = maps.get(page);
+  if (!p) {
+    const vp1 = page.getViewport({ scale: 1 });
+    const viewport = page.getViewport({ scale: 1000 / Math.max(vp1.width, vp1.height) });
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.ceil(viewport.width);
+    canvas.height = Math.ceil(viewport.height);
+    p = page.render({ canvas, viewport, recordOperations: true }).promise
+      .catch(() => {}) // sin mapa se dibuja la hoja entera, como antes
+      .finally(() => {
+        canvas.width = canvas.height = 0;
+        maps.delete(page);
+      });
+    maps.set(page, p);
+  }
+  return p;
+}
+/** Filtro para `page.render`: solo lo que toca la zona [x0, y0, x1, y1] (0-1 de la hoja). undefined si aún no hay mapa. */
+export function regionFilter(page, x0, y0, x1, y1) {
+  const b = page.recordedBBoxes;
+  if (!b) return undefined;
+  const e = 1 / 256; // margen para los trazos finos del borde
+  return (i) => !b.isEmpty(i) && b.minX(i) <= x1 + e && b.maxX(i) >= x0 - e && b.minY(i) <= y1 + e && b.maxY(i) >= y0 - e;
+}
+
 /**
  * @param sheet     plano (necesita pdfFileId, pdfPage, width)
  * @param stage     elemento transformado que contiene la imagen base y los pines
@@ -92,6 +124,7 @@ export function createPdfLayer({ sheet, stage, container, getState }) {
   let task = null;
   let timer = null;
   let current = null; // lienzo mostrado
+  let shown = null; // zona y resolución que cubre: { x0, y0, x1, y1, k }
   let generation = 0;
   let enabled = true;
   let retries = 0;
@@ -103,21 +136,32 @@ export function createPdfLayer({ sheet, stage, container, getState }) {
     .then((doc) => doc.getPage(sheet.pdfPage || 1))
     .then((p) => {
       page = p;
-      schedule(0);
+      mapPage(p).then(() => schedule(0)); // listo antes de que se amplíe
       return true;
     })
     .catch(() => false);
   // Un instante después: leer el PDF a la vez que se abre el plano lo retrasaba, y no hace falta hasta ampliar (nº 256)
   const ready = new Promise((r) => setTimeout(() => r(stage.isConnected ? load() : false), 300));
 
-  function schedule(delay = 200) {
+  function schedule(delay = 90) {
     clearTimeout(timer);
     timer = setTimeout(() => render().catch(() => {}), delay);
   }
 
   function clear() {
     current?.remove();
-    current = null;
+    current = shown = null;
+  }
+
+  /** Cambia el lienzo nítido sin huecos: el nuevo aparece encima y el anterior no se quita hasta que lo tapa del todo. */
+  function swap(canvas, area) {
+    const old = current, sharper = !shown || area.k > shown.k * 1.1;
+    stage.insertBefore(canvas, stage.querySelector('.markups, .pins')); // debajo de las anotaciones y los pines
+    current = canvas;
+    shown = area;
+    if (!sharper || matchMedia('(prefers-reduced-motion: reduce)').matches) return old?.remove();
+    const drop = () => old?.remove();
+    canvas.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 120, easing: 'ease-out' }).finished.then(drop, drop);
   }
 
   async function render() {
@@ -134,11 +178,27 @@ export function createPdfLayer({ sheet, stage, container, getState }) {
     const H = sheet.height;
     const rect = container.getBoundingClientRect();
     // Zona visible del plano, en coordenadas del stage (píxeles de la imagen base)
-    const x0 = Math.max(0, -tx / scale);
-    const y0 = Math.max(0, -ty / scale);
-    const x1 = Math.min(W, (rect.width - tx) / scale);
-    const y1 = Math.min(H, (rect.height - ty) / scale);
+    let x0 = Math.max(0, -tx / scale);
+    let y0 = Math.max(0, -ty / scale);
+    let x1 = Math.min(W, (rect.width - tx) / scale);
+    let y1 = Math.min(H, (rect.height - ty) / scale);
     if (x1 <= x0 || y1 <= y0) return clear();
+    // Ya está nítida (se movió un poco dentro de lo dibujado): nada que hacer
+    if (shown && Math.abs(shown.k / (scale * dpr) - 1) < 0.02 && shown.x0 <= x0 && shown.y0 <= y0 && shown.x1 >= x1 && shown.y1 >= y1) {
+      task?.cancel();
+      generation++;
+      return;
+    }
+    // Un margen alrededor de lo visible: al mover el plano un poco sigue nítido sin esperar
+    const spare = Math.min(1, MARGIN_PIXELS / ((x1 - x0) * (y1 - y0) * scale * dpr * scale * dpr) - 1);
+    if (spare > 0) {
+      const m = (Math.sqrt(1 + spare) - 1) / 2;
+      const mx = (x1 - x0) * m, my = (y1 - y0) * m;
+      x0 = Math.max(0, x0 - mx);
+      y0 = Math.max(0, y0 - my);
+      x1 = Math.min(W, x1 + mx);
+      y1 = Math.min(H, y1 + my);
+    }
 
     let k = scale * dpr; // píxeles de lienzo por píxel de la imagen base
     const area = (x1 - x0) * (y1 - y0) * k * k;
@@ -155,10 +215,13 @@ export function createPdfLayer({ sheet, stage, container, getState }) {
     task?.cancel();
     const gen = ++generation;
     try {
+      await mapPage(page); // si se amplía nada más abrir: esperar al mapa y dibujar solo la zona es más rápido que la hoja entera
+      if (gen !== generation || !page) return;
       task = page.render({
-        canvasContext: canvas.getContext('2d'),
+        canvas,
         viewport,
         transform: [1, 0, 0, 1, -x0 * k, -y0 * k],
+        operationsFilter: regionFilter(page, x0 / W, y0 / H, x1 / W, y1 / H),
       });
       await task.promise;
     } catch (err) {
@@ -172,10 +235,7 @@ export function createPdfLayer({ sheet, stage, container, getState }) {
     }
     retries = 0;
     if (gen !== generation || !stage.isConnected) return;
-    clear();
-    current = canvas;
-    // Debajo de las anotaciones y los pines
-    stage.insertBefore(canvas, stage.querySelector('.markups, .pins'));
+    swap(canvas, { x0, y0, x1, y1, k });
   }
 
   /** Se desactiva mientras se comparan versiones (la imagen de comparación va debajo). */

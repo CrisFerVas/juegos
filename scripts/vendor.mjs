@@ -21,6 +21,9 @@ rmSync(OUT, { recursive: true, force: true });
 
 copy('pdfjs-dist/legacy/build/pdf.min.mjs', 'pdfjs/pdf.min.mjs');
 copy('pdfjs-dist/legacy/build/pdf.worker.min.mjs', 'pdfjs/pdf.worker.min.mjs');
+copy('pdfjs-dist/legacy/build/pdf.renderer.min.mjs', 'pdfjs/pdf.renderer.min.mjs'); // dibuja fuera del hilo principal (nº 257)
+// Imágenes JPEG 2000 y JBIG2 (planos escaneados) y perfiles de color: desde pdf.js 5 van aparte
+for (const f of ['openjpeg.wasm', 'jbig2.wasm', 'qcms_bg.wasm', 'LICENSE_OPENJPEG', 'LICENSE_JBIG2', 'LICENSE_QCMS']) copy(`pdfjs-dist/wasm/${f}`, `pdfjs/wasm/${f}`);
 copy('pdfjs-dist/LICENSE', 'pdfjs/LICENSE');
 copy('pdf-lib/dist/pdf-lib.min.js', 'pdf-lib/pdf-lib.min.js');
 copy('pdf-lib/LICENSE.md', 'pdf-lib/LICENSE.md');
@@ -60,11 +63,12 @@ ADDONS.forEach(walk);
 
 // Caracteres de control y U+FFFD sueltos (dentro de cadenas de pdf.js y pdf-lib) → secuencia \uXXXX equivalente: algunos alojamientos
 // (p. ej. la vista previa de Claude) rechazan archivos de texto con esos bytes. Solo fuera de una barra invertida.
-for (const f of ['pdfjs/pdf.min.mjs', 'pdfjs/pdf.worker.min.mjs', 'pdf-lib/pdf-lib.min.js', 'web-ifc/web-ifc-api.js', 'three/build/three.module.min.js']) {
+for (const f of ['pdfjs/pdf.min.mjs', 'pdfjs/pdf.worker.min.mjs', 'pdfjs/pdf.renderer.min.mjs', 'pdf-lib/pdf-lib.min.js', 'web-ifc/web-ifc-api.js', 'three/build/three.module.min.js']) {
   const file = join(OUT, f);
   const src = readFileSync(file, 'utf8');
   const out = src.replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\ufffd]/g, (c, i) => {
-    if (src[i - 1] === '\\') throw new Error(`${f}: carácter de control tras una barra invertida en ${i}`);
+    // Un número par de barras son barras escapadas: el carácter va suelto
+    if (/\\*$/.exec(src.slice(Math.max(0, i - 20), i))[0].length % 2) throw new Error(`${f}: carácter de control tras una barra invertida en ${i}`);
     return `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`;
   });
   if (out !== src) writeFileSync(file, out);
