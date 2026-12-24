@@ -3,6 +3,9 @@
 // `npm run check` lo comprueba, así que cada versión nueva añade aquí lo que cambió para el usuario.
 
 export const CHANGES = [
+  { v: 255, date: '2026-12-24', items: [
+    { id: 'tut-home', text: 'Botón «Tutoriales» en la pantalla de inicio, debajo de los proyectos.' },
+  ] },
   { v: 254, date: '2026-12-24', items: [
     { id: 'tut-videos', text: 'Tutoriales nuevos: en lugar de más de veinte guías de texto hay nueve vídeos de unos segundos, grabados con la propia app y con el dedo marcado en la pantalla. Están en ⚙ › Tutoriales.' },
     { id: 'tut-clip', text: 'Metrados y «Recortar resaltado» también enseñan su vídeo la primera vez que los usas.' },

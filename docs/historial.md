@@ -2434,3 +2434,6 @@ en el mismo commit que el cambio.
       beta/experimental siguen: su vídeo sale la primera vez con una nota.
     - De paso: la CI de la v253 falló porque leer de IndexedDB una carpeta del almacenamiento privado tumba su Chromium (nº 215); la prueba de la carpeta
       espejo ahora la entrega sin pasar por la base de datos.
+
+249. **Tutoriales en el inicio (v255)** (captura del usuario con el hueco marcado bajo «Cargar proyecto de ejemplo»). Botón «Tutoriales» en `.home-more`,
+    debajo de los proyectos (se queda aunque el de ejemplo ya esté cargado), y también en la pantalla sin proyectos. Lleva a ⚙ › Tutoriales; Atrás vuelve.

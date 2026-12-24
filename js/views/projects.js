@@ -138,6 +138,7 @@ export async function renderProjects(view) {
         <p class="muted">Crea tu primer proyecto o carga uno de ejemplo para explorar la aplicación.</p>
         <div class="actions center">
           <button class="btn" id="demo">Cargar proyecto de ejemplo</button>
+          <a class="btn home-tut" href="#/config/tutoriales">${icon('play', 18)} Tutoriales</a>
           <button class="btn btn-primary" id="new2">+ Nuevo proyecto</button>
         </div>
         <p class="small"><button class="link" id="import">Importar una copia de seguridad</button></p>
@@ -180,7 +181,10 @@ export async function renderProjects(view) {
           </a>`;
         }).join('')}
       </div>
-      ${projects.some((p) => p.sample === 'torre3d') ? '' : '<button type="button" class="btn btn-sm home-demo" id="demo">Cargar proyecto de ejemplo</button>'}
+      <div class="home-more">
+        ${projects.some((p) => p.sample === 'torre3d') ? '' : '<button type="button" class="btn btn-sm" id="demo">Cargar proyecto de ejemplo</button>'}
+        <a class="btn btn-sm home-tut" href="#/config/tutoriales">${icon('play', 18)} Tutoriales</a>
+      </div>
       ${backupWarning(projects.length > 0)}
       <button class="fab mobile-only" id="new-fab" aria-label="Nuevo proyecto">${icon('plus', 28)}</button>`}
   `;

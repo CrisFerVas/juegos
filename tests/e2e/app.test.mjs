@@ -560,7 +560,16 @@ for (const desktop of [false, true]) {
     await openApp(page, server.url);
     await page.waitForTimeout(800);
     assert.equal(await page.locator('.tut-card').count(), 0, 'no salen solos');
-    await page.goto(`${server.url}#/config/tutoriales`);
+    // Desde el inicio, con y sin proyectos (nº 249)
+    assert.equal(await page.locator('.empty .home-tut').isVisible(), true);
+    await loadDemo(page);
+    await page.goto(`${server.url}#/`);
+    await page.click('.home-more .home-tut');
+    await page.waitForSelector('.tut-item');
+    await settle(page);
+    await page.goBack();
+    await page.waitForSelector('.project-card');
+    await page.click('.home-more .home-tut');
     await page.waitForSelector('.tut-item');
     await settle(page);
     const n = await page.locator('.tut-item').count();
