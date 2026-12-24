@@ -11,10 +11,10 @@ import { fileURLToPath } from 'node:url';
 import { openStore, SYNCED_STORES, ROLES } from './store.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const PUBLIC_ENTRIES = new Set(['index.html', 'manifest.webmanifest', 'sw.js', 'css', 'js', 'icons', 'vendor']);
+const PUBLIC_ENTRIES = new Set(['index.html', 'manifest.webmanifest', 'sw.js', 'css', 'js', 'icons', 'vendor', 'tutoriales']);
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
-  '.svg': 'image/svg+xml', '.json': 'application/json', '.webmanifest': 'application/manifest+json',
+  '.svg': 'image/svg+xml', '.webp': 'image/webp', '.webm': 'video/webm', '.json': 'application/json', '.webmanifest': 'application/manifest+json',
   '.png': 'image/png', '.jpg': 'image/jpeg', '.ico': 'image/x-icon', '.wasm': 'application/wasm',
 };
 const SESSION_TTL = 30 * 86400000;

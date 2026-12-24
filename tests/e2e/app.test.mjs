@@ -554,55 +554,67 @@ for (const desktop of [false, true]) {
   });
 }
 
-test('tutoriales: por defecto no salen solos; activados en Configuración salen la primera vez y se pueden omitir', async () => {
-  const { page, context, errors } = await newPhone(browser);
-  // Por defecto (v135) no sale ningún tutorial y la casilla de Configuración › Tutoriales está desmarcada
-  await openApp(page, server.url);
-  await page.waitForTimeout(1500);
-  assert.equal(await page.locator('.tut-card').count(), 0);
-  await page.goto(`${server.url}#/config/tutoriales`);
-  await page.waitForSelector('#tut-auto');
-  assert.equal(await page.isChecked('#tut-auto'), false);
-  await settle(page);
-  await page.check('#tut-auto');
-  assert.equal(await page.evaluate(() => localStorage.getItem('obraplan.tutorialsAuto')), '1');
-  await page.goto(`${server.url}#/`);
-  await page.reload();
-  // Inicio: «Primeros pasos» sale solo, con pasos que se recorren
-  await page.waitForSelector('.tut-card', { timeout: 5000 });
-  assert.match(await page.locator('.tut-kicker').innerText(), /Primeros pasos · 1\/\d/);
-  await page.click('[data-tut=next]');
-  assert.match(await page.locator('.tut-kicker').innerText(), /2\//);
-  await page.click('[data-tut=prev]');
-  assert.match(await page.locator('.tut-kicker').innerText(), /1\//);
-  await page.click('[data-tut=skip]'); // Omitir
-  await page.waitForFunction(() => !document.querySelector('.tut-wrap'));
-  // Visto: no vuelve a salir solo. Antes de recargar, que acabe el history.back() de la capa (si no, la recarga se cancela)
-  await page.waitForFunction(() => !history.state?.ovl);
-  await page.reload();
-  await page.waitForTimeout(1500);
-  assert.equal(await page.locator('.tut-card').count(), 0);
-  // Al usar otra función por primera vez sale el suyo (Planos)
-  await loadDemo(page);
-  await page.waitForSelector('.tut-card', { timeout: 5000 });
-  assert.match(await page.locator('.tut-kicker').innerText(), /Organizar planos/);
-  await page.keyboard.press('Escape');
-  await page.waitForFunction(() => !document.querySelector('.tut-wrap'));
-  // Configuración › Tutoriales: lista con título y resumen; abrir uno y recorrerlo hasta «Entendido»
-  await page.goto(`${server.url}#/config/tutoriales`);
-  await page.waitForSelector('.tut-item');
-  assert.ok((await page.locator('.tut-item').count()) >= 12);
-  assert.match(await page.locator('.tut-item', { hasText: 'Primeros pasos' }).innerText(), /Visto/);
-  await page.locator('.tut-item', { hasText: 'Medir distancias' }).click();
-  await page.waitForSelector('.tut-card');
-  for (let k = 0; k < 10 && (await page.locator('.tut-wrap').count()); k++) { await page.click('[data-tut=next]', { timeout: 1500 }).catch(() => {}); await page.waitForTimeout(250); }
-  await page.waitForFunction(() => !document.querySelector('.tut-wrap'));
-  // Mostrarlos otra vez al usar cada función
-  await page.click('#tut-reset');
-  await page.waitForFunction(() => !/Visto/.test(document.querySelector('#tut-list').innerText));
-  await expectNoErrors(page, errors);
-  await context.close();
-});
+for (const desktop of [false, true]) {
+  test(`tutoriales (${desktop ? 'PC' : 'teléfono'}): pocos, en vídeo, con su texto; pausa, cierre y aviso sin conexión (nº 248)`, async () => {
+    const { page, context, errors } = await newPhone(browser, { desktop });
+    await openApp(page, server.url);
+    await page.waitForTimeout(800);
+    assert.equal(await page.locator('.tut-card').count(), 0, 'no salen solos');
+    await page.goto(`${server.url}#/config/tutoriales`);
+    await page.waitForSelector('.tut-item');
+    await settle(page);
+    const n = await page.locator('.tut-item').count();
+    assert.ok(n >= 6 && n <= 9, `son pocos (${n})`);
+    // Todas las portadas y todos los vídeos existen y se pueden reproducir
+    const bad = await page.evaluate(async () => {
+      const { TUTORIALS } = await import('/js/core/tutorials.js');
+      const { TUT_CUES } = await import('/js/core/tutcues.js');
+      const out = [];
+      for (const t of TUTORIALS) {
+        const img = new Image();
+        img.src = t.cover;
+        await img.decode().catch(() => out.push(`${t.id}: portada`));
+        const v = document.createElement('video');
+        v.src = t.cover.replace('.webp', '.webm');
+        await new Promise((r) => { v.onloadedmetadata = r; v.onerror = r; });
+        if (!(v.duration > 5 && v.duration < 25)) out.push(`${t.id}: vídeo de ${v.duration} s`);
+        if (TUT_CUES[t.id].cues.at(-1)[0] > v.duration - 1) out.push(`${t.id}: el último texto no da tiempo a leerlo`);
+      }
+      return out;
+    });
+    assert.deepEqual(bad, []);
+    await page.click('.tut-item[data-open-tut="tareas"]');
+    await page.waitForFunction(() => document.querySelector('.tut-card video').currentTime > 0.3);
+    const vp = page.viewportSize();
+    const card = await page.locator('.tut-card').boundingBox();
+    assert.ok(card.x >= 0 && card.y >= 0 && card.x + card.width <= vp.width && card.y + card.height <= vp.height, 'cabe entero');
+    const first = await page.locator('.tut-text').innerText();
+    await page.waitForFunction((t) => document.querySelector('.tut-text').innerText !== t, first);
+    await page.click('.tut-screen');
+    assert.equal(await page.evaluate(() => document.querySelector('.tut-card video').paused), true, 'tocar el vídeo lo para');
+    await page.click('.tut-screen');
+    await page.waitForFunction(() => !document.querySelector('.tut-card video').paused);
+    if (desktop) await page.keyboard.press('Escape');
+    else await page.click('[data-tut=close]');
+    await page.waitForSelector('.tut-wrap', { state: 'detached' });
+    if (!desktop) {
+      await page.waitForFunction(() => !history.state?.ovl);
+      await page.setViewportSize({ width: 830, height: 380 }); // en horizontal
+      await page.click('.tut-item[data-open-tut="medir"]');
+      const c = await page.locator('.tut-card').boundingBox();
+      assert.ok(c.y >= 0 && c.y + c.height <= 380, 'cabe en horizontal');
+      await page.goBack(); // Atrás lo cierra y sigue en Tutoriales
+      await page.waitForSelector('.tut-wrap', { state: 'detached' });
+      assert.match(page.url(), /config\/tutoriales/);
+    }
+    await expectNoErrors(page, errors);
+    // Sin conexión y sin haberlo visto antes: lo dice en lugar de quedarse en blanco
+    await page.route('**/*.webm', (r) => r.abort());
+    await page.click('.tut-item[data-open-tut="copias"]');
+    await page.waitForFunction(() => /hace falta conexión/.test(document.querySelector('.tut-text').innerText));
+    await context.close();
+  });
+}
 
 for (const desktop of [false, true]) {
   test(`respuesta: un toque justo después de cambiar de pantalla o de cerrar una ventana se atiende (nº 231, ${desktop ? 'PC' : 'teléfono'})`, async () => {

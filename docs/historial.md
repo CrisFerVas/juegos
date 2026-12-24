@@ -2420,3 +2420,17 @@ en el mismo commit que el cambio.
       fuera de la CSP. Si se retoma, el código está en el commit de la v252 (`7252551`).
     - De paso: la prueba de textos largos (nº 246) falló en la CI, donde la letra es más ancha: el selector de gráficos del Panel ensanchaba la página 32 px.
       Corregido, y la prueba ahora ensancha la letra a propósito.
+
+248. **Tutoriales en vídeo (v254)** (el usuario: «son demasiados, y cuando los usuarios los presionen deben ver algo parecido a un vídeo corto del
+    funcionamiento»). De 22 guías de texto por pasos a **9 vídeos** de 8-20 s (planos, tareas, anotar, medir, fotos, equipos, modelo 3D, copia, metrados)
+    más el de «Recortar resaltado», que solo se abre desde su herramienta. Son grabaciones de la app real con el dedo dibujado y una frase debajo que
+    cambia con el vídeo; se repiten solos, se paran al tocarlos y Atrás, Escape o tocar fuera los cierran.
+    - **Se graban con `npm run tutoriales`** (`scripts/tutoriales.mjs`; `-- medir copias` solo esos): Playwright hace los gestos en la «Torre Mirador»,
+      `Page.startScreencast` captura y ffmpeg codifica a WebM VP9 720×1440 (4,4 MB en total). Las frases (`t.say`) y sus segundos van a
+      `js/core/tutcues.js`, generado. La cámara simulada enseña una imagen del modelo 3D. Se codifica al final, no a la vez: si no, la app va a saltos.
+    - Los vídeos **no van en `SHELL`** (no se descargan sin pedirlos). El reproductor los pide enteros con `fetch` y no con `src`: así no hay peticiones por
+      trozos (206, que la caché rechaza) y el service worker los guarda para verlos después sin conexión.
+    - Quitado: pasos, foco sobre los botones, ejemplo animado (`tutdemos.js`) y las opciones de «mostrar solos» y «mostrar otra vez». Los avisos de función
+      beta/experimental siguen: su vídeo sale la primera vez con una nota.
+    - De paso: la CI de la v253 falló porque leer de IndexedDB una carpeta del almacenamiento privado tumba su Chromium (nº 215); la prueba de la carpeta
+      espejo ahora la entrega sin pasar por la base de datos.

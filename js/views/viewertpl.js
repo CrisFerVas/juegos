@@ -175,7 +175,7 @@ export function viewerHTML({ ctx, sheet, src, W, H, versions, docSiblings, pageI
               <button class="btn btn-sm btn-primary hidden" id="markup-finish">Terminar</button>
               <button class="btn btn-sm hidden clip-btn" id="clip-cut" title="Borra el resaltado que queda dentro del recuadro">✂ Borrar dentro</button>
               <button class="btn btn-sm hidden clip-btn" id="clip-keep" title="Deja solo el resaltado que queda dentro del recuadro">⬚ Dejar solo dentro</button>
-            <button class="btn btn-sm hidden clip-btn" id="clip-help" title="Cómo funciona el recorte (tutorial)" aria-label="Tutorial del recorte">${icon('info', 16)} Tutorial</button>
+            <button class="btn btn-sm hidden clip-btn" id="clip-help" title="Cómo funciona el recorte (vídeo)" aria-label="Vídeo del recorte">${icon('play', 16)} Ver vídeo</button>
             </div>
           </div>
         </div>

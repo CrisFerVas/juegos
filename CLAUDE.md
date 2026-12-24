@@ -79,7 +79,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   **o** entradas en el registro de errores. Un archivo por área: `app` (pantallas, ventanas, avisos), `viewer` (visor y
   anotaciones), `camera`, `equipment`, `ocr`, `model3d`, `measure3d`, `plansmove`, `projectmenu`, `share`, `feedback`, `offline`,
   `metrados`, `memory`, `diagnostics`, `cloudbackup`, `devicebackup`, `photoreport`, `planscale`, `security`, `restoreany`, `modelsearch`, `demoproject`, `swipe`, `overflow`. Las pruebas de una función se hacen en teléfono **y** en PC.
-  Total actual: 48 pruebas del servidor + 180 e2e. Desde la v153 los archivos e2e corren **3 a la vez**
+  Total actual: 48 pruebas del servidor + 181 e2e. Desde la v153 los archivos e2e corren **3 a la vez**
   (`--test-concurrency=3`, ~3 min en total con `npm test`; antes ~6,5 min): cada archivo tiene su propio servidor y navegador,
   así que una prueba nueva no debe depender de otro archivo. Si un archivo crece mucho, partirlo por tema (como `viewer.test.mjs`).
 - CI: `.github/workflows/ci.yml` (Node 22, `npm ci`, `playwright install --with-deps chromium`, check + servidor + e2e).
@@ -166,7 +166,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 | `js/core/zip.js`, `js/core/xlsx.js` | Zip «store» común (copias, fotos de equipos y Excel; `blobZip` para archivos grandes) y libros de Excel .xlsx sin librerías: `buildXlsx(hojas)` (nº 164) |
 | `js/plans/sheetnav.js`, `sheetpreview.js`, `previewworker.js`, `sheetpins.js`, `sheetname.js` | Plano siguiente/anterior del proyecto: carrusel al deslizar, ← → (`createSheetSwipe`), vista ligera de los vecinos y paso al visor nuevo sin que se note (`mountArrival`), pines comunes (nº 243) y el nombre del plano, que está fuera de `.viewer` y no se rehace (nº 244) |
 | `js/media/photostamp.js` | Fecha y hora impresas abajo a la izquierda en las fotos de la cámara (nº 136) |
-| `js/core/tutorials.js` | Tutoriales en pasos de cada función: catálogo, `maybeTutorial` (la primera vez), `openTutorial` (nº 84) |
+| `js/core/tutorials.js`, `js/core/tutcues.js`, `tutoriales/` | Tutoriales en vídeo (nº 248): catálogo corto y reproductor (`openTutorial`). Se graban con `npm run tutoriales` (`scripts/tutoriales.mjs`, necesita ffmpeg); volver a grabar el que quede viejo al cambiar una pantalla. **No añadir muchos**: el usuario los quiere pocos |
 | `js/models3d/model3d.js`, `js/models3d/modelload.js`, `js/views/models.js` | Visor 3D (`model3d.js`), carga de formatos/comprimidos/IFC con three.js + web-ifc bajo demanda (`modelload.js`, nº 109) y sección «Modelos 3D» (nº 86) |
 | `js/models3d/modelsearch.js` | Buscador del visor 3D con árbol por pisos, sistemas y tipos (nº 239) |
 | `js/project/modeldemo.js`, `js/models3d/sampleplans.js` | Proyecto de ejemplo «Torre Mirador» (`createDemoProject`): modelo 3D, un plano PDF por piso dibujado con sus elementos y tareas (nº 242). Las pruebas usan otro más pequeño (`loadDemo`) |
@@ -186,12 +186,12 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 
 ## Historial
 
-El registro numerado de todo lo hecho (nº 1-247, con detalles, causas y pruebas) está en **`docs/historial.md`**. Los «nº N»
+El registro numerado de todo lo hecho (nº 1-248, con detalles, causas y pruebas) está en **`docs/historial.md`**. Los «nº N»
 de este archivo y del código remiten a él. Al terminar una funcionalidad, añadir ahí su entrada con el número siguiente
-(próximo: **nº 248**) y, si cambia la forma de trabajar, actualizar también este archivo.
+(próximo: **nº 249**) y, si cambia la forma de trabajar, actualizar también este archivo.
 
 ## Estado actual (para retomar)
-- Última versión publicada: **v253** (`CACHE` en `sw.js`; copia de seguridad con dos opciones, nº 247; textos largos que se salían, nº 246; sin destello al ampliar, nº 245; nombre y barras quietos al pasar de plano, nº 244; deslizar entre planos sin paradas, nº 243; la Torre Mirador como proyecto de ejemplo y su 3D solo ahí, nº 242; tareas dentro del modelo 3D quitadas, nº 241; buscador del modelo 3D, nº 239; restaurar copias en cualquier formato, nº 238; auditoría de seguridad, nº 237; escala solo manual, nº 236; icono de wincha para Metrados, nº 235; metrados de vuelta como beta, nº 234; escala general de los planos en Ajustes del proyecto, nº 233; encabezados y botones en azul liso, nº 232; respuesta inmediata al tocar y esquinas redondeadas, nº 231; dos combinaciones de colores del icono a prueba en ⚙ › Apariencia, nº 228; copia compartida en partes de menos de 50 MB, nº 224; copia en un solo archivo compartible (PDF), nº 223; estados de Equipos en desplegable, nº 221; visor 3D sin WebGL explicado, nº 220), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v254** (`CACHE` en `sw.js`; tutoriales en vídeo, nº 248; copia de seguridad con dos opciones, nº 247; textos largos que se salían, nº 246; sin destello al ampliar, nº 245; nombre y barras quietos al pasar de plano, nº 244; deslizar entre planos sin paradas, nº 243; la Torre Mirador como proyecto de ejemplo y su 3D solo ahí, nº 242; tareas dentro del modelo 3D quitadas, nº 241; buscador del modelo 3D, nº 239; restaurar copias en cualquier formato, nº 238; auditoría de seguridad, nº 237; escala solo manual, nº 236; icono de wincha para Metrados, nº 235; metrados de vuelta como beta, nº 234; escala general de los planos en Ajustes del proyecto, nº 233; encabezados y botones en azul liso, nº 232; respuesta inmediata al tocar y esquinas redondeadas, nº 231; dos combinaciones de colores del icono a prueba en ⚙ › Apariencia, nº 228; copia compartida en partes de menos de 50 MB, nº 224; copia en un solo archivo compartible (PDF), nº 223; estados de Equipos en desplegable, nº 221; visor 3D sin WebGL explicado, nº 220), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Copia en un solo archivo (nº 223-224)**: en su teléfono falló con «Permission denied» (copia > 50 MB, límite de Chrome); desde la
   v230 va en partes. Pendiente de confirmar que envía cada parte por WhatsApp y que se restaura eligiendo todas las partes descargadas.
@@ -201,7 +201,7 @@ de este archivo y del código remiten a él. Al terminar una funcionalidad, aña
   nombre del archivo y el mensaje). Los selectores de copias van sin `accept`.
 - **Escala (nº 236)**: solo la pone el usuario; leerla del plano se hizo (nº 222) y pidió quitarlo: no volver a proponerlo.
 - **Metrados (beta, nº 234)**: el usuario los pidió de vuelta tras quitarlos en la v209 (nº 203). Pendiente de que los pruebe en obra; cuando
-  los dé por buenos, quitar `.beta-tag`, el primer paso del tutorial `metrar` y la línea de la pantalla.
+  los dé por buenos, quitar `.beta-tag`, la `note` del tutorial `metrar` y la línea de la pantalla.
 - **Escala general (nº 233)**: pendiente de confirmar con sus planos reales que, midiendo entre dos columnas en uno, los demás miden bien.
 - **Colores del icono, a prueba (nº 228)**: el usuario está probando «1 · Marino y amarillo» (por defecto) y «2 · Azul y celeste» en
   ⚙ › Apariencia y dirá cuál se queda. Entonces **quitar la otra y el selector de colores** (pasos en el nº 228 del historial). Claro/Oscuro

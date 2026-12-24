@@ -151,7 +151,12 @@ test('copia en una carpeta (PC): espejo que solo escribe lo nuevo, quita lo borr
     await loadDemo(a.page);
     const files = await blobFiles(a.page);
     // Elegida en una versión anterior: desde el nº 247 no se ofrece, pero se sigue usando
-    await a.page.evaluate(async () => (await import('/js/core/db.js')).db.metaSet('backupFolder', await navigator.storage.getDirectory()));
+    // Sin pasar por IndexedDB: leer de ahí la carpeta privada del navegador tumba el Chromium de la CI (nº 215 y 248)
+    await a.page.evaluate(async () => {
+      const { db } = await import('/js/core/db.js');
+      const [dir, metaGet] = [await navigator.storage.getDirectory(), db.metaGet];
+      db.metaGet = (k) => (k === 'backupFolder' ? Promise.resolve(dir) : metaGet(k));
+    });
     await openBackupCard(a.page);
     await a.page.waitForSelector('text=PlanMark-copia');
     const mirror = () => a.page.evaluate(async () => {

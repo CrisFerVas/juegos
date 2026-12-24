@@ -22,7 +22,6 @@ const SYNCED = {
   markupsVisible: 'obraplan.markupsVisible',
   hiddenMarkupColors: 'obraplan.hiddenMarkupColors',
   tutorialsSeen: 'obraplan.tutorialsSeen',
-  tutorialsAuto: 'obraplan.tutorialsAuto',
   railCollapsed: 'obraplan.railCollapsed',
   userName: 'obraplan.user',
   userProfile: 'obraplan.profile',

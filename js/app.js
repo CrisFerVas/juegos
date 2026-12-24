@@ -27,7 +27,6 @@ import { closeTaskDrawer, refreshTaskDrawer, openTaskDrawer } from './views/task
 import { start as startReminders } from './project/reminders.js';
 import { startBackupScheduler } from './backup/backupui.js';
 import { startSelectMenus } from './core/selectmenu.js';
-import { maybeTutorial } from './core/tutorials.js';
 import { unseenNews } from './core/changelog.js';
 
 const app = document.getElementById('app');
@@ -234,10 +233,8 @@ async function route() {
     else if (receive) await renderReceive(document.getElementById('view'), new URLSearchParams(query));
     else if (config) {
       await renderAppSettings(document.getElementById('view'), parts[1] || '');
-      if (parts[1] === 'copia') maybeTutorial('copias');
     } else {
       await renderProjects(document.getElementById('view'));
-      maybeTutorial('bienvenida');
     }
     if (token === renderToken) setTimeout(markEntered, 180);
     return;
@@ -348,9 +345,6 @@ async function route() {
   };
   await render();
   if (token === renderToken) setTimeout(markEntered, 180);
-  // Tutorial de la sección la primera vez que se abre (nº 84); el visor lanza los suyos
-  const TUT = { plans: rest[0] ? null : 'planos', tasks: 'tareas', dashboard: 'panel', forms: 'partes', trash: 'papelera', models: 'modelos3d', equipment: 'equipos' };
-  if (token === renderToken && TUT[section]) maybeTutorial(TUT[section]);
 }
 
 /** Enlace de invitación (#/invite/<token>) con la sesión ya iniciada. */

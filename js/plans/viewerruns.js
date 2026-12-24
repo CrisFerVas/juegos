@@ -131,7 +131,7 @@ export function bindViewerRuns({ view, ctx, sheet, stage, canvas, state, setMode
     }
     group.classList.toggle('open', open);
     btn.setAttribute('aria-expanded', String(open));
-    // La primera vez se avisa de que está en pruebas (siempre, aunque los tutoriales automáticos estén apagados)
+    // La primera vez se avisa de que está en pruebas, con el vídeo de cómo se usa
     if (open && !tutorialSeen('metrar')) openTutorial('metrar');
   };
   menu.onclick = async (e) => {

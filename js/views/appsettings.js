@@ -15,7 +15,7 @@ import { currentTheme, currentColors, setTheme, setColors } from '../core/theme.
 import { resetPrefs } from '../core/prefs.js';
 import { renderDiagnostics } from './diagnostics.js';
 import { renderNews, renderFeedback } from './feedback.js';
-import { TUTORIALS, openTutorial, tutorialSeen, autoTutorials, setAutoTutorials, resetTutorials } from '../core/tutorials.js';
+import { TUTORIALS, openTutorial } from '../core/tutorials.js';
 
 /** Secciones (también son las opciones del menú ⚙ de la barra). */
 const CONFIG_SECTIONS = [
@@ -24,7 +24,7 @@ const CONFIG_SECTIONS = [
   { id: 'fotos', label: 'Fotos y cámara', icon: 'camera', desc: 'Calidad de las fotos y flash' },
   { id: 'avisos', label: 'Avisos de tareas', icon: 'alert', desc: 'Recordatorios de pendientes' },
   { id: 'copia', label: 'Copia de seguridad', icon: 'upload', desc: 'Guarda y recupera todos tus datos' },
-  { id: 'tutoriales', label: 'Tutoriales', icon: 'star', desc: 'Guías de cada función de la app' },
+  { id: 'tutoriales', label: 'Tutoriales', icon: 'star', desc: 'Vídeos cortos de cómo se usa' },
   { id: 'novedades', label: 'Novedades', icon: 'star', desc: 'Lo nuevo de cada versión: ¿funciona?' },
   { id: 'comentarios', label: 'Enviar comentarios', icon: 'star', desc: 'Cuenta un fallo o una idea' },
   { id: 'almacenamiento', label: 'Almacenamiento', icon: 'layers', desc: 'Espacio que ocupa la app' },
@@ -159,11 +159,12 @@ export async function renderAppSettings(view, section = '') {
 
         <section class="card config-card" id="sec-tutoriales">
           <h3>${appIcon('tutoriales', 30)} Tutoriales</h3>
-          <p class="muted small">Guías cortas de cada función. Toca una para verla cuando quieras. Si lo prefieres, puedes
-            hacer que cada una salga sola la primera vez que usas su función.</p>
-          <div class="tut-list" id="tut-list"></div>
-          <label class="check"><input type="checkbox" id="tut-auto" ${autoTutorials() ? 'checked' : ''} /> Mostrar cada tutorial la primera vez que uso una función</label>
-          <button type="button" class="btn btn-sm" id="tut-reset" style="margin-top:10px">Mostrarlos otra vez al usar cada función</button>
+          <p class="muted small">Vídeos de unos segundos. Toca uno para verlo.</p>
+          <div class="tut-list" id="tut-list">${TUTORIALS.map((t) => `
+            <button type="button" class="tut-item" data-open-tut="${t.id}">
+              <span class="tut-thumb"><img src="${t.cover}" alt="" loading="lazy" decoding="async" /><span class="tut-play">${icon('play', 16)}</span><em>${t.secs} s</em></span>
+              <strong>${esc(t.title)}</strong>
+            </button>`).join('')}</div>
         </section>
 
         <section class="card config-card" id="sec-novedades">
@@ -333,33 +334,9 @@ export async function renderAppSettings(view, section = '') {
 
   renderDiagnostics(view.querySelector('#diag-body'));
 
-  // Tutoriales (nº 84)
-  const drawTutList = () => {
-    view.querySelector('#tut-list').innerHTML = TUTORIALS.map((t) => `
-      <button type="button" class="tut-item" data-open-tut="${t.id}">
-        <span class="tut-ico">${icon(t.icon, 18)}</span>
-        <span><strong>${esc(t.title)}</strong><small>${esc(t.summary)}</small></span>
-        <span class="tut-done">${tutorialSeen(t.id) ? '✓ Visto' : `${t.steps.length} pasos`}</span>
-      </button>`).join('');
-  };
-  drawTutList();
   view.querySelector('#tut-list').addEventListener('click', (e) => {
     const b = e.target.closest('[data-open-tut]');
-    if (!b) return;
-    openTutorial(b.dataset.openTut);
-    // Al cerrarlo se marca como visto: se refresca la lista
-    const t = setInterval(() => { if (!document.querySelector('.tut-wrap')) { clearInterval(t); if (view.isConnected) drawTutList(); } }, 400);
-  });
-  view.querySelector('#tut-auto').addEventListener('change', (e) => {
-    setAutoTutorials(e.target.checked);
-    toast(e.target.checked ? 'Los tutoriales saldrán la primera vez que uses cada función' : 'Los tutoriales ya no saldrán solos (siguen aquí)', 'ok', { key: 'tut-auto' });
-  });
-  view.querySelector('#tut-reset').addEventListener('click', () => {
-    resetTutorials();
-    setAutoTutorials(true);
-    view.querySelector('#tut-auto').checked = true;
-    drawTutList();
-    toast('Cada tutorial volverá a salir la próxima vez que uses su función', 'ok', { key: 'tut-auto' });
+    if (b) openTutorial(b.dataset.openTut);
   });
 
   // Acerca de

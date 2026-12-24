@@ -27,7 +27,7 @@ import { ocrDialog } from '../plans/ocr.js';
 import { logError } from '../core/errors.js';
 import { bindViewerKeys } from '../plans/viewerkeys.js';
 import { bindViewerRuns, RUN_MODES } from '../plans/viewerruns.js';
-import { maybeTutorial, tutorialSeen, openTutorial } from '../core/tutorials.js';
+import { tutorialSeen, openTutorial } from '../core/tutorials.js';
 import { createLoupe } from '../plans/loupe.js';
 import { openSheetPicker, sheetLabel } from './sheetpicker.js';
 import { viewerHTML, TOOL } from './viewertpl.js';
@@ -188,9 +188,6 @@ export async function renderViewer(view, ctx, sheetId, params) {
 
   const setMode = (mode) => {
     if (mode !== state.mode) markupRef?.deselect();
-    // Tutorial la primera vez que se usa cada modo (nº 84)
-    const tut = { add: 'tareas-plano', draw: 'anotar', photo: 'fotos' }[mode];
-    if (tut && mode !== state.mode) maybeTutorial(tut);
     if (mode !== 'movelink' && state.moveLinkId) state.moveLinkId = null;
     if (mode !== 'placeequip' && state.placeEquip) {
       if (state.placeEquip.id) history.replaceState(history.state, '', `#/p/${ctx.project.id}/plans/${sheet.id}`);
@@ -344,7 +341,6 @@ export async function renderViewer(view, ctx, sheetId, params) {
   const selInfo = view.querySelector('#sel-info');
   selBar.addEventListener('pointerdown', (e) => e.stopPropagation());
   markup.onSelectionChange((m) => {
-    if (m) maybeTutorial('formas', 900);
     selBar.classList.toggle('hidden', !m);
     markupBar.classList.toggle('hidden', !!m || state.mode !== 'draw');
     if (m) {
@@ -380,8 +376,6 @@ export async function renderViewer(view, ctx, sheetId, params) {
   function syncMarkupBar() {
     const s = markup.settings;
     markupBar.querySelectorAll('[data-tool]').forEach((b) => b.classList.toggle('active', b.dataset.tool === s.tool));
-    if (['polyline', 'zone'].includes(s.tool)) maybeTutorial('formas');
-    else if (['measure', 'path', 'area', 'calibrate'].includes(s.tool) && !calibrateFor) maybeTutorial('medir');
     markupBar.querySelectorAll('[data-color]').forEach((b) => b.classList.toggle('active', b.dataset.color === s.color));
     markupBar.querySelectorAll('[data-width]').forEach((b) => b.classList.toggle('active', Number(b.dataset.width) === s.width));
     // Grupos de la barra: muestran la herramienta elegida (o la última usada del grupo)
@@ -407,7 +401,7 @@ export async function renderViewer(view, ctx, sheetId, params) {
     view.querySelectorAll('.clip-btn').forEach((b) => b.classList.toggle('hidden', s.tool !== 'clip'));
     if (s.tool === 'clip' && !markup.clipActive()) {
       startClipWindow();
-      // Primera vez: breve tutorial que avisa de que es experimental (siempre, aunque los automáticos estén apagados)
+      // Primera vez: vídeo corto que avisa de que es experimental
       if (!tutorialSeen('recortar')) setTimeout(() => s.tool === 'clip' && canvas.isConnected && !tutorialSeen('recortar') && openTutorial('recortar'), 250);
     }
     if (s.tool !== 'clip') markup.clipCancel();
@@ -1086,7 +1080,6 @@ export async function renderViewer(view, ctx, sheetId, params) {
   // Enlaces y adjuntos: el botón despliega las dos opciones a la izquierda
   const linksGroup = view.querySelector('[data-vgroup="links"]');
   view.querySelector('#links-btn').onclick = () => {
-    maybeTutorial('enlaces', 300);
     if (state.mode === 'link' || state.mode === 'attach') return setMode('view');
     const open = !linksGroup.classList.contains('open');
     closeFlyouts();
@@ -1359,7 +1352,6 @@ export async function renderViewer(view, ctx, sheetId, params) {
   // Atajos de teclado para PC (nº 77; módulo viewerkeys.js)
   bindViewerKeys({ view, anchor: canvas, markup, finder, isDrawing: () => state.mode === 'draw', redo: () => redoHist(), syncMarkupBar });
   // Tutoriales del visor: primero cómo moverse por el plano; en el PC, la siguiente vez, los atajos de teclado
-  if (!params.get('find')) maybeTutorial(tutorialSeen('visor') ? 'teclado' : 'visor', 900);
 
   // Abierto desde la ficha de un equipo ubicado a mano (nº 161): se centra en su punto y parpadea
   const equipKey = params.get('equip');

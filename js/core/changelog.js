@@ -3,6 +3,10 @@
 // `npm run check` lo comprueba, así que cada versión nueva añade aquí lo que cambió para el usuario.
 
 export const CHANGES = [
+  { v: 254, date: '2026-12-24', items: [
+    { id: 'tut-videos', text: 'Tutoriales nuevos: en lugar de más de veinte guías de texto hay nueve vídeos de unos segundos, grabados con la propia app y con el dedo marcado en la pantalla. Están en ⚙ › Tutoriales.' },
+    { id: 'tut-clip', text: 'Metrados y «Recortar resaltado» también enseñan su vídeo la primera vez que los usas.' },
+  ] },
   { v: 253, date: '2026-12-24', items: [
     { id: 'backup-two', text: 'Copia de seguridad más simple: solo dos opciones. «En este dispositivo» (guardar, compartir y restaurar en un solo archivo) y «En el servidor», que está en proceso.' },
   ] },

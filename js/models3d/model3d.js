@@ -14,7 +14,6 @@ import { db, uid, fileBlob, saveFile } from '../core/db.js';
 import { createMeasure, UNITS } from './measure3d.js';
 import { createMouseNav } from './mousenav.js';
 import { createModelSearch } from './modelsearch.js';
-import { maybeTutorial } from '../core/tutorials.js';
 import {
   FORMAT_LABEL, modelFormat, packOf, unpackModel, loadThree, libLoadMessage, releaseIfcApi, extractIfcProps,
   ifcTypeLabel, ifcVal, ifcIdAt, rebuildIfcBucket, parseModel, defaultLayers, nameOf, fmtNum,
@@ -1339,7 +1338,6 @@ export function openModelViewer({ model = null, blob = null, name = '', canEdit 
       wrap.querySelector('[data-act=measure]').classList.add('active');
       wrap.classList.add('measuring');
       measureTool.start();
-      maybeTutorial('medir3d');
     };
     wrap.querySelector('[data-act=measure]').addEventListener('click', toggleMeasure);
 

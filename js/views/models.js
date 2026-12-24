@@ -7,7 +7,6 @@ import { icon } from '../core/icons.js';
 import { canEdit } from '../core/sync.js';
 import { openModelViewer } from '../models3d/model3d.js';
 import { modelFormat, packOf, zipModel, FORMAT_LABEL, MODEL_EXT } from '../models3d/modelload.js';
-import { maybeTutorial } from '../core/tutorials.js';
 
 /** Espacio libre que el navegador deja a la app (bytes), o null si no se sabe. */
 async function freeSpace() {
@@ -20,7 +19,6 @@ async function freeSpace() {
 
 /** Abre un modelo del proyecto en el visor 3D. */
 export function openModel(ctx, model, onChange) {
-  maybeTutorial('modelos3d-visor');
   return openModelViewer({ model, canEdit: canEdit(ctx.project.id), onChange });
 }
 

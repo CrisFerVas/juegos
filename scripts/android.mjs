@@ -11,7 +11,7 @@ const WWW = join(ANDROID, 'app/src/main/assets/www');
 rmSync(WWW, { recursive: true, force: true });
 mkdirSync(WWW, { recursive: true });
 for (const f of ['index.html', 'manifest.webmanifest', 'sw.js']) copyFileSync(join(ROOT, f), join(WWW, f));
-for (const d of ['css', 'js', 'icons', 'vendor']) cpSync(join(ROOT, d), join(WWW, d), { recursive: true });
+for (const d of ['css', 'js', 'icons', 'vendor', 'tutoriales']) cpSync(join(ROOT, d), join(WWW, d), { recursive: true });
 
 // Firma de demostración (no sirve para Play Store)
 const ks = join(ANDROID, 'app/demo.keystore');
