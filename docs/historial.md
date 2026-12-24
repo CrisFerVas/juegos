@@ -2472,3 +2472,4 @@ en el mismo commit que el cambio.
 
 254. **Planes de la app** (solo documentación): Personal, Obra, Equipo y Empresa, elegidos por el usuario, con descripción, límites y precios tentativos en
     `docs/planes.md`. **Sin aplicar en la app.**
+    Después: memoria al doble (1, 20, 100 y 200 GB) y paquetes de espacio adicional, con un 40 % de ganancia mínima pedida por el usuario.

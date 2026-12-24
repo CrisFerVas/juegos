@@ -7,7 +7,7 @@ aplicado en la app: hoy todas las funciones están abiertas. Funciones marcadas 
 |---|---|---|---|---|
 | Precio al mes | S/ 0 | S/ 29 | S/ 59 por usuario | S/ 89 por usuario, mínimo 5 |
 | Pago anual (2 meses gratis) | – | S/ 290 | S/ 590 por usuario | S/ 890 por usuario |
-| Memoria en la nube | 500 MB | 10 GB | 50 GB por usuario, compartidos | 100 GB por usuario, compartidos |
+| Memoria en la nube | 1 GB | 20 GB | 100 GB por usuario, compartidos | 200 GB por usuario, compartidos |
 | Proyectos | 2 | 5 | Sin límite | Sin límite |
 | Planos | 50 en total | Sin límite | Sin límite | Sin límite |
 | Quién edita | Solo el titular | Solo el titular | Todo el equipo, con roles | Todo el equipo, con roles |
@@ -49,14 +49,25 @@ aplicado en la app: hoy todas las funciones están abiertas. Funciones marcadas 
 - (*) Una sola factura para toda la empresa.
 - (*) Soporte prioritario y ayuda para empezar.
 
+## Espacio adicional (precio al mes, con IGV)
+| Paquete | Precio | Costo de la memoria | Comisión de cobro | Ganancia con el paquete lleno | % del precio sin IGV |
+|---|---|---|---|---|---|
+| +10 GB | S/ 9 | S/ 1,0 | S/ 1,1 | S/ 5,5 | 71 % |
+| +50 GB | S/ 19 | S/ 5,2 | S/ 1,6 | S/ 9,3 | 58 % |
+| +100 GB | S/ 29 | S/ 10,4 | S/ 2,1 | S/ 12,1 | 49 % |
+
+Mínimo fijado por el usuario: ganar el **40 %**. Si suben los costos, ajustar el precio para no bajar de ahí.
+
 ## Reglas
 1. Manda el plan del **propietario del proyecto**. En Equipo y Empresa paga cada persona que edita; quien solo mira entra gratis.
 2. Los datos **nunca se bloquean**: sin pago se pueden ver y descargar, pero no añadir más.
 3. Prueba gratis de 14 días del plan Equipo, sin tarjeta.
 4. En pantalla, siempre «Plan Equipo» y «Plan Obra», para no confundirlos con la sección Equipo ni con una obra.
-5. No vender el plan Empresa hasta que existan sus funciones (*).
+5. Los archivos se guardan en el almacenamiento contratado por PlanMark, nunca en el Google Drive del cliente. Aviso al 80 % del espacio; al llenarse no se
+   suben más archivos, pero no se borra ni se bloquea nada.
+6. No vender el plan Empresa hasta que existan sus funciones (*).
 
 ## Antes de cobrar
 Servidor publicado (los límites se comprueban en él), límite de memoria por cuenta, archivos en un almacenamiento de objetos barato, repositorio privado,
 medio de pago, términos y política de privacidad. Costes supuestos: 0,015 USD por GB al mes más su copia, comisión de cobro de ~4 % y S/ 450 de
-gastos fijos al mes (se cubren con ~15 usuarios de pago; con un sueldo de S/ 4000, ~142).
+gastos fijos al mes (se cubren con ~17 usuarios de pago; con un sueldo de S/ 4000, ~159).
