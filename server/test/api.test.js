@@ -68,7 +68,7 @@ test('crear proyecto por sincronización convierte al autor en admin', async () 
     put('tasks', 't1', pid, { number: 1, title: 'Primera', comments: [], activity: [] }),
   ]);
   assert.equal(r.status, 200);
-  assert.deepEqual(r.body.projects, [{ id: pid, role: 'admin' }]);
+  assert.deepEqual(r.body.projects, [{ id: pid, role: 'admin', owner: true }]);
   assert.equal(r.body.changes.length, 2);
   assert.ok(r.body.cursors[pid] > 0);
   // Sin cambios nuevos desde el cursor

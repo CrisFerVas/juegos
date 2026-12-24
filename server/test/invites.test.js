@@ -195,18 +195,63 @@ test('con correo: no se puede llenar el buzón de otra persona', async () => {
   assert.deepEqual(codes, [200, 200, 200, 200, 200, 200, 429, 429]);
 });
 
-test('base de datos anterior: las invitaciones antiguas reciben su enlace', () => {
+test('propietario: ningún administrador puede quitarlo, bajarle el rol ni eliminar el proyecto', async () => {
+  const ana = (await s.register('ana-p@x.test')).body;
+  await s.project(ana.token, 'prop', 'Con dueña');
+  const join = async (email, role) => {
+    const { token } = (await s.call('POST', '/projects/prop/access', { token: ana.token, body: { email, role } })).body;
+    return (await s.register(email, { invite: token })).body;
+  };
+  const beto = await join('beto-p@x.test', 'admin');
+  assert.deepEqual(beto.projects, [{ id: 'prop', role: 'admin' }]);
+  const target = `/projects/prop/access/${ana.user.id}`;
+  assert.equal((await s.call('PATCH', target, { token: beto.token, body: { role: 'seguidor' } })).status, 403);
+  assert.equal((await s.call('DELETE', target, { token: beto.token })).status, 403);
+  assert.equal((await s.call('DELETE', target, { token: ana.token })).status, 400);
+  // Eliminarlo: se rechaza y se le devuelve entero aunque su cursor esté al día (su dispositivo ya lo había borrado)
+  const cursors = (await s.call('POST', '/sync', { token: beto.token, body: { changes: [], cursors: {} } })).body.cursors;
+  const del = (await s.call('POST', '/sync', { token: beto.token, body: { changes: [{ store: 'projects', id: 'prop', op: 'del' }], cursors } })).body;
+  assert.match(del.rejected[0].reason, /propietario/);
+  assert.ok(del.changes.some((c) => c.store === 'projects' && c.data?.name === 'Con dueña'));
+  const list = (await s.call('GET', '/projects/prop/access', { token: beto.token })).body.members;
+  assert.deepEqual(list.filter((x) => x.owner).map((x) => x.email), ['ana-p@x.test']);
+  // La dueña sí puede con el otro administrador; si borra su cuenta, el proyecto pasa al administrador que quede
+  assert.equal((await s.call('PATCH', `/projects/prop/access/${beto.user.id}`, { token: ana.token, body: { role: 'admin' } })).status, 200);
+  assert.equal((await s.call('DELETE', '/me', { token: ana.token, body: { password: PW } })).status, 200);
+  assert.deepEqual((await s.call('GET', '/me', { token: beto.token })).body.projects, [{ id: 'prop', role: 'admin', owner: true }]);
+  assert.equal((await s.call('POST', '/sync', { token: beto.token, body: { changes: [{ store: 'projects', id: 'prop', op: 'del' }], cursors: {} } })).body.rejected.length, 0);
+});
+
+test('quien se une entra en el Equipo, sin repetir la ficha si ya la tenía', async () => {
+  const jefe = (await s.register('jefe-e@x.test')).body;
+  await s.project(jefe.token, 'eq', 'Equipo');
+  await s.call('POST', '/sync', { token: jefe.token, body: { cursors: {}, changes: [{ store: 'members', id: 'ficha', projectId: 'eq', op: 'put', rev: 1, data: { name: 'Leo', email: 'Leo-e@x.test ', role: 'Encargado' } }] } });
+  for (const email of ['leo-e@x.test', 'mia-e@x.test']) {
+    const { token } = (await s.call('POST', '/projects/eq/access', { token: jefe.token, body: { email, role: 'seguidor' } })).body;
+    await s.register(email, { invite: token });
+  }
+  const { changes } = (await s.call('POST', '/sync', { token: jefe.token, body: { changes: [], cursors: {} } })).body;
+  const team = changes.filter((c) => c.store === 'members').map((c) => c.data);
+  assert.deepEqual(team.map((x) => [x.name, x.email.trim().toLowerCase(), x.role]), [['Leo', 'leo-e@x.test', 'Encargado'], ['mia-e', 'mia-e@x.test', '']]);
+  assert.match(team[1].color, /^#[0-9a-f]{6}$/);
+});
+
+test('base de datos anterior: las invitaciones antiguas reciben su enlace, y los proyectos su propietario', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'planmark-mig-'));
   const file = path.join(dir, 'x.db');
   let st = openStore(file);
   st.db.exec(`DROP TABLE invitations; CREATE TABLE invitations (project_id TEXT NOT NULL, email TEXT NOT NULL, role TEXT NOT NULL, invited_by TEXT,
-    created_at INTEGER NOT NULL, PRIMARY KEY (project_id, email)); INSERT INTO invitations VALUES ('p', 'a@x.test', 'miembro', 'u', 1), ('p', 'b@x.test', 'miembro', 'u', 1)`);
+    created_at INTEGER NOT NULL, PRIMARY KEY (project_id, email));
+    DROP TABLE memberships; CREATE TABLE memberships (project_id TEXT NOT NULL, user_id TEXT NOT NULL, role TEXT NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY (project_id, user_id));
+    INSERT INTO memberships VALUES ('p', 'u3', 'miembro', 1), ('p', 'u2', 'admin', 3), ('p', 'u1', 'admin', 2);
+    INSERT INTO invitations VALUES ('p', 'a@x.test', 'miembro', 'u', 1), ('p', 'b@x.test', 'miembro', 'u', 1)`);
   st.close();
   st = openStore(file);
   const rows = st.q.invitationsOf.all('p');
   assert.match(rows[0].token, /^[0-9a-f]{36}$/);
   assert.notEqual(rows[0].token, rows[1].token);
   assert.ok(rows[0].expires_at > Date.now());
+  assert.deepEqual(['u1', 'u2', 'u3'].map((u) => st.q.role.get('p', u).owner), [1, null, null], 'propietario: el administrador más antiguo');
   st.close();
   fs.rmSync(dir, { recursive: true, force: true });
 });

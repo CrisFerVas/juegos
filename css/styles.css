@@ -2963,5 +2963,11 @@ body { overflow-wrap: break-word; }
 .access-head h3 { margin: 0; }
 .access-inv { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .access-list li.pending { flex-wrap: wrap; opacity: 1; }
+.access-list .access-who { overflow-wrap: anywhere; }
+.access-list li:not(.pending) { flex-wrap: nowrap; }
+@media (max-width: 600px) {
+  .access-list li select { max-width: 134px; padding: 8px 6px; font-size: .88rem; }
+  .access-list li:not(.pending) .icon-btn { width: 32px; margin-left: -4px; }
+}
 .access-list .pending .access-who { flex: 1 1 200px; overflow-wrap: anywhere; }
 .auth-code { font-size: 1.3rem; letter-spacing: .2em; }

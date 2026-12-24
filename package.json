@@ -1,6 +1,6 @@
 {
   "name": "obraplan",
-  "version": "0.257.0",
+  "version": "0.258.0",
   "description": "Gestión de obra: planos, tareas en plano, equipo y sincronización multiusuario.",
   "private": true,
   "type": "module",

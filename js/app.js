@@ -213,6 +213,12 @@ async function downloadProject(id, token) {
   return false;
 }
 
+/** Cambió el rol en algún proyecto: se vuelve a pintar entera la pantalla (menús y permisos), sin interrumpir lo que se esté haciendo. */
+function refreshRoles() {
+  if (document.querySelector('.modal-backdrop') || document.activeElement?.matches('input, textarea, select') || appBusy()) setTimeout(refreshRoles, 1500);
+  else if (current) route();
+}
+
 async function route() {
   const token = ++renderToken;
   const [path, query = ''] = location.hash.split('?');
@@ -465,6 +471,7 @@ async function boot() {
   onSync((type, detail) => {
     if (type === 'status') updateBadges();
     else if (type === 'remote-change') refreshFromRemote();
+    else if (type === 'roles') refreshRoles();
     else if (type === 'rejected') toast('Algunos cambios no se guardaron porque no tienes permiso. Se ha restaurado la versión del servidor.', 'error');
     else if (type === 'project-removed' && current?.ctx?.project.id === detail) {
       toast('Ya no tienes acceso a este proyecto', 'error');

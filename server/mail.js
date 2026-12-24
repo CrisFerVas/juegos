@@ -180,7 +180,7 @@ const page = (body) => `<!doctype html><html lang="es"><body style="margin:0;pad
 <div style="padding:24px;font-size:15px;line-height:1.5">${body}</div></div></body></html>`;
 
 export const ROLE_TEXT = {
-  admin: ['Administrador', 'control total del proyecto, incluido quién tiene acceso'],
+  admin: ['Administrador', 'cambiar todo el proyecto, incluido quién tiene acceso'],
   miembro: ['Miembro', 'crear y editar tareas, planos y equipo'],
   seguidor: ['Seguidor', 'ver el proyecto, sin modificarlo'],
 };

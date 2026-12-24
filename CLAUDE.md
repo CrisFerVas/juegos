@@ -38,7 +38,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 - **Servidor** (`server/`): Node ≥ 22.5, sin dependencias, SQLite integrado (`node:sqlite`).
   `npm start` (PORT, HOST, DATA_DIR=./data; TRUST_PROXY = número de proxies delante, CORS_ORIGINS, BACKUP_QUOTA_GB, nº 209; SNAPSHOT_DAYS, nº 211;
   IP_LIMIT, API_LIMIT, USER_LIMIT, nº 217: límite de peticiones por sesión, no por IP, y cola de contraseñas con 503 si se llena; SMTP_URL, MAIL_FROM y APP_URL, nº 251: correos),
-  `npm run test:server` (57 tests: `api.test.js`, `account.test.js`, `invites.test.js`, `robust.test.js`, `backup.test.js`, `security.test.js`), `npm run carga -- 200 100`
+  `npm run test:server` (59 tests: `api.test.js`, `account.test.js`, `invites.test.js`, `robust.test.js`, `backup.test.js`, `security.test.js`), `npm run carga -- 200 100`
   (prueba de carga, también en la CI), `node scripts/carga1000.mjs 1000 5` + `node scripts/carga1000-informe.mjs` (prueba de 1000 usuarios con
   la app real en 3 teléfonos e informe PDF `docs/PlanMark-prueba-1000-usuarios.pdf`, nº 216; ~9 min; con escalones `1000,2500,…,15000 3`
   → `docs/PlanMark-prueba-15000-usuarios.pdf`, nº 217), **pruebas k6** en `pruebas/k6/` (`npm run pruebas:k6`, flujo de GitHub «Prueba
@@ -56,7 +56,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   comentarios e historial. El servidor renumera tareas y partes con número repetido.
   Archivos aparte: `PUT/GET /api/files/:id` (máx. 8 GB desde la v208, guardado en streaming).
 - **Roles**: admin / miembro / seguidor (solo lectura, clase CSS `.readonly .write{display:none}`). El rol lo fija quien invita (correo + rol, por proyecto)
-  y nadie puede cambiar el suyo (nº 251).
+  y nadie puede cambiar el suyo (nº 251). El propietario (quien crea el proyecto, `isOwner`) es intocable y el único que puede eliminarlo (nº 252).
 - **Autoría de tareas**: solo quien crea una tarea puede modificarla o borrarla (`createdById`; ver nº 44); su estado lo
   pueden cambiar también el responsable y el administrador (nº 82).
 
@@ -78,7 +78,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   **o** entradas en el registro de errores. Un archivo por área: `app` (pantallas, ventanas, avisos), `viewer` (visor y
   anotaciones), `camera`, `equipment`, `ocr`, `model3d`, `measure3d`, `plansmove`, `projectmenu`, `share`, `feedback`, `offline`,
   `metrados`, `memory`, `diagnostics`, `cloudbackup`, `devicebackup`, `photoreport`, `planscale`, `security`, `restoreany`, `modelsearch`, `demoproject`, `swipe`, `overflow`, `invites` (con el servidor de equipo). Las pruebas de una función se hacen en teléfono **y** en PC.
-  Total actual: 57 pruebas del servidor + 182 e2e. Desde la v153 los archivos e2e corren **3 a la vez**
+  Total actual: 59 pruebas del servidor + 182 e2e. Desde la v153 los archivos e2e corren **3 a la vez**
   (`--test-concurrency=3`, ~3 min en total con `npm test`; antes ~6,5 min): cada archivo tiene su propio servidor y navegador,
   así que una prueba nueva no debe depender de otro archivo. Si un archivo crece mucho, partirlo por tema (como `viewer.test.mjs`).
 - CI: `.github/workflows/ci.yml` (Node 22, `npm ci`, `playwright install --with-deps chromium`, check + servidor + e2e).
@@ -186,12 +186,12 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 
 ## Historial
 
-El registro numerado de todo lo hecho (nº 1-251, con detalles, causas y pruebas) está en **`docs/historial.md`**. Los «nº N»
+El registro numerado de todo lo hecho (nº 1-252, con detalles, causas y pruebas) está en **`docs/historial.md`**. Los «nº N»
 de este archivo y del código remiten a él. Al terminar una funcionalidad, añadir ahí su entrada con el número siguiente
-(próximo: **nº 252**) y, si cambia la forma de trabajar, actualizar también este archivo.
+(próximo: **nº 253**) y, si cambia la forma de trabajar, actualizar también este archivo.
 
 ## Estado actual (para retomar)
-- Última versión publicada: **v257** (`CACHE` en `sw.js`; invitaciones por correo con rol y confirmación del correo, nº 251; tutoriales en vídeo, nº 248, y su botón en el inicio, nº 249; sin apartado de Novedades, nº 250; copia de seguridad con dos opciones, nº 247; textos largos que se salían, nº 246; sin destello al ampliar, nº 245; nombre y barras quietos al pasar de plano, nº 244; deslizar entre planos sin paradas, nº 243; la Torre Mirador como proyecto de ejemplo y su 3D solo ahí, nº 242; tareas dentro del modelo 3D quitadas, nº 241; buscador del modelo 3D, nº 239; restaurar copias en cualquier formato, nº 238; auditoría de seguridad, nº 237; escala solo manual, nº 236; icono de wincha para Metrados, nº 235; metrados de vuelta como beta, nº 234; escala general de los planos en Ajustes del proyecto, nº 233; encabezados y botones en azul liso, nº 232; respuesta inmediata al tocar y esquinas redondeadas, nº 231; dos combinaciones de colores del icono a prueba en ⚙ › Apariencia, nº 228; copia compartida en partes de menos de 50 MB, nº 224; copia en un solo archivo compartible (PDF), nº 223; estados de Equipos en desplegable, nº 221; visor 3D sin WebGL explicado, nº 220), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v258** (`CACHE` en `sw.js`; propietario del proyecto e invitados en el Equipo, nº 252; invitaciones por correo con rol y confirmación del correo, nº 251; tutoriales en vídeo, nº 248, y su botón en el inicio, nº 249; sin apartado de Novedades, nº 250; copia de seguridad con dos opciones, nº 247; textos largos que se salían, nº 246; sin destello al ampliar, nº 245; nombre y barras quietos al pasar de plano, nº 244; deslizar entre planos sin paradas, nº 243; la Torre Mirador como proyecto de ejemplo y su 3D solo ahí, nº 242; tareas dentro del modelo 3D quitadas, nº 241; buscador del modelo 3D, nº 239; restaurar copias en cualquier formato, nº 238; auditoría de seguridad, nº 237; escala solo manual, nº 236; icono de wincha para Metrados, nº 235; metrados de vuelta como beta, nº 234; escala general de los planos en Ajustes del proyecto, nº 233; encabezados y botones en azul liso, nº 232; respuesta inmediata al tocar y esquinas redondeadas, nº 231; dos combinaciones de colores del icono a prueba en ⚙ › Apariencia, nº 228; copia compartida en partes de menos de 50 MB, nº 224; copia en un solo archivo compartible (PDF), nº 223; estados de Equipos en desplegable, nº 221; visor 3D sin WebGL explicado, nº 220), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Copia en un solo archivo (nº 223-224)**: en su teléfono falló con «Permission denied» (copia > 50 MB, límite de Chrome); desde la
   v230 va en partes. Pendiente de confirmar que envía cada parte por WhatsApp y que se restaura eligiendo todas las partes descargadas.

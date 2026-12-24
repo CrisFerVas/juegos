@@ -7,7 +7,7 @@ import { api, acceptInvite, declineInvite, myInvites, syncNow, ROLE_LABELS } fro
 const ROLE_INFO = {
   miembro: ['Miembro', 'Crea y edita tareas, planos y equipo.'],
   seguidor: ['Seguidor', 'Solo mira: no puede cambiar nada.'],
-  admin: ['Administrador', 'Control total: ajustes, accesos y eliminar el proyecto.'],
+  admin: ['Administrador', 'Cambia todo, también los ajustes y quién tiene acceso.'],
 };
 const roleName = (role) => (ROLE_LABELS[role] || role).split(' (')[0];
 const inviteUrl = (token) => `${location.origin}${location.pathname}#/invite/${token}`;

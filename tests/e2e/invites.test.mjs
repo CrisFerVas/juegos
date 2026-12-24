@@ -104,6 +104,27 @@ for (const desktop of [false, true]) {
     await b.page.waitForSelector('#access .access-list');
     assert.equal(await b.page.locator('#invite, #access select').count(), 0, 'el invitado no invita ni cambia roles');
 
+    // Quedó en el Equipo de la jefa, listo para asignarle tareas; ella es la propietaria
+    await a.page.evaluate(async () => (await import('/js/core/sync.js')).syncNow());
+    await a.page.waitForSelector('.member-card:has-text("Luis Rojas")');
+    await a.page.reload();
+    await a.page.waitForSelector('.access-list li:has-text("Luis Rojas") select');
+    assert.match(await a.page.textContent('.access-list li:has-text("Rosa Quispe")'), /Propietario/);
+    await shot(a.page, `${t}-equipo`);
+    // Como administrador puede invitar, pero no quitar a la propietaria ni eliminar el proyecto
+    await a.page.evaluate(async ([id, g]) => {
+      const { api } = await import('/js/core/sync.js');
+      const { members } = await api(`/projects/${id}/access`);
+      await api(`/projects/${id}/access/${members.find((x) => x.email === g).userId}`, { method: 'PATCH', body: { role: 'admin' } });
+    }, [pid, guest]);
+    await b.page.evaluate(async () => (await import('/js/core/sync.js')).syncNow());
+    await b.page.waitForSelector('#invite', { timeout: 20000 }); // sin recargar
+    assert.equal(await b.page.evaluate(() => document.body.classList.contains('readonly')), false);
+    assert.equal(await b.page.locator('#access select, #access [data-revoke]').count(), 0);
+    await b.page.evaluate((id) => (location.hash = `#/p/${id}/settings`), pid);
+    await b.page.waitForSelector('#backup-zip');
+    assert.equal(await b.page.locator('#delete').count(), 0, 'solo la propietaria elimina el proyecto');
+
     // Segundo proyecto: ya tiene cuenta, la ve en su inicio y se une
     await a.page.evaluate(async (g) => {
       const { createProject } = await import('/js/core/db.js');

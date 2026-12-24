@@ -3,7 +3,7 @@
 import { db, deleteProject } from '../core/db.js';
 import { esc, modal, toast, progressToast, fmtSize } from '../core/ui.js';
 import { icon } from '../core/icons.js';
-import { session, isAdmin } from '../core/sync.js';
+import { session, isAdmin, isOwner } from '../core/sync.js';
 import { buildBackupZip } from '../backup/devicebackup.js';
 import { logError } from '../core/errors.js';
 
@@ -100,7 +100,7 @@ export function projectMenu(project, { onDeleted } = {}) {
     ...(team ? [] : [{ id: 'share', icon: 'team', label: 'Compartir proyecto (enlace o QR)' }]),
     { id: 'settings', icon: 'settings', label: 'Ajustes del proyecto' },
     { id: 'backup', icon: 'download', label: 'Descargar copia de seguridad (.zip)' },
-    ...(isAdmin(project.id) ? [{ id: 'delete', icon: 'trash', label: 'Eliminar proyecto', danger: true }] : []),
+    ...(isOwner(project.id) ? [{ id: 'delete', icon: 'trash', label: 'Eliminar proyecto', danger: true }] : []),
   ];
   const { el, close } = modal({
     title: project.name,

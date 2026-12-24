@@ -102,7 +102,7 @@ function memberForm(ctx, member) {
 
 // ---------- Accesos (modo servidor) ----------
 const roleOptions = (selected) =>
-  Object.entries(ROLE_LABELS).map(([v, l]) => `<option value="${v}" ${v === selected ? 'selected' : ''}>${esc(l)}</option>`).join('');
+  Object.entries(ROLE_LABELS).map(([v, l]) => `<option value="${v}" ${v === selected ? 'selected' : ''}>${esc(l.split(' (')[0])}</option>`).join('');
 
 async function renderAccess(el, ctx) {
   const pid = ctx.project.id;
@@ -121,7 +121,7 @@ async function renderAccess(el, ctx) {
   el.innerHTML = `
     <div class="access-head"><h3>Acceso al proyecto</h3>
       ${admin ? `<button type="button" class="btn btn-primary" id="invite">${icon('plus', 18)} Invitar</button>` : ''}</div>
-    <p class="muted small">Personas que pueden abrir este proyecto. ${admin ? 'El rol lo decides tú; nadie puede cambiar el suyo.' : 'Los roles los asigna quien administra el proyecto.'}</p>
+    <p class="muted small">Personas que pueden abrir este proyecto. ${admin ? 'El rol lo decides tú; nadie puede cambiar el suyo ni quitar al propietario.' : 'Los roles los asigna quien administra el proyecto.'}</p>
     <ul class="access-list">
       ${data.members.map((m) => {
         const me = m.userId === session.user.id;
@@ -129,10 +129,10 @@ async function renderAccess(el, ctx) {
         <li>
           <span class="avatar avatar-sm">${esc(initials(m.name))}</span>
           <div class="access-who"><strong>${esc(m.name)}${me ? ' <span class="muted small">(tú)</span>' : ''}</strong><span class="muted small">${esc(m.email)}</span></div>
-          ${admin && !me
+          ${admin && !me && !m.owner
             ? `<select data-role="${m.userId}" aria-label="Rol de ${esc(m.name)}">${roleOptions(m.role)}</select>
                <button class="icon-btn" data-revoke="${m.userId}" aria-label="Quitar acceso a ${esc(m.name)}" title="Quitar acceso">✕</button>`
-            : `<span class="pill">${esc(ROLE_LABELS[m.role])}</span>`}
+            : `<span class="pill">${m.owner ? 'Propietario' : esc(ROLE_LABELS[m.role].split(' (')[0])}</span>`}
         </li>`;
       }).join('')}
       ${data.invitations.map((i) => `

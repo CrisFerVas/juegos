@@ -12,6 +12,7 @@ export const session = {
   mode: 'local', // 'local' | 'server'
   user: null,
   token: null,
+  owned: [], // proyectos de los que es propietario (nº 252)
   roles: {}, // projectId -> 'admin' | 'miembro' | 'seguidor'
   status: 'idle', // 'idle' | 'syncing' | 'ok' | 'offline' | 'error'
   pending: 0,
@@ -34,7 +35,7 @@ function readSaved() {
 }
 function persist() {
   try {
-    if (session.token) localStorage.setItem(SESSION_KEY, JSON.stringify({ token: session.token, user: session.user, roles: session.roles }));
+    if (session.token) localStorage.setItem(SESSION_KEY, JSON.stringify({ token: session.token, user: session.user, roles: session.roles, owned: session.owned }));
     else localStorage.removeItem(SESSION_KEY);
   } catch {
     /* almacenamiento no disponible */
@@ -114,7 +115,7 @@ export async function initSession() {
   const saved = readSaved();
   if (saved?.token && saved.user) {
     // Con sesión guardada se trabaja en modo servidor aunque no haya conexión ahora mismo.
-    Object.assign(session, { mode: 'server', token: saved.token, user: saved.user, roles: saved.roles || {} });
+    Object.assign(session, { mode: 'server', token: saved.token, user: saved.user, roles: saved.roles || {}, owned: saved.owned || [] });
     if (session.user.verified === false) return 'verify';
     startSync();
     return 'server';
@@ -126,10 +127,18 @@ export async function initSession() {
   return 'local';
 }
 
+/** Proyectos del usuario según el servidor: [{ id, role, owner? }]. */
+function setProjects(list) {
+  // Le cambiaron el rol en un proyecto que ya tenía: la pantalla abierta se repinta con los permisos nuevos (nº 252)
+  const changed = list.some((p) => session.roles[p.id] && (session.roles[p.id] !== p.role || session.owned.includes(p.id) !== !!p.owner));
+  if (changed) setTimeout(() => emit('roles'), 0);
+  session.roles = Object.fromEntries(list.map((p) => [p.id, p.role]));
+  session.owned = list.filter((p) => p.owner).map((p) => p.id);
+}
 function acceptSession(data) {
   session.token = data.token;
   session.user = data.user;
-  session.roles = Object.fromEntries((data.projects || []).map((p) => [p.id, p.role]));
+  setProjects(data.projects || []);
   persist();
 }
 
@@ -148,7 +157,7 @@ export async function recover(email, code, password) {
 /** Actualiza los datos de la cuenta guardados en este dispositivo (tras cambiar nombre o email). */
 export function updateAccount(user, projects) {
   session.user = { ...session.user, ...user };
-  if (projects) session.roles = Object.fromEntries(projects.map((p) => [p.id, p.role]));
+  if (projects) setProjects(projects);
   persist();
   setUserOverride(session.user.name);
 }
@@ -167,7 +176,7 @@ export const declineInvite = (token) => api(`/invite/${encodeURIComponent(token)
 /** Acepta una invitación con la sesión actual; devuelve el proyecto ({ id, role }). */
 export async function acceptInvite(token) {
   const r = await api(`/invite/${encodeURIComponent(token)}/accept`, { method: 'POST' });
-  session.roles = Object.fromEntries(r.projects.map((p) => [p.id, p.role]));
+  setProjects(r.projects);
   persist();
   return r;
 }
@@ -196,6 +205,8 @@ export async function logout(next = '#/') {
 export const roleOf = (projectId) => (session.mode === 'server' ? session.roles[projectId] || 'admin' : 'admin');
 export const canEdit = (projectId) => roleOf(projectId) !== 'seguidor';
 export const isAdmin = (projectId) => roleOf(projectId) === 'admin';
+/** ¿Es el propietario? Solo él puede eliminar el proyecto (uno recién creado y aún sin subir es suyo). */
+export const isOwner = (projectId) => session.mode !== 'server' || !session.roles[projectId] || session.owned.includes(projectId);
 export const ROLE_LABELS = { admin: 'Administrador', miembro: 'Miembro', seguidor: 'Seguidor (solo lectura)' };
 
 // ---------- Sincronización ----------
@@ -306,7 +317,7 @@ export async function syncNow() {
       emit('project-removed', pid);
       remote++;
     }
-    session.roles = Object.fromEntries(res.projects.map((p) => [p.id, p.role]));
+    setProjects(res.projects);
     persist();
     await db.metaSet('cursors', res.cursors);
 

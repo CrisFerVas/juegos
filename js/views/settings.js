@@ -1,6 +1,6 @@
 import { db, exportProject } from '../core/db.js';
 import { esc, toast, download } from '../core/ui.js';
-import { session, isAdmin } from '../core/sync.js';
+import { session, isAdmin, isOwner } from '../core/sync.js';
 import { mountScaleCard } from './scaledialogs.js';
 import {
   remindersSupported, permission, getReminderSettings, saveReminderSettings, enableReminders, testReminder, reminderPlan, slotsFor, fmtMin,
@@ -56,8 +56,8 @@ export function renderSettings(view, ctx) {
           «Proyectos» o en ⚙ › Copia de seguridad, y el proyecto vuelve completo.</p>
         <button class="btn btn-primary" id="backup-zip">⇩ Descargar copia (.zip)</button>
         <button class="btn" id="export">⇩ Exportar (.json)</button>
+        ${isOwner(p.id) ? `
         <hr />
-        ${admin ? `
         <h3 class="text-danger">Zona peligrosa</h3>
         <p class="muted small">${server ? 'Se eliminará para todas las personas con acceso.' : ''}</p>
         <button class="btn btn-danger" id="delete">Eliminar proyecto</button>` : ''}

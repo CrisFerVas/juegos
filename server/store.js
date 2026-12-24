@@ -106,7 +106,13 @@ const SCHEMA = `
 
 /** Columnas añadidas después de la primera versión (las bases de datos antiguas se amplían al abrir). */
 const MIGRATIONS = [['sessions', 'agent', 'TEXT'], ['users', 'prefs', 'TEXT'], ['backups', 'changes', 'INTEGER'],
-  ['users', 'verified_at', 'INTEGER'], ['invitations', 'token', 'TEXT'], ['invitations', 'expires_at', 'INTEGER']];
+  ['users', 'verified_at', 'INTEGER'], ['invitations', 'token', 'TEXT'], ['invitations', 'expires_at', 'INTEGER'],
+  ['memberships', 'owner', 'INTEGER']];
+
+/** El propietario pasa al administrador más antiguo en los proyectos que no tienen (nº 252). `where`: limita a un proyecto. */
+const CLAIM_OWNER = (where) => `UPDATE memberships AS m SET owner = 1 WHERE ${where} m.role = 'admin'
+  AND NOT EXISTS (SELECT 1 FROM memberships o WHERE o.project_id = m.project_id AND o.owner = 1)
+  AND m.user_id = (SELECT a.user_id FROM memberships a WHERE a.project_id = m.project_id AND a.role = 'admin' ORDER BY a.created_at, a.rowid LIMIT 1)`;
 
 export function openStore(file) {
   const db = new DatabaseSync(file);
@@ -119,6 +125,7 @@ export function openStore(file) {
   // enlaces que servían para cualquiera, ya no se usa).
   db.exec(`UPDATE invitations SET token = lower(hex(randomblob(18))), expires_at = ${Date.now() + 7 * 86400000} WHERE token IS NULL;
     CREATE UNIQUE INDEX IF NOT EXISTS invitations_token ON invitations (token)`);
+  db.exec(CLAIM_OWNER('')); // proyectos anteriores al propietario
   // Versión 1 (nº 211): la tabla de sesiones guarda el hash SHA-256 del token, no el token. Las bases de datos anteriores se
   // convierten una vez al abrir, sin cerrar ninguna sesión (quien robe una copia de la base de datos no puede entrar con ella).
   if (db.prepare('PRAGMA user_version').get().user_version < 1) {
@@ -169,12 +176,15 @@ export function openStore(file) {
     session: db.prepare('SELECT * FROM sessions WHERE token = ?'),
     touchSession: db.prepare('UPDATE sessions SET last_seen = ? WHERE token = ?'),
     deleteSession: db.prepare('DELETE FROM sessions WHERE token = ?'),
-    rolesOf: db.prepare('SELECT project_id, role FROM memberships WHERE user_id = ?'),
-    role: db.prepare('SELECT role FROM memberships WHERE project_id = ? AND user_id = ?'),
+    rolesOf: db.prepare('SELECT project_id, role, owner FROM memberships WHERE user_id = ?'),
+    role: db.prepare('SELECT role, owner FROM memberships WHERE project_id = ? AND user_id = ?'),
     setMembership: db.prepare(`INSERT INTO memberships (project_id, user_id, role, created_at) VALUES (?, ?, ?, ?)
       ON CONFLICT (project_id, user_id) DO UPDATE SET role = excluded.role`),
+    claimOwner: db.prepare(CLAIM_OWNER('m.project_id = ? AND')),
+    memberByEmail: db.prepare(`SELECT 1 FROM docs WHERE store = 'members' AND project_id = ? AND deleted = 0 AND lower(trim(json_extract(data, '$.email'))) = ? LIMIT 1`),
+    memberDocs: db.prepare(`SELECT COUNT(*) AS n FROM docs WHERE store = 'members' AND project_id = ? AND deleted = 0`),
     deleteMembership: db.prepare('DELETE FROM memberships WHERE project_id = ? AND user_id = ?'),
-    projectMembers: db.prepare(`SELECT u.id AS userId, u.name, u.email, m.role FROM memberships m
+    projectMembers: db.prepare(`SELECT u.id AS userId, u.name, u.email, m.role, m.owner FROM memberships m
       JOIN users u ON u.id = m.user_id WHERE m.project_id = ? ORDER BY u.name`),
     adminCount: db.prepare(`SELECT COUNT(*) AS n FROM memberships WHERE project_id = ? AND role = 'admin'`),
     invitationsOf: db.prepare('SELECT email, role, token, created_at, expires_at FROM invitations WHERE project_id = ? ORDER BY email'),

@@ -2458,3 +2458,10 @@ en el mismo commit que el cambio.
     - De paso: al unirse a un proyecto que aún no había bajado al dispositivo, la app volvía al inicio (ahora «Descargando el proyecto…»); «Acceso» se reintenta
       solo mientras el proyecto sube; iniciales legibles en la barra; `tutoriales/` faltaba en el `Dockerfile`.
     - Pruebas: `server/test/invites.test.js` y `tests/e2e/invites.test.mjs` (dos personas, teléfono y PC). Falta probar con un proveedor de correo real.
+
+252. **Propietario del proyecto e invitados en el Equipo (v258)** (el usuario aceptó las dos propuestas del nº 251). Modo equipo.
+    - **Propietario** (`memberships.owner`): quien crea el proyecto. Ningún administrador puede quitarlo ni cambiarle el rol, y **solo él puede eliminar el
+      proyecto** (antes, cualquier administrador). Si borra su cuenta, pasa al administrador más antiguo; los proyectos anteriores lo reciben igual al abrir la
+      base de datos (`CLAIM_OWNER`). A quien intente eliminarlo sin serlo, el servidor le devuelve el proyecto entero (cursor a 0).
+    - **Equipo**: al aceptar la invitación, el servidor crea su ficha (nombre y correo) si no había una con ese correo; `selfOf` la enlaza con su perfil.
+    - De paso: cambiarle el rol a alguien no se veía en su pantalla hasta recargar; ahora se repinta sola (`setProjects` → evento `roles`).

@@ -31,6 +31,7 @@ const INVITE_DAYS = 7; // validez de una invitación a un proyecto
 const INVITES_PER_PROJECT = 300; // invitaciones pendientes como máximo
 const CODE_MINUTES = 30; // validez de los códigos que se envían por correo
 const CODE_TRIES = 5;
+const TEAM_COLORS = ['#0f766e', '#7c3aed', '#db2777', '#0369a1', '#b45309', '#15803d', '#be123c', '#4338ca', '#0e7490', '#a16207']; // como MEMBER_COLORS (ui.js)
 const ID_RE = /^[A-Za-z0-9_-]{1,80}$/;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -378,7 +379,7 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = 
     return sendMail(email, codeMail({ code, reason: 'verify', minutes: CODE_MINUTES }));
   }
   const rolesMap = (userId) => new Map(q.rolesOf.all(userId).map((r) => [r.project_id, r.role]));
-  const projectsList = (userId) => q.rolesOf.all(userId).map((r) => ({ id: r.project_id, role: r.role }));
+  const projectsList = (userId) => q.rolesOf.all(userId).map((r) => ({ id: r.project_id, role: r.role, ...(r.owner ? { owner: true } : {}) }));
 
   function newSession(user, req) {
     const token = crypto.randomBytes(32).toString('hex');
@@ -418,9 +419,19 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = 
   function checkInvitee(inv, email) {
     if (inv.email !== email) throw new HttpError(403, `Esta invitación es para ${maskEmail(inv.email)}. Entra con la cuenta de ese correo.`);
   }
+  /** Pone a quien se une en el Equipo del proyecto, para poder asignarle tareas enseguida (nº 252). Si ya había una ficha con su email, vale esa. */
+  function addToTeam(projectId, userId) {
+    const u = q.userById.get(userId);
+    if (q.memberByEmail.get(projectId, u.email)) return;
+    const now = Date.now();
+    const data = { id: crypto.randomUUID(), projectId, name: u.name, role: '', company: '', email: u.email, phone: '',
+      color: TEAM_COLORS[q.memberDocs.get(projectId).n % TEAM_COLORS.length], createdAt: now, selfOf: userId, _rev: now };
+    q.upsertDoc.run('members', data.id, projectId, JSON.stringify(data), now, 0, store.nextSeq(), userId);
+  }
   /** Da acceso con una invitación. A quien ya está en el proyecto no le cambia el rol. */
   function acceptInvite(inv, userId) {
     if (!q.role.get(inv.project_id, userId)) q.setMembership.run(inv.project_id, userId, inv.role, Date.now());
+    addToTeam(inv.project_id, userId);
     q.deleteInvitation.run(inv.project_id, inv.email);
     return { id: inv.project_id, role: q.role.get(inv.project_id, userId).role };
   }
@@ -656,12 +667,19 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = 
             continue;
           }
           q.setMembership.run(projectId, user.id, 'admin', now);
+          q.claimOwner.run(projectId);
           roles.set(projectId, 'admin');
           role = 'admin';
         }
         if (!canWrite(role, ch.store)) {
           rejected.push({ store: ch.store, id: ch.id, reason: 'sin permiso' });
           echo.add(key);
+          continue;
+        }
+
+        if (ch.op === 'del' && ch.store === 'projects' && !q.role.get(projectId, user.id)?.owner) {
+          rejected.push({ store: ch.store, id: ch.id, reason: 'solo el propietario puede eliminar el proyecto' });
+          cursors[projectId] = 0; // ese dispositivo ya lo quitó: se le vuelve a enviar entero
           continue;
         }
 
@@ -1030,7 +1048,10 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = 
         for (const m of q.membershipsOf.all(user.id)) {
           // Los proyectos en los que sólo estaba esta persona se eliminan; en los demás se retira su acceso.
           if (q.memberCount.get(m.project_id).n <= 1) wipeProject(m.project_id, user.id);
-          else q.deleteMembership.run(m.project_id, user.id);
+          else {
+            q.deleteMembership.run(m.project_id, user.id);
+            q.claimOwner.run(m.project_id); // si era suyo, pasa al administrador más antiguo
+          }
         }
         q.deleteSessionsOf.run(user.id);
         q.deleteRecoveryOf.run(user.id);
@@ -1103,7 +1124,7 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = 
         requireRole(user.id, projectId, ROLES);
         const admin = q.role.get(projectId, user.id).role === 'admin';
         return send(res, 200, {
-          members: q.projectMembers.all(projectId),
+          members: q.projectMembers.all(projectId).map((x) => ({ ...x, owner: !!x.owner })),
           // El enlace de cada invitación solo lo ve quien administra
           invitations: q.invitationsOf.all(projectId).map(({ token: t, ...inv }) => (admin ? { ...inv, token: t } : inv)),
           mail: !!mailer,
@@ -1141,6 +1162,7 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = 
       if (targetId && parts.length === 4) {
         const current = q.role.get(projectId, targetId);
         if (!current) throw new HttpError(404, 'Esa persona no tiene acceso');
+        if (current.owner && targetId !== user.id) throw new HttpError(403, 'Es el propietario del proyecto: nadie puede quitarlo ni cambiar su rol.');
         const lastAdmin = current.role === 'admin' && q.adminCount.get(projectId).n <= 1;
         if (method === 'PATCH') {
           const { role } = await readJSON(req);
@@ -1151,6 +1173,7 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = 
           return send(res, 200, { ok: true });
         }
         if (method === 'DELETE') {
+          if (current.owner) throw new HttpError(400, 'Eres el propietario del proyecto: no puedes salir de él.');
           if (lastAdmin) throw new HttpError(400, 'El proyecto necesita al menos un administrador');
           q.deleteMembership.run(projectId, targetId);
           log(`acceso: ${user.id} quita a ${targetId} (${current.role}) de ${projectId}`);
