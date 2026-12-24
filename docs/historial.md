@@ -2399,3 +2399,11 @@ en el mismo commit que el cambio.
     de pantalla, con su textura propia, que no hay que descodificar) se queda **siempre debajo** de la imagen (`canvas.sheet-base`, antes `.sheet-cover`
     encima y retirada a los 0,6 s, otro momento con posible destello). Los planos abiertos desde la lista también la reciben. Comprobado ocultando la
     imagen completa: el plano se sigue viendo igual. Si aún parpadea en su teléfono, mirar el cambio del lienzo `.hires`. Prueba en `swipe.test.mjs`.
+
+246. **Textos que se salían de su tarjeta (v252)** (captura del usuario de ⚙ › Fotos y cámara: «verifica todos los textos que estén así dentro de la
+    app»). Causa: `.check-label` llevaba `white-space: nowrap`; la frase del sello de fecha medía 550 px y ensanchaba toda la pantalla. Quitado de la regla
+    general (y los parches que lo anulaban en tres sitios). Para encontrar el resto, un recorrido automático abrió cada pantalla, pulsó sus botones y los de
+    las ventanas que salían (~230 estados por tamaño: 384×832, 360×740 con letra ×1,3, 832×384 y 1440×900) con nombres muy largos y sin espacios.
+    Corregido: Equipo (nombre, empresa y correo), lista, tablero y filtros de Tareas, tarjeta de proyecto, títulos y textos de ventanas, «Eliminar proyecto»
+    (`.pdel` en rejilla sin mínimo), «Compartir proyecto», botones con frases en ⚙ y ventanas, y `.seg-choice` con letra grande. Lo que se recorta con «…» es
+    a propósito. Prueba nueva `overflow.test.mjs` (todas las pantallas con nombres largos, en teléfono de 360 px y en PC).

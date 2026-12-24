@@ -126,7 +126,8 @@ input[type=checkbox], input[type=radio] { width: auto; accent-color: var(--accen
 .field { display: flex; flex-direction: column; gap: 5px; margin-bottom: 12px; }
 .field > span { font-size: .8rem; font-weight: 600; color: var(--muted); }
 .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.check-label { display: inline-flex; align-items: center; gap: 6px; font-size: .9rem; white-space: nowrap; }
+.check-label { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; font-size: .9rem; overflow-wrap: anywhere; }
+.check-label input { flex: none; }
 .search { min-width: 200px; }
 .actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 
@@ -719,7 +720,6 @@ fieldset.plain:disabled input, fieldset.plain:disabled select, fieldset.plain:di
 /* Descarga de planos en PDF */
 .export-opts { border: 1px solid var(--border, #e2e8f0); border-radius: var(--radius); padding: 8px 12px 10px; margin: 10px 0; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .export-opts legend { font-weight: 700; font-size: .85rem; padding: 0 4px; display: flex; align-items: center; gap: 8px; }
-.export-opts .check-label { white-space: normal; }
 .export-sheets { max-height: 40vh; overflow-y: auto; }
 
 /* Carpetas de planos */
@@ -746,7 +746,6 @@ fieldset.plain:disabled input, fieldset.plain:disabled select, fieldset.plain:di
 
 /* Avisos de tareas (Ajustes) */
 .rem-form { display: flex; flex-direction: column; gap: 6px; margin: 10px 0; }
-.rem-form .check-label { white-space: normal; }
 .rem-plan { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; background: var(--surface-2); border-radius: var(--radius); margin: 8px 0; }
 .rem-plan .dot { margin-right: 6px; }
 .actions-row { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
@@ -2673,7 +2672,7 @@ html.sel-menus label:has(> select:not([multiple]):not([size]):not([data-native])
 .cloud-item small { overflow-wrap: anywhere; }
 
 /* Copias automáticas (nº 210): las casillas de la tarjeta pueden ocupar dos líneas en el móvil */
-.backup-block .check-label { white-space: normal; align-items: flex-start; }
+.backup-block .check-label { align-items: flex-start; }
 .backup-block .check-label input { margin-top: 2px; }
 
 /* Notas de voz en las tareas (nº 212) */
@@ -2978,3 +2977,17 @@ button.link { min-height: 24px; }
    (`opacity` y no `transform`, que cambiaría la referencia de los menús con posición fija) */
 .shell-full .view { position: relative; }
 .stc-host, .viewer-toolbar, .version-chip, .viewer-canvas > .tool-rail, .page-nav { will-change: opacity; }
+
+/* nº 246 · Ningún texto se sale de su tarjeta ni ensancha la pantalla. Los nombres largos sin espacios se parten, y los botones con
+   frases bajan de línea dentro de tarjetas y ventanas. (`anywhere` cuenta al calcular el ancho mínimo; `break-word` no) */
+body { overflow-wrap: break-word; }
+:is(.member-info, .task-title-cell, .board-card p, .project-body h3, .modal-head h2, .modal-body, .share-name, .config-card, .card h2, .card h3) { overflow-wrap: anywhere; }
+:is(.modal-head h2, .project-body, .pdel > *, .pdel-warn div) { min-width: 0; }
+.pdel { grid-template-columns: minmax(0, 1fr); }
+.modal-head > .icon-btn { flex: none; }
+.filters.expanded > select, .bulk-bar select { min-width: 0; max-width: 100%; }
+:is(.config-card, .modal-body, .settings-card) .btn { white-space: normal; max-width: 100%; overflow-wrap: break-word; }
+.seg-choice { flex-wrap: wrap; }
+.seg-choice button { min-width: min-content; padding-inline: 6px; overflow-wrap: normal; }
+@media (max-width: 900px) { .filters.expanded .search { flex: 1 1 60%; } }
+.pdel-actions { flex-wrap: wrap; }

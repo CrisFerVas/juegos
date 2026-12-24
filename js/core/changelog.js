@@ -3,6 +3,9 @@
 // `npm run check` lo comprueba, así que cada versión nueva añade aquí lo que cambió para el usuario.
 
 export const CHANGES = [
+  { v: 252, date: '2026-12-23', items: [
+    { id: 'text-fits', text: 'Los textos largos ya no se salen de su tarjeta ni ensanchan la pantalla: «Fotos y cámara», Equipo, Tareas, tarjetas de proyecto, «Eliminar proyecto» y botones con frases.' },
+  ] },
   { v: 251, date: '2026-12-23', items: [
     { id: 'zoom-no-flash', text: 'Al empezar a ampliar un plano ya no debería parpadear en blanco: mientras se prepara la imagen completa se sigue viendo el plano.' },
   ] },
