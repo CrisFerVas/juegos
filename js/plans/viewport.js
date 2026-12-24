@@ -18,13 +18,38 @@ export function createViewport({ state, stage, canvas, W, H, maxScale, onApply }
     cancelAnimationFrame(pending);
     pending = 0;
     const whole = fitScale(); // medir antes de escribir: después obligaría al navegador a recalcularlo todo (nº 260)
+    if (inGesture === true && state.scale !== appliedScale) freeze();
+    appliedScale = state.scale;
     stage.style.transform = `translate(${state.tx}px, ${state.ty}px) scale(${state.scale})`;
     clearTimeout(pinTimer);
     if (inGesture === true && Math.abs(state.scale / drawnScale - 1) < PIN_STEP[perfLevel()]) pinTimer = setTimeout(sizePins, 120);
     else sizePins();
     onApply?.(whole);
   };
-  let drawnScale = 0, pinTimer = 0;
+  let drawnScale = 0, pinTimer = 0, appliedScale = 0, freezeTimer = 0;
+  // En dispositivos justos, mientras cambia la escala, anotaciones y pines son capas ya dibujadas que la gráfica solo estira; sin
+  // esto las volvía a dibujar desde cero en cada fotograma. Al parar se quita y quedan nítidas (nº 261)
+  let frozenAt = 0;
+  const layOut = (scale) => { // las anotaciones, al tamaño que tienen en pantalla: a tamaño de hoja la capa sería enorme
+    frozenAt = scale;
+    for (const svg of stage.querySelectorAll(':scope > .markups, :scope > .runs')) {
+      Object.assign(svg.style, scale
+        ? { width: `${W * scale}px`, height: `${H * scale}px`, transformOrigin: '0 0', transform: `scale(${1 / scale})` }
+        : { width: '', height: '', transformOrigin: '', transform: '' });
+    }
+  };
+  const thaw = () => {
+    stage.classList.remove('zooming');
+    layOut(0);
+  };
+  const freeze = () => {
+    if (!perfLevel()) return;
+    const grown = state.scale / frozenAt;
+    if (!frozenAt || grown > 2 || grown < 0.4) layOut(state.scale); // al doblar el zoom se dibujan otra vez, para que no se vean borrosas
+    stage.classList.add('zooming');
+    clearTimeout(freezeTimer);
+    freezeTimer = setTimeout(thaw, 140);
+  };
   const sizePins = () => {
     if (state.scale === drawnScale) return;
     drawnScale = state.scale;
@@ -99,7 +124,7 @@ export function createViewport({ state, stage, canvas, W, H, maxScale, onApply }
         state.ty = y0 + (y1 - y0) * k;
       }
       if (k >= 1) return fit();
-      apply();
+      apply(true);
       requestAnimationFrame(step);
     };
     requestAnimationFrame(step);

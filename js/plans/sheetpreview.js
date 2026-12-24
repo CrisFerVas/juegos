@@ -154,7 +154,7 @@ export function sheetPreview(sheet, cw, ch) {
     const canvas = document.createElement('canvas');
     canvas.width = width;
     canvas.height = height;
-    canvas.getContext('bitmaprenderer').transferFromImageBitmap(bitmap);
+    canvas.getContext('bitmaprenderer', { alpha: false }).transferFromImageBitmap(bitmap);
     e.canvas = canvas;
     return canvas;
   }).catch(() => {
@@ -230,7 +230,7 @@ export function mountArrival(sheet, stage, container, isMoving, canSharpen = () 
     const canvas = document.createElement('canvas');
     canvas.width = bitmap.width;
     canvas.height = bitmap.height;
-    canvas.getContext('bitmaprenderer').transferFromImageBitmap(bitmap);
+    canvas.getContext('bitmaprenderer', { alpha: false }).transferFromImageBitmap(bitmap);
     const old = stage.querySelectorAll('.sheet-base');
     putBase(canvas);
     requestAnimationFrame(() => requestAnimationFrame(() => old.forEach((c) => c.remove())));

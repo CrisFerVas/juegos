@@ -285,7 +285,24 @@ test('dispositivo poco potente (nº 260): no se redibuja a mitad del pellizco, y
   // Con el ordenador muy cargado los dedos pueden «pararse»: entonces sí se afina, y está bien
   assert.ok(mid.hires === 0 || mid.pause > 85, `dibujó a mitad del gesto: ${JSON.stringify(mid)}`);
   assert.ok(mid.writes <= mid.frames + 2, `más de un cambio por fotograma: ${JSON.stringify(mid)}`);
+  // Anotaciones congeladas mientras cambia la escala (nº 261): a tamaño de pantalla y justo encima del plano; al parar, como siempre
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: pts(150) });
+  const held = await page.evaluate((x) => new Promise((done) => {
+    const stage = document.querySelector('#stage'), svg = stage.querySelector('.markups');
+    stage.parentElement.dispatchEvent(new WheelEvent('wheel', { deltaY: -40, clientX: x.x, clientY: x.y, bubbles: true, cancelable: true }));
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      const a = svg.getBoundingClientRect(), b = stage.getBoundingClientRect();
+      done({ zooming: stage.classList.contains('zooming'), layer: getComputedStyle(svg).willChange, ratio: svg.clientWidth / a.width, off: Math.max(...['x', 'y', 'width', 'height'].map((k) => Math.abs(a[k] - b[k]))) });
+    }));
+  }), box);
+  assert.ok(held.zooming && held.layer === 'transform', JSON.stringify(held));
+  assert.ok(held.off < 1.5, `anotaciones descolocadas: ${JSON.stringify(held)}`);
+  assert.ok(held.ratio > 0.45 && held.ratio < 2.6, `capa de tamaño inadecuado: ${JSON.stringify(held)}`);
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await page.waitForFunction(() => {
+    const st = document.querySelector('#stage');
+    return !st.classList.contains('zooming') && !st.querySelector('.markups').style.transform;
+  }, null, { timeout: 5000 });
   await page.waitForFunction(() => {
     const c = document.querySelector('#stage canvas.hires');
     return c && Math.abs(c.width / c.getBoundingClientRect().width / devicePixelRatio - 1) < 0.03;

@@ -2548,3 +2548,15 @@ en el mismo commit que el cambio.
     - Probado y descartado: `content-visibility` en las listas (abren antes, pero las pausas al desplazar pasaban de 2,5 a 7,9 s) y `decoding="async"` en las miniaturas.
       `Input.synthesizeScrollGesture` no movía la página: comprobar que llegan avisos de `scroll` antes de creer una medida.
     - Pruebas: 2 en `sharpzoom.test.mjs`; `newPhone` fija el nivel 0 (`perf: null` para que lo mida la app).
+
+261. **Ampliar sin volver a dibujar anotaciones y pines en cada fotograma (v266)**. Con la v265 el usuario seguía notando tirones al ampliar en el Motorola G17. Las
+    medidas del nº 260 frenaban el procesador, pero lo que faltaba era la gráfica: al cambiar la escala, el navegador volvía a dibujar desde cero anotaciones, pines y
+    la sombra de la hoja (con desenfoque) en cada fotograma. En los niveles 1 y 2:
+    - Durante el gesto (`.stage.zooming`, la pone `freeze()` de `viewport.js`) cada pin y la capa de anotaciones son capas ya dibujadas que solo se estiran; 140 ms después
+      de parar se quita y quedan nítidas. La capa de anotaciones se coloca al tamaño que tiene en pantalla (`layOut`), y otra vez cada vez que el zoom se duplica: con
+      solo `will-change`, Chrome la dibujaba al tamaño de la hoja entera y costaba el doble.
+    - Sin sombra alrededor de la hoja. Y, en todos los niveles, los lienzos del plano sin transparencia (`alpha: false`): la gráfica no pinta lo que tapan.
+    - Medido en 4 s de pellizcos (procesador frenado 3 veces, nivel 2, plano real, 60 pines y 60 anotaciones): 72 → 192 fotogramas, paradas 3,9 → 0,8 s, trabajo del
+      proceso de la gráfica por fotograma 139 → 29 ms; solo con 60 pines, 43 → 19. Es una gráfica simulada por programa: sirve para comparar, no son tiempos del teléfono.
+    - Al medir: el grosor de una anotación (`width`) es una fracción del ancho del plano; con un 4 cada trazo era cuatro veces la hoja y las medidas no valían.
+    - Prueba: ampliada la de dispositivos poco potentes de `sharpzoom.test.mjs`.

@@ -2981,3 +2981,7 @@ body { overflow-wrap: break-word; }
 .stage > svg.markups { --inv: 1; --px: 1; }
 /* Niveles ligero y mínimo (`js/core/perf.js`): sin animaciones de entrada */
 :root:is([data-perf="1"], [data-perf="2"]) :is(#view > *, .eq-row, .folder-body, .modal-backdrop, .modal, .app-menu, .viewer-pop, .viewer-menu, .status-filters, .flyout, .fab-menu button):not(.closing, .closing *) { animation: none !important; }
+
+/* Ampliar sin volver a dibujarlo todo en cada fotograma, en dispositivos justos (nº 261; la clase la pone viewport.js) */
+.stage.zooming > :is(.markups, .runs), .stage.zooming > .pins > * { will-change: transform; }
+:is([data-perf="1"], [data-perf="2"]) .stage { box-shadow: none; }
