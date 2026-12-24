@@ -115,9 +115,10 @@ export function regionFilter(page, x0, y0, x1, y1) {
  * @param stage     elemento transformado que contiene la imagen base y los pines
  * @param container área visible del visor
  * @param getState  () => ({ scale, tx, ty }) transformación actual del stage
+ * @param baseScale () => resolución del fondo (1 = imagen completa); onSharp: al mostrar un dibujo nítido
  */
-export function createPdfLayer({ sheet, stage, container, getState }) {
-  const noop = { schedule() {}, setEnabled() {}, ready: Promise.resolve(false) };
+export function createPdfLayer({ sheet, stage, container, getState, baseScale = () => 1, onSharp }) {
+  const noop = { schedule() {}, setEnabled() {}, canSharpen: () => false, ready: Promise.resolve(false) };
   if (!sheet.pdfFileId) return noop;
 
   let page = null;
@@ -146,7 +147,18 @@ export function createPdfLayer({ sheet, stage, container, getState }) {
   function schedule(delay = 90) {
     clearTimeout(timer);
     timer = setTimeout(() => render().catch(() => {}), delay);
+    // Durante un pellizco largo no se espera a soltar los dedos: cada vez que lo de debajo se queda corto se afina sobre la marcha (nº 258)
+    if (live || !delay || !canSharpen()) return;
+    const want = getState().scale * Math.min(window.devicePixelRatio || 1, 3), now = performance.now();
+    if (want <= Math.max(shown?.k || 0, baseScale()) * 1.5 || now - lastLive < 200) return;
+    live = true;
+    render(true).catch(() => {}).finally(() => {
+      live = false;
+      lastLive = performance.now();
+    });
   }
+  let live = false, lastLive = 0;
+  const canSharpen = () => enabled && !!page?.recordedBBoxes;
 
   function clear() {
     current?.remove();
@@ -164,12 +176,12 @@ export function createPdfLayer({ sheet, stage, container, getState }) {
     canvas.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 120, easing: 'ease-out' }).finished.then(drop, drop);
   }
 
-  async function render() {
+  async function render(moving = false) {
     if (!enabled || !page || !stage.isConnected) return;
     const { scale, tx, ty } = getState();
     const dpr = Math.min(window.devicePixelRatio || 1, 3);
     // Sólo merece la pena cuando la pantalla muestra más detalle que la imagen base.
-    if (scale * dpr <= 1.05) {
+    if (scale * dpr <= baseScale() * 1.05) {
       task?.cancel();
       clear();
       return;
@@ -190,7 +202,7 @@ export function createPdfLayer({ sheet, stage, container, getState }) {
       return;
     }
     // Un margen alrededor de lo visible: al mover el plano un poco sigue nítido sin esperar
-    const spare = Math.min(1, MARGIN_PIXELS / ((x1 - x0) * (y1 - y0) * scale * dpr * scale * dpr) - 1);
+    const spare = moving ? 0 : Math.min(1, MARGIN_PIXELS / ((x1 - x0) * (y1 - y0) * scale * dpr * scale * dpr) - 1);
     if (spare > 0) {
       const m = (Math.sqrt(1 + spare) - 1) / 2;
       const mx = (x1 - x0) * m, my = (y1 - y0) * m;
@@ -236,6 +248,7 @@ export function createPdfLayer({ sheet, stage, container, getState }) {
     retries = 0;
     if (gen !== generation || !stage.isConnected) return;
     swap(canvas, { x0, y0, x1, y1, k });
+    onSharp?.();
   }
 
   /** Se desactiva mientras se comparan versiones (la imagen de comparación va debajo). */
@@ -248,5 +261,5 @@ export function createPdfLayer({ sheet, stage, container, getState }) {
     } else schedule(0);
   }
 
-  return { schedule, ready, setEnabled };
+  return { schedule, ready, setEnabled, canSharpen };
 }

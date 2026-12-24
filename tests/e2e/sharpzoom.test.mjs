@@ -177,3 +177,61 @@ test('dibujar solo la zona visible da exactamente lo mismo que dibujar la hoja e
   await expectNoErrors(page, errors);
   await context.close();
 });
+
+test('al pellizcar no se usa la imagen completa (daba tirones) y se afina antes de soltar los dedos (nº 258)', async () => {
+  const { page, context, errors } = await newPhone(browser);
+  await openApp(page, server.url);
+  await openPlan(page);
+  // Con el plano entero: fondo de media resolución y la imagen completa sin pintar
+  await page.waitForFunction(() => {
+    const st = document.querySelector('#stage'), base = st.querySelectorAll('.sheet-base');
+    return st.classList.contains('lite') && base.length === 1 && Math.abs(base[0].width - st.offsetWidth / 2) <= 1;
+  });
+  await page.waitForTimeout(2500); // PDF leído
+  await page.evaluate(() => {
+    window.__full = 0;
+    new MutationObserver(() => { if (!document.querySelector('#stage').classList.contains('lite')) window.__full++; })
+      .observe(document.querySelector('#stage'), { attributes: true, attributeFilter: ['class'] });
+  });
+  const cdp = await context.newCDPSession(page);
+  const { width, height } = page.viewportSize();
+  const pts = (d) => [{ x: width / 2, y: height / 2 - d, id: 1 }, { x: width / 2, y: height / 2 + d, id: 2 }];
+  const pinch = async (release) => {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: pts(20) });
+    for (let i = 1; i <= 30; i++) {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: pts(20 + i * 8) });
+      await page.waitForTimeout(12);
+    }
+    if (release) await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  };
+  await pinch(false);
+  await page.waitForSelector('#stage canvas.hires', { timeout: 8000 }); // aún con los dedos en la pantalla
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await pinch(true);
+  await page.waitForTimeout(800);
+  assert.equal(await page.evaluate(() => window.__full), 0, 'se pintó la imagen completa al ampliar');
+  await expectNoErrors(page, errors);
+  await context.close();
+});
+
+test('sin PDF legible, al ampliar se usa la imagen completa', async () => {
+  const { page, context } = await newPhone(browser);
+  await openApp(page, server.url);
+  await openPlan(page);
+  await page.evaluate(async () => {
+    location.hash = '#/';
+    const { db } = await import('/js/core/db.js');
+    const s = await db.get('sheets', 'nit');
+    const f = await db.get('files', s.pdfFileId);
+    await db.put('files', { ...f, id: 'roto', blob: new Blob(['no es un PDF'], { type: 'application/pdf' }) });
+    await db.put('sheets', { ...s, id: 'nit2', pdfFileId: 'roto' });
+    location.hash = `#/p/${s.projectId}/plans/nit2`;
+  });
+  await page.waitForFunction(() => location.hash.endsWith('nit2') && document.querySelector('#stage.lite'));
+  await page.locator('#stage').evaluate((s) => {
+    const r = s.parentElement.getBoundingClientRect();
+    for (let i = 0; i < 6; i++) s.parentElement.dispatchEvent(new WheelEvent('wheel', { deltaY: -240, clientX: r.x + r.width / 2, clientY: r.y + r.height / 2, bubbles: true, cancelable: true }));
+  });
+  await page.waitForFunction(() => !document.querySelector('#stage.lite, #stage.covered'), null, { timeout: 8000 });
+  await context.close();
+});

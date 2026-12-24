@@ -2515,3 +2515,15 @@ en el mismo commit que el cambio.
     - Medido con un A0 de 26 000 grupos de trazos y la CPU frenada 4×: ampliar de 2,8-5,8 s a 0,25-0,3 s; mover poco, de 4 s a 0,01 s; ningún fotograma sin
       el dibujo nítido. Si se amplía nada más abrir un plano pesado hay que esperar a la primera lectura.
     - Pruebas: `sharpzoom.test.mjs` (teléfono, PC y comparación de zonas con la hoja entera).
+
+258. **Pellizco sin tirones (v262)** (el usuario, con un plano real A1 de ventilación de 364 000 instrucciones: «sigue habiendo algo como lag breves al
+    hacer zoom»). Con su plano, el dibujo nítido ya tardaba 0,15-0,2 s (3 s en la v260); los tirones venían de otra cosa: al cambiar de tamaño, la gráfica
+    descomprimía otra vez la imagen completa (16 Mpx, 64 MB): 9 veces en tres pellizcos, con paradas de 120-215 ms en los primeros.
+    - **La imagen completa ya no se pinta en los planos PDF** (`.stage.lite`): de fondo, un lienzo de media resolución guardado como las vistas ligeras (`VIEWS` = 3),
+      y encima el dibujo nítido, que ahora entra a partir de esa resolución (`baseScale`). Imágenes sueltas y PDF ilegibles: como antes.
+    - **Se afina durante el gesto**: si lo de debajo se queda corto (×1,5) se redibuja sin esperar a soltar, como mucho cada 0,2 s y sin cancelarse.
+    - Recién abierto, con el PDF aún sin leer (~1-3 s): la imagen completa solo entra al soltar los dedos.
+    - Cómo se midió: las e2e van a densidad 1 y sin gráfica y no lo mostraban. Con `channel: 'chromium'`, densidad 2,8125 y `--use-angle=vulkan --use-vulkan=swiftshader
+      --enable-features=Vulkan --ignore-gpu-blocklist --enable-gpu-rasterization`, mirando en la traza los huecos entre `DrawFrame` y `GpuImageDecodeTaskImpl`.
+      Resultado: ninguna parada durante el pellizco (antes 7-17) y de 3-6 a 10 actualizaciones de nitidez. Ampliando nada más abrir quedan algunas, menos que antes.
+    - Pruebas: dos más en `sharpzoom.test.mjs`.

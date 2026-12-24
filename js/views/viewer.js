@@ -114,7 +114,7 @@ export async function renderViewer(view, ctx, sheetId, params) {
   const pointers = new Map(); // dedos sobre el plano
   let touched = false; // ya se movió o amplió: no recolocar el plano al terminar de cargar
   let swipeRef = null;
-  const arrival = mountArrival(sheet, stage, canvas, () => pointers.size > 0 || !!swipeRef?.isMoving());
+  const arrival = mountArrival(sheet, stage, canvas, () => pointers.size > 0 || !!swipeRef?.isMoving(), () => !!pdfLayer?.canSharpen());
   // Con el plano entero a la vista, su capa se guarda ya pintada para moverla sin repintar; al ampliar se suelta (se vería borroso)
   let layerScale = 0, layerTimer = 0;
   const keepLayer = () => {
@@ -1316,7 +1316,7 @@ export async function renderViewer(view, ctx, sheetId, params) {
   );
 
   // Redibujado nítido desde el PDF original al hacer zoom
-  pdfLayer = createPdfLayer({ sheet, stage, container: canvas, getState: () => state });
+  pdfLayer = createPdfLayer({ sheet, stage, container: canvas, getState: () => state, baseScale: arrival.baseScale, onSharp: arrival.sharp });
 
   // ---------- Comparar versiones (viewercompare.js) ----------
   const compare = bindViewerCompare({

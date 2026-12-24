@@ -80,7 +80,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   **o** entradas en el registro de errores. Un archivo por área: `app` (pantallas, ventanas, avisos), `viewer` (visor y
   anotaciones), `camera`, `equipment`, `ocr`, `model3d`, `measure3d`, `plansmove`, `projectmenu`, `share`, `feedback`, `offline`,
   `metrados`, `memory`, `diagnostics`, `cloudbackup`, `devicebackup`, `photoreport`, `planscale`, `security`, `restoreany`, `modelsearch`, `demoproject`, `swipe`, `overflow`, `invites` y `teamsync` (con el servidor de equipo), `roundtrip` (copias de ida y vuelta), `correctness`, `openplan`, `sharpzoom`. Las pruebas de una función se hacen en teléfono **y** en PC.
-  Total actual: 61 pruebas del servidor + 209 e2e. Desde la v153 los archivos e2e corren **3 a la vez**
+  Total actual: 61 pruebas del servidor + 211 e2e. Desde la v153 los archivos e2e corren **3 a la vez**
   (`--test-concurrency=3`, ~3 min en total con `npm test`; antes ~6,5 min): cada archivo tiene su propio servidor y navegador,
   así que una prueba nueva no debe depender de otro archivo. Si un archivo crece mucho, partirlo por tema (como `viewer.test.mjs`).
 - CI: `.github/workflows/ci.yml` (Node 22, `npm ci`, `playwright install --with-deps chromium`, check + servidor + e2e).
@@ -123,6 +123,8 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   tamaño se ve borrosa al cambiarla) y después la imagen de 16 Mpx. `route()` no vacía la pantalla hasta tenerla (`prepareOpen`). No bajar la calidad al subir.
 - **Nitidez al ampliar** (nº 257): al dibujar una zona de un PDF, `mapPage(page)` una vez y `operationsFilter: regionFilter(…)` (solo lo visible, no la hoja
   entera); el lienzo anterior no se quita hasta que el nuevo está puesto (`swap`). Abrir con `openPdf` y cerrar con `doc.loadingTask.destroy()` (pdf.js 6).
+- **Pellizco sin tirones** (nº 258): en los planos PDF la imagen de 16 Mpx no se pinta (`.stage.lite`): fondo de media resolución (`.sheet-base`) + dibujo nítido, que se
+  afina también durante el gesto. Medir la fluidez con la gráfica activada y densidad 2,8 (las e2e usan densidad 1 y no ven estos fallos; argumentos en el nº 258).
 - **Zoom del plano**: animarlo con `requestAnimationFrame` (`fitAnimated`), nunca con transición CSS del `transform` de `.stage`
   (nº 190). Al crear el visor, `fit()` antes de cualquier `await` (nº 166).
 - **Desplegables**: los `<select>` usan el menú propio (`selectmenu.js`); `data-native` para el del sistema.
@@ -195,12 +197,12 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 
 ## Historial
 
-El registro numerado de todo lo hecho (nº 1-257, con detalles, causas y pruebas) está en **`docs/historial.md`**. Los «nº N»
+El registro numerado de todo lo hecho (nº 1-258, con detalles, causas y pruebas) está en **`docs/historial.md`**. Los «nº N»
 de este archivo y del código remiten a él. Al terminar una funcionalidad, añadir ahí su entrada con el número siguiente
-(próximo: **nº 258**) y, si cambia la forma de trabajar, actualizar también este archivo.
+(próximo: **nº 259**) y, si cambia la forma de trabajar, actualizar también este archivo.
 
 ## Estado actual (para retomar)
-- Última versión publicada: **v261** (`CACHE` en `sw.js`; nitidez al ampliar ~20 veces más rápida, nº 257; planos que se abren al instante, nº 256; auditoría completa, nº 255; propietario del proyecto e invitados en el Equipo, nº 252; invitaciones por correo con rol y confirmación del correo, nº 251; tutoriales en vídeo, nº 248, y su botón en el inicio, nº 249; sin apartado de Novedades, nº 250; copia de seguridad con dos opciones, nº 247; textos largos que se salían, nº 246; sin destello al ampliar, nº 245; nombre y barras quietos al pasar de plano, nº 244; deslizar entre planos sin paradas, nº 243; la Torre Mirador como proyecto de ejemplo y su 3D solo ahí, nº 242; tareas dentro del modelo 3D quitadas, nº 241; buscador del modelo 3D, nº 239; restaurar copias en cualquier formato, nº 238; auditoría de seguridad, nº 237; escala solo manual, nº 236; icono de wincha para Metrados, nº 235; metrados de vuelta como beta, nº 234; escala general de los planos en Ajustes del proyecto, nº 233; encabezados y botones en azul liso, nº 232; respuesta inmediata al tocar y esquinas redondeadas, nº 231; dos combinaciones de colores del icono a prueba en ⚙ › Apariencia, nº 228; copia compartida en partes de menos de 50 MB, nº 224; copia en un solo archivo compartible (PDF), nº 223; estados de Equipos en desplegable, nº 221; visor 3D sin WebGL explicado, nº 220), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v262** (`CACHE` en `sw.js`; pellizco sin tirones, nº 258; nitidez al ampliar ~20 veces más rápida, nº 257; planos que se abren al instante, nº 256; auditoría completa, nº 255; propietario del proyecto e invitados en el Equipo, nº 252; invitaciones por correo con rol y confirmación del correo, nº 251; tutoriales en vídeo, nº 248, y su botón en el inicio, nº 249; sin apartado de Novedades, nº 250; copia de seguridad con dos opciones, nº 247; textos largos que se salían, nº 246; sin destello al ampliar, nº 245; nombre y barras quietos al pasar de plano, nº 244; deslizar entre planos sin paradas, nº 243; la Torre Mirador como proyecto de ejemplo y su 3D solo ahí, nº 242; tareas dentro del modelo 3D quitadas, nº 241; buscador del modelo 3D, nº 239; restaurar copias en cualquier formato, nº 238; auditoría de seguridad, nº 237; escala solo manual, nº 236; icono de wincha para Metrados, nº 235; metrados de vuelta como beta, nº 234; escala general de los planos en Ajustes del proyecto, nº 233; encabezados y botones en azul liso, nº 232; respuesta inmediata al tocar y esquinas redondeadas, nº 231; dos combinaciones de colores del icono a prueba en ⚙ › Apariencia, nº 228; copia compartida en partes de menos de 50 MB, nº 224; copia en un solo archivo compartible (PDF), nº 223; estados de Equipos en desplegable, nº 221; visor 3D sin WebGL explicado, nº 220), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Copia en un solo archivo (nº 223-224)**: en su teléfono falló con «Permission denied» (copia > 50 MB, límite de Chrome); desde la
   v230 va en partes. Pendiente de confirmar que envía cada parte por WhatsApp y que se restaura eligiendo todas las partes descargadas.
@@ -287,7 +289,7 @@ de este archivo y del código remiten a él. Al terminar una funcionalidad, aña
 
 ## Pendiente / ideas
 - **Abrir planos (nº 256)**: el usuario los notaba menos fluidos que en Fieldwire; pendiente de que confirme la mejora en su teléfono.
-- **Nitidez al ampliar (nº 257)**: pendiente de que confirme en su teléfono que ya no tarda.
+- **Nitidez y pellizco (nº 257-258)**: con la v261 aún notaba «lag breves» al ampliar; pendiente de que confirme la v262 en su teléfono. El plano que envió (`…PL-7001-02`, A1, 364 000 instrucciones) **no va al repo**.
 - **Deslizar entre planos (nº 243)**: el usuario dice que mejoró (v249); pendiente de confirmar que ya no parpadean el nombre (nº 244) ni el plano al empezar a ampliar (nº 245). No volver a montar el visor durante la animación.
 - ⚠️ **Antes de publicar el servidor** (auditoría nº 237): verificar el email ya está (nº 251), pero **solo se exige con `SMTP_URL`**: contratar un
   servicio de correo y probarlo de verdad. Falta un límite de espacio por proyecto. Antes de publicar la app: política de privacidad (Ley 29733) y licencia.

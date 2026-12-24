@@ -37,7 +37,7 @@ function shrink(fileId, blob, width, height) {
 }
 
 // ---------- Vistas guardadas (nº 256) ----------
-const VIEWS = 2; // por plano: la de vertical y la de horizontal (o la de dos tamaños de ventana en PC)
+const VIEWS = 3; // por plano: la de vertical, la de horizontal (o dos tamaños de ventana en PC) y el fondo para ampliar (nº 258)
 /** Vista guardada de un plano con ese ancho, o null. */
 async function storedView(fileId, width) {
   const list = (await db.metaGet(viewKey(fileId)).catch(() => null)) || [];
@@ -178,17 +178,21 @@ export const setArrival = (a) => (arriving = a);
  * huecos mientras tanto, y por ellos se ve el plano en vez de un destello blanco. La imagen completa no se pinta hasta que el
  * usuario deja de moverse, y las anotaciones y pines del carrusel se cambian por los propios todos a la vez.
  */
-export function mountArrival(sheet, stage, container, isMoving) {
+export function mountArrival(sheet, stage, container, isMoving, canSharpen = () => false) {
   if (container.clientWidth) rememberBox(container.clientWidth, container.clientHeight);
   const a = arriving?.sheetId === sheet.id ? arriving : null;
   arriving = null;
   const img = stage.querySelector('img');
+  let zoomed = false;
+  let mid = false; // fondo de media resolución puesto
+  let settled = 0;
   const putBase = (canvas) => {
     if (!canvas || !img.isConnected) return;
     canvas.className = 'sheet-base';
+    if (mid) return; // ya está el de media resolución
     img.before(canvas);
   };
-  const reveal = () => stage.classList.remove('covered');
+  const reveal = () => stage.classList.remove('covered', 'lite');
   // La imagen completa no se pinta (ni se descomprime) hasta que el plano está quieto un momento o se empieza a ampliar
   const cover = (canvas) => {
     putBase(canvas);
@@ -196,11 +200,41 @@ export function mountArrival(sheet, stage, container, isMoving) {
     const calm = () => {
       if (!stage.isConnected || !stage.classList.contains('covered')) return;
       if (isMoving()) setTimeout(calm, 300);
+      else if (wantHalf) lite(); // con el plano entero, la vista ligera ya tiene la resolución de la pantalla
       else reveal();
     };
     setTimeout(calm, 600);
   };
-  let zoomed = false;
+  // Planos PDF (nº 258): la imagen completa no se pinta nunca. Al ampliar, la gráfica del teléfono la descomprimía otra vez en cada cambio
+  // de tamaño (64 MB, 100-200 ms) y se notaba como tirones. De fondo queda un lienzo de media resolución, ya en la memoria gráfica, y
+  // encima el dibujo nítido del PDF. `lite` = así; sin ella (imagen suelta, PDF ilegible o aún sin leer), la imagen completa.
+  const half = Math.round(sheet.width / 2);
+  const wantHalf = !!sheet.pdfFileId && container.clientWidth > 0 && viewWidth(sheet, container.clientWidth, container.clientHeight) <= half;
+  const lite = () => {
+    stage.classList.add('lite');
+    stage.classList.remove('covered');
+  };
+  const prepareHalf = async () => {
+    while (isMoving()) await new Promise((r) => setTimeout(r, 200));
+    if (!stage.isConnected) return;
+    const view = await storedView(sheet.fileId, half);
+    const bitmap = await (view ? createImageBitmap(view).catch(() => null) : (queue = queue.then(async () => {
+      const blob = stage.isConnected && await fileBlob(sheet.fileId);
+      return blob ? shrink(sheet.fileId, blob, half, viewHeight(sheet, half)) : null;
+    }).catch(() => null)));
+    if (!stage.isConnected) return bitmap?.close();
+    if (!bitmap) return reveal();
+    const canvas = document.createElement('canvas');
+    canvas.width = bitmap.width;
+    canvas.height = bitmap.height;
+    canvas.getContext('bitmaprenderer').transferFromImageBitmap(bitmap);
+    const old = stage.querySelectorAll('.sheet-base');
+    putBase(canvas);
+    requestAnimationFrame(() => requestAnimationFrame(() => old.forEach((c) => c.remove())));
+    mid = true;
+    if (!zoomed || canSharpen()) lite();
+  };
+  if (wantHalf) setTimeout(() => prepareHalf().catch(reveal), 350);
   if (a?.canvas) cover(a.canvas);
   else if (container.clientWidth) {
     // Abierto desde la lista (nº 256): con la vista guardada se ve al instante; si aún no la tiene, la miniatura mientras se
@@ -223,11 +257,26 @@ export function mountArrival(sheet, stage, container, isMoving) {
     stage.classList.add('arriving');
   }
   return {
-    /** Se va a ampliar: hace falta la imagen completa. */
+    /** Se amplía: basta el fondo de media resolución si el PDF está listo; si no, la imagen completa. */
     zoomed() {
       zoomed = true;
-      reveal();
+      if (!stage.classList.contains('covered') && !stage.classList.contains('lite')) return;
+      if (!wantHalf) return reveal();
+      lite();
+      // PDF aún sin leer (recién abierto): la imagen completa entra al soltar los dedos, nunca a mitad del gesto
+      clearTimeout(settled);
+      settled = setTimeout(function rest() {
+        if (!stage.isConnected || canSharpen()) return;
+        if (isMoving()) settled = setTimeout(rest, 250);
+        else reveal();
+      }, 250);
     },
+    /** El dibujo nítido ya tapa lo visible: la imagen completa deja de hacer falta. */
+    sharp() {
+      if (mid) lite();
+    },
+    /** Resolución del fondo respecto a la imagen completa: a partir de ahí hace falta el dibujo nítido. */
+    baseScale: () => (mid && stage.classList.contains('lite') ? half / sheet.width : 1),
     /** Las anotaciones y los pines propios ya están pintados. */
     ready() {
       a?.ghost?.remove();
