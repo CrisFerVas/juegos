@@ -107,7 +107,8 @@ export function createPdfLayer({ sheet, stage, container, getState }) {
       return true;
     })
     .catch(() => false);
-  const ready = load();
+  // Un instante después: leer el PDF a la vez que se abre el plano lo retrasaba, y no hace falta hasta ampliar (nº 256)
+  const ready = new Promise((r) => setTimeout(() => r(stage.isConnected ? load() : false), 300));
 
   function schedule(delay = 200) {
     clearTimeout(timer);

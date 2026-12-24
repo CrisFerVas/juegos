@@ -2489,3 +2489,15 @@ en el mismo commit que el cambio.
     - Límites: la copia automática completa en modo equipo no incluye archivos nunca descargados (están en el servidor); una recarga brusca antes de 0,6 s puede
       perder las últimas letras de un parte. Sin probar: teléfono real, correo real, `docker build` (no hay demonio en el contenedor).
     - Pruebas nuevas: `roles.test.js`, `teamsync`, `roundtrip`, `correctness` (23; 16 fallan con la v258).
+
+256. **Abrir los planos al instante (v260)** (el usuario: «en Fieldwire los planos son más fluidos al abrir… quizá reduce la calidad al subir»). Fieldwire
+    convierte cada plano en imagen al subirlo (mínimo 150 ppp, según su ayuda). Aquí la causa no era la calidad guardada sino el orden: al
+    abrir, la pantalla se vaciaba y quedaba en blanco hasta descomprimir la imagen entera (16 Mpx, 64 MB en memoria).
+    - **Vista ligera guardada** (`sheetpreview.js`): ~4 MB en memoria, WebP en `meta` (por dispositivo, fuera de copias y sincronización), dos por plano como
+      mucho. Se preparan solas en segundo plano desde la lista de Planos (`warmPreviews`), también las de los planos ya subidos, y se borran con el archivo.
+      Ancho = mitad, cuarta parte… de la imagen (la reducción que usa el navegador): al tamaño exacto de pantalla se veía más borrosa (contraste 19 frente a 25).
+    - **Sin blanco**: `route()` espera la vista (150 ms como mucho) con la lista aún visible; empieza al tocar (`pointerdown`). Fuera el fundido del visor.
+      Sin vista guardada, la miniatura hace de fondo mientras llega la imagen.
+    - El PDF se empieza a leer 300 ms después de abrir. La imagen completa y el redibujado nítido al ampliar siguen igual.
+    - Medido con un A0 de 60 000 líneas y la CPU frenada 4×: de 290-450 ms (con blanco) a 120-175 ms (sin ningún fotograma en blanco).
+    - Pruebas: `openplan.test.mjs` (fotograma a fotograma, teléfono y PC).

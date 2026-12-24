@@ -1045,7 +1045,6 @@ h1, h2, h3 { letter-spacing: -.015em; }
 
 /* Transición al cambiar de pantalla */
 #view > :not(.fab):not(.viewer) { animation: view-in .15s var(--ease-out) backwards; }
-#view > .viewer { animation: fade .15s var(--ease-out) backwards; }
 @keyframes view-in { from { opacity: 0; transform: translate(var(--nav-x, 0), var(--nav-y, 0)); } }
 
 /* Botones: respuesta inmediata al tocar (sin transición al pulsar) y vuelta suave */

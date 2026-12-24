@@ -2,6 +2,7 @@ import { db, saveFile, deleteFile, fileUrl, uid, statusOf } from '../core/db.js'
 import { esc, modal, toast, progressToast, confirmDialog, pickFiles, userName, trackOverlay, throwToTrash } from '../core/ui.js';
 import { icon } from '../core/icons.js';
 import { hasText, searchSheets, fold, forgetPdfText, warmTextIndex } from '../plans/plantext.js';
+import { warmPreviews, prepareOpen } from '../plans/sheetpreview.js';
 import { ocrDialog, needsOcr, queueOcr } from '../plans/ocr.js';
 import { logError } from '../core/errors.js';
 import { canEdit } from '../core/sync.js';
@@ -189,6 +190,14 @@ export async function renderPlans(view, ctx, params = new URLSearchParams()) {
 
   if (view.querySelector('#text-results')) runTextSearch(view, ctx, view.dataset.q.trim());
   warmTextIndex(ctx.sheets, ctx.project.id + ':' + ctx.sheets.length); // texto de los PDF listo para buscar (nº 78)
+  // Vistas ligeras para abrir los planos al instante (nº 256): primero las de los que están a la vista
+  warmPreviews([...new Set([...shown, ...ctx.sheets])]).catch(logError('Vistas de los planos'));
+  for (const a of view.querySelectorAll('a.sheet-thumb, a.sheet-name')) {
+    a.addEventListener('pointerdown', () => {
+      const s = ctx.sheet(a.hash.split('/').pop());
+      if (s) prepareOpen(s);
+    });
+  }
   const qInput = view.querySelector('#q');
   qInput.addEventListener('input', () => {
     view.dataset.q = qInput.value;

@@ -10,6 +10,7 @@ import { renderProjects } from './views/projects.js';
 import { renderDashboard } from './views/dashboard.js';
 import { renderPlans } from './views/plans.js';
 import { renderViewer } from './views/viewer.js';
+import { prepareOpen } from './plans/sheetpreview.js';
 import { renderTasks } from './views/tasks.js';
 import { renderTeam } from './views/team.js';
 import { renderSettings } from './views/settings.js';
@@ -282,6 +283,11 @@ async function route() {
   const sectionLabel = section === 'trash' ? 'Papelera' : NAV.find((n) => n.id === section)?.label || '';
   // Deslizando entre planos se conserva la pantalla y solo se cambia el visor (nº 243): el plano a la vista no desaparece ni un fotograma
   const keepShell = reuse && fullBleed && !!document.querySelector('#view > .viewer');
+  // Al abrir un plano, la pantalla de antes sigue a la vista hasta que el plano está listo: aparece de una vez, sin blanco (nº 256)
+  if (fullBleed && !keepShell && ctx.sheet(rest[0])) {
+    await prepareOpen(ctx.sheet(rest[0]));
+    if (token !== renderToken) return;
+  }
   if (!keepShell) app.innerHTML = `
     <div class="shell ${fullBleed ? 'shell-full' : ''}">
       <aside class="sidebar" aria-label="Menú del proyecto">

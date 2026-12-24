@@ -219,6 +219,8 @@ export async function fileBlob(id) {
 // `meta` (por dispositivo: no se sincroniza ni va en las copias; se rehace si falta). Una a una, para no juntar picos.
 const THUMB_PX = 360;
 const thumbKey = (id) => `thumb:v1:${id}`;
+/** Vistas de un plano a tamaño de pantalla (nº 256, sheetpreview.js). */
+export const viewKey = (id) => `view:v1:${id}`;
 const thumbUrls = new Map();
 let thumbQueue = Promise.resolve();
 
@@ -281,6 +283,7 @@ export async function deleteFile(id) {
   forgetFileUrl(id);
   await db.del('files', id);
   db.metaDel(thumbKey(id)).catch(() => {});
+  db.metaDel(viewKey(id)).catch(() => {});
 }
 
 /** Borra del dispositivo todos los datos de un proyecto sin generar cambios pendientes. */
@@ -290,6 +293,7 @@ export async function removeProjectLocal(projectId) {
       if (store === 'files') {
         forgetFileUrl(it.id);
         await db.metaDel(thumbKey(it.id)).catch(() => {});
+        await db.metaDel(viewKey(it.id)).catch(() => {});
       }
       await db.removeRemote(store, it.id);
     }
