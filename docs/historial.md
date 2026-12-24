@@ -2465,3 +2465,7 @@ en el mismo commit que el cambio.
       base de datos (`CLAIM_OWNER`). A quien intente eliminarlo sin serlo, el servidor le devuelve el proyecto entero (cursor a 0).
     - **Equipo**: al aceptar la invitación, el servidor crea su ficha (nombre y correo) si no había una con ese correo; `selfOf` la enlaza con su perfil.
     - De paso: cambiarle el rol a alguien no se veía en su pantalla hasta recargar; ahora se repinta sola (`setProjects` → evento `roles`).
+
+253. **Prompt de auditoría completa** (pedido del usuario; solo documentación, sin versión nueva). `docs/prompt-auditoria-completa.md`: funcionamiento de
+    cada pantalla, copias de ida y vuelta, modo equipo, rendimiento, código y procesos. Se apoya en `docs/prompt-auditoria.md` (nº 237) para la seguridad.
+    **Aún no se ha ejecutado.**

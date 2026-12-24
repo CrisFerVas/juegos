@@ -31,7 +31,8 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   Rutas a `vendor/` con `new URL('../../vendor/…', import.meta.url)`. `npm run check` también falla con importaciones y
   exportaciones sin usar.
 - **Documentación**: `CLAUDE.md` (esta guía, lo vigente), `docs/historial.md` (registro numerado nº 1-…), `README.md` (uso),
-  `docs/prompt-obraplan.txt` (especificación para otras IA), `docs/prompt-auditoria.md` (auditoría repetible, nº 237).
+  `docs/prompt-obraplan.txt` (especificación para otras IA), `docs/prompt-auditoria.md` (auditoría repetible de seguridad y código, nº 237),
+  `docs/prompt-auditoria-completa.md` (auditoría de todo el funcionamiento, nº 253; sin ejecutar todavía).
 - **Dos modos** (`js/core/sync.js` decide al arrancar):
   - *Local*: sin servidor (GitHub Pages, vista previa). Datos solo en IndexedDB del navegador.
   - *Equipo*: si responde `api/health`, pide login; sincroniza con el servidor.
@@ -186,9 +187,9 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 
 ## Historial
 
-El registro numerado de todo lo hecho (nº 1-252, con detalles, causas y pruebas) está en **`docs/historial.md`**. Los «nº N»
+El registro numerado de todo lo hecho (nº 1-253, con detalles, causas y pruebas) está en **`docs/historial.md`**. Los «nº N»
 de este archivo y del código remiten a él. Al terminar una funcionalidad, añadir ahí su entrada con el número siguiente
-(próximo: **nº 253**) y, si cambia la forma de trabajar, actualizar también este archivo.
+(próximo: **nº 254**) y, si cambia la forma de trabajar, actualizar también este archivo.
 
 ## Estado actual (para retomar)
 - Última versión publicada: **v258** (`CACHE` en `sw.js`; propietario del proyecto e invitados en el Equipo, nº 252; invitaciones por correo con rol y confirmación del correo, nº 251; tutoriales en vídeo, nº 248, y su botón en el inicio, nº 249; sin apartado de Novedades, nº 250; copia de seguridad con dos opciones, nº 247; textos largos que se salían, nº 246; sin destello al ampliar, nº 245; nombre y barras quietos al pasar de plano, nº 244; deslizar entre planos sin paradas, nº 243; la Torre Mirador como proyecto de ejemplo y su 3D solo ahí, nº 242; tareas dentro del modelo 3D quitadas, nº 241; buscador del modelo 3D, nº 239; restaurar copias en cualquier formato, nº 238; auditoría de seguridad, nº 237; escala solo manual, nº 236; icono de wincha para Metrados, nº 235; metrados de vuelta como beta, nº 234; escala general de los planos en Ajustes del proyecto, nº 233; encabezados y botones en azul liso, nº 232; respuesta inmediata al tocar y esquinas redondeadas, nº 231; dos combinaciones de colores del icono a prueba en ⚙ › Apariencia, nº 228; copia compartida en partes de menos de 50 MB, nº 224; copia en un solo archivo compartible (PDF), nº 223; estados de Equipos en desplegable, nº 221; visor 3D sin WebGL explicado, nº 220), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
