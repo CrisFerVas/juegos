@@ -2527,3 +2527,9 @@ en el mismo commit que el cambio.
       --enable-features=Vulkan --ignore-gpu-blocklist --enable-gpu-rasterization`, mirando en la traza los huecos entre `DrawFrame` y `GpuImageDecodeTaskImpl`.
       Resultado: ninguna parada durante el pellizco (antes 7-17) y de 3-6 a 10 actualizaciones de nitidez. Ampliando nada más abrir quedan algunas, menos que antes.
     - Pruebas: dos más en `sharpzoom.test.mjs`.
+
+259. **Abrir un plano justo al cerrarse un menú o una ventana (v263)**. La CI falló en la v261 y la v262 en dos pruebas distintas con lo mismo: el plano no
+    aparecía. Fallo de la app, anterior a esas versiones: al cerrar una capa se pide `history.back()`, que llega con retraso; si entretanto se cambia de
+    pantalla, el navegador deshace el cambio y se vuelve a la de antes (más probable con el aparato ocupado). `backing` en `ui.js` lo detecta por el
+    `hashchange` y vuelve a abrir la dirección perdida (`history.forward()` no vale: según el momento cae en otra entrada).
+    - Prueba en `app.test.mjs` (teléfono y PC, falla sin el arreglo).

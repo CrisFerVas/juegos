@@ -636,14 +636,29 @@ function releaseOverlay(entry, viaBack = false) {
       // `history.back()` llega más tarde (popstate): las capas que se abran entretanto no son las que se quieren cerrar
       // (p. ej. el menú del + se cierra y enseguida se abre «Subir planos»: antes la ventana se cerraba sola)
       pendingBack = overlaySeq;
+      const b = (backing = { href: location.href });
+      setTimeout(() => backing === b && (backing = null), 1500);
       history.back();
     }
   }, 0);
 }
+// Si se cambia de pantalla mientras ese `history.back()` está en camino, el navegador lo aplica después y deshacía el cambio: se
+// cerraba un menú, se abría un plano enseguida y se volvía a la pantalla de antes (nº 259). Se detecta y se vuelve a abrir.
+let backing = null; // { href, undone }
+window.addEventListener('hashchange', (e) => {
+  if (!backing || e.newURL !== backing.href || e.oldURL === backing.href) return;
+  e.stopImmediatePropagation(); // la pantalla de antes no se pinta (este módulo escucha antes que el enrutador)
+  backing.undone = true;
+  backing = null;
+  location.href = e.oldURL; // no `forward()`: según el momento, la entrada perdida no es la siguiente
+});
 let pendingBack = null; // número de la última capa abierta cuando se pidió history.back() desde la app
 
 window.addEventListener('popstate', (e) => {
   const at = e.state?.ovl || 0;
+  const landed = backing?.href === location.href ? backing : null;
+  // Ya llegó: el `hashchange` de un cambio deshecho viene justo detrás, antes de este temporizador
+  if (landed) setTimeout(() => backing === landed && (backing = null), 0);
   if (pendingBack != null) {
     const since = pendingBack;
     pendingBack = null;
@@ -670,7 +685,10 @@ window.addEventListener('popstate', (e) => {
     o.close();
   }
   // Entrada de una capa que ya no está abierta: se sigue hacia atrás sin hacer nada visible
-  if (at && !overlays.some((o) => o.id === at)) history.back();
+  if (at && !overlays.some((o) => o.id === at)) {
+    if (landed) setTimeout(() => landed.undone || history.back(), 0);
+    else history.back();
+  }
 });
 
 // ---------- Toques que atraviesan una capa (nº 185) ----------

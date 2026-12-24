@@ -978,3 +978,35 @@ for (const desktop of [false, true]) {
     await context.close();
   });
 }
+
+for (const desktop of [false, true]) {
+  test(`abrir un plano justo al cerrarse una ventana: no se vuelve a la pantalla de antes (nº 259, ${desktop ? 'PC' : 'teléfono'})`, async () => {
+    const { page, context, errors } = await newPhone(browser, { desktop });
+    await openApp(page, server.url);
+    const pid = await loadDemo(page);
+    const id = await page.evaluate(async (p) => (await (await import('/js/core/db.js')).db.byProject('sheets', p))[0].id, pid);
+    for (const wait of [-1, 0, 1, 2, 4]) { // el «atrás» de la ventana aún está en camino
+      await page.goto(`${server.url}#/p/${pid}/settings`);
+      await page.waitForSelector('#scale-write');
+      await page.click('#scale-write');
+      await page.waitForSelector('.modal');
+      await page.waitForTimeout(450);
+      await page.evaluate(([hash, ms]) => {
+        const back = history.back;
+        history.back = () => {
+          history.back = back;
+          back.call(history);
+          if (ms < 0) location.hash = hash;
+          else setTimeout(() => (location.hash = hash), ms);
+        };
+        document.querySelector('.modal [data-close]').click();
+      }, [`#/p/${pid}/plans/${id}`, wait]);
+      await page.waitForTimeout(600);
+      assert.ok(await page.evaluate((i) => location.hash.endsWith(i) && !!document.querySelector('#stage'), id), `espera ${wait}: volvió a ${await page.evaluate(() => location.hash)}`);
+      await page.goBack(); // y Atrás sigue llevando a la pantalla de antes
+      await page.waitForSelector('#scale-write');
+    }
+    await expectNoErrors(page, errors);
+    await context.close();
+  });
+}
