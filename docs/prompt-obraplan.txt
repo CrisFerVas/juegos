@@ -185,9 +185,11 @@ numeradas y dime en qué orden van. Todo el texto de la interfaz y los comentari
 
 10. COPIAS DE SEGURIDAD
 -----------------------
+- PANTALLA CON SOLO DOS OPCIONES: "En este dispositivo" (guardar copia completa en un archivo, compartirla y
+  restaurar; una casilla para que se guarde sola cada día) y "En el servidor" (etiqueta "En proceso" hasta publicarlo).
 - AUTOMÁTICAS Y ACUMULATIVAS: la primera copia guarda todo y las siguientes SOLO LO QUE CAMBIÓ (filas de datos nuevas,
   cambiadas o borradas, comparando una huella de cada fila con la copia anterior, y solo los archivos nuevos); si no
-  cambió nada no se guarda nada. Sin preguntar: la del dispositivo y Drive una vez al día a partir de una hora
+  cambió nada no se guarda nada. Sin preguntar: la del dispositivo una vez al día a partir de una hora
   configurable (21:00 por defecto, o al abrir la app si ya pasó) y la de la nube cada 2 h mientras se usa la app.
   Los fallos de una copia automática se avisan como mucho una vez al día.
 - EN EL DISPOSITIVO: sin poder elegir carpeta (Android), en Descargas una copia completa .zip (datos.json + archivos/)
@@ -201,8 +203,6 @@ numeradas y dime en qué orden van. Todo el texto de la interfaz y los comentari
   comprimidos en la base de datos, archivos en disco, límite de espacio por usuario); lista de copias con fecha,
   dispositivo, número de cambios y tamaño; restaurar cualquiera en un teléfono nuevo y borrarlas. Con datos móviles,
   si hay muchos archivos nuevos (> 20 MB) espera al WiFi.
-- EN GOOGLE DRIVE (incremental): carpeta propia en el Drive del usuario con permiso mínimo (solo los archivos que
-  crea la app); cada copia sube solo lo nuevo y quita lo borrado; restaurar en otro teléfono.
 - Exportar/importar un proyecto suelto (archivo).
 
 

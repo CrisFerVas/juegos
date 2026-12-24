@@ -52,6 +52,8 @@ for (const desktop of [false, true]) {
       const go = async (hash) => {
         await page.goto('about:blank');
         await openApp(page, server.url, hash);
+        // Letra más ancha: la de cada dispositivo es distinta (en la CI, el Panel se ensanchaba y aquí no)
+        await page.addStyleTag({ content: 'body, body * { letter-spacing: .05em !important; }' });
         await page.waitForTimeout(250);
       };
       const bad = [];

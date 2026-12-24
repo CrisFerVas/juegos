@@ -148,7 +148,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 | `js/core/icons.js` | Iconos SVG de línea por nombre (`icon('pin')`) para menú, barras y visor |
 | `js/plans/linkpins.js` | Enlaces a otros planos (`type:'link'`) y archivos adjuntos (`type:'attach'`) en el plano |
 | `js/media/video.js` | Reducir videos a 720p / 30 fps (canvas + MediaRecorder) |
-| `js/backup/drivebackup.js`, `js/backup/backupui.js` | Copia incremental en Google Drive (API REST + Google Identity Services); `backupui.js`: tarjeta ⚙ › Copia de seguridad y programación de las copias automáticas (nº 210) |
+| `js/backup/backupui.js`, `js/backup/backupstate.js` | ⚙ › Copia de seguridad con solo dos opciones, en este dispositivo y en el servidor («En proceso», `serverOpen`; nº 247), y programación de las copias automáticas (nº 210); `backupstate.js`: su estado guardado |
 | `js/backup/cloudbackup.js` | Copia en la nube en el servidor de PlanMark (nº 209): conectar (misma sesión en modo equipo, o dirección + cuenta en modo local, CORS), solo archivos nuevos (`/backups/check`) y solo los cambios de datos (nº 210), lista, restaurar y borrar; su tarjeta y la programación en `backupui.js` |
 | `js/backup/devicebackup.js`, `js/backup/delta.js` | Copia en el dispositivo acumulativa (nº 210): carpeta espejo `PlanMark-copia` o serie en Descargas (completa + .zip de cambios); restaurar varios .zip o una carpeta. `delta.js`: huellas por fila y destino y copias de solo cambios (`diffSnapshot`, `applyDelta`) |
 | `js/views/appsettings.js`, `js/core/prefs.js` | Configuración de la app (`#/config/<sección>`, menú ⚙) y preferencias del usuario (sincronizar, restablecer) |
@@ -186,12 +186,12 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 
 ## Historial
 
-El registro numerado de todo lo hecho (nº 1-246, con detalles, causas y pruebas) está en **`docs/historial.md`**. Los «nº N»
+El registro numerado de todo lo hecho (nº 1-247, con detalles, causas y pruebas) está en **`docs/historial.md`**. Los «nº N»
 de este archivo y del código remiten a él. Al terminar una funcionalidad, añadir ahí su entrada con el número siguiente
-(próximo: **nº 247**) y, si cambia la forma de trabajar, actualizar también este archivo.
+(próximo: **nº 248**) y, si cambia la forma de trabajar, actualizar también este archivo.
 
 ## Estado actual (para retomar)
-- Última versión publicada: **v252** (`CACHE` en `sw.js`; textos largos que se salían, nº 246; sin destello al ampliar, nº 245; nombre y barras quietos al pasar de plano, nº 244; deslizar entre planos sin paradas, nº 243; la Torre Mirador como proyecto de ejemplo y su 3D solo ahí, nº 242; tareas dentro del modelo 3D quitadas, nº 241; buscador del modelo 3D, nº 239; restaurar copias en cualquier formato, nº 238; auditoría de seguridad, nº 237; escala solo manual, nº 236; icono de wincha para Metrados, nº 235; metrados de vuelta como beta, nº 234; escala general de los planos en Ajustes del proyecto, nº 233; encabezados y botones en azul liso, nº 232; respuesta inmediata al tocar y esquinas redondeadas, nº 231; dos combinaciones de colores del icono a prueba en ⚙ › Apariencia, nº 228; copia compartida en partes de menos de 50 MB, nº 224; copia en un solo archivo compartible (PDF), nº 223; estados de Equipos en desplegable, nº 221; visor 3D sin WebGL explicado, nº 220), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v253** (`CACHE` en `sw.js`; copia de seguridad con dos opciones, nº 247; textos largos que se salían, nº 246; sin destello al ampliar, nº 245; nombre y barras quietos al pasar de plano, nº 244; deslizar entre planos sin paradas, nº 243; la Torre Mirador como proyecto de ejemplo y su 3D solo ahí, nº 242; tareas dentro del modelo 3D quitadas, nº 241; buscador del modelo 3D, nº 239; restaurar copias en cualquier formato, nº 238; auditoría de seguridad, nº 237; escala solo manual, nº 236; icono de wincha para Metrados, nº 235; metrados de vuelta como beta, nº 234; escala general de los planos en Ajustes del proyecto, nº 233; encabezados y botones en azul liso, nº 232; respuesta inmediata al tocar y esquinas redondeadas, nº 231; dos combinaciones de colores del icono a prueba en ⚙ › Apariencia, nº 228; copia compartida en partes de menos de 50 MB, nº 224; copia en un solo archivo compartible (PDF), nº 223; estados de Equipos en desplegable, nº 221; visor 3D sin WebGL explicado, nº 220), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Copia en un solo archivo (nº 223-224)**: en su teléfono falló con «Permission denied» (copia > 50 MB, límite de Chrome); desde la
   v230 va en partes. Pendiente de confirmar que envía cada parte por WhatsApp y que se restaura eligiendo todas las partes descargadas.
@@ -218,8 +218,8 @@ de este archivo y del código remiten a él. Al terminar una funcionalidad, aña
   **publicar el servidor** (con HTTPS, `TRUST_PROXY=1` y `CORS_ORIGINS=https://crisfervas.github.io` o su dominio). Hecho en el
   nº 211: tokens de sesión con hash (sin cerrar sesiones) y copia diaria de la base de datos (`server/snapshot.js`, `DATA_DIR/snapshots`,
   7 días). Los archivos de `DATA_DIR/files` y `DATA_DIR/backups` siguen necesitando la copia del disco del alojamiento.
-- **Esperando del usuario**: el **ID de cliente de OAuth de Google** para activar la copia en Drive (pegarlo en
-  `GOOGLE_CLIENT_ID` de `js/backup/drivebackup.js`, subir `CACHE`, publicar y explicarle «Conectar Google Drive»).
+- **Copia de seguridad (nº 247)**: solo dos opciones porque el usuario se perdía con tantas: **no añadir más** botones ni ajustes ahí. Google Drive,
+  quitado (código en `7252551`). Al publicar el servidor: que `serverOpen()` devuelva `true` y quitar la etiqueta «En proceso».
 - **Pendiente de confirmar en su teléfono** (en las pruebas solo se pudo simular): flash de la cámara, grabación y
   reducción de videos (formato que genera Chrome), «Elegir carpeta» de la copia en el dispositivo, bloqueo del zoom de
   página en menús, y que con la v44+ abrir una tarea ya no muestra el menú lateral (su vídeo era de la v43).
@@ -261,8 +261,7 @@ de este archivo y del código remiten a él. Al terminar una funcionalidad, aña
   del plano azul con casco, pin y regla.
 - `docs/prompt-obraplan.txt`: prompt autocontenido con la especificación de la app para probar otras IA (actualizarlo si
   se añaden funciones importantes).
-- Pruebas manuales puntuales: `serveApp/newPhone` de `tests/e2e/helpers.mjs`; para Drive, simular `googleapis.com` y
-  `accounts.google.com`; servidor de equipo con `PORT=8124 DATA_DIR=<tmp> node server/index.js`; proyecto grande de prueba con
+- Pruebas manuales puntuales: `serveApp/newPhone` de `tests/e2e/helpers.mjs`; servidor de equipo con `PORT=8124 DATA_DIR=<tmp> node server/index.js`; proyecto grande de prueba con
   `scripts/proyecto-prueba/` (nº 114).
 
 ## Respaldos (puntos a los que volver)
@@ -289,7 +288,7 @@ de este archivo y del código remiten a él. Al terminar una funcionalidad, aña
   cuenta de Play Console (25 USD; cuentas personales nuevas: prueba cerrada con 12 personas durante 14 días), política de
   privacidad, formulario de seguridad de datos, ficha (imagen 1024×500, capturas de teléfono y tablet), empaquetar con
   Bubblewrap/PWABuilder (TWA) y probar cámara, avisos, descargas y Atrás dentro de la TWA. Poner `FEEDBACK_EMAIL` si el usuario
-  quiere recibir los comentarios en un correo fijo. Copia en Drive: sigue faltando el ID de Google.
+  quiere recibir los comentarios en un correo fijo.
 - **Paso 2 del recorte**: dentro del recuadro, detectar automáticamente los bordes del ducto (render del PDF de
   esa zona, relleno desde el trazo hasta las líneas, cerrar huecos, ignorar textos) y recortar a esa forma.
   El usuario compartió un plano real para probarlo (`1.- ANDÉN ESTACIÓN 02`, A0 girado 270°); **no está en el

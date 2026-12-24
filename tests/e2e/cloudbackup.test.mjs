@@ -25,6 +25,7 @@ after(async () => {
 });
 
 async function openBackupCard(page) {
+  await page.evaluate(() => localStorage.setItem('obraplan.serverBackup', '1')); // «En proceso» para los usuarios (nº 247)
   await page.goto(`${web.url}#/config/copia`);
   await page.waitForSelector('#bk-cloud');
   await settle(page);

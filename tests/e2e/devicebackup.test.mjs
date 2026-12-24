@@ -26,9 +26,16 @@ async function openBackupCard(page) {
   await page.waitForSelector('#bk-device-now');
   await settle(page);
 }
-/** Pulsa «Guardar ahora» y devuelve el .zip descargado ({ name, file, size }). */
+/** Pulsa «Guardar copia» (siempre completa, en un solo archivo) y devuelve el .zip descargado ({ name, file, size }). */
 async function saveNow(page) {
-  const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 20000 }), page.click('#bk-device-now')]);
+  return keep(...(await Promise.all([page.waitForEvent('download', { timeout: 20000 }), page.click('#bk-device-now')])));
+}
+/** La copia automática del día: solo los cambios. */
+const auto = (page) => page.evaluate(async () => (await import('/js/backup/backupui.js')).doDeviceBackup({ auto: true }));
+async function saveAuto(page) {
+  return keep(...(await Promise.all([page.waitForEvent('download', { timeout: 20000 }), auto(page)])));
+}
+async function keep(dl) {
   const file = path.join(tmp, `${Date.now()}-${dl.suggestedFilename()}`);
   await dl.saveAs(file);
   return { name: dl.suggestedFilename(), file, size: fs.statSync(file).size };
@@ -50,22 +57,23 @@ for (const desktop of [false, true]) {
     await loadDemo(a.page);
     const files = await blobFiles(a.page);
     await openBackupCard(a.page);
-    assert.match(await a.page.locator('.backup-route').innerText(), /Descargas[\s\S]*PlanMark-cambios/);
+    // Solo dos opciones, y la del servidor aún no se puede tocar (nº 247)
+    assert.deepEqual(await a.page.locator('.bk-option h4').allInnerTexts().then((l) => l.map((x) => x.replace(/\s+/g, ' ').trim())), ['En este dispositivo', 'En el servidor En proceso']);
+    assert.equal(await a.page.locator('.bk-option').nth(1).locator('button, input, a').count(), 0);
 
     const full = await saveNow(a.page);
     assert.match(full.name, /^PlanMark-copia-completa-\d{4}-\d\d-\d\d\.zip$/);
-    await a.page.waitForSelector('text=Serie actual: 0 de 30');
+    await a.page.waitForSelector('.bk-last:has-text("Última copia")');
 
     // Sin cambios: no se descarga nada
     let downloads = 0;
     a.page.on('download', () => downloads++);
-    await a.page.click('#bk-device-now');
-    await a.page.waitForSelector('.toast:has-text("No hay cambios")');
+    assert.equal(await auto(a.page), true);
     assert.equal(downloads, 0);
 
     // Un cambio: un .zip pequeño con solo ese cambio
     await editTask(a.page, 'Cambio uno');
-    const d1 = await saveNow(a.page);
+    const d1 = await saveAuto(a.page);
     assert.match(d1.name, /^PlanMark-cambios-\d{4}-\d\d-\d\d-01\.zip$/);
     assert.ok(d1.size < 5000 && d1.size < full.size / 20, `la copia de cambios es pequeña (${d1.size} de ${full.size} bytes)`);
 
@@ -76,10 +84,9 @@ for (const desktop of [false, true]) {
       const p = (await db.all('projects'))[0];
       await db.put('files', { id: 'foto-copia', projectId: p.id, name: 'foto.jpg', type: 'image/jpeg', size: 6000, blob: new Blob([new Uint8Array(6000).fill(7)], { type: 'image/jpeg' }) });
     });
-    const d2 = await saveNow(a.page);
+    const d2 = await saveAuto(a.page);
     assert.match(d2.name, /-02\.zip$/);
     assert.ok(d2.size > 6000 && d2.size < 12000, `lleva solo la foto nueva (${d2.size} bytes)`);
-    assert.match(await a.page.locator('#bk-device-now').locator('xpath=../..').innerText(), /1 cambio\(s\)|2 cambio\(s\)/);
     await expectNoErrors(a.page, a.errors);
     await a.context.close();
 
@@ -143,8 +150,9 @@ test('copia en una carpeta (PC): espejo que solo escribe lo nuevo, quita lo borr
     await openApp(a.page, web.url);
     await loadDemo(a.page);
     const files = await blobFiles(a.page);
+    // Elegida en una versión anterior: desde el nº 247 no se ofrece, pero se sigue usando
+    await a.page.evaluate(async () => (await import('/js/core/db.js')).db.metaSet('backupFolder', await navigator.storage.getDirectory()));
     await openBackupCard(a.page);
-    await a.page.click('#bk-folder');
     await a.page.waitForSelector('text=PlanMark-copia');
     const mirror = () => a.page.evaluate(async () => {
       const root = await (await navigator.storage.getDirectory()).getDirectoryHandle('PlanMark-copia');
@@ -202,7 +210,7 @@ test('copia en una carpeta (PC): espejo que solo escribe lo nuevo, quita lo borr
 });
 
 for (const desktop of [false, true]) {
-  test(`copia en un solo archivo (${desktop ? 'PC' : 'teléfono'}): compartir por WhatsApp dentro de un PDF o descargar el .zip, y restaurarla (nº 223)`, async () => {
+  test(`copia en un solo archivo (${desktop ? 'PC' : 'teléfono'}): compartir por WhatsApp dentro de un PDF o guardar el .zip, y restaurarla (nº 223)`, async () => {
     const a = await newPhone(browser, { desktop });
     await a.context.addInitScript(() => {
       // Menú «Compartir» como el de Chrome: solo imágenes, audio, vídeo, texto y PDF
@@ -220,21 +228,18 @@ for (const desktop of [false, true]) {
     const files = await blobFiles(a.page);
     await openBackupCard(a.page);
     // Compartir: un PDF con la copia dentro
-    await a.page.click('#bk-single-share');
+    await a.page.click('#bk-share');
     await a.page.waitForFunction(() => window.__shared, null, { timeout: 30000 });
     const shared = await a.page.evaluate(() => window.__shared);
     assert.match(shared.name, /^PlanMark-copia-\d{4}-\d\d-\d\d-\d{4}\.pdf$/);
     assert.equal(shared.type, 'application/pdf');
-    assert.match(shared.text, /Restaurar desde archivos/);
+    assert.match(shared.text, /Restaurar copia/);
     const pdfFile = path.join(tmp, `${desktop}-${shared.name}`);
     fs.writeFileSync(pdfFile, Buffer.from(shared.b64, 'base64'));
     assert.equal(fs.readFileSync(pdfFile).subarray(0, 5).toString(), '%PDF-');
     await a.page.waitForSelector('.toast:has-text("Copia enviada")');
-    // Descargar: el .zip de siempre, en un solo archivo
-    const [dl] = await Promise.all([a.page.waitForEvent('download', { timeout: 20000 }), a.page.click('#bk-single-download')]);
-    assert.match(dl.suggestedFilename(), /^PlanMark-copia-\d{4}-\d\d-\d\d-\d{4}\.zip$/);
-    const zipFile = path.join(tmp, `${desktop}-${dl.suggestedFilename()}`);
-    await dl.saveAs(zipFile);
+    // Guardar: el .zip en un solo archivo
+    const { file: zipFile } = await saveNow(a.page);
     await expectNoErrors(a.page, a.errors);
     await a.context.close();
 
@@ -283,7 +288,7 @@ for (const desktop of [false, true]) {
     await loadDemo(a.page);
     const files = await blobFiles(a.page);
     await openBackupCard(a.page);
-    await a.page.click('#bk-single-share');
+    await a.page.click('#bk-share');
     await a.page.waitForSelector('.bk-part', { timeout: 30000 });
     const n = await a.page.locator('.bk-part').count();
     assert.ok(n >= 2, `partes: ${n}`);

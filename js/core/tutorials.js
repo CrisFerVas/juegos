@@ -195,9 +195,9 @@ export const TUTORIALS = [
   {
     id: 'copias', icon: 'upload', title: 'Copias de seguridad', summary: 'Guardar y recuperar todos tus datos',
     steps: [
-      { title: 'Copia en el teléfono', text: 'Crea un <b>.zip</b> con todos tus proyectos, planos y fotos en Descargas o en una carpeta que elijas.' },
-      { title: 'Copia diaria', text: 'Activa el recordatorio diario a la hora que prefieras. Si hay Google Drive conectado, también se sube allí (con la opción de esperar a tener WiFi).' },
-      { title: 'Restaurar', text: 'En un teléfono nuevo, abre la app y restaura el .zip: todo vuelve tal cual.' },
+      { title: 'Copia en el teléfono', text: '<b>Guardar copia</b> crea en Descargas un solo archivo con todos tus proyectos, planos y fotos. Con <b>Compartir copia</b> lo envías por WhatsApp o correo.' },
+      { title: 'Sola cada día', text: 'Con la casilla marcada, la app guarda cada día en Descargas lo que haya cambiado. Si no cambió nada, no guarda nada.' },
+      { title: 'Restaurar', text: 'En un teléfono nuevo, abre la app, pulsa <b>Restaurar copia</b> y elige el archivo: todo vuelve tal cual.' },
     ],
   },
   {

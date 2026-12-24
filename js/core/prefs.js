@@ -3,7 +3,7 @@
 //
 // - Se pueden exportar/importar como un objeto (`exportPrefs` / `importPrefs`).
 // - Con servidor (modo equipo) se guardan en la cuenta y se aplican al iniciar sesión en otro dispositivo (`startPrefsSync`).
-// - Sin servidor viajan dentro de la copia de Google Drive (drivebackup.js) y se aplican al restaurarla.
+// - Sin servidor viajan dentro de la copia de seguridad y se aplican al restaurarla.
 // - `resetPrefs` deja la app como recién instalada sin tocar los datos de los proyectos.
 
 import { applyTheme } from './theme.js';
@@ -56,7 +56,7 @@ export async function exportPrefs() {
   const local = Object.fromEntries(Object.entries(SYNCED).map(([name, key]) => [name, ls.get(key)]));
   let backup = null;
   try {
-    // Con los valores por defecto de drivebackup.js: así no «cambian» las preferencias la primera vez que se guarda ese estado
+    // Con los valores por defecto de backupstate.js: así no «cambian» las preferencias la primera vez que se guarda ese estado
     // (la copia acumulativa lo contaría como un cambio, nº 210)
     const b = JSON.parse(ls.get(BACKUP_KEY) || '{}') || {};
     backup = { hour: b.hour ?? 21, minute: b.minute ?? 0, enabled: b.enabled ?? true };

@@ -2,7 +2,7 @@
 import { db } from '../core/db.js';
 import { esc, toast, confirmDialog, fmtDateTime } from '../core/ui.js';
 import { session } from '../core/sync.js';
-import { backupState } from '../backup/drivebackup.js';
+import { backupState } from '../backup/backupstate.js';
 import { cloudReady, cloudState } from '../backup/cloudbackup.js';
 import { appVersion } from './appsettings.js';
 
@@ -19,7 +19,6 @@ export async function deviceInfo() {
     /* sin API */
   }
   const [projects, sheets, tasks, files] = await Promise.all(['projects', 'sheets', 'tasks', 'files'].map((s) => db.all(s).then((l) => l.length).catch(() => '?')));
-  const st = backupState();
   const last = lastBackupAt();
   return {
     Versión: await appVersion(),
@@ -31,15 +30,14 @@ export async function deviceInfo() {
     'Protección contra borrado': persisted == null ? '—' : persisted ? 'Sí' : 'No',
     Datos: `${projects} proyectos · ${sheets} planos · ${tasks} tareas · ${files} archivos`,
     'Última copia': last ? fmtDateTime(last) : 'Nunca',
-    'Copia en Drive': st.connected ? 'Conectada' : 'No conectada',
-    'Copia en la nube': cloudReady() ? `Conectada${cloudState().lastBackup ? ` · última ${fmtDateTime(cloudState().lastBackup)}` : ''}` : 'No conectada',
+    'Copia en el servidor': cloudReady() ? `Conectada${cloudState().lastBackup ? ` · última ${fmtDateTime(cloudState().lastBackup)}` : ''}` : 'No conectada',
   };
 }
 
-/** Fecha de la última copia de seguridad (en el dispositivo, en la nube o en Drive), o 0 si nunca. */
+/** Fecha de la última copia de seguridad (en el dispositivo o en el servidor), o 0 si nunca. */
 export function lastBackupAt() {
   const st = backupState();
-  return Math.max(st.lastDevice || 0, st.lastBackup || 0, cloudState().lastBackup || 0);
+  return Math.max(st.lastDevice || 0, cloudState().lastBackup || 0);
 }
 
 export async function renderDiagnostics(box) {

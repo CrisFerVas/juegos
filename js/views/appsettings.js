@@ -155,8 +155,6 @@ export async function renderAppSettings(view, section = '') {
           <h3>${appIcon('copia', 30)} Copia de seguridad</h3>
           ${server ? '<p class="muted small">Con tu cuenta del servidor, todos los datos se copian en él cada vez que hay conexión.</p><button type="button" class="btn btn-sm" id="sync-now">Sincronizar ahora</button><hr />' : ''}
           <div id="backup-body"></div>
-          <hr />
-          <p class="muted small">También puedes exportar un proyecto concreto desde sus Ajustes (archivo .json) e importarlo en la lista de proyectos.</p>
         </section>
 
         <section class="card config-card" id="sec-tutoriales">
@@ -201,7 +199,7 @@ export async function renderAppSettings(view, section = '') {
         <section class="card config-card config-danger" id="sec-restablecer">
           <h3>${appIcon('restablecer', 30)} Restablecer la app</h3>
           <p class="small">Vuelve a dejar la configuración como en una <strong>instalación nueva</strong>: tema, fotos y flash,
-            avisos, horario de la copia, barra del visor, herramienta de anotación y cámaras detectadas${server ? '' : ', y desconecta Google Drive'}.</p>
+            avisos, horario de la copia, barra del visor, herramienta de anotación y cámaras detectadas.</p>
           <p class="small"><strong>No se borra ningún dato:</strong> proyectos, planos, fotos, videos, tareas, anotaciones y partes se quedan como están.</p>
           <button type="button" class="btn btn-danger btn-sm" id="reset-app">Restablecer la app</button>
         </section>
@@ -382,10 +380,6 @@ export async function renderAppSettings(view, section = '') {
   // Restablecer
   view.querySelector('#reset-app').addEventListener('click', async () => {
     if (!(await confirmDialog('¿Restablecer la configuración de la app como recién instalada? Tus proyectos, planos, fotos y tareas NO se borran.', { okLabel: 'Restablecer' }))) return;
-    if (!server) {
-      const { disconnectDrive } = await import('../backup/drivebackup.js');
-      disconnectDrive();
-    }
     await resetPrefs();
     toast('La app se ha restablecido', 'ok');
     setTimeout(() => location.reload(), 900);

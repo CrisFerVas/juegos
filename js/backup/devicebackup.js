@@ -23,18 +23,9 @@ const CHAIN_MAX = 30;
 export const canPickFolder = () => typeof window.showDirectoryPicker === 'function';
 
 // ---------- Carpeta elegida ----------
-let memFolder; // la elegida en esta sesión (por si no se pudiera guardar)
-export const savedFolder = async () => (memFolder !== undefined ? memFolder : db.metaGet(FOLDER_KEY).catch(() => null));
-export async function chooseFolder() {
-  const dir = await window.showDirectoryPicker({ id: 'obraplan-copias', mode: 'readwrite', startIn: 'documents' });
-  memFolder = dir;
-  await db.metaSet(FOLDER_KEY, dir).catch(logError('Copia: recordar carpeta')); // se recuerda para las próximas veces
-  return dir;
-}
-export const forgetFolder = () => {
-  memFolder = null;
-  return db.metaSet(FOLDER_KEY, null).catch(() => {});
-};
+// Desde el nº 247 ya no se elige en la app (solo Descargas), pero quien la tenía la sigue usando hasta que pulse «Guardar en Descargas»
+export const savedFolder = () => db.metaGet(FOLDER_KEY).catch(() => null);
+export const forgetFolder = () => db.metaSet(FOLDER_KEY, null).catch(() => {});
 /** Comprueba (y si hace falta pide, tras un toque) el permiso de escritura en la carpeta. */
 async function writable(dir, ask) {
   const opts = { mode: 'readwrite' };
@@ -64,7 +55,7 @@ export async function buildBackupZip(onProgress = () => {}, { projectId = null, 
   const data = new Blob([JSON.stringify(snap || (await snapshot({ projectId })))], { type: 'application/json' });
   const entries = [{ name: 'datos.json', blob: data }, ...files.map((f) => ({ name: `archivos/${f.id}`, blob: f.blob }))];
   const total = entries.reduce((a, e) => a + e.blob.size, 0) || 1;
-  if (total > 3.9 * 1024 ** 3) throw new Error('La copia supera 4 GB: usa Google Drive o el servidor');
+  if (total > 3.9 * 1024 ** 3) throw new Error('La copia supera 4 GB: guarda los proyectos por separado con «Compartir proyecto»');
   const zip = await blobZip(entries, (i, n, frac) => onProgress(i < n ? `Preparando ${i + 1} de ${n}...` : 'Guardando...', frac));
   return zip;
 }
@@ -329,9 +320,3 @@ export async function saveToDevice({ ask = true, full = false, onProgress = () =
   }
   return saveToDownloads(onProgress, full);
 }
-
-/** ¿Cuántas copias de cambios lleva la serie actual de Descargas? (para la tarjeta) */
-export const deviceChainInfo = async () => {
-  const t = await loadTarget('device-chain');
-  return t?.chain ? { seq: t.seq, max: CHAIN_MAX } : null;
-};

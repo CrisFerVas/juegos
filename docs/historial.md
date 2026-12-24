@@ -2407,3 +2407,16 @@ en el mismo commit que el cambio.
     Corregido: Equipo (nombre, empresa y correo), lista, tablero y filtros de Tareas, tarjeta de proyecto, títulos y textos de ventanas, «Eliminar proyecto»
     (`.pdel` en rejilla sin mínimo), «Compartir proyecto», botones con frases en ⚙ y ventanas, y `.seg-choice` con letra grande. Lo que se recorta con «…» es
     a propósito. Prueba nueva `overflow.test.mjs` (todas las pantallas con nombres largos, en teléfono de 360 px y en PC).
+
+247. **Copia de seguridad con solo dos opciones (v253)** (el usuario: «existen muchas opciones, confunden a cualquiera… solo 2 opciones, la de guardar en
+    local y otra la del servidor (en proceso de implementación)»). Había cinco bloques y hasta doce botones. Ahora:
+    - **En este dispositivo**: «Guardar copia» (siempre completa y en un solo archivo: basta ese para restaurar), «Compartir copia» (nº 223-224),
+      «Restaurar copia» y la casilla «Guardar los cambios sola cada día» (copias de solo cambios del nº 210; la hora ya no se elige: se respeta la
+      guardada, 21:00 si no). La carpeta espejo ya no se ofrece; quien la tenía la sigue usando y puede pasar a Descargas. «Restaurar desde una carpeta»
+      solo sale en PC o si había carpeta.
+    - **En el servidor**: etiqueta «En proceso», sin botones. El código del nº 209 sigue entero: se abre con `serverOpen()` de `backupui.js` (clave
+      `obraplan.serverBackup` = '1', la usan las pruebas) y sigue visible para quien ya estaba conectado o en modo equipo.
+    - **Google Drive, quitado** (nunca llegó a activarse por falta del ID de cliente): `drivebackup.js` → `backupstate.js` con solo el estado, y sus dominios
+      fuera de la CSP. Si se retoma, el código está en el commit de la v252 (`7252551`).
+    - De paso: la prueba de textos largos (nº 246) falló en la CI, donde la letra es más ancha: el selector de gráficos del Panel ensanchaba la página 32 px.
+      Corregido, y la prueba ahora ensancha la letra a propósito.

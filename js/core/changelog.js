@@ -3,6 +3,9 @@
 // `npm run check` lo comprueba, así que cada versión nueva añade aquí lo que cambió para el usuario.
 
 export const CHANGES = [
+  { v: 253, date: '2026-12-24', items: [
+    { id: 'backup-two', text: 'Copia de seguridad más simple: solo dos opciones. «En este dispositivo» (guardar, compartir y restaurar en un solo archivo) y «En el servidor», que está en proceso.' },
+  ] },
   { v: 252, date: '2026-12-23', items: [
     { id: 'text-fits', text: 'Los textos largos ya no se salen de su tarjeta ni ensanchan la pantalla: «Fotos y cámara», Equipo, Tareas, tarjetas de proyecto, «Eliminar proyecto» y botones con frases.' },
   ] },
