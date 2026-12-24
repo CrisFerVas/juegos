@@ -27,7 +27,6 @@ import { closeTaskDrawer, refreshTaskDrawer, openTaskDrawer } from './views/task
 import { start as startReminders } from './project/reminders.js';
 import { startBackupScheduler } from './backup/backupui.js';
 import { startSelectMenus } from './core/selectmenu.js';
-import { unseenNews } from './core/changelog.js';
 
 const app = document.getElementById('app');
 
@@ -449,7 +448,6 @@ async function boot() {
   import('./plans/ocr.js').then((m) => m.startOcrResume()).catch(logError('OCR de planos'));
   route();
   afterRecovery();
-  announceNews();
   startReminders();
   // Preferencias de la cuenta (tema, fotos, avisos...): se aplican aquí y los cambios se guardan en el servidor
   if (session.mode === 'server') api('/me').then((r) => startPrefsSync(api, r.prefs)).catch(logError('Preferencias de la cuenta'));
@@ -467,21 +465,6 @@ function watchErrors() {
       action: { label: 'Ver detalles', run: () => navigate('#/config/diagnostico') },
     });
   });
-}
-
-/** Tras actualizar, una vez: aviso con las novedades de la versión (⚙ › Novedades, nº 110). */
-function announceNews() {
-  db.all('projects')
-    .then((list) => {
-      const v = unseenNews(list.length > 0);
-      if (!v) return;
-      setTimeout(() => toast('Mira lo nuevo y cuéntanos si funciona.', 'info', {
-        title: `PlanMark se actualizó a la versión ${v}`,
-        duration: 10000,
-        action: { label: 'Ver novedades', run: () => navigate('#/config/novedades') },
-      }), 1500);
-    })
-    .catch(logError('Novedades'));
 }
 
 /** Tras recuperar la contraseña con un código, recuerda cuántos quedan. */

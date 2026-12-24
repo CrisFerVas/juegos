@@ -401,7 +401,7 @@ test('avisos: solo los importantes; el mismo no se repite mientras se ve y uno c
     return [
       toastAllowed('Proyecto de ejemplo creado', 'ok'), toastAllowed('Guardado', 'info'),
       toastAllowed('Tarea #3 en la papelera', 'ok'), toastAllowed('Persona eliminada', 'ok'), toastAllowed('No se pudo leer', 'error'),
-      toastAllowed('Solo quien creó la tarea…', 'warn'), toastAllowed('Mira lo nuevo', 'info', { action: { label: 'Ver novedades' } }),
+      toastAllowed('Solo quien creó la tarea…', 'warn'), toastAllowed('Tarea movida', 'info', { action: { label: 'Deshacer' } }),
     ];
   });
   assert.deepEqual(shown, [false, false, true, true, true, true, true]);

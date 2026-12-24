@@ -2437,3 +2437,7 @@ en el mismo commit que el cambio.
 
 249. **Tutoriales en el inicio (v255)** (captura del usuario con el hueco marcado bajo «Cargar proyecto de ejemplo»). Botón «Tutoriales» en `.home-more`,
     debajo de los proyectos (se queda aunque el de ejemplo ya esté cargado), y también en la pantalla sin proyectos. Lleva a ⚙ › Tutoriales; Atrás vuelve.
+
+250. **Novedades, quitado (v256)** (el usuario: «borra ese ítem de novedades, no es necesario en la app»). Fuera el apartado de ⚙, el aviso «PlanMark se
+    actualizó… Ver novedades» que salía tras cada actualización, `js/core/changelog.js` y la obligación de escribir novedades en cada versión. Se queda
+    «Enviar comentarios». Las claves `obraplan.feedbackMarks` y la de última versión vista se ignoran. La lista de lo hecho sigue en este archivo.

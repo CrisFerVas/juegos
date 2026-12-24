@@ -134,7 +134,7 @@ function makeToast(type, msg, { title, action } = {}) {
 }
 
 // Avisos que se muestran (nº 112, petición del usuario: «solo para actualizar la app, cuando borro algo y las tareas»):
-// errores y advertencias (algo no se hizo), todo lo que sea borrar o la papelera, las actualizaciones y los avisos con un botón (Deshacer, Ver novedades,
+// errores y advertencias (algo no se hizo), todo lo que sea borrar o la papelera, las actualizaciones y los avisos con un botón (Deshacer,
 // Cancelar…). El resto de confirmaciones («Guardado», «Proyecto creado»…) ya no salen. Los avisos de tareas son
 // notificaciones del sistema (reminders.js) y no pasan por aquí.
 const DELETE_WORDS = /eliminad|papelera|borrad|vac[ií]a|quitad/i;

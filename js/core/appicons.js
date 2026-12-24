@@ -44,10 +44,6 @@ const GLYPHS = {
     <path d="M21 6.2c-2.6-1.3-5.6-1.2-8.2.4v13c2.6-1.6 5.6-1.7 8.2-.4z" fill="${W}" opacity=".85"/>
     <circle cx="17.6" cy="5.2" r="3.4" fill="#fde047" stroke="${W}" stroke-width="1"/>
     <path d="M17.6 3.6v2.1M17.6 6.9v.1" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>`,
-  novedades: `
-    <path d="M12 2.6l2.4 5.2 5.6.6-4.2 3.8 1.2 5.6L12 15l-5 2.8 1.2-5.6L4 8.4l5.6-.6z" fill="${W}"/>
-    <circle cx="19" cy="18.6" r="3.6" fill="#22c55e" stroke="${W}" stroke-width="1.2"/>
-    <path d="M17.4 18.6l1.1 1.1 2-2.1" fill="none" stroke="${W}" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>`,
   comentarios: `
     <path d="M5 3.8h14a2.4 2.4 0 0 1 2.4 2.4v8.4a2.4 2.4 0 0 1-2.4 2.4h-7.4L6.6 21v-4H5a2.4 2.4 0 0 1-2.4-2.4V6.2A2.4 2.4 0 0 1 5 3.8z" fill="${W}"/>
     <circle cx="8" cy="10.4" r="1.3" fill="currentColor"/><circle cx="12" cy="10.4" r="1.3" fill="currentColor"/><circle cx="16" cy="10.4" r="1.3" fill="currentColor"/>`,
@@ -58,7 +54,7 @@ const GLYPHS = {
 
 const COLORS = {
   perfil: '#5b4fd6', apariencia: '#4f46e5', fotos: '#3b9ef5', avisos: '#f59a0b', copia: '#1d6fe0', almacenamiento: '#0e8c82',
-  diagnostico: '#d9361f', acerca: '#35588f', tutoriales: '#059669', novedades: '#d97706', comentarios: '#0284c7', restablecer: '#ee4d45',
+  diagnostico: '#d9361f', acerca: '#35588f', tutoriales: '#059669', comentarios: '#0284c7', restablecer: '#ee4d45',
 };
 
 export function appIcon(id, size = 40) {

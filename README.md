@@ -127,7 +127,7 @@ css/styles.css          Estilos (modo claro/oscuro, adaptable a móvil); css/mod
 js/app.js               Enrutador, estructura principal y arranque (modo local / equipo)
 tutoriales/             Vídeos de ⚙ › Tutoriales, grabados con la app real (`npm run tutoriales`, necesita ffmpeg)
 js/core/                Base común: datos (db), sincronización (sync), interfaz (ui, icons), aspecto, preferencias,
-                        registro de errores, novedades y tutoriales
+                        registro de errores y tutoriales
 js/plans/               Planos: anotaciones y mediciones (markup), PDF nítido (hires), comparación, fotos, enlaces y
                         adjuntos en el plano, equipos y tableros, carpetas, búsqueda de texto, OCR, citas a otros planos,
                         exportar a PDF

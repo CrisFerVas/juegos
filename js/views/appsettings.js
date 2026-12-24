@@ -14,7 +14,7 @@ import { renderBackupCard } from '../backup/backupui.js';
 import { currentTheme, currentColors, setTheme, setColors } from '../core/theme.js';
 import { resetPrefs } from '../core/prefs.js';
 import { renderDiagnostics } from './diagnostics.js';
-import { renderNews, renderFeedback } from './feedback.js';
+import { renderFeedback } from './feedback.js';
 import { TUTORIALS, openTutorial } from '../core/tutorials.js';
 
 /** Secciones (también son las opciones del menú ⚙ de la barra). */
@@ -25,7 +25,6 @@ const CONFIG_SECTIONS = [
   { id: 'avisos', label: 'Avisos de tareas', icon: 'alert', desc: 'Recordatorios de pendientes' },
   { id: 'copia', label: 'Copia de seguridad', icon: 'upload', desc: 'Guarda y recupera todos tus datos' },
   { id: 'tutoriales', label: 'Tutoriales', icon: 'star', desc: 'Vídeos cortos de cómo se usa' },
-  { id: 'novedades', label: 'Novedades', icon: 'star', desc: 'Lo nuevo de cada versión: ¿funciona?' },
   { id: 'comentarios', label: 'Enviar comentarios', icon: 'star', desc: 'Cuenta un fallo o una idea' },
   { id: 'almacenamiento', label: 'Almacenamiento', icon: 'layers', desc: 'Espacio que ocupa la app' },
   { id: 'diagnostico', label: 'Diagnóstico', icon: 'alert', desc: 'Errores registrados e informe' },
@@ -167,11 +166,6 @@ export async function renderAppSettings(view, section = '') {
             </button>`).join('')}</div>
         </section>
 
-        <section class="card config-card" id="sec-novedades">
-          <h3>${appIcon('novedades', 30)} Novedades</h3>
-          <div id="news-body"></div>
-        </section>
-
         <section class="card config-card" id="sec-comentarios">
           <h3>${appIcon('comentarios', 30)} Enviar comentarios</h3>
           <div id="feedback-body"></div>
@@ -241,7 +235,6 @@ export async function renderAppSettings(view, section = '') {
   // Avisos, copia
   renderReminders(view.querySelector('#reminders-body'));
   renderBackupCard(view.querySelector('#backup-body'));
-  renderNews(view.querySelector('#news-body'));
   renderFeedback(view.querySelector('#feedback-body'));
   view.querySelector('#sync-now')?.addEventListener('click', () => syncNow().then(() => toast('Sincronizado')).catch(() => toast('Sin conexión', 'error')));
 
