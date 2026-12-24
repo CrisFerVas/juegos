@@ -257,8 +257,9 @@ export function progressToast(title, msg = '', { action } = {}) {
 /**
  * Abre un modal. `body` es HTML. Si se pasa `onSubmit`, el cuerpo se envuelve en un <form>
  * y recibe un objeto con los valores del formulario. Devolver `false` mantiene el modal abierto.
+ * `quiet`: en pantallas táctiles no pone el cursor en el primer campo (saldría el teclado sin haberlo pedido).
  */
-export function modal({ title, body, submitLabel = 'Guardar', onSubmit, wide = false, sheet = false, full = false, onOpen, onClose }) {
+export function modal({ title, body, submitLabel = 'Guardar', onSubmit, wide = false, sheet = false, full = false, quiet = false, onOpen, onClose }) {
   const root = document.getElementById('modal-root');
   const wrap = document.createElement('div');
   wrap.className = 'modal-backdrop';
@@ -342,7 +343,7 @@ export function modal({ title, body, submitLabel = 'Guardar', onSubmit, wide = f
     }
     if (res !== false) close();
   });
-  setTimeout(() => form.querySelector('input:not([type=hidden]),textarea,select')?.focus(), 30);
+  if (!quiet || !matchMedia('(pointer: coarse)').matches) setTimeout(() => form.querySelector('input:not([type=hidden]),textarea,select')?.focus(), 30);
   onOpen?.(wrap, close);
   return { el: wrap, close };
 }

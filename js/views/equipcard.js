@@ -126,7 +126,7 @@ export async function openEquipDialog(ctx, item, { onChange = () => {}, onRemove
     await saveItem(ctx, item, patch);
     onChange(item.doc, opts);
   }).catch(logError('Equipos: guardar')));
-  const { el, close } = modal({ title: item.display, body: '<div class="eq-detail" id="eq-detail"></div>' });
+  const { el, close } = modal({ title: item.display, quiet: true, body: '<div class="eq-detail" id="eq-detail"></div>' });
   const box = el.querySelector('#eq-detail');
 
   const paint = async () => {
@@ -270,8 +270,6 @@ export async function openEquipDialog(ctx, item, { onChange = () => {}, onRemove
     });
   };
   await paint();
-  // En el teléfono no se abre el teclado solo al ver la ficha (las ventanas ponen el cursor en el primer campo)
-  if (matchMedia('(pointer: coarse)').matches) setTimeout(() => box.contains(document.activeElement) && document.activeElement.blur(), 60);
 }
 
 /** Desde el visor: abre la ficha del elemento con este id (o, en documentos antiguos, el del código en la carpeta del plano). */

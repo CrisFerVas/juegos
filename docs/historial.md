@@ -2533,3 +2533,5 @@ en el mismo commit que el cambio.
     pantalla, el navegador deshace el cambio y se vuelve a la de antes (más probable con el aparato ocupado). `backing` en `ui.js` lo detecta por el
     `hashchange` y vuelve a abrir la dirección perdida (`history.forward()` no vale: según el momento cae en otra entrada).
     - Prueba en `app.test.mjs` (teléfono y PC, falla sin el arreglo).
+    - **v264**: las ventanas «Categorías» y la ficha de un equipo ponían el cursor en el primer campo y lo quitaban a los 60 ms en el teléfono; `modal({ quiet: true })`
+      directamente no lo pone (el teclado podía asomar, y en la CI se perdía un Intro).

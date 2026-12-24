@@ -36,6 +36,7 @@ export function categoriesDialog(onChange) {
   let list = equipCats();
   modal({
     title: 'Categorías',
+    quiet: true,
     submitLabel: 'Listo',
     body: `<p class="muted small">Las que salen en el menú <strong>+ Agregar</strong> del plano. Quitar una no cambia los elementos que ya la tienen.</p>
       <div class="eq-prefix-add">
@@ -77,7 +78,6 @@ export function categoriesDialog(onChange) {
         onChange();
       });
       draw();
-      if (matchMedia('(pointer: coarse)').matches) setTimeout(() => el.contains(document.activeElement) && document.activeElement.blur(), 60);
     },
     onSubmit: () => add0(),
   });
