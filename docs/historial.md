@@ -2469,3 +2469,6 @@ en el mismo commit que el cambio.
 253. **Prompt de auditoría completa** (pedido del usuario; solo documentación, sin versión nueva). `docs/prompt-auditoria-completa.md`: funcionamiento de
     cada pantalla, copias de ida y vuelta, modo equipo, rendimiento, código y procesos. Se apoya en `docs/prompt-auditoria.md` (nº 237) para la seguridad.
     **Aún no se ha ejecutado.**
+
+254. **Planes de la app** (solo documentación): Personal, Obra, Equipo y Empresa, elegidos por el usuario, con descripción, límites y precios tentativos en
+    `docs/planes.md`. **Sin aplicar en la app.**
