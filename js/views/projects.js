@@ -131,6 +131,7 @@ export async function renderProjects(view) {
         <p>${esc(date.charAt(0).toUpperCase() + date.slice(1))}</p>
       </div>
     </section>
+    ${session.mode === 'server' ? '<div id="my-invites"></div>' : ''}
     ${projects.length === 0 ? `
       <div class="empty">
         <div class="empty-icon">${icon('folder', 40)}</div>
@@ -188,6 +189,9 @@ export async function renderProjects(view) {
       ${backupWarning(projects.length > 0)}
       <button class="fab mobile-only" id="new-fab" aria-label="Nuevo proyecto">${icon('plus', 28)}</button>`}
   `;
+
+  const invites = view.querySelector('#my-invites');
+  if (invites) import('../project/invites.js').then((m) => m.mountMyInvites(invites)).catch(logError('Invitaciones'));
 
   // Portadas: miniatura del primer plano de cada proyecto
   view.querySelectorAll('img[data-thumb]').forEach(async (img) => {

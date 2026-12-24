@@ -94,8 +94,10 @@ export async function deleteProjectDialog(project, { onDeleted } = {}) {
 
 /** Menú ⋮ de la tarjeta de un proyecto. */
 export function projectMenu(project, { onDeleted } = {}) {
+  const team = session.mode === 'server'; // con servidor se invita a trabajar en el mismo proyecto, no se envía una copia (nº 251)
   const items = [
-    { id: 'share', icon: 'team', label: 'Compartir proyecto (enlace o QR)' },
+    ...(team && isAdmin(project.id) ? [{ id: 'invite', icon: 'team', label: 'Invitar al proyecto' }] : []),
+    ...(team ? [] : [{ id: 'share', icon: 'team', label: 'Compartir proyecto (enlace o QR)' }]),
     { id: 'settings', icon: 'settings', label: 'Ajustes del proyecto' },
     { id: 'backup', icon: 'download', label: 'Descargar copia de seguridad (.zip)' },
     ...(isAdmin(project.id) ? [{ id: 'delete', icon: 'trash', label: 'Eliminar proyecto', danger: true }] : []),
@@ -110,6 +112,7 @@ export function projectMenu(project, { onDeleted } = {}) {
       close();
       const act = b.dataset.pm;
       if (act === 'share') setTimeout(() => import('../backup/shareproject.js').then((m) => m.shareProjectDialog(project)), 200);
+      else if (act === 'invite') setTimeout(() => import('./invites.js').then((m) => m.inviteDialog(project)), 200);
       else if (act === 'settings') location.hash = `#/p/${project.id}/settings`;
       else if (act === 'backup') downloadProjectBackup(project);
       else if (act === 'delete') setTimeout(() => deleteProjectDialog(project, { onDeleted }), 200);

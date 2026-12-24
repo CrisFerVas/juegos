@@ -1,6 +1,6 @@
 // Mi cuenta: perfil, email, contraseña, códigos de recuperación, dispositivos con sesión abierta y baja.
 import { esc, toast, modal, confirmDialog, download, fmtDateTime, userName, setUserName, initials } from '../core/ui.js';
-import { session, api, logout, updateAccount, forgetSession } from '../core/sync.js';
+import { session, api, logout, updateAccount, forgetSession, verifyEmail } from '../core/sync.js';
 import { passwordField, bindPasswordToggles } from './auth.js';
 import { icon } from '../core/icons.js';
 
@@ -41,6 +41,22 @@ function formModal({ title, body, submitLabel, danger = false, action }) {
   bindPasswordToggles(m.el);
   if (danger) m.el.querySelector('[type=submit]').classList.add('btn-danger');
   return m;
+}
+
+/** Código enviado al email nuevo: hasta escribirlo, la cuenta sigue con el anterior (nº 251). */
+function confirmEmail(email, onDone) {
+  formModal({
+    title: 'Confirma el email nuevo',
+    body: `
+      <p>Te enviamos un código de 6 cifras a <strong>${esc(email)}</strong>. Hasta que lo escribas, tu cuenta sigue con el email anterior.</p>
+      <label class="field"><span>Código</span><input name="code" class="auth-code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="000000" required /></label>`,
+    submitLabel: 'Confirmar',
+    action: async (v) => {
+      await verifyEmail(v.code);
+      onDone();
+      toast('Email actualizado', 'ok', { important: true });
+    },
+  });
 }
 
 export async function renderAccount(view) {
@@ -134,7 +150,8 @@ export async function renderAccount(view) {
         const r = await api('/me/email', { method: 'POST', body: { email: v.email.trim(), password: v.password } });
         updateAccount(r.user, r.projects);
         view.querySelector('#acc-email').textContent = r.user.email;
-        toast('Email actualizado');
+        if (r.confirm) setTimeout(() => confirmEmail(r.confirm, () => (view.querySelector('#acc-email').textContent = session.user.email)), 120);
+        else toast('Email actualizado');
       },
     })
   );

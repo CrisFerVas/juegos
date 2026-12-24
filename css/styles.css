@@ -404,9 +404,6 @@ fieldset.plain:disabled input, fieldset.plain:disabled select, fieldset.plain:di
 .codes-list { columns: 2; padding-left: 1.6em; font-size: 1.05rem; margin: 12px 0; }
 .codes-list code { letter-spacing: .06em; }
 .session-icon { font-size: 1.3rem; width: 32px; text-align: center; flex: none; }
-.invite-links { list-style: none; padding: 0; margin: 8px 0; }
-.invite-links li { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
-.invite-links .access-who { flex: 1 1 180px; }
 .btn-block { width: 100%; padding: 11px; }
 .access-card { margin-top: 20px; }
 .access-list { list-style: none; margin: 8px 0 16px; padding: 0; }
@@ -415,9 +412,6 @@ fieldset.plain:disabled input, fieldset.plain:disabled select, fieldset.plain:di
 .access-list select { width: auto; max-width: 200px; }
 .access-who { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .access-who strong { overflow: hidden; text-overflow: ellipsis; }
-.invite-form { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
-.invite-form input { flex: 1 1 220px; width: auto; }
-.invite-form select { width: auto; }
 .copyable { background: var(--surface-2); padding: 2px 6px; border-radius: var(--radius-sm); cursor: pointer; word-break: break-all; }
 @media (max-width: 900px) {
 
@@ -764,7 +758,6 @@ fieldset.plain:disabled input, fieldset.plain:disabled select, fieldset.plain:di
 .loupe-cross::before, .loupe-cross::after { content: ''; position: absolute; background: #1f1f1f; box-shadow: 0 0 0 1px rgba(255, 255, 255, .8); }
 .loupe-cross::before { left: 8px; top: 0; width: 2px; height: 18px; }
 .loupe-cross::after { top: 8px; left: 0; height: 2px; width: 18px; }
-.access-sub { margin: 18px 0 4px; }
 
 /* =========================================================================
    Interfaz tipo app de obra (barra superior, menú lateral, carpetas, visor)
@@ -2950,3 +2943,25 @@ body { overflow-wrap: break-word; }
 .home-more { display: flex; flex-direction: column; align-items: center; gap: 12px; margin: 18px 0 0; }
 .home-more .btn { min-width: min(100%, 230px); justify-content: center; }
 @media (min-width: 901px) { .home-more { flex-direction: row; justify-content: center; } }
+
+/* ---------- Invitaciones por correo con rol (nº 251) ---------- */
+.inv-project { display: flex; align-items: center; gap: 8px; margin: 0 0 14px; overflow-wrap: anywhere; }
+.inv-roles { border: 0; margin: 0 0 10px; padding: 0; min-width: 0; display: grid; gap: 8px; }
+.inv-roles legend { font-size: .85rem; color: var(--muted); margin-bottom: 6px; padding: 0; }
+.inv-role { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius); cursor: pointer; }
+.inv-role input { width: auto; margin: 3px 0 0; flex: none; }
+.inv-role > span { display: flex; flex-direction: column; min-width: 0; }
+.inv-role:has(:checked) { border-color: var(--accent); background: var(--accent-soft); }
+.inv-role:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
+.inv-sent p { overflow-wrap: anywhere; }
+.inv-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.inv-sent .inv-actions { margin: 14px 0; }
+.inv-card { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 14px; }
+.inv-card > div:first-child { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
+.inv-card p { margin: 2px 0 0; }
+.access-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+.access-head h3 { margin: 0; }
+.access-inv { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.access-list li.pending { flex-wrap: wrap; opacity: 1; }
+.access-list .pending .access-who { flex: 1 1 200px; overflow-wrap: anywhere; }
+.auth-code { font-size: 1.3rem; letter-spacing: .2em; }

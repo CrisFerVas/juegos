@@ -2441,3 +2441,20 @@ en el mismo commit que el cambio.
 250. **Novedades, quitado (v256)** (el usuario: «borra ese ítem de novedades, no es necesario en la app»). Fuera el apartado de ⚙, el aviso «PlanMark se
     actualizó… Ver novedades» que salía tras cada actualización, `js/core/changelog.js` y la obligación de escribir novedades en cada versión. Se queda
     «Enviar comentarios». Las claves `obraplan.feedbackMarks` y la de última versión vista se ignoran. La lista de lo hecho sigue en este archivo.
+
+251. **Invitaciones por proyecto, con correo y rol, y confirmación del correo (v257)** (el usuario: «la invitación solo debe ser por proyecto… con el correo de
+    la persona y ahí mismo designarle su rol… los invitados no podrán cambiar»). Solo modo equipo; en local sigue «Compartir proyecto» (copia).
+    - **Invitar** (`js/project/invites.js`): en Equipo › Acceso al proyecto y en el ⋮ del proyecto. Correo + rol (obligatorio) → correo con el enlace y botones
+      para compartirlo o copiarlo. Cada invitación es de un proyecto, un correo y un rol, dura 7 días y se gasta al usarla; reenviarla la renueva y el enlace
+      anterior deja de valer. **Quitados los enlaces que servían para cualquiera** (tabla `invite_links`, se ignora). Invitar a quien ya tiene cuenta ya no
+      lo mete directamente: le sale en su inicio con «Unirme» o «Rechazar».
+    - **Rol**: sale siempre de la invitación guardada en el servidor. Solo un administrador lo cambia, y nadie el suyo (tampoco un administrador).
+    - **Confirmar el correo**: código de 6 cifras (30 min, 5 intentos) al registrarse y al cambiar el email, que no se aplica hasta confirmarlo. Sin
+      confirmar no se accede a nada. Cierra el fallo de la auditoría (nº 237): registrarse con el correo de un invitado ya no da acceso. Una cuenta sin
+      confirmar no bloquea a la dueña del correo: al registrarse ella, se sustituye.
+    - **Contraseña olvidada**: «Enviarme un código por correo».
+    - **Correos** (`server/mail.js`): SMTP propio sin dependencias, siempre cifrado, con `SMTP_URL`, `MAIL_FROM` y `APP_URL`; topes por hora para no llenar
+      buzones ajenos. Sin `SMTP_URL` no se exige confirmar y la invitación se acepta solo con su enlace personal y ese mismo correo.
+    - De paso: al unirse a un proyecto que aún no había bajado al dispositivo, la app volvía al inicio (ahora «Descargando el proyecto…»); «Acceso» se reintenta
+      solo mientras el proyecto sube; iniciales legibles en la barra; `tutoriales/` faltaba en el `Dockerfile`.
+    - Pruebas: `server/test/invites.test.js` y `tests/e2e/invites.test.mjs` (dos personas, teléfono y PC). Falta probar con un proveedor de correo real.

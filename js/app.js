@@ -3,7 +3,7 @@ import { esc, toast, initials, trackOverlay, logError, appBusy } from './core/ui
 import { icon } from './core/icons.js';
 import { applyTheme } from './core/theme.js';
 import { statusOf, isOverdue } from './core/db.js';
-import { session, initSession, onSync, logout, canEdit, roleOf, ROLE_LABELS, syncNow, acceptInvite, api } from './core/sync.js';
+import { session, initSession, onSync, logout, canEdit, roleOf, ROLE_LABELS, syncNow, acceptInvite, updateAccount, api } from './core/sync.js';
 import { renderAuth } from './views/auth.js';
 import { renderAccount } from './views/account.js';
 import { renderProjects } from './views/projects.js';
@@ -167,7 +167,7 @@ function userMenu() {
   return `
     <div class="user-menu">
       <a class="user-link" href="#/account" title="Mi cuenta · ${esc(session.user.email)}">
-        <span class="avatar avatar-sm" style="background:var(--accent)">${esc(initials(session.user.name))}</span>
+        <span class="avatar avatar-sm" style="background:var(--accent);color:var(--on-accent)">${esc(initials(session.user.name))}</span>
         <span class="user-name">${esc(session.user.name)}</span>
       </a>
       <button class="link small" data-logout>Cerrar sesión</button>
@@ -197,6 +197,20 @@ function refreshFromRemote() {
     const ctx = current.ctx;
     (ctx.onTaskChanged ? ctx.onTaskChanged() : ctx.rerender()).then?.(() => refreshTaskDrawer(ctx));
   }
+}
+
+/** Proyecto al que se acaba de unir (nº 251): aún no está en este dispositivo, se espera a que la sincronización lo traiga. */
+async function downloadProject(id, token) {
+  if (session.mode !== 'server' || !session.roles[id]) return false;
+  app.innerHTML = '<div class="auth"><p class="muted" role="status">Descargando el proyecto...</p></div>';
+  const end = Date.now() + 30000;
+  syncNow();
+  while (Date.now() < end && token === renderToken) {
+    if (await db.get('projects', id)) return true;
+    if (session.status === 'offline' || session.status === 'error') return false;
+    await new Promise((r) => setTimeout(r, 150));
+  }
+  return false;
 }
 
 async function route() {
@@ -243,7 +257,8 @@ async function route() {
   // Deslizando entre planos (nº 167) se reutilizan los datos ya cargados del proyecto: no han cambiado y leerlos otra vez de
   // IndexedDB (todos los planos, tareas y anotaciones) era la mayor parte de la espera
   const reuse = document.documentElement.dataset.nav === 'sheet' && current?.ctx?.project.id === projectId;
-  const ctx = reuse ? current.ctx : await loadContext(projectId);
+  let ctx = reuse ? current.ctx : await loadContext(projectId);
+  if (!ctx && token === renderToken && (await downloadProject(projectId, token))) ctx = await loadContext(projectId);
   if (token !== renderToken) return;
   if (!ctx) {
     navigate('#/');
@@ -361,10 +376,23 @@ async function openInvite(token) {
   app.innerHTML = '<div class="auth"><p class="muted">Uniéndote al proyecto...</p></div>';
   try {
     const r = await acceptInvite(token);
-    toast(`Te has unido a «${r.projectName}»`);
+    toast(`Te has unido a «${r.projectName}»`, 'ok', { important: true });
     await syncNow();
     location.replace(`#/p/${r.project.id}`);
   } catch (err) {
+    if (err.status === 403) {
+      // La invitación es para otro email: se ofrece entrar con esa cuenta
+      app.innerHTML = `
+        <div class="auth"><div class="auth-card card">
+          <div class="brand auth-brand"><img src="icons/icon-64.png" alt="" /> PlanMark</div>
+          <p class="auth-error">${esc(err.message)}</p>
+          <p class="muted">Ahora estás dentro como <strong>${esc(session.user.email)}</strong>.</p>
+          <button type="button" class="btn btn-primary btn-block" id="switch-account">Entrar con otra cuenta</button>
+          <a class="btn btn-block" href="#/">Ir a mis proyectos</a>
+        </div></div>`;
+      app.querySelector('#switch-account').addEventListener('click', () => logout(`#/invite/${token}`));
+      return;
+    }
     toast(err.status ? err.message : 'Sin conexión: no se pudo aceptar la invitación', 'error');
     location.replace('#/');
   }
@@ -420,9 +448,9 @@ async function boot() {
   // Pide al navegador que no borre los datos locales (IndexedDB) cuando le falte espacio.
   navigator.storage?.persist?.().catch(() => {});
   const mode = await initSession();
-  if (mode === 'login') {
+  if (mode === 'login' || mode === 'verify') {
     const invite = location.hash.match(/^#\/invite\/([A-Za-z0-9_-]+)/)?.[1];
-    return showLogin('', invite);
+    return showLogin('', invite, mode === 'verify');
   }
   // Al abrir la app (no al recargar la pestaña) se empieza por la lista de proyectos, salvo que se abra
   // un enlace concreto (p. ej. desde un aviso de tarea, que lleva ?task=).
@@ -450,7 +478,11 @@ async function boot() {
   afterRecovery();
   startReminders();
   // Preferencias de la cuenta (tema, fotos, avisos...): se aplican aquí y los cambios se guardan en el servidor
-  if (session.mode === 'server') api('/me').then((r) => startPrefsSync(api, r.prefs)).catch(logError('Preferencias de la cuenta'));
+  if (session.mode === 'server') api('/me').then((r) => {
+    updateAccount(r.user, r.projects);
+    if (r.user.verified === false) return location.reload(); // el servidor ahora pide confirmar el email
+    return startPrefsSync(api, r.prefs);
+  }).catch(logError('Preferencias de la cuenta'));
   if (session.mode !== 'server') startBackupScheduler(); // con servidor, los datos ya se copian en él
 }
 
@@ -482,12 +514,13 @@ function afterRecovery() {
     : `Contraseña cambiada. Te quedan ${n} códigos de recuperación: crea unos nuevos en Mi cuenta.`, n > 2 || left === '' ? 'ok' : 'error');
 }
 
-function showLogin(message, invite = null) {
+function showLogin(message, invite = null, verify = false) {
   closeTaskDrawer();
   document.title = 'PlanMark · Iniciar sesión';
   renderAuth(app, {
     message,
     invite,
+    verify,
     onDone: (projectId) => {
       // Tras unirse con un enlace se abre ese proyecto; si no, la pantalla de inicio.
       history.replaceState(null, '', projectId ? `#/p/${projectId}` : '#/');

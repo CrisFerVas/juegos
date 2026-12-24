@@ -97,7 +97,7 @@ async function detectServer() {
 
 /**
  * Decide el modo de trabajo al arrancar.
- * Devuelve 'local', 'server' (con sesión) o 'login' (hay servidor pero falta iniciar sesión).
+ * Devuelve 'local', 'server' (con sesión), 'login' (hay servidor pero falta iniciar sesión) o 'verify' (falta confirmar el email).
  */
 /** Identificador del usuario para la autoría de las tareas ('local' sin servidor: un solo usuario). */
 export const currentUserId = () => (session.mode === 'server' && session.user ? session.user.id : 'local');
@@ -115,6 +115,7 @@ export async function initSession() {
   if (saved?.token && saved.user) {
     // Con sesión guardada se trabaja en modo servidor aunque no haya conexión ahora mismo.
     Object.assign(session, { mode: 'server', token: saved.token, user: saved.user, roles: saved.roles || {} });
+    if (session.user.verified === false) return 'verify';
     startSync();
     return 'server';
   }
@@ -151,8 +152,18 @@ export function updateAccount(user, projects) {
   persist();
   setUserOverride(session.user.name);
 }
-/** Datos públicos de un enlace de invitación. */
+/** Confirma el email con el código recibido por correo. */
+export async function verifyEmail(code) {
+  const r = await api('/me/verify', { method: 'POST', body: { code } });
+  updateAccount(r.user, r.projects);
+}
+export const resendVerify = () => api('/me/verify/send', { method: 'POST' });
+export const sendRecoverCode = (email) => api('/recover/send', { method: 'POST', body: { email } });
+/** Datos de una invitación a partir de su enlace (proyecto, rol, email, quién invita, si ya tiene cuenta). */
 export const inviteInfo = (token) => api(`/invite/${encodeURIComponent(token)}`);
+/** Invitaciones pendientes para el usuario con sesión. */
+export const myInvites = async () => (await api('/me/invitations')).invitations;
+export const declineInvite = (token) => api(`/invite/${encodeURIComponent(token)}/decline`, { method: 'POST' });
 /** Acepta una invitación con la sesión actual; devuelve el proyecto ({ id, role }). */
 export async function acceptInvite(token) {
   const r = await api(`/invite/${encodeURIComponent(token)}/accept`, { method: 'POST' });
@@ -167,7 +178,8 @@ export function forgetSession() {
   location.hash = '#/';
   location.reload();
 }
-export async function logout() {
+/** Cierra la sesión y vuelve a la pantalla de acceso. `next`: dirección a la que ir después (una invitación, para entrar con otra cuenta). */
+export async function logout(next = '#/') {
   try {
     await api('/logout', { method: 'POST' });
   } catch {
@@ -175,7 +187,7 @@ export async function logout() {
   }
   session.token = null;
   persist();
-  location.hash = '#/';
+  location.hash = next;
   location.reload();
 }
 

@@ -60,14 +60,13 @@ const SCHEMA = `
     user_id TEXT NOT NULL,
     expires_at INTEGER NOT NULL
   );
-  CREATE TABLE IF NOT EXISTS invite_links (
-    token TEXT PRIMARY KEY,
-    project_id TEXT NOT NULL,
-    role TEXT NOT NULL,
-    created_by TEXT,
-    created_at INTEGER NOT NULL,
+  -- Código enviado por correo para confirmar un email (el de la cuenta nueva o el nuevo al cambiarlo, nº 251)
+  CREATE TABLE IF NOT EXISTS email_codes (
+    user_id TEXT PRIMARY KEY,
+    email TEXT NOT NULL,
+    hash TEXT NOT NULL,
     expires_at INTEGER NOT NULL,
-    uses INTEGER NOT NULL DEFAULT 0
+    tries INTEGER NOT NULL DEFAULT 0
   );
   -- Índices para que las consultas frecuentes no recorran toda la tabla con muchos usuarios (nº 209)
   CREATE INDEX IF NOT EXISTS memberships_user ON memberships (user_id);
@@ -106,7 +105,8 @@ const SCHEMA = `
 `;
 
 /** Columnas añadidas después de la primera versión (las bases de datos antiguas se amplían al abrir). */
-const MIGRATIONS = [['sessions', 'agent', 'TEXT'], ['users', 'prefs', 'TEXT'], ['backups', 'changes', 'INTEGER']];
+const MIGRATIONS = [['sessions', 'agent', 'TEXT'], ['users', 'prefs', 'TEXT'], ['backups', 'changes', 'INTEGER'],
+  ['users', 'verified_at', 'INTEGER'], ['invitations', 'token', 'TEXT'], ['invitations', 'expires_at', 'INTEGER']];
 
 export function openStore(file) {
   const db = new DatabaseSync(file);
@@ -115,6 +115,10 @@ export function openStore(file) {
     const cols = db.prepare(`PRAGMA table_info(${table})`).all().map((c) => c.name);
     if (!cols.includes(col)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${type}`);
   }
+  // Invitaciones personales (nº 251): cada una con su enlace y su caducidad. Las antiguas reciben los suyos (la tabla `invite_links`, de los
+  // enlaces que servían para cualquiera, ya no se usa).
+  db.exec(`UPDATE invitations SET token = lower(hex(randomblob(18))), expires_at = ${Date.now() + 7 * 86400000} WHERE token IS NULL;
+    CREATE UNIQUE INDEX IF NOT EXISTS invitations_token ON invitations (token)`);
   // Versión 1 (nº 211): la tabla de sesiones guarda el hash SHA-256 del token, no el token. Las bases de datos anteriores se
   // convierten una vez al abrir, sin cerrar ninguna sesión (quien robe una copia de la base de datos no puede entrar con ella).
   if (db.prepare('PRAGMA user_version').get().user_version < 1) {
@@ -130,10 +134,10 @@ export function openStore(file) {
 
   const q = {
     userByEmail: db.prepare('SELECT * FROM users WHERE email = ?'),
-    userById: db.prepare('SELECT id, email, name, created_at FROM users WHERE id = ?'),
+    userById: db.prepare('SELECT id, email, name, created_at, verified_at FROM users WHERE id = ?'),
     insertUser: db.prepare('INSERT INTO users (id, email, name, pass, created_at) VALUES (?, ?, ?, ?, ?)'),
     updateUserName: db.prepare('UPDATE users SET name = ? WHERE id = ?'),
-    updateUserEmail: db.prepare('UPDATE users SET email = ? WHERE id = ?'),
+    updateUserEmail: db.prepare('UPDATE users SET email = ?, verified_at = NULL WHERE id = ?'),
     updateUserPass: db.prepare('UPDATE users SET pass = ? WHERE id = ?'),
     userPass: db.prepare('SELECT pass FROM users WHERE id = ?'),
     userPrefs: db.prepare('SELECT prefs FROM users WHERE id = ?'),
@@ -153,14 +157,14 @@ export function openStore(file) {
     deleteResetCode: db.prepare('DELETE FROM reset_codes WHERE hash = ?'),
     deleteResetCodesOf: db.prepare('DELETE FROM reset_codes WHERE user_id = ?'),
     deleteOldResetCodes: db.prepare('DELETE FROM reset_codes WHERE expires_at < ?'),
-    inviteLink: db.prepare('SELECT * FROM invite_links WHERE token = ?'),
-    inviteLinksOf: db.prepare('SELECT token, role, created_at, expires_at, uses FROM invite_links WHERE project_id = ? AND expires_at > ? ORDER BY created_at'),
-    insertInviteLink: db.prepare('INSERT INTO invite_links (token, project_id, role, created_by, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?)'),
-    useInviteLink: db.prepare('UPDATE invite_links SET uses = uses + 1 WHERE token = ?'),
-    deleteInviteLink: db.prepare('DELETE FROM invite_links WHERE project_id = ? AND token = ?'),
-    deleteProjectInviteLinks: db.prepare('DELETE FROM invite_links WHERE project_id = ?'),
-    deleteOldInviteLinks: db.prepare('DELETE FROM invite_links WHERE expires_at < ?'),
+    emailCode: db.prepare('SELECT * FROM email_codes WHERE user_id = ?'),
+    setEmailCode: db.prepare(`INSERT INTO email_codes (user_id, email, hash, expires_at, tries) VALUES (?, ?, ?, ?, 0)
+      ON CONFLICT (user_id) DO UPDATE SET email = excluded.email, hash = excluded.hash, expires_at = excluded.expires_at, tries = 0`),
+    tryEmailCode: db.prepare('UPDATE email_codes SET tries = tries + 1 WHERE user_id = ?'),
+    deleteEmailCode: db.prepare('DELETE FROM email_codes WHERE user_id = ?'),
+    verifyUser: db.prepare('UPDATE users SET email = ?, verified_at = ? WHERE id = ?'),
     membershipsOf: db.prepare('SELECT project_id, role FROM memberships WHERE user_id = ?'),
+    memberCountOf: db.prepare('SELECT COUNT(*) AS n FROM memberships WHERE user_id = ?'),
     memberCount: db.prepare('SELECT COUNT(*) AS n FROM memberships WHERE project_id = ?'),
     session: db.prepare('SELECT * FROM sessions WHERE token = ?'),
     touchSession: db.prepare('UPDATE sessions SET last_seen = ? WHERE token = ?'),
@@ -173,10 +177,14 @@ export function openStore(file) {
     projectMembers: db.prepare(`SELECT u.id AS userId, u.name, u.email, m.role FROM memberships m
       JOIN users u ON u.id = m.user_id WHERE m.project_id = ? ORDER BY u.name`),
     adminCount: db.prepare(`SELECT COUNT(*) AS n FROM memberships WHERE project_id = ? AND role = 'admin'`),
-    invitationsOf: db.prepare('SELECT email, role, created_at FROM invitations WHERE project_id = ? ORDER BY email'),
-    invitationsForEmail: db.prepare('SELECT project_id, role FROM invitations WHERE email = ?'),
-    setInvitation: db.prepare(`INSERT INTO invitations (project_id, email, role, invited_by, created_at) VALUES (?, ?, ?, ?, ?)
-      ON CONFLICT (project_id, email) DO UPDATE SET role = excluded.role`),
+    invitationsOf: db.prepare('SELECT email, role, token, created_at, expires_at FROM invitations WHERE project_id = ? ORDER BY email'),
+    invitationCount: db.prepare('SELECT COUNT(*) AS n FROM invitations WHERE project_id = ?'),
+    invitationsForEmail: db.prepare('SELECT * FROM invitations WHERE email = ? AND expires_at > ? ORDER BY created_at'),
+    invitationByToken: db.prepare('SELECT * FROM invitations WHERE token = ?'),
+    setInvitation: db.prepare(`INSERT INTO invitations (project_id, email, role, invited_by, created_at, token, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT (project_id, email) DO UPDATE SET role = excluded.role, invited_by = excluded.invited_by, created_at = excluded.created_at,
+      token = excluded.token, expires_at = excluded.expires_at`),
+    deleteOldInvitations: db.prepare('DELETE FROM invitations WHERE expires_at < ?'),
     deleteInvitation: db.prepare('DELETE FROM invitations WHERE project_id = ? AND email = ?'),
     doc: db.prepare('SELECT * FROM docs WHERE store = ? AND id = ?'),
     projectKnown: db.prepare(`SELECT 1 FROM docs WHERE project_id = ? UNION SELECT 1 FROM memberships WHERE project_id = ? LIMIT 1`),

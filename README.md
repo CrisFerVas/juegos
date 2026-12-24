@@ -33,7 +33,7 @@ Funciona en el navegador (escritorio, tablet y móvil) de dos maneras:
 | **Notas de voz** | En los comentarios de una tarea, el micrófono graba una nota de voz que se escucha en la ficha y se sincroniza como las fotos. |
 | **Equipo** | Personas con rol, empresa, contacto y color; recuento de tareas abiertas por persona. |
 | **Ajustes** | Datos del proyecto, categorías personalizadas, nombre del usuario, copia de seguridad completa (.json con planos y fotos) y borrado del proyecto. |
-| **Cuentas y accesos** | Registro con email y contraseña; acceso a cada proyecto como **Administrador**, **Miembro** o **Seguidor** (solo lectura). Invitación por email o con **enlace de invitación** (para WhatsApp/correo, con rol y caducidad). **Mi cuenta**: cambiar nombre, email y contraseña, ver los dispositivos con sesión abierta y cerrarlos, códigos de recuperación de un solo uso y eliminar la cuenta. «¿Olvidaste tu contraseña?» con un código de recuperación o uno que genere el administrador del servidor. Bloqueo temporal tras 8 intentos fallidos. |
+| **Cuentas y accesos** | Registro con email y contraseña; acceso a cada proyecto como **Administrador**, **Miembro** o **Seguidor** (solo lectura). Se invita **por proyecto**, con el correo de la persona y el rol que tendrá: recibe un correo (o su enlace personal por WhatsApp), que solo sirve para ese correo y caduca en 7 días. Nadie puede cambiar su propio rol. Las cuentas nuevas confirman su correo con un código. **Mi cuenta**: cambiar nombre, email y contraseña, ver los dispositivos con sesión abierta y cerrarlos, códigos de recuperación de un solo uso y eliminar la cuenta. «¿Olvidaste tu contraseña?» con un código de recuperación o uno que genere el administrador del servidor. Bloqueo temporal tras 8 intentos fallidos. |
 | **Sincronización** | Local primero: todo se guarda en el dispositivo y se sincroniza en segundo plano (cada 15 s, al volver la conexión y al editar). Indicador de estado y cambios pendientes. Los comentarios simultáneos se fusionan y los números de tarea duplicados se renumeran. |
 | **Interfaz** | En el móvil, menú lateral **☰** con las secciones y accesos a tareas abiertas, vencidas, «mis tareas» y todas (con su número); botón flotante **+**. Planos en **carpetas desplegables** con miniaturas y menú ⋮ por carpeta. Visor con barra superior (plano, capas 👁, menú ⋮), **barra vertical de herramientas** a la derecha (tarea, foto, anotar, deshacer/rehacer; se puede plegar) y la versión del plano abajo a la izquierda (tócala para comparar). Al anotar, las herramientas se agrupan y despliegan a la izquierda (dibujo, formas, medición, color y grosor). |
 | **PDF de varias páginas** | Al subir un PDF con varios planos, la app avisa y pregunta qué hacer con ese archivo: **separarlo** en planos individuales o **mantenerlo como un solo documento** (un elemento en la lista; en el visor se pasa de página con ‹ ›). Un documento se puede separar después desde su menú ⋮. |
@@ -67,6 +67,9 @@ Variables de entorno:
 | `DATA_DIR` | `./data` | Base de datos SQLite, archivos subidos y copias en la nube |
 | `TRUST_PROXY` | (no) | Número de proxies delante del servidor: `1` detrás de Render, Fly.io, nginx…; `2` si además usas Cloudflare: así el límite de intentos de acceso es por la IP real de cada persona y no bloquea a todos a la vez |
 | `CORS_ORIGINS` | `*` | Webs que pueden usar la API (la app en GitHub Pages para la copia en la nube), p. ej. `https://crisfervas.github.io` |
+| `SMTP_URL` | (no) | Servidor de correo, p. ej. `smtps://usuario:clave@smtp.tudominio.pe:465` (o `smtp://…:587`, con STARTTLS; los símbolos de la clave, codificados: `@` → `%40`). Con él se envían las invitaciones y los códigos, y **se exige confirmar el correo**. Sin él, el administrador comparte el enlace de cada invitación |
+| `MAIL_FROM` | usuario de `SMTP_URL` | Remitente: `PlanMark <avisos@tudominio.pe>` |
+| `APP_URL` | (no) | Dirección pública de la app (`https://…`), para los enlaces de los correos. Obligatoria con `SMTP_URL` |
 | `BACKUP_QUOTA_GB` | 20 | Espacio de copias en la nube por usuario |
 | `SNAPSHOT_DAYS` | 7 | Copias diarias de la base de datos en `DATA_DIR/snapshots` (0 = ninguna). Los archivos (planos, fotos) necesitan la copia del disco del alojamiento |
 
@@ -77,7 +80,7 @@ comprimidos en la base de datos y archivos en `DATA_DIR/backups/`). Funciona tam
 tener HTTPS.
 
 Prueba de carga (servidor temporal, no toca `./data`): `npm run carga -- 200 100` (200 usuarios, 100 tareas cada uno).
-La primera persona que crea un proyecto es su administradora; desde **Equipo → Acceso a la aplicación** da acceso a las demás.
+La primera persona que crea un proyecto es su administradora; desde **Equipo → Acceso al proyecto → Invitar** (o en el menú ⋮ del proyecto) invita a las demás.
 
 Si alguien olvida la contraseña y no guardó sus códigos de recuperación, quien gestiona el servidor puede darle un código
 de restablecimiento (un solo uso, 24 h por defecto):
@@ -159,8 +162,7 @@ Los PDF se procesan con [pdf.js](https://mozilla.github.io/pdf.js/) 4.10.38, que
 
 ## Limitaciones actuales y próximos pasos
 
-- Las invitaciones no envían email: la persona administradora comparte el enlace de la app y la invitada se registra con ese email.
-- No hay recuperación de contraseña por email todavía.
+- Los correos (invitaciones, confirmar la cuenta, recuperar la contraseña) necesitan `SMTP_URL`; sin él se reparten los enlaces a mano.
 - Ante ediciones simultáneas del mismo campo gana la última (salvo comentarios e historial, que se fusionan).
 
 Siguientes fases previstas:

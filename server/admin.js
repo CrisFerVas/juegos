@@ -87,6 +87,7 @@ async function loadTestData(action, count) {
       }
       const id = crypto.randomUUID();
       q.insertUser.run(id, email, `Usuario de prueba ${i}`, pass, now);
+      q.verifyUser.run(email, now, id); // no hay buzón donde confirmarlo
       q.setMembership.run(pid, id, i % TEAM === 0 ? 'admin' : 'miembro', now);
       made++;
       if (i % TEAM) continue;

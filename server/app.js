@@ -9,6 +9,7 @@ import { Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
 import { openStore, SYNCED_STORES, ROLES } from './store.js';
+import { inviteMail, codeMail } from './mail.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PUBLIC_ENTRIES = new Set(['index.html', 'manifest.webmanifest', 'sw.js', 'css', 'js', 'icons', 'vendor', 'tutoriales']);
@@ -26,6 +27,10 @@ const BACKUPS_KEPT = 10; // copias en la nube más recientes que se guardan por 
 const BACKUP_DAYS = 30; // además, la última copia de cada día durante este número de días (nº 210)
 const BLOB_GRACE = 3600000; // un archivo subido sin copia que lo use se borra pasada una hora
 const MAX_FILE = 8 * 1024 * 1024 * 1024; // planos de gran formato y modelos 3D (se guarda en streaming)
+const INVITE_DAYS = 7; // validez de una invitación a un proyecto
+const INVITES_PER_PROJECT = 300; // invitaciones pendientes como máximo
+const CODE_MINUTES = 30; // validez de los códigos que se envían por correo
+const CODE_TRIES = 5;
 const ID_RE = /^[A-Za-z0-9_-]{1,80}$/;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -190,10 +195,12 @@ export function applyDelta(snap, delta) {
  *   número de proxies propios (true = 1): cada uno añade al final la IP que ve, así que se cuenta desde el final. Lo que haya
  *   antes lo escribe el cliente y puede ser falso (nº 237: con la primera IP se saltaba el límite inventando una cada vez).
  * - `corsOrigins`: orígenes que pueden usar la API desde otra web (la app en GitHub Pages, para la copia en la nube); '*' = todos.
+ * - `mailer` (server/mail.js) y `appUrl` (dirección pública de la app, para los enlaces de los correos): con ellos se envían las
+ *   invitaciones y se exige confirmar el email con un código (nº 251). Sin ellos, el administrador reparte el enlace personal.
  * - `backupQuota`: bytes de archivos de copia por usuario (por defecto 20 GB).
  */
 export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = false, corsOrigins = '*', backupQuota = 20 * 1024 ** 3, apiLimit = 1200,
-  userLimit = 600, hashSlots = 2, hashQueue = 2000 }) {
+  userLimit = 600, hashSlots = 2, hashQueue = 2000, mailer = null, appUrl = '' }) {
   const gate = { slots: Math.max(1, hashSlots), queueMax: Math.max(0, hashQueue), busy: 0, queue: [] };
   fs.mkdirSync(path.join(dataDir, 'files'), { recursive: true });
   fs.mkdirSync(path.join(dataDir, 'backups'), { recursive: true });
@@ -203,6 +210,7 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = 
   const attempts = new Map(); // límite de intentos de acceso por IP
   const failures = new Map(); // intentos fallidos por cuenta (email) → [instantes]
   const traffic = new Map(); // peticiones a la API en el último minuto por IP (sin sesión) o por sesión (límite general contra abusos)
+  const mails = new Map(); // correos enviados en la última hora por destinatario y por quien invita
   const LOCK_WINDOW = 15 * 60000;
   const LOCK_AFTER = 8;
   const origins = corsOrigins === '*' ? '*' : new Set(String(corsOrigins).split(',').map((o) => o.trim()).filter(Boolean));
@@ -313,6 +321,7 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = 
     const now = Date.now();
     for (const [ip, list] of attempts) if (!list.some((t) => now - t < 10 * 60000)) attempts.delete(ip);
     for (const [email, list] of failures) if (!list.some((t) => now - t < LOCK_WINDOW)) failures.delete(email);
+    for (const [key, list] of mails) if (!list.some((t) => now - t < 3600000)) mails.delete(key);
     for (const [ip, t] of traffic) if (now - t.start > 60000) traffic.delete(ip);
   }
 
@@ -337,7 +346,37 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = 
       return null;
     }
   };
-  const publicUser = (u) => ({ id: u.id, email: u.email, name: u.name, createdAt: u.created_at });
+  const publicUser = (u) => ({ id: u.id, email: u.email, name: u.name, createdAt: u.created_at, verified: !needsVerify(u) });
+  /** ¿Falta confirmar el email? Solo se exige si el servidor puede enviar correos (nº 251). */
+  const needsVerify = (u) => !!mailer && !u.verified_at;
+
+  // ---------- Correos (nº 251) ----------
+  /** Cuenta un correo y corta si se pasa del límite por hora (para que nadie use el servidor para llenar el buzón de otra persona). */
+  function mailQuota(key, limit) {
+    const now = Date.now();
+    const list = (mails.get(key) || []).filter((t) => now - t < 3600000);
+    if (list.length >= limit) throw new HttpError(429, 'Se han enviado demasiados correos seguidos. Espera un rato y vuelve a intentarlo.');
+    mails.set(key, [...list, now]);
+  }
+  /** Envía y devuelve si salió (un fallo del correo no estropea lo que se estaba haciendo: se puede reenviar). */
+  async function sendMail(to, message) {
+    if (!mailer) return false;
+    try {
+      await mailer.send({ to, ...message });
+      return true;
+    } catch (err) {
+      log(`correo a ${maskEmail(to)}: ${err.message}`);
+      return false;
+    }
+  }
+  const emailCodeHash = (userId, code) => sha256(`${userId}:${String(code || '').replace(/\D/g, '')}`);
+  /** Código de 6 cifras para confirmar `email`; no se aplica a la cuenta hasta que lo escriba. */
+  async function sendVerifyCode(userId, email) {
+    mailQuota(`codigo:${email}`, 6);
+    const code = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
+    q.setEmailCode.run(userId, email, emailCodeHash(userId, code), Date.now() + CODE_MINUTES * 60000);
+    return sendMail(email, codeMail({ code, reason: 'verify', minutes: CODE_MINUTES }));
+  }
   const rolesMap = (userId) => new Map(q.rolesOf.all(userId).map((r) => [r.project_id, r.role]));
   const projectsList = (userId) => q.rolesOf.all(userId).map((r) => ({ id: r.project_id, role: r.role }));
 
@@ -363,25 +402,31 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = 
     q.deleteProjectDocs.run(projectId);
     q.deleteProjectMemberships.run(projectId);
     q.deleteProjectInvitations.run(projectId);
-    q.deleteProjectInviteLinks.run(projectId);
     q.upsertDoc.run('projects', projectId, projectId, null, Date.now(), 1, store.nextSeq(), userId);
     removeProjectFiles(projectId);
   }
 
-  /** Enlace de invitación válido (o error) por su token. */
+  // ---------- Invitaciones (nº 251) ----------
+  // Una invitación es de UN proyecto, para UN email y con UN rol, los tres fijados por el administrador. Aceptarla no lleva ningún dato
+  // de quien acepta: el rol sale siempre de aquí.
+  const inviteAlive = (inv) => inv && inv.expires_at > Date.now() && q.adminCount.get(inv.project_id).n > 0;
   function validInvite(token) {
-    const link = /^[A-Za-z0-9_-]{16,80}$/.test(token) ? q.inviteLink.get(token) : null;
-    if (!link || link.expires_at < Date.now() || !q.projectKnown.get(link.project_id, link.project_id) || !q.adminCount.get(link.project_id).n)
-      throw new HttpError(404, 'La invitación no existe o ha caducado. Pide un enlace nuevo.');
-    return link;
+    const inv = /^[A-Za-z0-9_-]{16,80}$/.test(token) ? q.invitationByToken.get(token) : null;
+    if (!inviteAlive(inv)) throw new HttpError(404, 'La invitación no existe, se canceló o ha caducado. Pide que te envíen otra.');
+    return inv;
   }
-  /** Da acceso con un enlace de invitación; si ya tenía acceso, conserva el rol más alto. */
-  function acceptInvite(link, userId) {
-    const current = q.role.get(link.project_id, userId)?.role;
-    if (!current || ROLES.indexOf(link.role) < ROLES.indexOf(current)) q.setMembership.run(link.project_id, userId, link.role, Date.now());
-    if (!current) q.useInviteLink.run(link.token);
-    return { id: link.project_id, role: q.role.get(link.project_id, userId).role };
+  function checkInvitee(inv, email) {
+    if (inv.email !== email) throw new HttpError(403, `Esta invitación es para ${maskEmail(inv.email)}. Entra con la cuenta de ese correo.`);
   }
+  /** Da acceso con una invitación. A quien ya está en el proyecto no le cambia el rol. */
+  function acceptInvite(inv, userId) {
+    if (!q.role.get(inv.project_id, userId)) q.setMembership.run(inv.project_id, userId, inv.role, Date.now());
+    q.deleteInvitation.run(inv.project_id, inv.email);
+    return { id: inv.project_id, role: q.role.get(inv.project_id, userId).role };
+  }
+  const inviteInfo = (inv) => ({
+    projectName: projectName(inv.project_id), role: inv.role, expiresAt: inv.expires_at, invitedBy: q.userById.get(inv.invited_by)?.name || '',
+  });
 
   /** Proyectos que impiden borrar la cuenta: es su único administrador y hay más personas. */
   function blockingProjects(userId) {
@@ -751,7 +796,7 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = 
 
     if (method === 'GET' && p === '/health') {
       store.db.prepare('SELECT 1').get(); // si la base de datos no responde, contesta 500 (lo ve el vigilante del alojamiento)
-      return send(res, 200, { ok: true, app: 'obraplan', version: 3, backups: true });
+      return send(res, 200, { ok: true, app: 'obraplan', version: 4, backups: true, mail: !!mailer });
     }
 
     if (method === 'POST' && p === '/register') {
@@ -763,21 +808,34 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = 
       if (!EMAIL_RE.test(email) || email.length > 200) throw new HttpError(400, 'Introduce un email válido');
       if (!name) throw new HttpError(400, 'Introduce tu nombre');
       checkNewPassword(password);
-      if (q.userByEmail.get(email)) throw new HttpError(409, 'Ya existe una cuenta con ese email. Inicia sesión o recupera la contraseña.');
-      const link = body.invite ? validInvite(String(body.invite)) : null;
+      // Una cuenta sin confirmar no bloquea a la dueña del correo: registrarse otra vez la sustituye (nunca llegó a tener nada dentro)
+      const taken = () => {
+        const u = q.userByEmail.get(email);
+        return u && !(needsVerify(u) && !q.memberCountOf.get(u.id).n) ? u : null;
+      };
+      const used = 'Ya existe una cuenta con ese email. Inicia sesión o recupera la contraseña.';
+      if (taken()) throw new HttpError(409, used);
+      const inv = body.invite ? validInvite(String(body.invite)) : null;
+      if (inv) checkInvitee(inv, email);
       const user = { id: crypto.randomUUID(), email, name, created_at: Date.now() };
       const pass = await hashPassword(password, gate);
-      if (q.userByEmail.get(email)) throw new HttpError(409, 'Ya existe una cuenta con ese email. Inicia sesión o recupera la contraseña.');
+      if (taken()) throw new HttpError(409, used);
       store.transaction(() => {
-        q.insertUser.run(user.id, email, name, pass, user.created_at);
-        // Las invitaciones pendientes se convierten en acceso al registrarse.
-        for (const inv of q.invitationsForEmail.all(email)) {
-          q.setMembership.run(inv.project_id, user.id, inv.role, Date.now());
-          q.deleteInvitation.run(inv.project_id, email);
+        const old = q.userByEmail.get(email);
+        if (old) {
+          q.deleteEmailCode.run(old.id);
+          q.deleteSessionsOf.run(old.id);
+          q.deleteRecoveryOf.run(old.id);
+          q.deleteResetCodesOf.run(old.id);
+          q.deleteUser.run(old.id);
         }
-        if (link) acceptInvite(link, user.id);
+        q.insertUser.run(user.id, email, name, pass, user.created_at);
+        // Con correo, el acceso se da al confirmar el email; sin correo, tener el enlace personal es la prueba. Registrarse con el
+        // email de alguien invitado, sin el enlace, ya no da acceso a nada (nº 251).
+        if (inv && !needsVerify(user)) acceptInvite(validInvite(inv.token), user.id);
       });
       log(`registro: ${maskEmail(email)}`);
+      if (needsVerify(user)) await sendVerifyCode(user.id, email).catch(() => {}); // si falla, puede pedir otro
       return send(res, 201, newSession(user, req));
     }
 
@@ -824,19 +882,76 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = 
       return send(res, 200, { ...newSession(user, req), recoveryCodesLeft: q.recoveryCount.get(user.id).n });
     }
 
-    // Datos públicos de un enlace de invitación (para mostrarlos antes de iniciar sesión).
+    // Código para cambiar la contraseña, por correo. Responde lo mismo (y tarda lo mismo) exista o no la cuenta.
+    if (method === 'POST' && p === '/recover/send') {
+      throttle(req);
+      const email = String((await readJSON(req)).email || '').trim().toLowerCase();
+      if (!mailer) throw new HttpError(501, 'Este servidor no envía correos. Pide un código a quien lo gestiona.');
+      if (!EMAIL_RE.test(email)) throw new HttpError(400, 'Introduce un email válido');
+      mailQuota(`clave:${email}`, 6);
+      const target = q.userByEmail.get(email);
+      if (target) {
+        const code = makeCode(3);
+        q.deleteResetCodesOf.run(target.id); // solo vale el último
+        q.insertResetCode.run(hashCode(code), target.id, Date.now() + CODE_MINUTES * 60000);
+        sendMail(email, codeMail({ code, reason: 'recover', minutes: CODE_MINUTES }));
+      }
+      return send(res, 200, { ok: true });
+    }
+
+    // Datos de una invitación para quien tiene el enlace (se muestran antes de iniciar sesión).
     if (method === 'GET' && parts[0] === 'invite' && parts.length === 2) {
       throttle(req);
-      const link = validInvite(parts[1]);
-      return send(res, 200, { projectName: projectName(link.project_id), role: link.role, expiresAt: link.expires_at });
+      const inv = validInvite(parts[1]);
+      return send(res, 200, { ...inviteInfo(inv), email: inv.email, account: !!q.userByEmail.get(inv.email) });
     }
 
     const { user, token } = authenticate(req);
 
-    if (method === 'POST' && parts[0] === 'invite' && parts[2] === 'accept' && parts.length === 3) {
-      const link = validInvite(parts[1]);
-      const project = acceptInvite(link, user.id);
-      return send(res, 200, { project, projects: projectsList(user.id), projectName: projectName(link.project_id) });
+    // Confirmar el email con el código recibido (cuenta nueva o cambio de email)
+    if (p === '/me/verify' && method === 'POST') {
+      const { code } = await readJSON(req);
+      const row = q.emailCode.get(user.id);
+      if (!row || row.expires_at < Date.now() || row.tries >= CODE_TRIES) throw new HttpError(410, 'El código ha caducado. Pide uno nuevo.');
+      q.tryEmailCode.run(user.id);
+      if (row.hash !== emailCodeHash(user.id, code)) throw new HttpError(400, 'El código no es correcto. Revisa el último correo que te enviamos.');
+      const other = q.userByEmail.get(row.email);
+      if (other && other.id !== user.id) throw new HttpError(409, 'Ya existe otra cuenta con ese email');
+      const now = Date.now();
+      store.transaction(() => {
+        q.verifyUser.run(row.email, now, user.id);
+        q.deleteEmailCode.run(user.id);
+      });
+      log(`email confirmado: ${maskEmail(row.email)}`);
+      return send(res, 200, { user: publicUser({ ...user, email: row.email, verified_at: now }), projects: projectsList(user.id) });
+    }
+    if (p === '/me/verify/send' && method === 'POST') {
+      const email = q.emailCode.get(user.id)?.email || user.email;
+      if (!mailer || (email === user.email && !needsVerify(user))) throw new HttpError(400, 'No hay ningún email por confirmar');
+      if (!(await sendVerifyCode(user.id, email))) throw new HttpError(502, 'No se pudo enviar el correo. Inténtalo de nuevo en unos minutos.');
+      return send(res, 200, { ok: true });
+    }
+    // Sin confirmar el email solo se puede confirmar, consultar la cuenta, salir o borrarla
+    if (needsVerify(user) && !(p === '/me' && method !== 'PATCH') && p !== '/logout') {
+      throw new HttpError(403, 'Confirma tu correo para continuar: abre PlanMark y escribe el código que te enviamos.');
+    }
+
+    // Invitaciones para mí: solo con el email confirmado (si no, cualquiera podría registrarse con el correo de otra persona y verlas)
+    if (p === '/me/invitations' && method === 'GET') {
+      const mine = user.verified_at ? q.invitationsForEmail.all(user.email, Date.now()).filter(inviteAlive) : [];
+      return send(res, 200, { invitations: mine.map((inv) => ({ token: inv.token, ...inviteInfo(inv) })) });
+    }
+    if (method === 'POST' && parts[0] === 'invite' && parts.length === 3 && ['accept', 'decline'].includes(parts[2])) {
+      const inv = validInvite(parts[1]);
+      checkInvitee(inv, user.email);
+      const name = projectName(inv.project_id);
+      if (parts[2] === 'decline') {
+        q.deleteInvitation.run(inv.project_id, inv.email);
+        return send(res, 200, { ok: true });
+      }
+      const project = store.transaction(() => acceptInvite(inv, user.id));
+      log(`acceso: ${user.id} acepta la invitación a ${project.id} como ${project.role}`);
+      return send(res, 200, { project, projects: projectsList(user.id), projectName: name });
     }
 
     // ---------- Mi cuenta ----------
@@ -854,14 +969,12 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = 
       if (!EMAIL_RE.test(email) || email.length > 200) throw new HttpError(400, 'Introduce un email válido');
       const other = q.userByEmail.get(email);
       if (other && other.id !== user.id) throw new HttpError(409, 'Ya existe otra cuenta con ese email');
-      store.transaction(() => {
-        q.updateUserEmail.run(email, user.id);
-        // Invitaciones pendientes para el nuevo email
-        for (const inv of q.invitationsForEmail.all(email)) {
-          if (!q.role.get(inv.project_id, user.id)) q.setMembership.run(inv.project_id, user.id, inv.role, Date.now());
-          q.deleteInvitation.run(inv.project_id, email);
-        }
-      });
+      if (mailer && email !== user.email) {
+        // Se cambia al confirmar el nuevo con un código: así un error al escribirlo no deja a nadie fuera de su cuenta
+        if (!(await sendVerifyCode(user.id, email))) throw new HttpError(502, 'No se pudo enviar el correo de confirmación. Inténtalo de nuevo en unos minutos.');
+        return send(res, 200, { user: publicUser(user), projects: projectsList(user.id), confirm: email });
+      }
+      if (email !== user.email) q.updateUserEmail.run(email, user.id);
       log(`cambio de email: ${maskEmail(user.email)} → ${maskEmail(email)}`);
       return send(res, 200, { user: publicUser({ ...user, email }), projects: projectsList(user.id) });
     }
@@ -922,6 +1035,7 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = 
         q.deleteSessionsOf.run(user.id);
         q.deleteRecoveryOf.run(user.id);
         q.deleteResetCodesOf.run(user.id);
+        q.deleteEmailCode.run(user.id);
         q.deleteUser.run(user.id);
       });
       removeUserBackups(user.id); // sus copias en la nube también se borran
@@ -990,39 +1104,34 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = 
         const admin = q.role.get(projectId, user.id).role === 'admin';
         return send(res, 200, {
           members: q.projectMembers.all(projectId),
-          invitations: q.invitationsOf.all(projectId),
-          links: admin ? q.inviteLinksOf.all(projectId, Date.now()) : [],
+          // El enlace de cada invitación solo lo ve quien administra
+          invitations: q.invitationsOf.all(projectId).map(({ token: t, ...inv }) => (admin ? { ...inv, token: t } : inv)),
+          mail: !!mailer,
         });
       }
       requireRole(user.id, projectId, ['admin']);
-      if (parts[3] === 'links' && parts.length === 4 && method === 'POST') {
-        const body = await readJSON(req);
-        const role = String(body.role || 'miembro');
-        if (!ROLES.includes(role)) throw new HttpError(400, 'Rol no válido');
-        const days = Math.min(30, Math.max(1, Number(body.days) || 7));
-        const linkToken = crypto.randomBytes(18).toString('base64url');
-        const now = Date.now();
-        q.insertInviteLink.run(linkToken, projectId, role, user.id, now, now + days * 86400000);
-        return send(res, 201, { token: linkToken, role, created_at: now, expires_at: now + days * 86400000, uses: 0 });
-      }
-      if (parts[3] === 'links' && parts[4] && parts.length === 5 && method === 'DELETE') {
-        q.deleteInviteLink.run(projectId, parts[4]);
-        return send(res, 200, { ok: true });
-      }
+      // Invitar: un email, un rol. Repetirlo con el mismo email la renueva (rol y enlace nuevos; el anterior deja de valer)
       if (method === 'POST' && parts.length === 3) {
         const body = await readJSON(req);
         const email = String(body.email || '').trim().toLowerCase();
-        const role = String(body.role || 'miembro');
-        if (!EMAIL_RE.test(email)) throw new HttpError(400, 'Introduce un email válido');
-        if (!ROLES.includes(role)) throw new HttpError(400, 'Rol no válido');
+        const role = String(body.role || '');
+        if (!EMAIL_RE.test(email) || email.length > 200) throw new HttpError(400, 'Introduce un email válido');
+        if (!ROLES.includes(role)) throw new HttpError(400, 'Elige el rol que tendrá en el proyecto');
         const target = q.userByEmail.get(email);
-        if (target) {
-          if (q.role.get(projectId, target.id)) throw new HttpError(409, 'Esa persona ya tiene acceso');
-          q.setMembership.run(projectId, target.id, role, Date.now());
-          return send(res, 201, { status: 'added' });
+        if (target && q.role.get(projectId, target.id)) throw new HttpError(409, 'Esa persona ya tiene acceso al proyecto');
+        if (q.invitationCount.get(projectId).n >= INVITES_PER_PROJECT) throw new HttpError(409, 'Hay demasiadas invitaciones pendientes. Cancela las que ya no hagan falta.');
+        if (mailer) {
+          mailQuota(`de:${user.id}`, 60);
+          mailQuota(`invita:${email}`, 6);
         }
-        q.setInvitation.run(projectId, email, role, user.id, Date.now());
-        return send(res, 201, { status: 'invited' });
+        const now = Date.now();
+        const inv = { token: crypto.randomBytes(18).toString('base64url'), email, role, created_at: now, expires_at: now + INVITE_DAYS * 86400000 };
+        q.setInvitation.run(projectId, email, role, user.id, now, inv.token, inv.expires_at);
+        log(`acceso: ${user.id} invita a ${maskEmail(email)} como ${role} en ${projectId}`);
+        const sent = await sendMail(email, inviteMail({
+          projectName: projectName(projectId), role, invitedBy: user.name, email, days: INVITE_DAYS, url: `${appUrl}/#/invite/${inv.token}`,
+        }));
+        return send(res, 201, { ...inv, sent, mail: !!mailer });
       }
       if (parts[3] === 'invitations' && parts[4] && method === 'DELETE') {
         q.deleteInvitation.run(projectId, decodeURIComponent(parts[4]).toLowerCase());
@@ -1035,8 +1144,8 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = 
         const lastAdmin = current.role === 'admin' && q.adminCount.get(projectId).n <= 1;
         if (method === 'PATCH') {
           const { role } = await readJSON(req);
+          if (targetId === user.id) throw new HttpError(403, 'Nadie puede cambiar su propio rol. Pídeselo a otro administrador del proyecto.');
           if (!ROLES.includes(role)) throw new HttpError(400, 'Rol no válido');
-          if (lastAdmin && role !== 'admin') throw new HttpError(400, 'El proyecto necesita al menos un administrador');
           q.setMembership.run(projectId, targetId, role, Date.now());
           log(`acceso: ${user.id} cambia a ${targetId} de ${current.role} a ${role} en ${projectId}`);
           return send(res, 200, { ok: true });
@@ -1141,7 +1250,7 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = 
   const cleanup = setInterval(tidy(() => {
     q.deleteOldSessions.run(Date.now() - SESSION_TTL);
     q.deleteOldResetCodes.run(Date.now());
-    q.deleteOldInviteLinks.run(Date.now());
+    q.deleteOldInvitations.run(Date.now() - 30 * 86400000); // las caducadas se ven un mes, por si hay que renovarlas
     for (const { user_id: u } of q.backupUsers.all()) pruneBackups(u);
   }), 3600000);
   const counters = setInterval(tidy(pruneCounters), 10 * 60000);

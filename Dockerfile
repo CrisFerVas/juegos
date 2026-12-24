@@ -6,6 +6,7 @@ COPY css ./css
 COPY js ./js
 COPY icons ./icons
 COPY vendor ./vendor
+COPY tutoriales ./tutoriales
 COPY server ./server
 ENV NODE_ENV=production PORT=3000 DATA_DIR=/data
 RUN mkdir -p /data && chown node:node /data

@@ -177,10 +177,11 @@ numeradas y dime en qué orden van. Todo el texto de la interfaz y los comentari
 - Roles por proyecto: administrador, miembro, seguidor (solo lectura).
 - Registro/inicio de sesión con ver/ocultar contraseña. "Mi cuenta": nombre, email, contraseña, dispositivos
   con la sesión abierta (cerrar uno o todos los demás), eliminar cuenta.
+- Confirmar el correo al registrarse (código de 6 cifras) y recuperar la contraseña con un código por correo.
 - Recuperar contraseña sin correo: códigos de recuperación de un solo uso y un comando de administración que
   genera un código de restablecimiento.
-- Invitaciones por email y ENLACES DE INVITACIÓN (rol + validez 1/7/30 días, contador de usos, compartir con el
-  menú del móvil).
+- Invitaciones POR PROYECTO: correo de la persona + rol (administrador, miembro, seguidor). Llegan por correo o con un
+  enlace personal que solo sirve para ese correo (7 días; reenviar, anular). El invitado no puede cambiar su rol.
 
 
 10. COPIAS DE SEGURIDAD

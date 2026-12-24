@@ -110,43 +110,13 @@ test('bloqueo temporal tras varios intentos fallidos', async () => {
   assert.match(locked.body.error, /intentos fallidos/);
 });
 
-test('enlaces de invitación', async () => {
-  const admin = await register('jefa@obra.test');
-  await newProject(admin.token, 'p-inv', 'Hospital Norte');
-  const created = await call('POST', '/api/projects/p-inv/access/links', { token: admin.token, body: { role: 'seguidor' } });
-  assert.equal(created.status, 201);
-  const link = created.body.token;
-
-  const info = await call('GET', `/api/invite/${link}`);
-  assert.deepEqual([info.body.projectName, info.body.role], ['Hospital Norte', 'seguidor']);
-  assert.equal((await call('GET', '/api/invite/no-existe-este-enlace')).status, 404);
-
-  // Registro con el enlace → acceso directo al proyecto
-  const nuevo = await register('nuevo@obra.test', { invite: link });
-  assert.deepEqual(nuevo.projects, [{ id: 'p-inv', role: 'seguidor' }]);
-
-  // Cuenta existente que acepta el enlace
-  const existente = await register('existente@obra.test');
-  const acc = await call('POST', `/api/invite/${link}/accept`, { token: existente.token });
-  assert.equal(acc.body.project.role, 'seguidor');
-  // Un enlace no baja el rol de quien ya tiene más permisos
-  assert.equal((await call('POST', `/api/invite/${link}/accept`, { token: admin.token })).body.project.role, 'admin');
-
-  const access = await call('GET', '/api/projects/p-inv/access', { token: admin.token });
-  assert.equal(access.body.links[0].uses, 2);
-  assert.equal((await call('GET', '/api/projects/p-inv/access', { token: nuevo.token })).body.links.length, 0); // solo admins
-  assert.equal((await call('POST', '/api/projects/p-inv/access/links', { token: nuevo.token, body: {} })).status, 403);
-
-  assert.equal((await call('DELETE', `/api/projects/p-inv/access/links/${link}`, { token: admin.token })).status, 200);
-  assert.equal((await call('GET', `/api/invite/${link}`)).status, 404);
-});
-
 test('eliminar la cuenta', async () => {
   const jefe = await register('unico@obra.test');
   const ayudante = await register('ayudante@obra.test');
   await newProject(jefe.token, 'p-comp', 'Compartido');
   await newProject(jefe.token, 'p-solo', 'Solo mío');
-  await call('POST', '/api/projects/p-comp/access', { token: jefe.token, body: { email: 'ayudante@obra.test', role: 'miembro' } });
+  const { token: inv } = (await call('POST', '/api/projects/p-comp/access', { token: jefe.token, body: { email: 'ayudante@obra.test', role: 'miembro' } })).body;
+  await call('POST', `/api/invite/${inv}/accept`, { token: ayudante.token });
 
   // Único administrador de un proyecto con más personas: no se puede
   const me = await call('GET', '/api/me', { token: jefe.token });

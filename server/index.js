@@ -2,12 +2,15 @@
 // Variables: PORT, HOST, DATA_DIR, TRUST_PROXY=1 (detrás de Render, Fly.io, nginx…; 2 si hay dos proxies seguidos), CORS_ORIGINS (p. ej.
 // «https://crisfervas.github.io»; por defecto cualquiera), BACKUP_QUOTA_GB (espacio de copias por usuario, 20 por defecto),
 // SNAPSHOT_DAYS (copias diarias de la base de datos que se guardan en DATA_DIR/snapshots, 7 por defecto; 0 = ninguna).
+// Correos (nº 251): SMTP_URL (smtps://usuario:clave@servidor:465), MAIL_FROM («PlanMark <avisos@tudominio.pe>») y APP_URL (dirección
+// pública de la app, https://…). Con ellos se envían las invitaciones y se exige confirmar el email; sin ellos, se reparte el enlace.
 // Límites contra abusos (nº 217): IP_LIMIT (accesos por IP cada 10 min, 30), API_LIMIT (peticiones sin sesión por IP y minuto,
 // 1200), USER_LIMIT (peticiones por sesión y minuto, 600). Subir IP_LIMIT solo en un servidor de pruebas de carga, nunca en el real.
 import os from 'node:os';
 import path from 'node:path';
 import { createApp } from './app.js';
 import { startSnapshots } from './snapshot.js';
+import { createMailer } from './mail.js';
 
 const port = Number(process.env.PORT) || 3000;
 const host = process.env.HOST || '0.0.0.0';
@@ -17,7 +20,17 @@ const num = (name, def) => (Number(process.env[name]) > 0 ? Number(process.env[n
 // Hilos de Node para archivos y contraseñas: 8 en vez de 4 (las contraseñas usan entre 2 y 4 según los núcleos, ver la cola en app.js)
 process.env.UV_THREADPOOL_SIZE ||= '8';
 
+const { SMTP_URL, MAIL_FROM } = process.env;
+const appUrl = String(process.env.APP_URL || '').trim().replace(/\/+$/, '');
+let mailer = null;
+if (SMTP_URL) {
+  if (!/^https?:\/\/[^/]+/.test(appUrl)) throw new Error('Con SMTP_URL hace falta APP_URL (la dirección pública de la app, p. ej. https://planmark.pe) para los enlaces de los correos');
+  mailer = createMailer({ url: SMTP_URL, from: MAIL_FROM });
+}
+
 const server = createApp({
+  mailer,
+  appUrl,
   dataDir,
   log,
   trustProxy: /^\d+$/.test(process.env.TRUST_PROXY || '') ? Number(process.env.TRUST_PROXY) : /^(true|yes|si|sí)$/i.test(process.env.TRUST_PROXY || ''),
@@ -30,6 +43,7 @@ const server = createApp({
 });
 server.listen(port, host, () => {
   console.log(`PlanMark escuchando en http://localhost:${port}  (datos en ${dataDir})`);
+  if (!mailer) console.log('Sin SMTP_URL: no se envían correos (las invitaciones se comparten con su enlace).');
   const days = process.env.SNAPSHOT_DAYS;
   startSnapshots(dataDir, { keep: days === undefined || days === '' ? 7 : Math.max(0, Number(days) || 0), log });
 });

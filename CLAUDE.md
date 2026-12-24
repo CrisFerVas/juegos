@@ -37,8 +37,8 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   - *Equipo*: si responde `api/health`, pide login; sincroniza con el servidor.
 - **Servidor** (`server/`): Node ≥ 22.5, sin dependencias, SQLite integrado (`node:sqlite`).
   `npm start` (PORT, HOST, DATA_DIR=./data; TRUST_PROXY = número de proxies delante, CORS_ORIGINS, BACKUP_QUOTA_GB, nº 209; SNAPSHOT_DAYS, nº 211;
-  IP_LIMIT, API_LIMIT, USER_LIMIT, nº 217: límite de peticiones por sesión, no por IP, y cola de contraseñas con 503 si se llena),
-  `npm run test:server` (48 tests: `api.test.js`, `account.test.js`, `robust.test.js`, `backup.test.js`, `security.test.js`), `npm run carga -- 200 100`
+  IP_LIMIT, API_LIMIT, USER_LIMIT, nº 217: límite de peticiones por sesión, no por IP, y cola de contraseñas con 503 si se llena; SMTP_URL, MAIL_FROM y APP_URL, nº 251: correos),
+  `npm run test:server` (57 tests: `api.test.js`, `account.test.js`, `invites.test.js`, `robust.test.js`, `backup.test.js`, `security.test.js`), `npm run carga -- 200 100`
   (prueba de carga, también en la CI), `node scripts/carga1000.mjs 1000 5` + `node scripts/carga1000-informe.mjs` (prueba de 1000 usuarios con
   la app real en 3 teléfonos e informe PDF `docs/PlanMark-prueba-1000-usuarios.pdf`, nº 216; ~9 min; con escalones `1000,2500,…,15000 3`
   → `docs/PlanMark-prueba-15000-usuarios.pdf`, nº 217), **pruebas k6** en `pruebas/k6/` (`npm run pruebas:k6`, flujo de GitHub «Prueba
@@ -55,7 +55,8 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   `POST /api/sync` con cursores por proyecto. Gana la versión más reciente (`_rev`); en tareas se fusionan
   comentarios e historial. El servidor renumera tareas y partes con número repetido.
   Archivos aparte: `PUT/GET /api/files/:id` (máx. 8 GB desde la v208, guardado en streaming).
-- **Roles**: admin / miembro / seguidor (solo lectura, clase CSS `.readonly .write{display:none}`).
+- **Roles**: admin / miembro / seguidor (solo lectura, clase CSS `.readonly .write{display:none}`). El rol lo fija quien invita (correo + rol, por proyecto)
+  y nadie puede cambiar el suyo (nº 251).
 - **Autoría de tareas**: solo quien crea una tarea puede modificarla o borrarla (`createdById`; ver nº 44); su estado lo
   pueden cambiar también el responsable y el administrador (nº 82).
 
@@ -76,8 +77,8 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   `{ desktop: true }` PC 1440×900), **bloquea** los CDN (todo va en `vendor/`) y `expectNoErrors` falla si hubo errores de JS
   **o** entradas en el registro de errores. Un archivo por área: `app` (pantallas, ventanas, avisos), `viewer` (visor y
   anotaciones), `camera`, `equipment`, `ocr`, `model3d`, `measure3d`, `plansmove`, `projectmenu`, `share`, `feedback`, `offline`,
-  `metrados`, `memory`, `diagnostics`, `cloudbackup`, `devicebackup`, `photoreport`, `planscale`, `security`, `restoreany`, `modelsearch`, `demoproject`, `swipe`, `overflow`. Las pruebas de una función se hacen en teléfono **y** en PC.
-  Total actual: 48 pruebas del servidor + 179 e2e. Desde la v153 los archivos e2e corren **3 a la vez**
+  `metrados`, `memory`, `diagnostics`, `cloudbackup`, `devicebackup`, `photoreport`, `planscale`, `security`, `restoreany`, `modelsearch`, `demoproject`, `swipe`, `overflow`, `invites` (con el servidor de equipo). Las pruebas de una función se hacen en teléfono **y** en PC.
+  Total actual: 57 pruebas del servidor + 182 e2e. Desde la v153 los archivos e2e corren **3 a la vez**
   (`--test-concurrency=3`, ~3 min en total con `npm test`; antes ~6,5 min): cada archivo tiene su propio servidor y navegador,
   así que una prueba nueva no debe depender de otro archivo. Si un archivo crece mucho, partirlo por tema (como `viewer.test.mjs`).
 - CI: `.github/workflows/ci.yml` (Node 22, `npm ci`, `playwright install --with-deps chromium`, check + servidor + e2e).
@@ -143,6 +144,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 | `js/plans/loupe.js` | Lupa al dibujar con el dedo (imagen + lienzo nítido del PDF + anotaciones en vivo con `<use>`) |
 | `js/views/auth.js`, `js/views/account.js` | Acceso (login/registro/recuperar, invitación) y «Mi cuenta» (`#/account`) |
 | `js/views/viewer.js` | Visor de planos: gestos/pellizco, pines, modos view/add/place/draw/photo (plantilla en `viewertpl.js`, selector en `sheetpicker.js`, búsqueda en `findtext.js`, teclado en `viewerkeys.js`; desde la v153 también `plans/viewport.js` zoom y coordenadas, `viewerhistory.js` deshacer/rehacer, `viewerfocus.js` barra plegable y «solo el plano», `viewercompare.js` comparar, `autolinks.js` `mountAutoLinks`) |
+| `js/project/invites.js`, `server/mail.js` | Invitar a un proyecto (correo + rol, nº 251), invitaciones recibidas en el inicio; envío SMTP y textos de los correos |
 | `js/core/icons.js` | Iconos SVG de línea por nombre (`icon('pin')`) para menú, barras y visor |
 | `js/plans/linkpins.js` | Enlaces a otros planos (`type:'link'`) y archivos adjuntos (`type:'attach'`) en el plano |
 | `js/media/video.js` | Reducir videos a 720p / 30 fps (canvas + MediaRecorder) |
@@ -184,12 +186,12 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 
 ## Historial
 
-El registro numerado de todo lo hecho (nº 1-250, con detalles, causas y pruebas) está en **`docs/historial.md`**. Los «nº N»
+El registro numerado de todo lo hecho (nº 1-251, con detalles, causas y pruebas) está en **`docs/historial.md`**. Los «nº N»
 de este archivo y del código remiten a él. Al terminar una funcionalidad, añadir ahí su entrada con el número siguiente
-(próximo: **nº 251**) y, si cambia la forma de trabajar, actualizar también este archivo.
+(próximo: **nº 252**) y, si cambia la forma de trabajar, actualizar también este archivo.
 
 ## Estado actual (para retomar)
-- Última versión publicada: **v256** (`CACHE` en `sw.js`; tutoriales en vídeo, nº 248, y su botón en el inicio, nº 249; sin apartado de Novedades, nº 250; copia de seguridad con dos opciones, nº 247; textos largos que se salían, nº 246; sin destello al ampliar, nº 245; nombre y barras quietos al pasar de plano, nº 244; deslizar entre planos sin paradas, nº 243; la Torre Mirador como proyecto de ejemplo y su 3D solo ahí, nº 242; tareas dentro del modelo 3D quitadas, nº 241; buscador del modelo 3D, nº 239; restaurar copias en cualquier formato, nº 238; auditoría de seguridad, nº 237; escala solo manual, nº 236; icono de wincha para Metrados, nº 235; metrados de vuelta como beta, nº 234; escala general de los planos en Ajustes del proyecto, nº 233; encabezados y botones en azul liso, nº 232; respuesta inmediata al tocar y esquinas redondeadas, nº 231; dos combinaciones de colores del icono a prueba en ⚙ › Apariencia, nº 228; copia compartida en partes de menos de 50 MB, nº 224; copia en un solo archivo compartible (PDF), nº 223; estados de Equipos en desplegable, nº 221; visor 3D sin WebGL explicado, nº 220), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v257** (`CACHE` en `sw.js`; invitaciones por correo con rol y confirmación del correo, nº 251; tutoriales en vídeo, nº 248, y su botón en el inicio, nº 249; sin apartado de Novedades, nº 250; copia de seguridad con dos opciones, nº 247; textos largos que se salían, nº 246; sin destello al ampliar, nº 245; nombre y barras quietos al pasar de plano, nº 244; deslizar entre planos sin paradas, nº 243; la Torre Mirador como proyecto de ejemplo y su 3D solo ahí, nº 242; tareas dentro del modelo 3D quitadas, nº 241; buscador del modelo 3D, nº 239; restaurar copias en cualquier formato, nº 238; auditoría de seguridad, nº 237; escala solo manual, nº 236; icono de wincha para Metrados, nº 235; metrados de vuelta como beta, nº 234; escala general de los planos en Ajustes del proyecto, nº 233; encabezados y botones en azul liso, nº 232; respuesta inmediata al tocar y esquinas redondeadas, nº 231; dos combinaciones de colores del icono a prueba en ⚙ › Apariencia, nº 228; copia compartida en partes de menos de 50 MB, nº 224; copia en un solo archivo compartible (PDF), nº 223; estados de Equipos en desplegable, nº 221; visor 3D sin WebGL explicado, nº 220), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Copia en un solo archivo (nº 223-224)**: en su teléfono falló con «Permission denied» (copia > 50 MB, límite de Chrome); desde la
   v230 va en partes. Pendiente de confirmar que envía cada parte por WhatsApp y que se restaura eligiendo todas las partes descargadas.
@@ -204,7 +206,6 @@ de este archivo y del código remiten a él. Al terminar una funcionalidad, aña
 - **Colores del icono, a prueba (nº 228)**: el usuario está probando «1 · Marino y amarillo» (por defecto) y «2 · Azul y celeste» en
   ⚙ › Apariencia y dirá cuál se queda. Entonces **quitar la otra y el selector de colores** (pasos en el nº 228 del historial). Claro/Oscuro
   se queda siempre; no proponer más temas.
-- **Antes de publicar**: recordar al usuario cambiar «Compartir proyecto» al modo cooperativo (ver ⚠️ en «Pendiente / ideas»).
 - **Capacidad (nº 217)**: en local, un solo proceso aguanta 10 000 usuarios a la vez sin degradarse (sync p95 4 ms, CPU 50 % de un núcleo)
   y con 15 000 muestra los primeros síntomas (p95 151 ms, picos de CPU del 88 %). La prueba que vale es contra un **servidor de pruebas**
   publicado con k6 desde 4 máquinas de GitHub (pasos en `pruebas/k6/LEEME.md`): proponerla cuando se publique el servidor. Si hiciera
@@ -275,12 +276,10 @@ de este archivo y del código remiten a él. Al terminar una funcionalidad, aña
 
 ## Pendiente / ideas
 - **Deslizar entre planos (nº 243)**: el usuario dice que mejoró (v249); pendiente de confirmar que ya no parpadean el nombre (nº 244) ni el plano al empezar a ampliar (nº 245). No volver a montar el visor durante la animación.
-- ⚠️ **Antes de publicar el servidor** (auditoría nº 237): **verificar el email al registrarse** (hoy quien conozca el email de un invitado entra en su
-  proyecto) y poner un límite de espacio por proyecto. Antes de publicar la app: política de privacidad (Ley 29733) y licencia.
-- ⚠️ **RECORDATORIO PEDIDO POR EL USUARIO (30/11/2026): antes de publicar la app, recordarle que hay que cambiar el enlace de
-  «Compartir proyecto» (nº 128, hoy solo envía una copia .zip) al modo cooperativo**: publicar el servidor de equipo y que el
-  enlace/QR sea una invitación real al proyecto (`#/invite/<token>` del nº 30, con rol y caducidad), para trabajar todos sobre el
-  mismo proyecto en vez de en copias. Sacarlo en cuanto hable de publicar (Play Store, dominio propio o servidor).
+- ⚠️ **Antes de publicar el servidor** (auditoría nº 237): verificar el email ya está (nº 251), pero **solo se exige con `SMTP_URL`**: contratar un
+  servicio de correo y probarlo de verdad. Falta un límite de espacio por proyecto. Antes de publicar la app: política de privacidad (Ley 29733) y licencia.
+- **Compartir proyecto en modo cooperativo** (recordatorio pedido por el usuario el 30/11/2026): hecho en el nº 251. Con servidor, el menú del proyecto
+  invita al mismo proyecto; en local (GitHub Pages) sigue enviando una copia hasta que se publique el servidor.
 - **Play Store (demo), lo que queda** (lista dada al usuario el 30/11/2026; el punto 3, la app, está hecho en el nº 110): elegir un
   **dominio propio** antes de publicar (assetlinks.json en la raíz; cambiar de dirección después pierde los datos de IndexedDB),
   cuenta de Play Console (25 USD; cuentas personales nuevas: prueba cerrada con 12 personas durante 14 días), política de
@@ -302,8 +301,7 @@ de este archivo y del código remiten a él. Al terminar una funcionalidad, aña
   semanal en PDF); **exportar mediciones a Excel** (metrados de ducto, tubería y áreas; reutilizar `buildXlsx` de `js/core/xlsx.js`); RFI; resumen con IA. Hechas también las notas de voz (nº 212). Los protocolos desde Excel se hicieron (nº 213) y el usuario los quitó por poco prácticos (nº 214): no volver a proponerlos. Hechos: registro de equipos con OCR, ubicación en planos, exportación a Excel y lista por carpeta (nº 141-169), verificación en dos pasos (nº 131), citas a
   otros planos (nº 132), nombres del cajetín (nº 133) y fecha/hora en las fotos (nº 136).
 - RFI, presupuestos y horas por tarea; diagrama de Gantt.
-- Avisos fiables con la app cerrada: Web Push desde el servidor (VAPID) cuando se publique; envío de email (SMTP) para
-  recuperar la contraseña e invitaciones; inicio de sesión con Google; verificación del email.
+- Avisos fiables con la app cerrada: Web Push desde el servidor (VAPID) cuando se publique; inicio de sesión con Google.
 - Publicar el servidor (Render/Railway/Fly.io o VPS con disco persistente) cuando el usuario quiera modo equipo real.
 - **Visor 3D, siguientes ideas**: caja de corte (varios planos), detección de
   interferencias entre capas (como Clash Detective), conversión de .nwc con Autodesk Platform Services, ver un modelo 3D y

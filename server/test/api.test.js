@@ -88,15 +88,14 @@ test('otro usuario no puede leer ni escribir en un proyecto ajeno', async () => 
 });
 
 test('invitaciones y roles', async () => {
-  // Invitación a email sin cuenta → se convierte en acceso al registrarse
+  // Email sin cuenta: se registra con su enlace personal
   const inv = await call('POST', `/api/projects/${pid}/access`, { token: ana.token, body: { email: 'carla@obra.test', role: 'seguidor' } });
-  assert.equal(inv.body.status, 'invited');
-  const carla = await register('carla@obra.test', 'Carla');
+  const carla = (await call('POST', '/api/register', { body: { email: 'carla@obra.test', name: 'Carla', password: 'contraseña-segura', invite: inv.body.token } })).body;
   assert.deepEqual(carla.projects, [{ id: pid, role: 'seguidor' }]);
 
-  // Usuario existente → acceso directo
+  // Con cuenta: entra al aceptar
   const add = await call('POST', `/api/projects/${pid}/access`, { token: ana.token, body: { email: 'ben@obra.test', role: 'miembro' } });
-  assert.equal(add.body.status, 'added');
+  assert.equal((await call('POST', `/api/invite/${add.body.token}/accept`, { token: ben.token })).body.project.role, 'miembro');
   const access = await call('GET', `/api/projects/${pid}/access`, { token: ben.token });
   assert.deepEqual(access.body.members.map((m) => m.role).sort(), ['admin', 'miembro', 'seguidor']);
 
