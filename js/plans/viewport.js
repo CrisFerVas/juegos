@@ -2,21 +2,43 @@
 // `state` es el estado del visor ({ scale, tx, ty }, se comparte con el resto del visor); `onApply` se llama tras cada cambio
 // (redibujado nítido del PDF, selección, comparación...).
 
+import { moving, perfLevel } from '../core/perf.js';
+
 const MIN_SCALE = 0.05;
+// Cuánto puede cambiar la escala a mitad de un gesto sin reajustar los pines, según la potencia del dispositivo (nº 260): son
+// ~2-5 px que no se notan en movimiento, y recalcular decenas de pines en cada fotograma era lo que más costaba al ampliar
+const PIN_STEP = [0.03, 0.1, 0.2];
 
 /** Tamaño de los iconos del plano según su tamaño en pantalla (nº 52): 40 % con el plano pequeño, 100 % desde 1600 px. */
 export const pinScaleFor = (planPx) => Math.min(1, Math.max(0.4, planPx / 1600));
 
 export function createViewport({ state, stage, canvas, W, H, maxScale, onApply }) {
-  const apply = () => {
+  let pending = 0;
+  const apply = (inGesture = false) => {
+    cancelAnimationFrame(pending);
+    pending = 0;
+    const whole = fitScale(); // medir antes de escribir: después obligaría al navegador a recalcularlo todo (nº 260)
     stage.style.transform = `translate(${state.tx}px, ${state.ty}px) scale(${state.scale})`;
+    clearTimeout(pinTimer);
+    if (inGesture === true && Math.abs(state.scale / drawnScale - 1) < PIN_STEP[perfLevel()]) pinTimer = setTimeout(sizePins, 120);
+    else sizePins();
+    onApply?.(whole);
+  };
+  let drawnScale = 0, pinTimer = 0;
+  const sizePins = () => {
+    if (state.scale === drawnScale) return;
+    drawnScale = state.scale;
     // Tamaño de pines, fotos, enlaces y adjuntos proporcional al plano en pantalla: pequeños con el plano entero
     // a la vista (no lo tapan aunque haya muchos) y crecen al ampliar hasta su tamaño normal.
     const pinScale = pinScaleFor(Math.max(W, H) * state.scale);
     stage.style.setProperty('--inv', pinScale / state.scale);
     stage.style.setProperty('--px', 1 / state.scale); // 1 px de pantalla en px del plano (trazos de metrados, nº 201)
     stage.classList.toggle('pins-compact', pinScale < 0.7);
-    onApply?.();
+  };
+  /** Durante los gestos: como mucho una vez por fotograma (con dos dedos llegan dos avisos en cada uno). */
+  const applySoon = () => {
+    moving();
+    pending ||= requestAnimationFrame(() => apply(true));
   };
   const fitScale = () => {
     const r = canvas.getBoundingClientRect();
@@ -29,13 +51,13 @@ export function createViewport({ state, stage, canvas, W, H, maxScale, onApply }
     state.ty = (r.height - H * state.scale) / 2;
     apply();
   };
-  const zoomAt = (factor, cx, cy) => {
+  const zoomAt = (factor, cx, cy, done = apply) => {
     const next = Math.min(maxScale, Math.max(MIN_SCALE, state.scale * factor));
     const k = next / state.scale;
     state.tx = cx - (cx - state.tx) * k;
     state.ty = cy - (cy - state.ty) * k;
     state.scale = next;
-    apply();
+    done();
   };
   const zoomCenter = (factor) => {
     const r = canvas.getBoundingClientRect();
@@ -103,5 +125,5 @@ export function createViewport({ state, stage, canvas, W, H, maxScale, onApply }
     }
     lastSize = { width, height };
   }).observe(canvas);
-  return { apply, fit, fitAnimated, fitScale, zoomAt, zoomCenter, centerOn, toPlan };
+  return { apply, applySoon, fit, fitAnimated, fitScale, zoomAt, zoomCenter, centerOn, toPlan };
 }

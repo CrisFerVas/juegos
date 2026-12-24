@@ -4,6 +4,7 @@
 // en las copias; se rehacen si faltan): al abrir un plano se ve al instante, sin esperar a descomprimir la imagen completa.
 import { db, fileBlob, fileUrl, viewKey } from '../core/db.js';
 import { logError } from '../core/errors.js';
+import { whenCalm } from '../core/perf.js';
 
 const KEEP = 6; // planos con la vista preparada a la vez
 const cache = new Map(); // `fileId:ancho` → { canvas, promise }
@@ -92,6 +93,7 @@ export async function warmPreviews(sheets) {
   const [cw, ch] = viewerBox();
   for (const s of sheets) {
     await new Promise((r) => setTimeout(r, 250));
+    await whenCalm();
     if (turn !== warmTurn) return; // otra lista más reciente
     if (!s.width || !s.fileId) continue;
     const width = viewWidth(s, cw, ch);
@@ -189,6 +191,7 @@ export function mountArrival(sheet, stage, container, isMoving, canSharpen = () 
   const putBase = (canvas) => {
     if (!canvas || !img.isConnected) return;
     canvas.className = 'sheet-base';
+    stage.style.background = ''; // la miniatura ya no se ve: que no se vuelva a descomprimir en cada cambio de tamaño
     if (mid) return; // ya está el de media resolución
     img.before(canvas);
   };
@@ -239,7 +242,7 @@ export function mountArrival(sheet, stage, container, isMoving, canSharpen = () 
   else if (container.clientWidth) {
     // Abierto desde la lista (nº 256): con la vista guardada se ve al instante; si aún no la tiene, la miniatura mientras se
     // descomprime la imagen completa, y después se prepara su vista para la próxima vez
-    if (sheet.thumbId) fileUrl(sheet.thumbId).then((u) => u && (stage.style.background = `#fff url("${u}") center / 100% 100% no-repeat`)).catch(logError('Miniatura del plano'));
+    if (sheet.thumbId) fileUrl(sheet.thumbId).then((u) => u && !stage.querySelector('.sheet-base') && (stage.style.background = `#fff url("${u}") center / 100% 100% no-repeat`)).catch(logError('Miniatura del plano'));
     const { clientWidth: cw, clientHeight: ch } = container;
     const now = cache.get(`${sheet.fileId}:${viewWidth(sheet, cw, ch)}`)?.canvas;
     if (now) cover(now);

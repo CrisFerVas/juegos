@@ -5,6 +5,7 @@ import { session } from '../core/sync.js';
 import { backupState } from '../backup/backupstate.js';
 import { cloudReady, cloudState } from '../backup/cloudbackup.js';
 import { appVersion } from './appsettings.js';
+import { LEVELS, perfLevel } from '../core/perf.js';
 
 const errors = () => self.ObraErrors?.list() || [];
 
@@ -26,6 +27,7 @@ export async function deviceInfo() {
     'Instalada como app': matchMedia('(display-mode: standalone)').matches ? 'Sí' : 'No',
     Conexión: navigator.onLine ? 'Con conexión' : 'Sin conexión',
     Pantalla: `${screen.width}×${screen.height} @${devicePixelRatio}x`,
+    Rendimiento: `${LEVELS[perfLevel()]} (${navigator.hardwareConcurrency || '?'} núcleos, ${navigator.deviceMemory || '?'} GB)`,
     'Espacio usado': est ? `${Math.round((est.usage || 0) / 1048576)} MB de ${Math.round((est.quota || 0) / 1048576)} MB` : '—',
     'Protección contra borrado': persisted == null ? '—' : persisted ? 'Sí' : 'No',
     Datos: `${projects} proyectos · ${sheets} planos · ${tasks} tareas · ${files} archivos`,

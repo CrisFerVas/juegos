@@ -2,6 +2,7 @@ import { db } from './core/db.js';
 import { esc, toast, initials, trackOverlay, logError, appBusy } from './core/ui.js';
 import { icon } from './core/icons.js';
 import { applyTheme } from './core/theme.js';
+import { startPerf } from './core/perf.js';
 import { statusOf, isOverdue } from './core/db.js';
 import { session, initSession, onSync, logout, canEdit, roleOf, ROLE_LABELS, syncNow, acceptInvite, updateAccount, api } from './core/sync.js';
 import { renderAuth } from './views/auth.js';
@@ -547,6 +548,7 @@ function showLogin(message, invite = null, verify = false) {
   });
 }
 
+startPerf();
 boot();
 
 // Safari (iPhone/iPad) ignora user-scalable=no: se bloquea el gesto de ampliar la página

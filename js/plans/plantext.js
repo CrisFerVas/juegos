@@ -4,6 +4,7 @@
 
 import { db } from '../core/db.js';
 import { withDoc } from './hires.js';
+import { whenCalm } from '../core/perf.js';
 import { loadPdfJs } from '../media/media.js';
 
 const KEY = 'plantext:v1:';
@@ -131,6 +132,7 @@ export function warmTextIndex(sheets, key = '') {
       const k = keyOf(sheet);
       if (memo.has(k) || Array.isArray(await db.metaGet(k).catch(() => null))) continue;
       await visible();
+      await whenCalm();
       await idle();
       await sheetTextIndex(sheet).catch(() => {}); // PDF no disponible: se intentará al buscar
       await new Promise((r) => setTimeout(r, 600));

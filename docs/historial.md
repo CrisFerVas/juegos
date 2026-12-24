@@ -2535,3 +2535,16 @@ en el mismo commit que el cambio.
     - Prueba en `app.test.mjs` (teléfono y PC, falla sin el arreglo).
     - **v264**: las ventanas «Categorías» y la ficha de un equipo ponían el cursor en el primer campo y lo quitaban a los 60 ms en el teléfono; `modal({ quiet: true })`
       directamente no lo pone (el teclado podía asomar, y en la CI se perdía un Intro).
+
+260. **La app se adapta a la potencia del dispositivo (v265)**. El usuario pasó a un Motorola G17 (gama de entrada: Helio G81, Mali-G52) y lo notaba menos fluido que
+    su Samsung. Medido con el procesador frenado 6 veces, pantalla de densidad 2,75, 60 planos y 300 tareas:
+    - **Trabajo de fondo mientras se desplaza**: en un teléfono nuevo están por preparar las vistas y el texto de todos los planos, y se hacía a la vez que se movía la
+      lista. Ahora esperan a que nadie toque la pantalla (`whenCalm`): 63 pausas → 25 en 21 s (casi lo mismo que sin nada pendiente).
+    - **Ampliar un plano con 60 tareas**: cada dedo escribía la posición y volvía a medir la pantalla, dos veces por fotograma, y el tamaño de los pines recalculaba también
+      las anotaciones. Una vez por fotograma (`applySoon`), medir antes de escribir, pines cada 3-20 % de cambio (exactos al parar), y la miniatura de debajo se suelta.
+      Pausas 7,0 → 3,5 s; código 4,2 → 0,9 s; estilos 2,7 → 0,7 s.
+    - **Niveles** (`js/core/perf.js`): mide los fotogramas de los primeros gestos y de uno de cada seis; dos malos bajan un nivel, 20 buenos suben. Ligero: el afinado a mitad
+      del pellizco va al 60 %, menos margen y sin animaciones de entrada. Mínimo: se afina al soltar. Lectores de OCR: 4/2/1. Quieto, la calidad es la misma.
+    - Probado y descartado: `content-visibility` en las listas (abren antes, pero las pausas al desplazar pasaban de 2,5 a 7,9 s) y `decoding="async"` en las miniaturas.
+      `Input.synthesizeScrollGesture` no movía la página: comprobar que llegan avisos de `scroll` antes de creer una medida.
+    - Pruebas: 2 en `sharpzoom.test.mjs`; `newPhone` fija el nivel 0 (`perf: null` para que lo mida la app).

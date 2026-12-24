@@ -10,6 +10,7 @@ import { esc, modal, toast, progressToast, logError } from '../core/ui.js';
 import { withDoc, mapPage, regionFilter } from './hires.js';
 import { hasText, ocrKeyOf, forgetTextMemo, fold, sheetTextIndex } from './plantext.js';
 import { loadPdfJs } from '../media/media.js';
+import { perfLevel } from '../core/perf.js';
 
 const BASE = new URL('../../vendor/tesseract/', import.meta.url).href;
 const TILE = 2048;
@@ -27,7 +28,7 @@ function ocrThreads() {
   const cores = navigator.hardwareConcurrency || 4;
   const mem = navigator.deviceMemory || 4;
   const byMem = mem >= 6 ? 4 : mem >= 4 ? 3 : mem >= 2 ? 2 : 1;
-  return Math.max(1, Math.min(4, cores - 1, byMem));
+  return Math.max(1, Math.min(4, cores - 1, byMem, [4, 2, 1][perfLevel()])); // en un aparato justo, que se pueda seguir usando
 }
 
 // Idioma español (gzip) con extensión .wasm (nº 150): la vista previa de Claude no sirve .gz. Tesseract pide

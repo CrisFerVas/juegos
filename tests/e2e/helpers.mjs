@@ -71,7 +71,8 @@ export async function launch() {
  * Página nueva como un teléfono (Pixel 7) en un contexto limpio (IndexedDB vacía).
  * Devuelve { page, context, errors }: `errors` acumula errores de JS de la página.
  */
-export async function newPhone(browser, { serviceWorkers = 'block', desktop = false, bypassCSP = false } = {}) {
+export async function newPhone(browser, { serviceWorkers = 'block', desktop = false, bypassCSP = false, perf = { level: 0, fixed: true } } = {}) {
+  // perf: nivel de rendimiento fijo (nº 260), para que las pruebas no dependan de lo rápido que sea el ordenador; null = lo mide la app
   // bypassCSP: solo para pruebas que evalúan código como texto (measure3d); las demás corren con la política de seguridad puesta
   // desktop: PC con ratón (1440×900) en vez del teléfono
   const device = desktop ? { viewport: { width: 1440, height: 900 } } : devices['Pixel 7'];
@@ -89,6 +90,7 @@ export async function newPhone(browser, { serviceWorkers = 'block', desktop = fa
       /* sin almacenamiento */
     }
   });
+  if (perf) await context.addInitScript((v) => { try { localStorage.setItem('obraplan.perf', v); } catch { /* sin almacenamiento */ } }, JSON.stringify(perf));
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));

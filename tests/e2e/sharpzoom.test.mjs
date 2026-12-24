@@ -90,6 +90,14 @@ for (const desktop of [false, true]) {
     }, null, { timeout: 15000 });
     await zoomIn(12);
     await sharp();
+    // El definitivo (con margen) sustituye al que se dibujó a mitad del gesto: esperar a que no cambie
+    await page.evaluate(async () => {
+      for (let c = null, now; ; c = now) {
+        now = document.querySelector('#stage canvas.hires');
+        if (now && now === c) return;
+        await new Promise((r) => setTimeout(r, 700));
+      }
+    });
 
     // Mover un poco: el mismo lienzo ya lo cubre
     await page.evaluate(() => {
@@ -233,5 +241,84 @@ test('sin PDF legible, al ampliar se usa la imagen completa', async () => {
     for (let i = 0; i < 6; i++) s.parentElement.dispatchEvent(new WheelEvent('wheel', { deltaY: -240, clientX: r.x + r.width / 2, clientY: r.y + r.height / 2, bubbles: true, cancelable: true }));
   });
   await page.waitForFunction(() => !document.querySelector('#stage.lite, #stage.covered'), null, { timeout: 8000 });
+  await context.close();
+});
+
+test('dispositivo poco potente (nº 260): no se redibuja a mitad del pellizco, y al soltar queda igual de nítido', async () => {
+  const { page, context, errors } = await newPhone(browser, { perf: { level: 2, fixed: true } });
+  await openApp(page, server.url);
+  await openPlan(page);
+  await page.waitForSelector('#stage.lite', { timeout: 15000 });
+  await page.waitForTimeout(1500); // PDF leído
+  const box = await page.locator('#stage').evaluate((s) => {
+    const r = s.parentElement.getBoundingClientRect();
+    return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+  });
+  await page.evaluate(() => {
+    const st = document.querySelector('#stage');
+    window.__w = { frames: 0, writes: 0 };
+    new MutationObserver(() => window.__w.writes++).observe(st, { attributes: true, attributeFilter: ['style'] });
+    const f = () => (window.__w.frames++, requestAnimationFrame(f));
+    requestAnimationFrame(f);
+  });
+  const cdp = await context.newCDPSession(page);
+  const pts = (d) => [{ x: box.x - d, y: box.y, id: 1 }, { x: box.x + d, y: box.y, id: 2 }];
+  const pinch = async () => {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: pts(30) });
+    for (let i = 1; i <= 30; i++) {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: pts(30 + i * 5) });
+      await page.waitForTimeout(10);
+    }
+  };
+  await pinch(); // con uno aún basta el fondo de media resolución
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await page.waitForTimeout(300);
+  await pinch();
+  const mid = await page.evaluate(() => ({ ...window.__w, hires: document.querySelectorAll('#stage canvas.hires').length }));
+  assert.equal(mid.hires, 0, 'dibujó a mitad del gesto');
+  assert.ok(mid.writes <= mid.frames + 2, `más de un cambio por fotograma: ${JSON.stringify(mid)}`);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await page.waitForFunction(() => {
+    const c = document.querySelector('#stage canvas.hires');
+    return c && Math.abs(c.width / c.getBoundingClientRect().width / devicePixelRatio - 1) < 0.03;
+  }, null, { timeout: 15000 });
+  // Los pines quedan con su tamaño exacto al terminar
+  assert.ok(await page.evaluate(() => {
+    const st = document.querySelector('#stage'), k = new DOMMatrix(getComputedStyle(st).transform).a;
+    return Math.abs(Number(st.style.getPropertyValue('--px')) * k - 1) < 1e-3;
+  }));
+  await expectNoErrors(page, errors);
+  await context.close();
+});
+
+test('rendimiento (nº 260): baja de nivel si faltan fotogramas, vuelve a subir si va sobrado y lo pesado espera al dedo', async () => {
+  const { page, context, errors } = await newPhone(browser, { perf: null });
+  await context.addInitScript(() => {
+    Object.defineProperty(navigator, 'deviceMemory', { get: () => 8 });
+    Object.defineProperty(navigator, 'hardwareConcurrency', { get: () => 8 });
+  });
+  await openApp(page, server.url);
+  const r = await page.evaluate(async () => {
+    const { judge, perfLevel, whenCalm, moving } = await import('/js/core/perf.js');
+    const slow = Array(20).fill(45), fine = Array(20).fill(16.7), out = [perfLevel()];
+    judge(slow);
+    out.push(perfLevel()); // una vez no basta
+    judge(slow);
+    out.push(perfLevel());
+    judge(slow);
+    judge(slow);
+    judge(slow);
+    judge(slow);
+    out.push(perfLevel(), document.documentElement.dataset.perf, JSON.parse(localStorage.getItem('obraplan.perf')).level);
+    for (let i = 0; i < 80; i++) judge(fine);
+    out.push(perfLevel());
+    moving();
+    const t = performance.now();
+    await whenCalm(400);
+    return { out, waited: performance.now() - t };
+  });
+  assert.deepEqual(r.out, [0, 0, 1, 2, '2', 2, 1]);
+  assert.ok(r.waited >= 380, `esperó ${r.waited} ms`);
+  await expectNoErrors(page, errors);
   await context.close();
 });

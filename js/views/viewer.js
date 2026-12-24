@@ -117,22 +117,22 @@ export async function renderViewer(view, ctx, sheetId, params) {
   const arrival = mountArrival(sheet, stage, canvas, () => pointers.size > 0 || !!swipeRef?.isMoving(), () => !!pdfLayer?.canSharpen());
   // Con el plano entero a la vista, su capa se guarda ya pintada para moverla sin repintar; al ampliar se suelta (se vería borroso)
   let layerScale = 0, layerTimer = 0;
-  const keepLayer = () => {
+  const keepLayer = (whole) => {
     if (state.scale === layerScale) return;
     layerScale = state.scale;
     stage.classList.remove('still');
     clearTimeout(layerTimer);
-    if (state.scale <= fitScale() * 1.08) layerTimer = setTimeout(() => stage.classList.add('still'), 200);
+    if (state.scale <= whole * 1.08) layerTimer = setTimeout(() => stage.classList.add('still'), 200);
     else arrival.zoomed();
   };
-  const { apply, fit, fitAnimated, fitScale, zoomAt, zoomCenter, centerOn, toPlan } = createViewport({
+  const { apply, applySoon, fit, fitAnimated, fitScale, zoomAt, zoomCenter, centerOn, toPlan } = createViewport({
     state, stage, canvas, W, H, maxScale: MAX_SCALE,
-    onApply: () => {
+    onApply: (whole) => {
       pdfLayer?.schedule();
       markupRef?.refreshSelection();
       markupRef?.refreshClipWin();
       compareRef?.update();
-      keepLayer();
+      keepLayer(whole);
     },
   });
   // Ajustado a la pantalla desde el primer fotograma (nº 166): si no, mientras se cargaban fotos y anotaciones el plano se
@@ -729,7 +729,7 @@ export async function renderViewer(view, ctx, sheetId, params) {
         touched = true;
         state.tx += e.clientX - gesture.lastX;
         state.ty += e.clientY - gesture.lastY;
-        apply();
+        applySoon();
       }
       gesture.lastX = e.clientX;
       gesture.lastY = e.clientY;
@@ -741,7 +741,7 @@ export async function renderViewer(view, ctx, sheetId, params) {
       const r = canvas.getBoundingClientRect();
       state.tx += mid.x - gesture.mid.x;
       state.ty += mid.y - gesture.mid.y;
-      zoomAt(dist / gesture.dist, mid.x - r.left, mid.y - r.top);
+      zoomAt(dist / gesture.dist, mid.x - r.left, mid.y - r.top, applySoon);
       gesture.dist = dist;
       gesture.mid = mid;
     }
@@ -1026,7 +1026,7 @@ export async function renderViewer(view, ctx, sheetId, params) {
     e.preventDefault();
     const r = canvas.getBoundingClientRect();
     const delta = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
-    zoomAt(Math.exp(-delta * 0.0015), e.clientX - r.left, e.clientY - r.top);
+    zoomAt(Math.exp(-delta * 0.0015), e.clientX - r.left, e.clientY - r.top, applySoon);
   }, { passive: false });
 
   view.querySelector('#zoom-in').onclick = () => zoomCenter(1.4);

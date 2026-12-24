@@ -2975,3 +2975,9 @@ body { overflow-wrap: break-word; }
 /* Verde de los textos «conforme» con contraste suficiente para leerse al sol (nº 255) */
 :root { --ok-text: #15803d; }
 :root[data-theme="dark"] { --ok-text: #4ade80; }
+
+/* Dispositivos menos potentes (nº 260). No usar `content-visibility` en las listas: abren antes, pero se desplazan peor (medido) */
+/* Las anotaciones no usan el tamaño de los pines: así un cambio de escala no las recalcula todas */
+.stage > svg.markups { --inv: 1; --px: 1; }
+/* Niveles ligero y mínimo (`js/core/perf.js`): sin animaciones de entrada */
+:root:is([data-perf="1"], [data-perf="2"]) :is(#view > *, .eq-row, .folder-body, .modal-backdrop, .modal, .app-menu, .viewer-pop, .viewer-menu, .status-filters, .flyout, .fab-menu button):not(.closing, .closing *) { animation: none !important; }
