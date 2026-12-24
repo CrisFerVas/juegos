@@ -648,7 +648,7 @@ fieldset.plain:disabled input, fieldset.plain:disabled select, fieldset.plain:di
 .form-card-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .form-card-title { font-size: 1rem; }
 .form-card-meta { display: flex; flex-wrap: wrap; gap: 4px 12px; }
-.form-card-meta .ok, .check-summary .ok { color: #16a34a; font-weight: 600; }
+.form-card-meta .ok, .check-summary .ok { color: var(--ok-text); font-weight: 600; }
 .form-card-meta .nc, .check-summary .nc { color: var(--danger); font-weight: 600; }
 .form-kind { display: inline-block; font-size: .72rem; font-weight: 700; letter-spacing: .05em; padding: 2px 8px; border-radius: var(--radius); background: var(--surface-2); color: var(--muted); }
 .form-kind.kind-daily { background: #dbeafe; color: #1d4ed8; }
@@ -2971,3 +2971,7 @@ body { overflow-wrap: break-word; }
 }
 .access-list .pending .access-who { flex: 1 1 200px; overflow-wrap: anywhere; }
 .auth-code { font-size: 1.3rem; letter-spacing: .2em; }
+
+/* Verde de los textos «conforme» con contraste suficiente para leerse al sol (nº 255) */
+:root { --ok-text: #15803d; }
+:root[data-theme="dark"] { --ok-text: #4ade80; }

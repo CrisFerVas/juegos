@@ -661,7 +661,10 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = 
 
         if (!role) {
           // Un proyecto nuevo lo crea quien lo sube, que pasa a ser administrador.
-          const isNewProject = ch.store === 'projects' && ch.op === 'put' && !q.projectKnown.get(projectId, projectId);
+          // Uno que se eliminó solo puede recuperarlo, desde una copia, quien lo eliminó (el propietario, nº 255).
+          const wiped = ch.restore === true && ch.store === 'projects' ? q.doc.get('projects', projectId) : null;
+          const recovers = !!wiped?.deleted && wiped.updated_by === user.id && !q.projectMembers.all(projectId).length;
+          const isNewProject = ch.store === 'projects' && ch.op === 'put' && (recovers || !q.projectKnown.get(projectId, projectId));
           if (!isNewProject) {
             rejected.push({ store: ch.store, id: ch.id, reason: 'sin acceso' });
             continue;
@@ -683,7 +686,7 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = 
           continue;
         }
 
-        const existing = q.doc.get(ch.store, ch.id);
+        let existing = q.doc.get(ch.store, ch.id);
         if (existing && existing.project_id !== projectId) {
           rejected.push({ store: ch.store, id: ch.id, reason: 'conflicto de identificador' });
           continue;
@@ -713,8 +716,12 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = 
         let rev = Number.isSafeInteger(ch.rev) ? ch.rev : now;
 
         if (existing && existing.deleted) {
-          echo.add(key); // no se resucitan documentos borrados
-          continue;
+          if (ch.restore !== true) {
+            echo.add(key); // no se resucitan documentos borrados…
+            continue;
+          }
+          rev = Math.max(rev, existing.rev + 1); // …salvo los que se recuperan de una copia de seguridad (nº 255)
+          existing = undefined;
         }
         if (existing) {
           const current = JSON.parse(existing.data);
@@ -749,6 +756,11 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = 
           } else if (rev < existing.rev) {
             echo.add(key); // la versión del servidor es más reciente
             continue;
+          }
+          // El número lo fija el servidor: si se cortó la respuesta con el nuevo, el reintento traía el antiguo y quedaba repetido (nº 255)
+          if ((ch.store === 'tasks' || ch.store === 'forms') && Number.isInteger(current.number) && data.number !== current.number) {
+            data.number = current.number;
+            echo.add(key);
           }
         } else if (ch.store === 'tasks' || ch.store === 'forms') {
           if (ch.store === 'tasks') data.createdById = user.id; // la autoría la pone el servidor

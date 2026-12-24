@@ -101,16 +101,21 @@ export const db = {
   all: (store) => run(store, 'readonly', (tx) => tx.objectStore(store).getAll()).then(normalizeAll(store)),
   byProject: (store, projectId) => run(store, 'readonly', (tx) => tx.objectStore(store).index('projectId').getAll(projectId)).then(normalizeAll(store)),
 
-  async put(store, obj) {
+  /** `restore`: viene de una copia de seguridad; en el servidor puede recuperar algo que se había borrado (nº 255). */
+  async put(store, obj, { restore = false } = {}) {
     if (STORES.includes(store)) cleanCodes(obj);
     if (!tracking || !STORES.includes(store)) {
       await run(store, 'readwrite', (tx) => tx.objectStore(store).put(obj));
       return obj;
     }
-    obj._rev = Date.now();
+    // Siempre posterior a la versión que se editó: con el reloj del teléfono atrasado, el servidor descartaba el cambio (nº 255)
+    obj._rev = Math.max(Date.now(), (Number.isSafeInteger(obj._rev) ? obj._rev : 0) + 1);
     await run([store, 'outbox'], 'readwrite', (tx) => {
       tx.objectStore(store).put(obj);
-      tx.objectStore('outbox').put(outboxEntry(store, obj.id, store === 'projects' ? obj.id : obj.projectId, 'put'));
+      const box = tx.objectStore('outbox');
+      const entry = outboxEntry(store, obj.id, store === 'projects' ? obj.id : obj.projectId, 'put');
+      if (restore) box.put({ ...entry, restore });
+      else box.get(entry.key).onsuccess = (e) => box.put(e.target.result?.restore ? { ...entry, restore: true } : entry);
     });
     onLocalChange?.();
     return obj;
@@ -131,6 +136,13 @@ export const db = {
 
   // Escrituras que llegan del servidor: no generan cambios pendientes.
   applyRemote: (store, obj) => run(store, 'readwrite', (tx) => tx.objectStore(store).put(cleanCodes(obj))),
+  /** Como `applyRemote`, salvo que se haya editado aquí mientras llegaba (ese cambio saldrá en la próxima sincronización). */
+  applyRemoteIfIdle: (store, obj) =>
+    run([store, 'outbox'], 'readwrite', (tx) => {
+      tx.objectStore('outbox').get(`${store}:${obj.id}`).onsuccess = (e) => {
+        if (!e.target.result) tx.objectStore(store).put(cleanCodes(obj));
+      };
+    }),
   removeRemote: (store, id) => run(store, 'readwrite', (tx) => tx.objectStore(store).delete(id)),
 
   outboxAll: () => run('outbox', 'readonly', (tx) => tx.objectStore('outbox').getAll()),
@@ -415,11 +427,13 @@ export function isOverdue(task) {
   return task.dueDate < todayISO();
 }
 
-export function todayISO() {
-  const d = new Date();
+/** Día (AAAA-MM-DD) en la hora del dispositivo. Con `toISOString()` a secas sale el día de Londres: en Perú, desde las 19:00, el siguiente (nº 255). */
+export function dayISO(at = Date.now()) {
+  const d = new Date(at);
   d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
   return d.toISOString().slice(0, 10);
 }
+export const todayISO = () => dayISO();
 
 // ---------- Copia de seguridad ----------
 function blobToDataURL(blob) {
@@ -459,11 +473,12 @@ export async function importProject(backup) {
     return map.get(id);
   };
   const project = { ...backup.project, id: remap(backup.project.id), updatedAt: Date.now() };
+  if (project.planScale?.sheetId) project.planScale = { ...project.planScale, sheetId: remap(project.planScale.sheetId) };
   const pid = project.id;
   await db.put('projects', project);
   for (const f of backup.files || []) {
     const blob = await (await fetch(f.data)).blob();
-    await db.put('files', { id: remap(f.id), projectId: pid, blob, type: f.type, name: f.name, createdAt: Date.now() });
+    await db.put('files', { id: remap(f.id), projectId: pid, blob, type: f.type, name: f.name, size: blob.size, createdAt: Date.now() });
   }
   for (const m of backup.members || []) await db.put('members', { ...m, id: remap(m.id), projectId: pid });
   for (const s of backup.sheets || []) {

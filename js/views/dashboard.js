@@ -1,4 +1,4 @@
-import { STATUSES, statusOf, isOverdue, todayISO } from '../core/db.js';
+import { STATUSES, statusOf, isOverdue, todayISO, dayISO } from '../core/db.js';
 import { esc, avatar, fmtDate } from '../core/ui.js';
 import { openTaskDrawer, newTaskForm } from './taskDetail.js';
 import { renderProgressChart } from '../project/progresschart.js';
@@ -21,7 +21,7 @@ export function renderDashboard(view, ctx) {
   const weekAgo = Date.now() - 7 * 86400000;
   const closedWeek = tasks.filter((t) => !statusOf(t.status).open && (t.completedAt || 0) >= weekAgo);
   const today = todayISO();
-  const in7 = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
+  const in7 = dayISO(Date.now() + 7 * 86400000);
   const upcoming = open.filter((t) => t.dueDate && t.dueDate >= today && t.dueDate <= in7).sort((a, b) => a.dueDate.localeCompare(b.dueDate));
   const pct = tasks.length ? Math.round(((tasks.length - open.length) / tasks.length) * 100) : 0;
 
@@ -66,7 +66,7 @@ export function renderDashboard(view, ctx) {
     total: () => `<h3>Tareas por estado</h3>${bars(byStatus, tasks.length)}${tasksLink('status=all', 'Ver todas las tareas')}`,
     open: () => `<div class="kpi-cols"><div><h3>Por responsable</h3>${bars(byAssignee)}</div><div><h3>Por categoría</h3>${bars(byCat)}</div></div>${tasksLink('status=open', 'Ver las abiertas')}`,
     overdue: () => `<h3>Vencidas <span class="pill pill-danger">${overdue.length}</span></h3>${list(overdue, 'Nada vencido')}${overdue.length ? tasksLink('overdue=1', 'Ver todas las vencidas') : ''}`,
-    closed: () => `<h3>Cerradas en los últimos 7 días</h3>${list(closedWeek.sort((a, b) => (b.completedAt || 0) - (a.completedAt || 0)), 'Ninguna tarea cerrada en los últimos 7 días.', (t) => new Date(t.completedAt).toISOString().slice(0, 10))}`,
+    closed: () => `<h3>Cerradas en los últimos 7 días</h3>${list(closedWeek.sort((a, b) => (b.completedAt || 0) - (a.completedAt || 0)), 'Ninguna tarea cerrada en los últimos 7 días.', (t) => dayISO(t.completedAt))}`,
     sheets: () => `<h3>Planos con tareas abiertas</h3>${openSheets.length ? `<ul class="mini-list">${openSheets.slice(0, 8).map(({ sh, n }) => `
         <li class="mini-task"><a class="mini-sheet" href="#/p/${project.id}/plans/${sh.id}"><span class="mini-task-title">${esc(sh.docId ? `${sh.docName} · pág. ${sh.docPage}` : sh.name)}</span><span class="pill">${n} abierta${n === 1 ? '' : 's'}</span></a></li>`).join('')}</ul>` : '<p class="muted small">Ningún plano tiene tareas abiertas.</p>'}<a class="btn btn-sm kpi-more" href="#/p/${project.id}/plans">Ir a Planos ›</a>`,
   };

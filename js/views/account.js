@@ -290,7 +290,7 @@ function renderLocal(view) {
       <form class="card" id="user-form">
         <h3>Tu nombre</h3>
         <p class="muted small">Aparece en comentarios y en el historial de cambios.</p>
-        <input name="user" value="${esc(userName())}" />
+        <input name="user" aria-label="Tu nombre" value="${esc(userName())}" />
         <button class="btn btn-primary">Guardar</button>
       </form>
       <section class="card">

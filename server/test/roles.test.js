@@ -1,0 +1,108 @@
+// Tabla completa de permisos (auditoría nº 255): cada papel × cada acción, llamando a la API directamente (sin pasar por la pantalla),
+// recuperar de una copia lo borrado y poner en marcha el servidor desde la copia diaria de la base de datos.
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { createApp } from '../app.js';
+import { snapshotNow } from '../snapshot.js';
+
+const boot = async (dir) => {
+  const s = createApp({ dataDir: dir, ipLimit: 1000 });
+  await new Promise((r) => s.listen(0, '127.0.0.1', r));
+  return { s, base: `http://127.0.0.1:${s.address().port}`, stop: () => (s.closeAllConnections(), new Promise((r) => s.close(r))) };
+};
+let app, dir;
+before(async () => {
+  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'planmark-roles-'));
+  app = await boot(dir);
+});
+after(async () => {
+  await app.stop();
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+async function call(method, url, token, body, headers = {}, base = app.base) {
+  const raw = typeof body === 'string';
+  const r = await fetch(`${base}/api${url}`, { method, headers: { ...(body && !raw ? { 'Content-Type': 'application/json' } : {}), ...(token ? { Authorization: `Bearer ${token}` } : {}), ...headers }, body: raw ? body : body && JSON.stringify(body) });
+  const text = await r.text();
+  return { status: r.status, body: r.headers.get('content-type')?.includes('json') ? JSON.parse(text) : text };
+}
+const reg = async (name) => (await call('POST', '/register', null, { name, email: `${name}@prueba.invalid`, password: 'contraseña-segura' })).body;
+const put = (store, id, projectId, data, extra = {}) => ({ store, id, projectId, op: 'put', rev: Date.now(), data: { id, projectId, ...data }, ...extra });
+const del = (store, id, projectId) => ({ store, id, projectId, op: 'del' });
+const sync = async (u, ...changes) => (await call('POST', '/sync', u.token, { changes, cursors: {} })).body;
+const seen = async (u, store, id) => (await sync(u)).changes.find((c) => c.store === store && c.id === id)?.data;
+
+test('papeles × acciones: cada uno puede lo suyo y nada más', async () => {
+  const people = {};
+  for (const r of ['propietario', 'admin', 'miembro', 'seguidor', 'ajeno', 'victima']) people[r] = await reg(r);
+  const boss = people.propietario;
+  const P = 'obra';
+  await sync(boss, put('projects', P, undefined, { name: 'Obra' }), put('sheets', 'plano', P, { name: 'A-1' }), put('tasks', 'tarea', P, { number: 1, title: 'De la jefa', status: 'p1', comments: [], activity: [] }), put('files', 'foto', P, { name: 'f' }));
+  await call('PUT', '/files/foto', boss.token, 'bytes', { 'X-Project-Id': P });
+  const join = async (who, role) => {
+    const inv = await call('POST', `/projects/${P}/access`, boss.token, { email: who.user.email, role });
+    assert.equal(inv.status, 201);
+    assert.equal((await call('POST', `/invite/${inv.body.token}/accept`, who.token, {})).status, 200);
+  };
+  for (const r of ['admin', 'miembro', 'seguidor']) await join(people[r], r);
+  await join(people.victima, 'miembro');
+
+  const ok = (r) => (Array.isArray(r.rejected) ? !r.rejected.length : r.status < 300);
+  const ACTIONS = {
+    'ver los datos': [(u) => sync(u).then((r) => ({ status: r.changes.some((c) => c.id === 'plano') ? 200 : 403 })), '11110'],
+    'descargar un archivo': [(u) => call('GET', '/files/foto', u.token), '11110'],
+    'cambiar el proyecto': [(u) => sync(u, put('projects', P, undefined, { name: 'Obra' })), '11000'],
+    'añadir un plano': [(u) => sync(u, put('sheets', `plano-${u.user.name}`, P, { name: 'x' })), '11100'],
+    'borrar un plano': [(u) => sync(u, del('sheets', `plano-${u.user.name}`, P)), '11100'],
+    'subir un archivo': [(u) => call('PUT', `/files/f-${u.user.name}`, u.token, 'x', { 'X-Project-Id': P }), '11100'],
+    'crear una tarea': [(u) => sync(u, put('tasks', `t-${u.user.name}`, P, { title: 'x' })), '11100'],
+    'invitar': [(u) => call('POST', `/projects/${P}/access`, u.token, { email: `x-${u.user.name}@prueba.invalid`, role: 'miembro' }), '11000'],
+    'cambiar el papel de otro': [(u) => call('PATCH', `/projects/${P}/access/${people.victima.user.id}`, u.token, { role: 'seguidor' }), '11000'],
+    'cambiar su propio papel': [(u) => call('PATCH', `/projects/${P}/access/${u.user.id}`, u.token, { role: 'admin' }), '00000'],
+    'quitar al propietario': [(u) => call('DELETE', `/projects/${P}/access/${boss.user.id}`, u.token), '00000'],
+    'ver quién tiene acceso': [(u) => call('GET', `/projects/${P}/access`, u.token), '11110'],
+  };
+  const order = ['propietario', 'admin', 'miembro', 'seguidor', 'ajeno'];
+  for (const [name, [run, want]] of Object.entries(ACTIONS)) {
+    let got = '';
+    for (const r of order) got += ok(await run(people[r])) ? 1 : 0;
+    assert.equal(got, want, `${name} (${order.join(', ')})`);
+  }
+  // Tarea de otra persona: el miembro solo comenta; el administrador, además, cambia el estado; nadie más cambia el título ni la borra
+  for (const r of ['admin', 'miembro', 'seguidor', 'ajeno']) {
+    await sync(people[r], put('tasks', 'tarea', P, { number: 9, title: `de ${r}`, status: r === 'miembro' ? 'verified' : 'done', createdById: people[r].user.id, comments: [{ id: r, at: 1, text: r }], activity: [] }));
+    await sync(people[r], del('tasks', 'tarea', P));
+  }
+  const t = await seen(boss, 'tasks', 'tarea');
+  assert.deepEqual([t.title, t.number, t.createdById, t.status], ['De la jefa', 1, boss.user.id, 'done']);
+  assert.deepEqual(t.comments.map((c) => c.id).sort(), ['admin', 'miembro']);
+  // Eliminar el proyecto: solo el propietario
+  for (const r of ['admin', 'miembro', 'seguidor', 'ajeno']) await sync(people[r], del('projects', P, P));
+  assert.ok(await seen(boss, 'projects', P));
+  await sync(boss, del('projects', P, P));
+  assert.equal(await seen(people.admin, 'projects', P), undefined);
+  // Recuperarlo de una copia: solo quien lo eliminó, y vuelve a ser suyo; los demás no entran solos
+  for (const r of ['admin', 'ajeno']) assert.ok((await sync(people[r], put('projects', P, undefined, { name: 'robo' }, { restore: true }))).rejected.length);
+  assert.ok((await sync(boss, put('projects', P, undefined, { name: 'Obra' }))).rejected.length, 'un cambio atrasado no resucita el proyecto');
+  const back = await sync(boss, put('projects', P, undefined, { name: 'Obra' }, { restore: true }), put('sheets', 'plano', P, { name: 'A-1' }, { restore: true }));
+  assert.deepEqual([back.rejected.length, back.projects.find((p) => p.id === P)], [0, { id: P, role: 'admin', owner: true }]);
+  assert.equal(await seen(people.admin, 'sheets', 'plano'), undefined);
+});
+
+test('recuperar el servidor desde la copia diaria: cuentas, permisos y datos siguen', async () => {
+  const u = await reg('nadia');
+  await sync(u, put('projects', 'np', undefined, { name: 'Obra de Nadia' }), put('sheets', 'ns', 'np', { name: 'S-1' }));
+  const snap = await snapshotNow(dir);
+  const dir2 = fs.mkdtempSync(path.join(os.tmpdir(), 'planmark-recupera-'));
+  fs.copyFileSync(snap, path.join(dir2, 'obraplan.db'));
+  const b = await boot(dir2);
+  const login = await call('POST', '/login', null, { email: 'nadia@prueba.invalid', password: 'contraseña-segura' }, {}, b.base);
+  assert.equal(login.status, 200);
+  const data = (await call('POST', '/sync', login.body.token, { changes: [], cursors: {} }, {}, b.base)).body;
+  assert.equal(data.changes.find((c) => c.id === 'ns').data.name, 'S-1');
+  assert.deepEqual(data.projects, [{ id: 'np', role: 'admin', owner: true }]);
+  await b.stop();
+  fs.rmSync(dir2, { recursive: true, force: true });
+});

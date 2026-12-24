@@ -3,6 +3,7 @@
 // plans/equipitems.js (datos de la lista), views/equipdialogs.js (ventanas), views/equipcard.js (ficha), views/equipexport.js
 // (Excel y fotos) y plans/equiplayer.js (etiquetas del visor).
 
+import { todayISO } from '../core/db.js';
 import { esc, toast, download, progressToast, logError, trackOverlay, listenWhile, fileSafe } from '../core/ui.js';
 import { icon } from '../core/icons.js';
 import { canEdit } from '../core/sync.js';
@@ -314,7 +315,7 @@ export async function renderEquipment(view, ctx, params = new URLSearchParams(),
         return;
       }
       const zip = await blobZip(entries, (i, n, frac) => prog.update(i < n ? `Foto ${i + 1} de ${n}` : 'Guardando…', frac));
-      download(`Fotos-${K.many}-${code}${part}-${new Date().toISOString().slice(0, 10)}.zip`, zip);
+      download(`Fotos-${K.many}-${code}${part}-${todayISO()}.zip`, zip);
       prog.done(`${plural(entries.length, 'foto', 'fotos')} de ${plural(new Set(entries.map((e) => e.equip)).size, 'elemento', 'elementos')}`, 'Fotos descargadas');
     } catch (err) {
       logError('Equipos: fotos')(err);
@@ -329,7 +330,7 @@ export async function renderEquipment(view, ctx, params = new URLSearchParams(),
       const blob = equipmentWorkbook(ctx, current(), { folder: state.folder ? folderName(state.folder) : '', kind });
       const code = fileSafe(ctx.project.code || ctx.project.name || 'proyecto');
       const part = state.folder ? `-${fileSafe(folderName(state.folder))}` : '';
-      download(`${K.file}-${code}${part}-${new Date().toISOString().slice(0, 10)}.xlsx`, blob);
+      download(`${K.file}-${code}${part}-${todayISO()}.xlsx`, blob);
     } catch (err) {
       logError('Equipos: Excel')(err);
       toast('No se pudo crear el archivo de Excel', 'error');

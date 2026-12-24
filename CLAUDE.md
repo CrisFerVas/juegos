@@ -32,14 +32,15 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   exportaciones sin usar.
 - **Documentación**: `CLAUDE.md` (esta guía, lo vigente), `docs/historial.md` (registro numerado nº 1-…), `README.md` (uso),
   `docs/prompt-obraplan.txt` (especificación para otras IA), `docs/prompt-auditoria.md` (auditoría repetible de seguridad y código, nº 237),
-  `docs/prompt-auditoria-completa.md` (auditoría de todo el funcionamiento, nº 253; sin ejecutar todavía).
+  `docs/prompt-auditoria-completa.md` (auditoría de todo el funcionamiento, nº 253; ejecutada en el nº 255: informe en
+  `docs/PlanMark-auditoria-completa-2026-12.pdf`, se regenera con `node scripts/auditoria-pdf.mjs auditoria-completa-2026-12 v259`).
 - **Dos modos** (`js/core/sync.js` decide al arrancar):
   - *Local*: sin servidor (GitHub Pages, vista previa). Datos solo en IndexedDB del navegador.
   - *Equipo*: si responde `api/health`, pide login; sincroniza con el servidor.
 - **Servidor** (`server/`): Node ≥ 22.5, sin dependencias, SQLite integrado (`node:sqlite`).
   `npm start` (PORT, HOST, DATA_DIR=./data; TRUST_PROXY = número de proxies delante, CORS_ORIGINS, BACKUP_QUOTA_GB, nº 209; SNAPSHOT_DAYS, nº 211;
   IP_LIMIT, API_LIMIT, USER_LIMIT, nº 217: límite de peticiones por sesión, no por IP, y cola de contraseñas con 503 si se llena; SMTP_URL, MAIL_FROM y APP_URL, nº 251: correos),
-  `npm run test:server` (59 tests: `api.test.js`, `account.test.js`, `invites.test.js`, `robust.test.js`, `backup.test.js`, `security.test.js`), `npm run carga -- 200 100`
+  `npm run test:server` (61 tests: `api.test.js`, `account.test.js`, `invites.test.js`, `robust.test.js`, `backup.test.js`, `security.test.js`, `roles.test.js`), `npm run carga -- 200 100`
   (prueba de carga, también en la CI), `node scripts/carga1000.mjs 1000 5` + `node scripts/carga1000-informe.mjs` (prueba de 1000 usuarios con
   la app real en 3 teléfonos e informe PDF `docs/PlanMark-prueba-1000-usuarios.pdf`, nº 216; ~9 min; con escalones `1000,2500,…,15000 3`
   → `docs/PlanMark-prueba-15000-usuarios.pdf`, nº 217), **pruebas k6** en `pruebas/k6/` (`npm run pruebas:k6`, flujo de GitHub «Prueba
@@ -78,8 +79,8 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   `{ desktop: true }` PC 1440×900), **bloquea** los CDN (todo va en `vendor/`) y `expectNoErrors` falla si hubo errores de JS
   **o** entradas en el registro de errores. Un archivo por área: `app` (pantallas, ventanas, avisos), `viewer` (visor y
   anotaciones), `camera`, `equipment`, `ocr`, `model3d`, `measure3d`, `plansmove`, `projectmenu`, `share`, `feedback`, `offline`,
-  `metrados`, `memory`, `diagnostics`, `cloudbackup`, `devicebackup`, `photoreport`, `planscale`, `security`, `restoreany`, `modelsearch`, `demoproject`, `swipe`, `overflow`, `invites` (con el servidor de equipo). Las pruebas de una función se hacen en teléfono **y** en PC.
-  Total actual: 59 pruebas del servidor + 182 e2e. Desde la v153 los archivos e2e corren **3 a la vez**
+  `metrados`, `memory`, `diagnostics`, `cloudbackup`, `devicebackup`, `photoreport`, `planscale`, `security`, `restoreany`, `modelsearch`, `demoproject`, `swipe`, `overflow`, `invites` y `teamsync` (con el servidor de equipo), `roundtrip` (copias de ida y vuelta), `correctness`. Las pruebas de una función se hacen en teléfono **y** en PC.
+  Total actual: 61 pruebas del servidor + 203 e2e. Desde la v153 los archivos e2e corren **3 a la vez**
   (`--test-concurrency=3`, ~3 min en total con `npm test`; antes ~6,5 min): cada archivo tiene su propio servidor y navegador,
   así que una prueba nueva no debe depender de otro archivo. Si un archivo crece mucho, partirlo por tema (como `viewer.test.mjs`).
 - CI: `.github/workflows/ci.yml` (Node 22, `npm ci`, `playwright install --with-deps chromium`, check + servidor + e2e).
@@ -93,6 +94,9 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   añadirlo ahí; al cambiar el importmap, `npm run check` da la huella). Todo dato de fuera entra por `db.put`/`applyRemote` (`cleanCodes`). En el servidor:
   comprobar una ruta **después** de resolverla, contraseñas siempre con `guardedVerify`, emails en registros con `maskEmail`. En pruebas,
   `waitForFunction` con funciones, no con texto.
+- **Fechas** (nº 255): el día de hoy o de una fecha, con `todayISO()`/`dayISO(at)` de `db.js`, nunca `toISOString().slice(0, 10)` (de noche en Perú da el día siguiente).
+- **Sincronización** (nº 255): el proyecto se envía antes que sus archivos y datos; un archivo solo se da por rechazado con los códigos de `REFUSED` (lo demás se
+  reintenta); al restaurar copias, `db.put(…, { restore: true })`, o el servidor lo vuelve a borrar.
 - **Escuchas globales** (`document`/`window`) de una pantalla o capa: siempre con `listenWhile(ancla, …)` de `ui.js` (se sueltan
   solas al salir el ancla; antes cada plano y cada cámara quedaban retenidos en memoria, nº 177).
 - **Capas que tapan la pantalla**: registrarlas con `trackOverlay` (Atrás las cierra; `modal()` ya lo hace). Los toques que
@@ -187,12 +191,12 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 
 ## Historial
 
-El registro numerado de todo lo hecho (nº 1-254, con detalles, causas y pruebas) está en **`docs/historial.md`**. Los «nº N»
+El registro numerado de todo lo hecho (nº 1-255, con detalles, causas y pruebas) está en **`docs/historial.md`**. Los «nº N»
 de este archivo y del código remiten a él. Al terminar una funcionalidad, añadir ahí su entrada con el número siguiente
-(próximo: **nº 255**) y, si cambia la forma de trabajar, actualizar también este archivo.
+(próximo: **nº 256**) y, si cambia la forma de trabajar, actualizar también este archivo.
 
 ## Estado actual (para retomar)
-- Última versión publicada: **v258** (`CACHE` en `sw.js`; propietario del proyecto e invitados en el Equipo, nº 252; invitaciones por correo con rol y confirmación del correo, nº 251; tutoriales en vídeo, nº 248, y su botón en el inicio, nº 249; sin apartado de Novedades, nº 250; copia de seguridad con dos opciones, nº 247; textos largos que se salían, nº 246; sin destello al ampliar, nº 245; nombre y barras quietos al pasar de plano, nº 244; deslizar entre planos sin paradas, nº 243; la Torre Mirador como proyecto de ejemplo y su 3D solo ahí, nº 242; tareas dentro del modelo 3D quitadas, nº 241; buscador del modelo 3D, nº 239; restaurar copias en cualquier formato, nº 238; auditoría de seguridad, nº 237; escala solo manual, nº 236; icono de wincha para Metrados, nº 235; metrados de vuelta como beta, nº 234; escala general de los planos en Ajustes del proyecto, nº 233; encabezados y botones en azul liso, nº 232; respuesta inmediata al tocar y esquinas redondeadas, nº 231; dos combinaciones de colores del icono a prueba en ⚙ › Apariencia, nº 228; copia compartida en partes de menos de 50 MB, nº 224; copia en un solo archivo compartible (PDF), nº 223; estados de Equipos en desplegable, nº 221; visor 3D sin WebGL explicado, nº 220), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v259** (`CACHE` en `sw.js`; auditoría completa, nº 255; propietario del proyecto e invitados en el Equipo, nº 252; invitaciones por correo con rol y confirmación del correo, nº 251; tutoriales en vídeo, nº 248, y su botón en el inicio, nº 249; sin apartado de Novedades, nº 250; copia de seguridad con dos opciones, nº 247; textos largos que se salían, nº 246; sin destello al ampliar, nº 245; nombre y barras quietos al pasar de plano, nº 244; deslizar entre planos sin paradas, nº 243; la Torre Mirador como proyecto de ejemplo y su 3D solo ahí, nº 242; tareas dentro del modelo 3D quitadas, nº 241; buscador del modelo 3D, nº 239; restaurar copias en cualquier formato, nº 238; auditoría de seguridad, nº 237; escala solo manual, nº 236; icono de wincha para Metrados, nº 235; metrados de vuelta como beta, nº 234; escala general de los planos en Ajustes del proyecto, nº 233; encabezados y botones en azul liso, nº 232; respuesta inmediata al tocar y esquinas redondeadas, nº 231; dos combinaciones de colores del icono a prueba en ⚙ › Apariencia, nº 228; copia compartida en partes de menos de 50 MB, nº 224; copia en un solo archivo compartible (PDF), nº 223; estados de Equipos en desplegable, nº 221; visor 3D sin WebGL explicado, nº 220), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Copia en un solo archivo (nº 223-224)**: en su teléfono falló con «Permission denied» (copia > 50 MB, límite de Chrome); desde la
   v230 va en partes. Pendiente de confirmar que envía cada parte por WhatsApp y que se restaura eligiendo todas las partes descargadas.
@@ -201,7 +205,8 @@ de este archivo y del código remiten a él. Al terminar una funcionalidad, aña
 - **Restaurar en otro teléfono (nº 238)**: al usuario no le leyó la copia; arreglado lo encontrado, pendiente de que confirme (si falla, pedirle el
   nombre del archivo y el mensaje). Los selectores de copias van sin `accept`.
 - **Escala (nº 236)**: solo la pone el usuario; leerla del plano se hizo (nº 222) y pidió quitarlo: no volver a proponerlo.
-- **Planes (nº 254)**: Personal, Obra, Equipo y Empresa, en `docs/planes.md`. Nombres aprobados; precios por confirmar; nada aplicado en la app.
+- **Auditoría completa (nº 255)**: hecha; el modo equipo perdía datos en varios casos, ya corregidos. Falta que el usuario haga las 10 comprobaciones del informe en su teléfono.
+- **Planes (nº 254)**: presentación editable en https://claude.ai/artifact/95veBwz8denomi6XBHVg75 (privada, sin costos internos). Personal, Obra, Equipo y Empresa, en `docs/planes.md`. Nombres aprobados; precios por confirmar; nada aplicado en la app.
 - **Metrados (beta, nº 234)**: el usuario los pidió de vuelta tras quitarlos en la v209 (nº 203). Pendiente de que los pruebe en obra; cuando
   los dé por buenos, quitar `.beta-tag`, la `note` del tutorial `metrar` y la línea de la pantalla.
 - **Escala general (nº 233)**: pendiente de confirmar con sus planos reales que, midiendo entre dos columnas en uno, los demás miden bien.

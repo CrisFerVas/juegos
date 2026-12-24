@@ -353,9 +353,11 @@ export async function buildSheetsPdf(ctx, sheets, opts = { markups: true, tasks:
     if (!s.pdfFileId || srcDocs.has(s.pdfFileId)) continue;
     try {
       const blob = await fileBlob(s.pdfFileId);
-      srcDocs.set(s.pdfFileId, blob ? await PDFLib.PDFDocument.load(await blob.arrayBuffer(), { ignoreEncryption: true }) : null);
+      const src = blob ? await PDFLib.PDFDocument.load(await blob.arrayBuffer(), { ignoreEncryption: true }) : null;
+      // Un PDF protegido (sin permiso de copiar o editar) se carga, pero sus páginas salen en blanco: se usa la imagen base (nº 255)
+      srcDocs.set(s.pdfFileId, src?.isEncrypted ? null : src);
     } catch {
-      srcDocs.set(s.pdfFileId, null); // PDF dañado o cifrado: se usa la imagen base
+      srcDocs.set(s.pdfFileId, null); // PDF dañado: se usa la imagen base
     }
   }
   const copied = new Map(); // `${fileId}:${page}` -> PDFPage

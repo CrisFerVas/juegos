@@ -38,7 +38,7 @@ export async function addPhotoPin(ctx, sheet, point) {
   // después desde el visor de fotos (⋮)
   const ids = await savePhotos(ctx.project.id, files);
   if (!ids.length) {
-    toast('No se pudo leer ningún archivo (formato no compatible)', 'error');
+    toast('No se guardó ningún archivo (formato no compatible)', 'error');
     return null;
   }
   if (ids.length < files.length) toast(`${files.length - ids.length} archivo(s) no se pudieron leer`, 'error');
@@ -222,7 +222,7 @@ export async function openPhotoViewer(ctx, pin, { canEdit, onChange, onCreateTas
       const files = await choosePhotos({ title: 'Añadir fotos o vídeos a este punto', video: true });
       if (!files.length) return;
       const ids = await savePhotos(ctx.project.id, files);
-      if (!ids.length) return toast('No se pudo leer ningún archivo', 'error');
+      if (!ids.length) return toast('No se guardó ningún archivo', 'error');
       const before = snap();
       pin.photoIds.push(...ids);
       urls.push(...(await Promise.all(ids.map(fileUrl))));

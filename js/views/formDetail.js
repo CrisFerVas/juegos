@@ -1,5 +1,5 @@
 import { db, fileUrl, saveFile, deleteFile, createTask } from '../core/db.js';
-import { esc, toast, confirmDialog, choosePhotos, modal, userName, fmtDateTime } from '../core/ui.js';
+import { esc, toast, confirmDialog, choosePhotos, modal, userName, fmtDateTime, listenWhile } from '../core/ui.js';
 import { canEdit, isAdmin } from '../core/sync.js';
 import { savePhotos } from '../media/media.js';
 import { CHECK_RESULTS, checkSummary, missingRequired, printForm, KIND_LABEL } from '../project/forms.js';
@@ -122,6 +122,8 @@ export async function renderFormDetail(view, ctx, formId) {
   const saveState = view.querySelector('#save-state');
   let pending = null;
   const save = async (rerender = false) => {
+    clearTimeout(pending); // si no, el guardado que quedaba en espera pisaba lo marcado después
+    pending = null;
     form.updatedAt = Date.now();
     await db.put('forms', form);
     saveState.textContent = '· Guardado';
@@ -132,6 +134,8 @@ export async function renderFormDetail(view, ctx, formId) {
     clearTimeout(pending);
     pending = setTimeout(save, 600);
   };
+  // Salir de la app justo después de escribir no pierde lo último (nº 255)
+  listenWhile(saveState, document, 'visibilitychange', () => document.visibilityState === 'hidden' && pending && save());
 
   view.querySelectorAll('[data-meta]').forEach((el) => el.addEventListener('input', () => { form[el.dataset.meta] = el.value; saveSoon(); }));
   view.querySelectorAll('[data-field]').forEach((el) =>
@@ -219,7 +223,7 @@ export async function renderFormDetail(view, ctx, formId) {
     const files = await choosePhotos({ title: `Fotos y vídeos del parte nº ${form.number}`, video: true });
     if (!files.length) return;
     const ids = await savePhotos(pid, files);
-    if (!ids.length) return toast('No se pudo leer ningún archivo', 'error');
+    if (!ids.length) return toast('No se guardó ningún archivo', 'error');
     form.photoIds.push(...ids);
     await save(true);
     toast(ids.length > 1 ? `${ids.length} fotos o vídeos añadidos` : 'Foto o vídeo añadido');
@@ -284,6 +288,7 @@ export async function renderFormDetail(view, ctx, formId) {
     if (!ok) toast('Permite las ventanas emergentes para imprimir el parte', 'error');
   });
   view.querySelector('#f-delete')?.addEventListener('click', async () => {
+    clearTimeout(pending);
     if (!(await confirmDialog(`¿Eliminar el parte nº ${form.number}? No se puede deshacer.`))) return;
     for (const id of form.photoIds) {
       await deleteFile(id);

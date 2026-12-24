@@ -1,4 +1,4 @@
-import { db, exportProject } from '../core/db.js';
+import { db, exportProject, todayISO } from '../core/db.js';
 import { esc, toast, download } from '../core/ui.js';
 import { session, isAdmin, isOwner } from '../core/sync.js';
 import { mountScaleCard } from './scaledialogs.js';
@@ -88,7 +88,7 @@ export function renderSettings(view, ctx) {
     try {
       const data = await exportProject(p.id);
       const name = p.name.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-');
-      download(`obraplan-${name}-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(data), 'application/json');
+      download(`obraplan-${name}-${todayISO()}.json`, JSON.stringify(data), 'application/json');
       toast('Proyecto exportado');
     } finally {
       e.target.disabled = false;

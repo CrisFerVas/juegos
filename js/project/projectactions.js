@@ -1,6 +1,6 @@
 // Acciones de un proyecto desde su tarjeta del inicio (nº 116): menú ⋮ con Ajustes, copia de seguridad del proyecto (.zip)
 // y eliminar. Un proyecto eliminado NO va a la papelera: se borra para siempre (por eso se ofrece la copia antes).
-import { db, deleteProject } from '../core/db.js';
+import { db, deleteProject, todayISO } from '../core/db.js';
 import { esc, modal, toast, progressToast, fmtSize } from '../core/ui.js';
 import { icon } from '../core/icons.js';
 import { session, isAdmin, isOwner } from '../core/sync.js';
@@ -8,7 +8,7 @@ import { buildBackupZip } from '../backup/devicebackup.js';
 import { logError } from '../core/errors.js';
 
 const ascii = (s) => String(s || 'proyecto').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'proyecto';
-const day = () => new Date().toISOString().slice(0, 10);
+const day = todayISO;
 
 /** Cuánto ocupa y qué contiene un proyecto. */
 async function projectStats(pid) {

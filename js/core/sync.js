@@ -7,6 +7,8 @@ import { setUserOverride } from './ui.js';
 const SESSION_KEY = 'obraplan.session';
 const SYNC_INTERVAL = 15000;
 const BATCH = 150;
+const BATCH_BYTES = 8 * 1024 * 1024; // el servidor admite 25 MB por envío: con anotaciones grandes, 150 podían pasarse
+const REFUSED = [400, 403, 404, 409, 413]; // respuestas definitivas a una subida: repetirla no sirve
 
 export const session = {
   mode: 'local', // 'local' | 'server'
@@ -220,6 +222,11 @@ let debounce = null;
 let failures = 0;
 let retryAt = 0;
 
+function backOff() {
+  failures++;
+  retryAt = Date.now() + Math.min(300000, SYNC_INTERVAL * 2 ** Math.min(failures, 5)) * (0.75 + Math.random() * 0.5);
+}
+
 function setStatus(status) {
   session.status = status;
   emit('status', session);
@@ -256,10 +263,17 @@ export async function syncNow() {
   running = true;
   setStatus('syncing');
   try {
-    const entries = (await db.outboxAll()).sort((a, b) => a.at - b.at).slice(0, BATCH);
+    // Los proyectos, primero: el servidor rechaza lo que llega de uno que aún no conoce. Al restaurar una copia se guardan antes los
+    // archivos, y todos los planos y fotos se perdían (nº 255)
+    const order = (e) => (e.store === 'projects' && e.op === 'put' ? 0 : 1);
+    const queue = (await db.outboxAll()).sort((a, b) => order(a) - order(b) || a.at - b.at).slice(0, BATCH);
+    const entries = [];
+    let bytes = 0;
     const changes = [];
     const uploads = [];
-    for (const e of entries) {
+    for (const e of queue) {
+      if (bytes > BATCH_BYTES) break;
+      entries.push(e);
       if (e.op === 'del') {
         changes.push({ store: e.store, id: e.id, projectId: e.projectId, op: 'del' });
         continue;
@@ -268,7 +282,8 @@ export async function syncNow() {
       if (!obj) continue;
       const { blob, ...data } = obj;
       if (e.store === 'files' && blob) uploads.push({ entry: e, file: obj });
-      changes.push({ store: e.store, id: e.id, projectId: e.projectId, op: 'put', rev: obj._rev, data });
+      bytes += JSON.stringify(data).length;
+      changes.push({ store: e.store, id: e.id, projectId: e.projectId, op: 'put', rev: obj._rev, data, ...(e.restore ? { restore: true } : {}) });
     }
 
     const cursors = (await db.metaGet('cursors')) || {};
@@ -277,13 +292,17 @@ export async function syncNow() {
     // Los archivos se suben después de los datos (el proyecto ya existe en el servidor).
     // Un archivo sólo sale de la bandeja cuando su contenido se ha subido.
     const uploaded = new Set();
+    let busy = false;
     for (const { entry, file } of uploads) {
       try {
         await api(`/files/${encodeURIComponent(file.id)}`, { method: 'PUT', raw: file.blob, headers: { 'X-Project-Id': file.projectId, 'Content-Type': 'application/octet-stream' } });
         uploaded.add(entry.key);
       } catch (err) {
         if (!err.status) throw err; // sin conexión: se reintentará
-        uploaded.add(entry.key); // rechazado por el servidor (permisos, tamaño): no se reintenta
+        // Un fallo pasajero (servidor ocupado o reiniciándose) no puede dar el archivo por subido: los demás no lo tendrían nunca (nº 255)
+        if (REFUSED.includes(err.status)) uploaded.add(entry.key);
+        else if (err.status === 401) throw err;
+        else busy = true;
       }
     }
     for (const e of entries) {
@@ -308,7 +327,7 @@ export async function syncNow() {
       const local = await db.get(c.store, c.id);
       const { blob, ...localData } = local || {};
       if (local && JSON.stringify(localData) === JSON.stringify(c.data)) continue; // eco de lo enviado
-      await db.applyRemote(c.store, c.store === 'files' ? { ...c.data, blob } : c.data);
+      await db.applyRemoteIfIdle(c.store, c.store === 'files' ? { ...c.data, blob } : c.data);
       remote++;
     }
 
@@ -325,11 +344,14 @@ export async function syncNow() {
     if (remote) emit('remote-change', remote);
     session.lastSync = Date.now();
     session.pending = await db.outboxCount();
-    if (session.pending > 0 && entries.length === BATCH) again = true;
+    if (session.pending > 0 && !busy && (entries.length === BATCH || bytes > BATCH_BYTES)) again = true;
     if (res.more) again = true; // el servidor envía los cambios por páginas: quedan más (nº 209)
-    failures = 0;
-    retryAt = 0;
-    setStatus('ok');
+    if (busy) backOff();
+    else {
+      failures = 0;
+      retryAt = 0;
+    }
+    setStatus(busy ? 'error' : 'ok');
   } catch (err) {
     session.pending = await db.outboxCount().catch(() => session.pending);
     if (err.status === 401) {
@@ -338,10 +360,7 @@ export async function syncNow() {
       clearInterval(timer);
       emit('auth-expired');
     }
-    if (err.status && err.status !== 401) {
-      failures++;
-      retryAt = Date.now() + Math.min(300000, SYNC_INTERVAL * 2 ** Math.min(failures, 5)) * (0.75 + Math.random() * 0.5);
-    }
+    if (err.status && err.status !== 401) backOff();
     setStatus(err.status ? 'error' : 'offline');
   } finally {
     running = false;

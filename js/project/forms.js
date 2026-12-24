@@ -15,7 +15,7 @@ export const FIELD_TYPES = [
 ];
 
 export const CHECK_RESULTS = [
-  { id: 'ok', n: 'Conforme', short: '✓', color: '#16a34a' },
+  { id: 'ok', n: 'Conforme', short: '✓', color: '#15803d' },
   { id: 'nc', n: 'No conforme', short: '✗', color: '#dc2626' },
   { id: 'na', n: 'No aplica', short: 'N/A', color: '#64748b' },
 ];

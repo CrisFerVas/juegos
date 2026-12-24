@@ -5,7 +5,7 @@ import { MEMBER_COLORS } from '/js/core/ui.js';
 /** Genera un plano de planta de ejemplo para el proyecto demo. */
 const canvasToBlob = (canvas, type) => new Promise((r) => canvas.toBlob(r, type, 0.85));
 
-async function demoFloorPlan(variant = 0) {
+export async function demoFloorPlan(variant = 0) {
   const W = 2400, H = 1600;
   const c = document.createElement('canvas');
   c.width = W;

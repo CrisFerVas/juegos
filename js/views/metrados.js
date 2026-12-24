@@ -1,6 +1,7 @@
 // Metrados (nº 201): metros lineales de cada partida trazados en los planos y su avance pintado, por semana y por mes.
 // Ruta #/p/:id/metrados. Los recorridos se trazan en el visor (barra lateral › wincha); aquí está el resumen y el Excel.
 
+import { todayISO } from '../core/db.js';
 import { esc, modal, toast, confirmDialog, download, logError, fileSafe } from '../core/ui.js';
 import { icon } from '../core/icons.js';
 import { canEdit } from '../core/sync.js';
@@ -228,7 +229,7 @@ export async function renderMetrados(view, ctx) {
       await load();
       const blob = metradoWorkbook(ctx, data);
       const code = fileSafe(ctx.project.code || ctx.project.name || 'proyecto');
-      download(`Metrados-${code}-${new Date().toISOString().slice(0, 10)}.xlsx`, blob);
+      download(`Metrados-${code}-${todayISO()}.xlsx`, blob);
     } catch (err) {
       logError('Metrados: Excel')(err);
       toast('No se pudo crear el archivo de Excel', 'error');

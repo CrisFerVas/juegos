@@ -11,7 +11,9 @@
 // ZIP sin compresión (las fotos, videos y PDF ya van comprimidos): se monta con trozos de Blob, sin cargar todo en memoria.
 
 import { blobZip } from '../core/zip.js';
-import { db, STORES } from '../core/db.js';
+import { db, STORES, fileBlob, todayISO } from '../core/db.js';
+import { session } from '../core/sync.js';
+import { toast } from '../core/ui.js';
 import { exportPrefs, importPrefs } from '../core/prefs.js';
 import { logError } from '../core/errors.js';
 import { diffSnapshot, applyDelta, loadTarget, saveTarget } from './delta.js';
@@ -47,10 +49,22 @@ export async function snapshot({ projectId = null, extra = null } = {}) {
   return { format: 'obraplan-drive', version: 1, exportedAt: new Date().toISOString(), stores, prefs: projectId ? null : await exportPrefs().catch(() => null), ...(projectId ? { projectId } : {}), ...(extra || {}) };
 }
 
+/** Con servidor, un teléfono solo descarga los planos y fotos que abre: antes de hacer una copia para guardar o enviar se bajan los que falten (nº 255). */
+async function downloadMissing(projectId, onProgress) {
+  const missing = (await db.all('files')).filter((f) => !f.blob && (!projectId || f.projectId === projectId)).map((f) => f.id);
+  let failed = 0;
+  for (const [i, id] of missing.entries()) {
+    onProgress(`Descargando ${i + 1} de ${missing.length} archivos del servidor...`, i / missing.length);
+    if (!(await fileBlob(id).catch(() => null))) failed++;
+  }
+  if (failed) toast(`La copia va sin ${failed} archivo(s) que no se pudieron descargar del servidor. Repítela con conexión.`, 'error', { key: 'backup-missing' });
+}
+
 // ---------- ZIP (método «store», `blobZip` de core/zip.js) ----------
 /** Monta el .zip. `onProgress(texto, fracción)`. */
 export async function buildBackupZip(onProgress = () => {}, { projectId = null, snap = null } = {}) {
   onProgress('Preparando los datos...', 0);
+  if (!snap && session.mode === 'server') await downloadMissing(projectId, onProgress);
   const files = (await db.all('files')).filter((f) => f.blob && (!projectId || f.projectId === projectId));
   const data = new Blob([JSON.stringify(snap || (await snapshot({ projectId })))], { type: 'application/json' });
   const entries = [{ name: 'datos.json', blob: data }, ...files.map((f) => ({ name: `archivos/${f.id}`, blob: f.blob }))];
@@ -137,23 +151,57 @@ const parseJson = async (blob) => {
   }
 };
 
-/** Escribe una copia completa en este dispositivo (actualiza lo que ya exista). `blobOf(id)` da el contenido de cada archivo. */
-async function restoreSnapshot(snap, blobOf, onProgress) {
+const ANY_ID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|\bid-[a-z0-9]{12,}/g; // los de uid()
+/** Identificador nuevo pero siempre el mismo para esta cuenta: restaurar dos veces la misma copia no duplica el proyecto. */
+async function ownId(id) {
+  const h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${session.user.id}:${id}`)))].map((b) => b.toString(16).padStart(2, '0')).join('');
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20, 32)}`;
+}
+/**
+ * Con servidor (nº 255): un proyecto de la copia al que esta cuenta no tiene acceso (se eliminó, es de otra persona o viene del modo
+ * local) entra como proyecto nuevo y propio. Con sus identificadores de antes el servidor lo rechazaba y lo restaurado volvía a borrarse.
+ * Devuelve la copia y de qué archivo original sale cada uno.
+ */
+async function forThisAccount(snap) {
+  const from = new Map();
+  if (session.mode !== 'server') return { snap, from };
+  const foreign = new Set();
+  for (const p of snap.stores.projects || []) if (!session.roles[p.id] && !(await db.get('projects', p.id))) foreign.add(p.id);
+  if (!foreign.size) return { snap, from };
+  const ids = new Map();
+  const isMine = (s, r) => foreign.has(s === 'projects' ? r.id : r.projectId);
+  for (const s of STORES) for (const r of snap.stores[s] || []) if (isMine(s, r)) ids.set(r.id, await ownId(r.id));
+  for (const f of snap.stores.files || []) if (ids.has(f.id)) from.set(ids.get(f.id), f.id);
+  const stores = {};
+  for (const s of STORES) {
+    stores[s] = (snap.stores[s] || []).map((r) => (isMine(s, r) ? JSON.parse(JSON.stringify(r).replace(ANY_ID, (id) => ids.get(id) || id)) : r));
+  }
+  return { snap: { ...snap, stores }, from };
+}
+
+/**
+ * Escribe una copia completa en este dispositivo (actualiza lo que ya exista). `blobOf(id)` da el contenido de cada archivo;
+ * `skipExisting`: no volver a pedir los que ya están aquí.
+ */
+export async function restoreSnapshot(copy, blobOf, onProgress, { skipExisting = false } = {}) {
+  const { snap, from } = await forThisAccount(copy);
+  const restore = { restore: true };
   const metas = snap.stores.files || [];
   let restoredFiles = 0;
   for (const [i, meta] of metas.entries()) {
-    const part = await blobOf(meta.id);
+    if (skipExisting && (await db.get('files', meta.id))?.blob) continue;
+    const part = await blobOf(from.get(meta.id) || meta.id, meta, i, metas.length);
     if (!part) continue;
     onProgress(`Restaurando archivos (${i + 1} de ${metas.length})...`, i / metas.length);
     const { hasBlob, ...rest } = meta;
     // Se copia a memoria propia: el archivo elegido puede dejar de estar disponible después
-    await db.put('files', { ...rest, blob: new Blob([await part.arrayBuffer()], { type: meta.type || '' }) });
+    await db.put('files', { ...rest, blob: new Blob([await part.arrayBuffer()], { type: meta.type || '' }) }, restore);
     restoredFiles++;
   }
   onProgress('Restaurando los datos...', 1);
   for (const s of STORES) {
     if (s === 'files') continue;
-    for (const row of snap.stores[s] || []) await db.put(s, row);
+    for (const row of snap.stores[s] || []) await db.put(s, row, restore);
   }
   if (snap.prefs) await importPrefs(snap.prefs).catch(logError('Restaurar preferencias'));
   return { projects: (snap.stores.projects || []).length, projectIds: (snap.stores.projects || []).map((p) => p.id), files: restoredFiles, date: snap.exportedAt };
@@ -228,7 +276,7 @@ export async function zipProjects(files) {
   }));
 }
 
-const stamp = () => new Date().toISOString().slice(0, 10);
+const stamp = todayISO;
 const pad2 = (n) => String(n).padStart(2, '0');
 const localFiles = async () => (await db.all('files')).filter((f) => f.blob);
 

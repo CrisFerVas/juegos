@@ -2468,8 +2468,24 @@ en el mismo commit que el cambio.
 
 253. **Prompt de auditoría completa** (pedido del usuario; solo documentación, sin versión nueva). `docs/prompt-auditoria-completa.md`: funcionamiento de
     cada pantalla, copias de ida y vuelta, modo equipo, rendimiento, código y procesos. Se apoya en `docs/prompt-auditoria.md` (nº 237) para la seguridad.
-    **Aún no se ha ejecutado.**
+    Ejecutada en el nº 255.
 
 254. **Planes de la app** (solo documentación): Personal, Obra, Equipo y Empresa, elegidos por el usuario, con descripción, límites y precios tentativos en
     `docs/planes.md`. **Sin aplicar en la app.**
     Después: memoria al doble (1, 20, 100 y 200 GB) y paquetes de espacio adicional, con un 40 % de ganancia mínima pedida por el usuario.
+
+255. **Auditoría completa (v259)** (el usuario: «empieza la auditoría»; según `docs/prompt-auditoria-completa.md`). Informe para el usuario en
+    `docs/PlanMark-auditoria-completa-2026-12.pdf` (fuente `.html`; `auditoria-pdf.mjs` admite ahora nombre y versión). 14 fallos corregidos en su origen:
+    - **Modo equipo**: al subir de local a una cuenta, los archivos iban antes que el proyecto y se perdían (`order` en `sync.js`); lo restaurado tras un
+      borrado volvía a desaparecer (`restore: true`; un proyecto eliminado solo lo recupera quien lo eliminó); un 503/429 al subir un archivo lo daba por
+      enviado (`REFUSED`); con el reloj atrasado se perdían los cambios (`_rev` siempre mayor que el anterior); lo escrito mientras llegaban datos se pisaba
+      (`applyRemoteIfIdle`); más de 25 MB de cambios no pasaban nunca (`BATCH_BYTES`); número de tarea repetido al reintentar; «Compartir proyecto» sin los
+      archivos aún no descargados (`downloadMissing`).
+    - **Todos los modos**: PDF protegido → hoja en blanco al descargar el plano (`src.isEncrypted` → imagen base); fotos sin espacio perdidas sin aviso
+      (`savePhotos`); último texto de un parte al salir; fechas en UTC (`dayISO`/`todayISO`); CSV con fórmulas; `planScale.sheetId` al importar un .json.
+    - De paso: verde de «conforme» con contraste suficiente (`--ok-text`), y `scripts/proyecto-prueba/build.mjs` vuelve a funcionar.
+    - Comprobado sin fallos: permisos (5 papeles × 12 acciones), copias por todos los caminos (registro a registro y sha256), servidor puesto en marcha desde la
+      copia diaria, axe-core en todas las pantallas, memoria tras 30 planos (38 → 48 MB), y 10 fallos metidos a propósito, los 10 detectados.
+    - Límites: la copia automática completa en modo equipo no incluye archivos nunca descargados (están en el servidor); una recarga brusca antes de 0,6 s puede
+      perder las últimas letras de un parte. Sin probar: teléfono real, correo real, `docker build` (no hay demonio en el contenedor).
+    - Pruebas nuevas: `roles.test.js`, `teamsync`, `roundtrip`, `correctness` (23; 16 fallan con la v258).

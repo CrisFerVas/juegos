@@ -8,11 +8,9 @@
 // - Automática: backupui.js la lanza sola cuando hay cambios (como mucho cada CLOUD_EVERY); si no cambió nada, no sube nada.
 // - Restaurar: datos de la copia elegida + los archivos que falten en este dispositivo (sirve para un teléfono nuevo).
 
-import { db, STORES } from '../core/db.js';
+import { db } from '../core/db.js';
 import { session } from '../core/sync.js';
-import { importPrefs } from '../core/prefs.js';
-import { logError } from '../core/errors.js';
-import { snapshot } from './devicebackup.js';
+import { snapshot, restoreSnapshot } from './devicebackup.js';
 import { diffSnapshot, loadTarget, saveTarget } from './delta.js';
 
 const KEY = 'obraplan.cloudBackup';
@@ -210,21 +208,11 @@ export async function restoreCloudBackup(id, onProgress = () => {}) {
   onProgress('Descargando la copia...', undefined);
   const snap = await retry(() => call(`/backups/${encodeURIComponent(id)}`));
   if (snap?.format !== 'obraplan-drive' || !snap.stores) throw new Error('La copia del servidor no tiene un formato válido');
-  const metas = (snap.stores.files || []).filter((m) => m.hasBlob);
-  let restored = 0;
-  for (const [i, meta] of metas.entries()) {
-    if ((await db.get('files', meta.id))?.blob) continue; // ya está en este dispositivo
-    onProgress(`Descargando archivos (${i + 1} de ${metas.length}): ${meta.name || ''}`, i / metas.length);
-    const blob = await retry(() => call(`/backups/files/${encodeURIComponent(meta.id)}`));
-    const { hasBlob, ...rest } = meta;
-    await db.put('files', { ...rest, blob: new Blob([blob], { type: meta.type || '' }) });
-    restored++;
-  }
-  onProgress('Guardando los datos...', 1);
-  for (const s of STORES) {
-    if (s === 'files') continue;
-    for (const row of snap.stores[s] || []) await db.put(s, row);
-  }
-  if (snap.prefs) await importPrefs(snap.prefs).catch(logError('Restaurar preferencias (nube)'));
-  return { projects: (snap.stores.projects || []).length, files: restored, date: snap.exportedAt };
+  // Los que no se guardaron con la copia no se piden; los que ya están en este dispositivo tampoco
+  const r = await restoreSnapshot(snap, (fileId, meta, i, n) => {
+    if (!meta.hasBlob) return null;
+    onProgress(`Descargando archivos (${i + 1} de ${n}): ${meta.name || ''}`, i / n);
+    return retry(() => call(`/backups/files/${encodeURIComponent(fileId)}`));
+  }, onProgress, { skipExisting: true });
+  return { projects: r.projects, files: r.files, date: r.date };
 }

@@ -2,7 +2,7 @@
 
 import { saveFile, storeThumb } from '../core/db.js';
 import { isVideo, canCompressVideo, needsCompression, compressVideo } from './video.js';
-import { progressToast, fmtSize } from '../core/ui.js';
+import { toast, progressToast, fmtSize } from '../core/ui.js';
 
 // pdf.js 4.x (versión «legacy», compatible con navegadores algo más antiguos). Desde la 4.2 corrige la vulnerabilidad
 // CVE-2024-4367; se mantiene además `isEvalSupported: false` en cada getDocument. Es un módulo ES: se carga con import().
@@ -193,13 +193,19 @@ async function saveVideo(projectId, f) {
  */
 export async function savePhotos(projectId, files, onProgress = () => {}) {
   const ids = [];
+  let failed = 0;
+  let full = false; // sin espacio en el dispositivo
+  const lost = (err) => {
+    failed++;
+    if (err?.name === 'QuotaExceededError') full = true;
+  };
   const original = photoQuality() === 'original';
   for (const [i, f] of files.entries()) {
     onProgress(i + 1, files.length);
     const name = f.name || `foto-${Date.now()}.jpg`;
     if (isVideo(f)) {
       // Vídeos de obra (nº 111): los grabados con la cámara de la app ya van a 720p; los de la galería se reducen si hace falta
-      const id = await saveVideo(projectId, f).catch(() => null);
+      const id = await saveVideo(projectId, f).catch(lost);
       if (id) ids.push(id);
       continue;
     }
@@ -215,9 +221,12 @@ export async function savePhotos(projectId, files, onProgress = () => {}) {
       }
       const { blob } = original ? await resizeImage(f, 8192, 'image/jpeg', 0.92) : await resizeImage(f, 2560, 'image/jpeg', 0.86);
       ids.push(await saveFile(projectId, blob, name));
-    } catch {
-      /* formato no legible por el navegador (p. ej. HEIC en algunos equipos) */
+    } catch (err) {
+      lost(err); // sin espacio, o formato no legible por el navegador (p. ej. HEIC en algunos equipos)
     }
   }
+  // Antes se perdían sin decir nada: con el teléfono lleno, se creía que la foto estaba guardada (nº 255)
+  if (full) toast(`No hay espacio en este dispositivo: ${failed} de ${files.length} no se ${failed === 1 ? 'guardó' : 'guardaron'}. Libera espacio y vuelve a añadir lo que falta.`, 'error', { key: 'photos-lost' });
+  else if (failed && ids.length) toast(`${failed} de ${files.length} archivos no se pudieron leer y no se guardaron.`, 'error', { key: 'photos-lost' });
   return ids;
 }

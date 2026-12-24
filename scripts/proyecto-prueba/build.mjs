@@ -18,7 +18,8 @@ await openApp(page, server.url);
 
 const summary = await page.evaluate(async (pdfs) => {
   const { db, uid, saveFile, createProject, createTask, statusOf } = await import('/js/core/db.js');
-  const { fileToSheets, demoFloorPlan } = await import('/js/media/media.js');
+  const { fileToSheets } = await import('/js/media/media.js');
+  const { demoFloorPlan } = await import('/__demo.mjs');
   const { BUILTIN_TEMPLATES, createForm } = await import('/js/project/forms.js');
   const { houseIfc, houseGlb } = await import('/js/models3d/samplehouse.js');
   const { MEMBER_COLORS } = await import('/js/core/ui.js');

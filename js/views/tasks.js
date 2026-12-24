@@ -1,4 +1,4 @@
-import { STATUSES, statusOf, isOverdue, saveTask, applyStatus } from '../core/db.js';
+import { STATUSES, statusOf, isOverdue, saveTask, applyStatus, dayISO } from '../core/db.js';
 import { esc, avatar, fmtDate, download, toast, confirmDialog, userName } from '../core/ui.js';
 import { openTaskDrawer, newTaskForm, canChangeTaskStatus, canVerifyTask } from './taskDetail.js';
 import { canEdit, isTaskOwner } from '../core/sync.js';
@@ -270,7 +270,9 @@ function boardHTML(ctx, list) {
 
 function exportCSV(ctx, list) {
   const cols = ['Número', 'Título', 'Estado', 'Categoría', 'Responsable', 'Empresa', 'Inicio', 'Vencimiento', 'Ubicación', 'Plano', 'Descripción', 'Checklist', 'Fotos', 'Comentarios', 'Etiquetas', 'Creada', 'Actualizada'];
-  const q = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  // Un texto que empieza por «=», «+», «-» o «@» Excel lo ejecuta como fórmula: con el apóstrofo se queda en texto (nº 255)
+  const q = (v) => `"${String(v ?? '').replace(/^(?=[=+\-@\t])/, "'").replace(/"/g, '""')}"`;
+  const when = (at) => `${dayISO(at)} ${new Date(at).toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' })}`; // hora local, que Excel reconoce
   const rows = list.map((t) => {
     const m = ctx.member(t.assigneeId);
     return [
@@ -278,7 +280,7 @@ function exportCSV(ctx, list) {
       t.startDate, t.dueDate, t.location, ctx.sheet(t.sheetId)?.name || '', t.description,
       t.checklist.length ? `${t.checklist.filter((c) => c.done).length}/${t.checklist.length}` : '',
       t.photoIds.length, t.comments.length, t.tags.join(', '),
-      new Date(t.createdAt).toISOString(), new Date(t.updatedAt).toISOString(),
+      when(t.createdAt), when(t.updatedAt),
     ].map(q).join(';');
   });
   // BOM para que Excel reconozca UTF-8; separador ';' habitual en configuraciones en español.
