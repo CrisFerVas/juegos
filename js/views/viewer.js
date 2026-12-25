@@ -1,4 +1,4 @@
-import { db, statusOf, saveTask, fileUrl, isOverdue, deleteFile } from '../core/db.js';
+import { db, statusOf, saveTask, fileUrl, knownUrl, isOverdue, deleteFile } from '../core/db.js';
 import { esc, toast, avatar, fmtDate, userName, modal, listenWhile } from '../core/ui.js';
 import { icon } from '../core/icons.js';
 import { openTaskDrawer, newTaskForm, canModifyTask } from './taskDetail.js';
@@ -44,7 +44,9 @@ export async function renderViewer(view, ctx, sheetId, params) {
     view.innerHTML = `<div class="empty"><h2>Plano no encontrado</h2><a class="btn" href="#/p/${ctx.project.id}/plans">Volver a planos</a></div>`;
     return;
   }
-  const src = await fileUrl(sheet.fileId);
+  // Sin esperar a la imagen: la hoja y su miniatura aparecen ya, y la imagen entra cuando esté leída. Esperándola, la pantalla se quedaba
+  // vacía (negra en el tema oscuro) en los teléfonos que tardan en leerla (nº 264)
+  const src = knownUrl(sheet.fileId);
   const W = sheet.width, H = sheet.height;
   const versions = [...(sheet.versions || [])].sort((a, b) => b.version - a.version);
   // Documento de varias páginas (PDF que se mantuvo junto al subirlo): se pasa de página con ‹ ›
@@ -83,6 +85,7 @@ export async function renderViewer(view, ctx, sheetId, params) {
 
   const canvas = view.querySelector('#canvas');
   const stage = view.querySelector('#stage');
+  if (!src) fileUrl(sheet.fileId).then((u) => u && (stage.querySelector('img').src = u)).catch(logError('Imagen del plano'));
   const pinsEl = view.querySelector('#pins');
   const plate = mountSheetName(view, canvas, sheetLabel(sheet));
   const listEl = view.querySelector('#list');

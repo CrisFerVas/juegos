@@ -6,6 +6,7 @@
 import { openPdf } from '../media/media.js';
 import { fileBlob } from '../core/db.js';
 import { perfLevel, whenCalm } from '../core/perf.js';
+import { listenWhile } from '../core/ui.js';
 
 const MAX_CANVAS_PIXELS = 16_000_000; // límite de lienzo en navegadores móviles
 // Según la potencia del dispositivo (nº 260): con el margen de alrededor, no más de estos píxeles; y cuánto
@@ -164,6 +165,13 @@ export function createPdfLayer({ sheet, stage, container, getState, baseScale = 
     generation++;
     schedule();
   }, true);
+  // El sistema vació la memoria gráfica (nº 264): el dibujo ya no está
+  listenWhile(container, window, 'obraplan:gpu', () => {
+    task?.cancel();
+    generation++;
+    clear();
+    schedule();
+  });
   const canSharpen = () => enabled && !!page?.recordedBBoxes;
 
   function clear() {

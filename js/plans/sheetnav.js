@@ -200,6 +200,13 @@ export function createSheetSwipe({ ctx, sheet, canvas, stage, overlay, onEdge, o
       if (down.delete(e.pointerId)) setTimeout(settle); // después de que el visor atienda el gesto
     }, true);
   }
+  // Memoria gráfica vaciada: las vistas de los vecinos se vuelven a hacer (nº 264)
+  listenWhile(canvas, window, 'obraplan:gpu', () => {
+    for (const [k, s] of slides) {
+      s.el.querySelectorAll(':scope > canvas').forEach((c) => c.remove());
+      paint(k, s);
+    }
+  });
   // Giro del teléfono o cambio de tamaño: todo se recoloca al nuevo tamaño
   new ResizeObserver(() => {
     const w = canvas.clientWidth, h = canvas.clientHeight;

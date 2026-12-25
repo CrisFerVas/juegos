@@ -5,6 +5,7 @@
 import { db, fileBlob, fileUrl, viewKey } from '../core/db.js';
 import { logError } from '../core/errors.js';
 import { whenCalm } from '../core/perf.js';
+import { listenWhile } from '../core/ui.js';
 import { createTiles } from './tiles.js';
 
 const KEEP = 6; // planos con la vista preparada a la vez
@@ -87,6 +88,22 @@ function rememberBox(cw, ch) {
   }
 }
 
+// ---------- Memoria gráfica vaciada (nº 264) ----------
+// Cuando a Android le falta memoria (o la app vuelve del fondo) puede vaciar la gráfica: los lienzos se quedan sin nada y el plano salía
+// en blanco para siempre. Un lienzo testigo avisa, y cada capa vuelve a hacer los suyos (evento `obraplan:gpu`).
+let witness = null;
+function watchGpu() {
+  if (witness) return;
+  witness = document.createElement('canvas');
+  witness.width = witness.height = 300; // los más pequeños no usan la gráfica y no se enterarían
+  witness.getContext('2d').fillRect(0, 0, 300, 300);
+  witness.addEventListener('contextlost', () => {
+    cache.clear();
+    window.dispatchEvent(new Event('obraplan:gpu'));
+  });
+  witness.addEventListener('contextrestored', () => witness.getContext('2d').fillRect(0, 0, 300, 300));
+}
+
 let warmTurn = 0;
 /** Prepara en segundo plano, de una en una, las vistas que falten de estos planos (los recién subidos y los de antes del nº 256). */
 export async function warmPreviews(sheets) {
@@ -155,7 +172,7 @@ export function sheetPreview(sheet, cw, ch) {
     const canvas = document.createElement('canvas');
     canvas.width = width;
     canvas.height = height;
-    canvas.getContext('bitmaprenderer', { alpha: false }).transferFromImageBitmap(bitmap);
+    canvas.getContext('bitmaprenderer').transferFromImageBitmap(bitmap);
     e.canvas = canvas;
     return canvas;
   }).catch(() => {
@@ -232,7 +249,7 @@ export function mountArrival(sheet, stage, container, isMoving, getState, canSha
     const canvas = document.createElement('canvas');
     canvas.width = bitmap.width;
     canvas.height = bitmap.height;
-    canvas.getContext('bitmaprenderer', { alpha: false }).transferFromImageBitmap(bitmap);
+    canvas.getContext('bitmaprenderer').transferFromImageBitmap(bitmap);
     const old = stage.querySelectorAll('.sheet-base');
     putBase(canvas);
     requestAnimationFrame(() => requestAnimationFrame(() => old.forEach((c) => c.remove())));
@@ -241,6 +258,15 @@ export function mountArrival(sheet, stage, container, isMoving, getState, canSha
     if (!zoomed || canSharpen()) lite();
   };
   if (wantHalf) setTimeout(() => prepareHalf().catch(reveal), 350);
+  watchGpu();
+  listenWhile(stage, window, 'obraplan:gpu', () => {
+    reveal(); // la imagen completa la repone el navegador solo; los lienzos, no
+    stage.querySelectorAll('.sheet-base').forEach((c) => c.remove());
+    tiles?.close();
+    tiles = null;
+    mid = false;
+    if (wantHalf) setTimeout(() => prepareHalf().catch(reveal), 350);
+  });
   if (a?.canvas) cover(a.canvas);
   else if (container.clientWidth) {
     // Abierto desde la lista (nº 256): con la vista guardada se ve al instante; si aún no la tiene, la miniatura mientras se

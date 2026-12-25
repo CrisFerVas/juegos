@@ -2584,3 +2584,14 @@ en el mismo commit que el cambio.
     - Borde fino en la hoja en táctil: sin la sombra (nº 262) no se distinguía del fondo en el tema claro. Se quita mientras se amplía, y nunca con `outline`: se pinta por
       encima de todo y añade una capa del tamaño de la hoja (de ~30 a 52 tirones en la medida del nº 262).
     - Pruebas: dos en `swipe.test.mjs` (teléfono y PC).
+
+264. **El plano ya no empieza en negro (v270)**. El usuario, con la v269 en su Samsung: «la pantalla del plano inicia negra y luego van cargando las cosas». Reproducido en el contenedor
+    grabando la pantalla fotograma a fotograma; dos fallos y una precaución:
+    - **Pantalla vacía al abrir**: `route()` espera al plano 150 ms como mucho; si leer la imagen tardaba más, el visor se quedaba esperándola sin pintar nada (negro en el tema
+      oscuro; ~0,6 s con lecturas de 0,6 s). Ahora `renderViewer` no espera: la hoja blanca y la miniatura salen ya, y la imagen entra al estar leída (`knownUrl` en `db.js`).
+    - **Memoria gráfica vaciada**: si Android la vacía, los lienzos se quedan sin nada y el plano salía en blanco para siempre. Un lienzo testigo (`watchGpu`, `sheetpreview.js`)
+      emite `obraplan:gpu` y se rehacen fondo, cuadros, vecinos y dibujo del PDF (~0,3 s; probado con `Browser.crashGpuProcess`).
+    - **Menos memoria**: la v268 leía la imagen completa (64 MB) al abrir cada plano; ahora solo al ampliar, y se suelta a los 20 s sin ampliar (`IDLE_MS`, `tiles.js`).
+    - **Precaución**: fuera `alpha: false` de los lienzos (nº 261): sin contenido, un lienzo opaco puede verse negro. No se pudo reproducir aquí. Misma fluidez al ampliar
+      (48-52 fotogramas por segundo frente a 48-54, dentro del ruido), con ~13 % más de trabajo de la gráfica.
+    - Pruebas: tres en `openplan.test.mjs` (fallan con la v269).

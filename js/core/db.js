@@ -189,6 +189,8 @@ export async function fileIsVideo(id) {
   return isVideoMeta(await db.get('files', id).catch(() => null));
 }
 
+/** Dirección de un archivo ya leído, o '' si aún no (sin esperar). */
+export const knownUrl = (id) => urlCache.get(id) || '';
 export async function fileUrl(id) {
   if (!id) return '';
   if (urlCache.has(id)) return urlCache.get(id);

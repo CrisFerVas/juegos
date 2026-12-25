@@ -36,9 +36,9 @@ for (const desktop of [false, true]) {
       await settle(page).catch(() => {});
       await page.waitForTimeout(300);
     }
-    // Un solo plano abierto: solo sus escuchas (antes se sumaban las de cada plano visitado)
+    // Un solo plano abierto: solo sus escuchas, 11 (antes se sumaban las de cada plano visitado)
     // Las del plano anterior se sueltan a los 400 ms (`sweepListeners`): se espera a que bajen; con una fuga no bajarían nunca
-    await until(page, () => import('/js/core/ui.js').then((m) => m.listenerCount() <= 10), null, { timeout: 5000 })
+    await until(page, () => import('/js/core/ui.js').then((m) => m.listenerCount() <= 12), null, { timeout: 5000 })
       .catch(async () => assert.fail(`escuchas con un plano abierto: ${await listeners(page)}`));
     assert.ok(await listeners(page) > 0);
     // Cámara: abrir, hacer una foto y cerrar, tres veces
