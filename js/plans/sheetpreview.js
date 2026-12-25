@@ -5,6 +5,7 @@
 import { db, fileBlob, fileUrl, viewKey } from '../core/db.js';
 import { logError } from '../core/errors.js';
 import { whenCalm } from '../core/perf.js';
+import { createTiles } from './tiles.js';
 
 const KEEP = 6; // planos con la vista preparada a la vez
 const cache = new Map(); // `fileId:ancho` → { canvas, promise }
@@ -180,12 +181,13 @@ export const setArrival = (a) => (arriving = a);
  * huecos mientras tanto, y por ellos se ve el plano en vez de un destello blanco. La imagen completa no se pinta hasta que el
  * usuario deja de moverse, y las anotaciones y pines del carrusel se cambian por los propios todos a la vez.
  */
-export function mountArrival(sheet, stage, container, isMoving, canSharpen = () => false) {
+export function mountArrival(sheet, stage, container, isMoving, getState, canSharpen = () => false) {
   if (container.clientWidth) rememberBox(container.clientWidth, container.clientHeight);
   const a = arriving?.sheetId === sheet.id ? arriving : null;
   arriving = null;
   const img = stage.querySelector('img');
   let zoomed = false;
+  let tiles = null;
   let mid = false; // fondo de media resolución puesto
   let settled = 0;
   const putBase = (canvas) => {
@@ -235,6 +237,7 @@ export function mountArrival(sheet, stage, container, isMoving, canSharpen = () 
     putBase(canvas);
     requestAnimationFrame(() => requestAnimationFrame(() => old.forEach((c) => c.remove())));
     mid = true;
+    tiles = createTiles({ sheet, stage, container, getState, from: half / sheet.width, canSharpen }); // la imagen completa, en cuadros (nº 262)
     if (!zoomed || canSharpen()) lite();
   };
   if (wantHalf) setTimeout(() => prepareHalf().catch(reveal), 350);
@@ -269,11 +272,13 @@ export function mountArrival(sheet, stage, container, isMoving, canSharpen = () 
       // PDF aún sin leer (recién abierto): la imagen completa entra al soltar los dedos, nunca a mitad del gesto
       clearTimeout(settled);
       settled = setTimeout(function rest() {
-        if (!stage.isConnected || canSharpen()) return;
+        if (!stage.isConnected || canSharpen() || tiles?.ready()) return;
         if (isMoving()) settled = setTimeout(rest, 250);
         else reveal();
       }, 250);
     },
+    /** Tras cada movimiento: los cuadros que falten a la vista. */
+    moved: () => tiles?.update(),
     /** El dibujo nítido ya tapa lo visible: la imagen completa deja de hacer falta. */
     sharp() {
       if (mid) lite();

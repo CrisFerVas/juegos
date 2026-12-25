@@ -2982,6 +2982,10 @@ body { overflow-wrap: break-word; }
 /* Niveles ligero y mínimo (`js/core/perf.js`): sin animaciones de entrada */
 :root:is([data-perf="1"], [data-perf="2"]) :is(#view > *, .eq-row, .folder-body, .modal-backdrop, .modal, .app-menu, .viewer-pop, .viewer-menu, .status-filters, .flyout, .fab-menu button):not(.closing, .closing *) { animation: none !important; }
 
-/* Ampliar sin volver a dibujarlo todo en cada fotograma, en dispositivos justos (nº 261; la clase la pone viewport.js) */
-.stage.zooming > :is(.markups, .runs), .stage.zooming > .pins > * { will-change: transform; }
-:is([data-perf="1"], [data-perf="2"]) .stage { box-shadow: none; }
+/* Ampliar sin volver a dibujarlo todo en cada fotograma (nº 261; la clase la pone viewport.js) */
+.stage.zooming > .pins > * { will-change: transform; }
+@media (pointer: coarse) { .stage { box-shadow: none; } } /* se volvía a dibujar en cada fotograma */
+
+/* Imagen completa del plano en cuadros, entre el fondo y el dibujo nítido (nº 262) */
+.sheet-tiles { position: absolute; inset: 0; pointer-events: none; }
+.sheet-tiles > canvas { position: absolute; }

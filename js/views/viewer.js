@@ -114,7 +114,7 @@ export async function renderViewer(view, ctx, sheetId, params) {
   const pointers = new Map(); // dedos sobre el plano
   let touched = false; // ya se movió o amplió: no recolocar el plano al terminar de cargar
   let swipeRef = null;
-  const arrival = mountArrival(sheet, stage, canvas, () => pointers.size > 0 || !!swipeRef?.isMoving(), () => !!pdfLayer?.canSharpen());
+  const arrival = mountArrival(sheet, stage, canvas, () => pointers.size > 0 || !!swipeRef?.isMoving(), () => state, () => !!pdfLayer?.canSharpen());
   // Con el plano entero a la vista, su capa se guarda ya pintada para moverla sin repintar; al ampliar se suelta (se vería borroso)
   let layerScale = 0, layerTimer = 0;
   const keepLayer = (whole) => {
@@ -125,7 +125,7 @@ export async function renderViewer(view, ctx, sheetId, params) {
     if (state.scale <= whole * 1.08) layerTimer = setTimeout(() => stage.classList.add('still'), 200);
     else arrival.zoomed();
   };
-  const { apply, applySoon, fit, fitAnimated, fitScale, zoomAt, zoomCenter, centerOn, toPlan } = createViewport({
+  const { apply, layOut, applySoon, fit, fitAnimated, fitScale, zoomAt, zoomCenter, centerOn, toPlan } = createViewport({
     state, stage, canvas, W, H, maxScale: MAX_SCALE,
     onApply: (whole) => {
       pdfLayer?.schedule();
@@ -133,6 +133,7 @@ export async function renderViewer(view, ctx, sheetId, params) {
       markupRef?.refreshClipWin();
       compareRef?.update();
       keepLayer(whole);
+      arrival.moved();
     },
   });
   // Ajustado a la pantalla desde el primer fotograma (nº 166): si no, mientras se cargaban fotos y anotaciones el plano se
@@ -1131,6 +1132,7 @@ export async function renderViewer(view, ctx, sheetId, params) {
   };
   // Metrados (nº 201): recorridos de cada partida y su avance pintado (viewerruns.js)
   runsRef = bindViewerRuns({ view, ctx, sheet, stage, canvas, state, setMode, closeFlyouts, calibration, openScale });
+  layOut(); // las capas de anotaciones y metrados se han creado después del primer ajuste
   // Citas a otros planos (nº 132): códigos como «A-501» escritos en el plano que abren ese plano (autolinks.js)
   const autoLayer = mountAutoLinks(view, ctx, sheet, sheetLabel);
   autoLinkAt = (p) => autoLayer.at(p, [10 / (W * state.scale), 10 / (H * state.scale)]);
@@ -1316,7 +1318,7 @@ export async function renderViewer(view, ctx, sheetId, params) {
   );
 
   // Redibujado nítido desde el PDF original al hacer zoom
-  pdfLayer = createPdfLayer({ sheet, stage, container: canvas, getState: () => state, baseScale: arrival.baseScale, onSharp: arrival.sharp });
+  pdfLayer = createPdfLayer({ sheet, stage, container: canvas, getState: () => state, baseScale: arrival.baseScale, isMoving: () => pointers.size > 0, onSharp: arrival.sharp });
 
   // ---------- Comparar versiones (viewercompare.js) ----------
   const compare = bindViewerCompare({

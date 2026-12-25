@@ -2560,3 +2560,17 @@ en el mismo commit que el cambio.
       proceso de la gráfica por fotograma 139 → 29 ms; solo con 60 pines, 43 → 19. Es una gráfica simulada por programa: sirve para comparar, no son tiempos del teléfono.
     - Al medir: el grosor de una anotación (`width`) es una fracción del ancho del plano; con un 4 cada trazo era cuatro veces la hoja y las medidas no valían.
     - Prueba: ampliada la de dispositivos poco potentes de `sharpzoom.test.mjs`.
+
+262. **Ampliar con cuadros de la imagen y dibujar el PDF solo en reposo (v268)**. Con la v266 el usuario seguía notando tirones en el Motorola G17; probó los mismos planos en
+    Fieldwire y allí van bien, con algo menos de resolución (parece usar imágenes ya hechas). Faltaba medir pellizcos seguidos con pausas cortas: el dibujo del PDF
+    empezaba 90 ms después de soltar y seguía durante el gesto siguiente. Las medidas de antes no lo veían: `setCPUThrottlingRate` solo frena la página, no sus workers
+    (ahora, además, `taskset -c 0,1` para todo el navegador, y se cuentan los huecos solo mientras se mueven los dedos).
+    - **El PDF se dibuja solo sin dedos en la pantalla** (0,12-0,35 s después, según el nivel) y se corta al volver a tocar. Leerlo y anotar sus trazos, al abrir, también espera.
+      Se quita el afinado a mitad del gesto (nº 258 y 260).
+    - **Cuadros de la imagen completa** (`tiles.js`, 768 px): un worker la descomprime una vez y entrega los que se ven, de uno en uno. Entran cuando el fondo se estira más
+      de 1,5 veces (o antes, si el PDF no se puede dibujar) y se ocultan al alejar: vistos muy pequeños costaban más de lo que aportaban. Al salir del plano se suelta todo.
+    - **En todos los dispositivos** (no solo en los niveles 1 y 2): anotaciones y pines congelados al ampliar, y en táctil sin sombra. Las anotaciones quedan siempre al tamaño de
+      pantalla (`layOut`): solo se dibujan una vez al parar.
+    - Medido (plano real, 8 gestos con pausas de 0,35 s, 2 núcleos, procesador frenado 4 veces): 47 y 45 tirones con la v265 → 20 y 14; con 60 pines y 60 anotaciones, de 10 a
+      37 imágenes por segundo. Gráfica simulada por programa: vale para comparar, no son tiempos del teléfono.
+    - Pruebas: adaptadas las de `sharpzoom.test.mjs` (cuadros que cubren la pantalla con los dedos encima, sin dibujar el PDF hasta soltar).

@@ -186,7 +186,7 @@ test('dibujar solo la zona visible da exactamente lo mismo que dibujar la hoja e
   await context.close();
 });
 
-test('al pellizcar no se usa la imagen completa (daba tirones) y se afina antes de soltar los dedos (nº 258)', async () => {
+test('al pellizcar no se usa la imagen completa (daba tirones) y hay nitidez antes de soltar los dedos; el PDF se dibuja al soltar (nº 258 y 262)', async () => {
   const { page, context, errors } = await newPhone(browser);
   await openApp(page, server.url);
   await openPlan(page);
@@ -213,8 +213,17 @@ test('al pellizcar no se usa la imagen completa (daba tirones) y se afina antes 
     if (release) await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   };
   await pinch(false);
-  await page.waitForSelector('#stage canvas.hires', { timeout: 8000 }); // aún con los dedos en la pantalla
+  // Aún con los dedos en la pantalla: los cuadros de la imagen completa cubren lo que se ve, cada uno en su sitio, y no se dibuja el PDF
+  await page.waitForFunction(() => {
+    const view = document.querySelector('#stage').parentElement.getBoundingClientRect(), st = document.querySelector('#stage').getBoundingClientRect();
+    const rs = [...document.querySelectorAll('.sheet-tiles:not(.hidden) > canvas')].map((c) => c.getBoundingClientRect());
+    const has = (x, y) => x < st.left || x > st.right || y < st.top || y > st.bottom || rs.some((r) => x >= r.left - 1 && x <= r.right + 1 && y >= r.top - 1 && y <= r.bottom + 1);
+    return rs.length && [0.05, 0.5, 0.95].every((i) => [0.05, 0.5, 0.95].every((j) => has(view.left + view.width * i, view.top + view.height * j)));
+  }, null, { timeout: 8000 });
+  await page.waitForTimeout(400);
+  assert.equal(await page.locator('#stage canvas.hires').count(), 0, 'dibujó el PDF con los dedos encima');
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await page.waitForSelector('#stage canvas.hires', { timeout: 8000 });
   await pinch(true);
   await page.waitForTimeout(800);
   assert.equal(await page.evaluate(() => window.__full), 0, 'se pintó la imagen completa al ampliar');
@@ -240,7 +249,7 @@ test('sin PDF legible, al ampliar se usa la imagen completa', async () => {
     const r = s.parentElement.getBoundingClientRect();
     for (let i = 0; i < 6; i++) s.parentElement.dispatchEvent(new WheelEvent('wheel', { deltaY: -240, clientX: r.x + r.width / 2, clientY: r.y + r.height / 2, bubbles: true, cancelable: true }));
   });
-  await page.waitForFunction(() => !document.querySelector('#stage.lite, #stage.covered'), null, { timeout: 8000 });
+  await page.waitForFunction(() => !document.querySelector('#stage.lite, #stage.covered') || document.querySelector('.sheet-tiles:not(.hidden) > canvas'), null, { timeout: 8000 });
   await context.close();
 });
 
@@ -297,11 +306,12 @@ test('dispositivo poco potente (nº 260): no se redibuja a mitad del pellizco, y
   }), box);
   assert.ok(held.zooming && held.layer === 'transform', JSON.stringify(held));
   assert.ok(held.off < 1.5, `anotaciones descolocadas: ${JSON.stringify(held)}`);
-  assert.ok(held.ratio > 0.45 && held.ratio < 2.6, `capa de tamaño inadecuado: ${JSON.stringify(held)}`);
+  assert.ok(held.ratio > 0.2 && held.ratio < 5.5, `capa de tamaño inadecuado: ${JSON.stringify(held)}`);
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   await page.waitForFunction(() => {
     const st = document.querySelector('#stage');
-    return !st.classList.contains('zooming') && !st.querySelector('.markups').style.transform;
+    const svg = st.querySelector('.markups');
+    return !st.classList.contains('zooming') && Math.abs(svg.clientWidth / svg.getBoundingClientRect().width - 1) < 0.02;
   }, null, { timeout: 5000 });
   await page.waitForFunction(() => {
     const c = document.querySelector('#stage canvas.hires');

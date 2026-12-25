@@ -18,7 +18,7 @@ export function createViewport({ state, stage, canvas, W, H, maxScale, onApply }
     cancelAnimationFrame(pending);
     pending = 0;
     const whole = fitScale(); // medir antes de escribir: después obligaría al navegador a recalcularlo todo (nº 260)
-    if (inGesture === true && state.scale !== appliedScale) freeze();
+    if (state.scale !== appliedScale || !laidAt) inGesture === true ? freeze() : layOut();
     appliedScale = state.scale;
     stage.style.transform = `translate(${state.tx}px, ${state.ty}px) scale(${state.scale})`;
     clearTimeout(pinTimer);
@@ -27,25 +27,22 @@ export function createViewport({ state, stage, canvas, W, H, maxScale, onApply }
     onApply?.(whole);
   };
   let drawnScale = 0, pinTimer = 0, appliedScale = 0, freezeTimer = 0;
-  // En dispositivos justos, mientras cambia la escala, anotaciones y pines son capas ya dibujadas que la gráfica solo estira; sin
-  // esto las volvía a dibujar desde cero en cada fotograma. Al parar se quita y quedan nítidas (nº 261)
-  let frozenAt = 0;
-  const layOut = (scale) => { // las anotaciones, al tamaño que tienen en pantalla: a tamaño de hoja la capa sería enorme
-    frozenAt = scale;
+  // Mientras cambia la escala, anotaciones y pines son capas ya dibujadas que la gráfica solo estira; sin esto las volvía a dibujar
+  // desde cero en cada fotograma. Al parar se dibujan una vez a su tamaño exacto y quedan nítidas (nº 261 y 262)
+  let laidAt = 0;
+  const layOut = () => { // las anotaciones, al tamaño que tienen en pantalla: a tamaño de hoja la capa sería enorme
+    const scale = (laidAt = state.scale);
     for (const svg of stage.querySelectorAll(':scope > .markups, :scope > .runs')) {
-      Object.assign(svg.style, scale
-        ? { width: `${W * scale}px`, height: `${H * scale}px`, transformOrigin: '0 0', transform: `scale(${1 / scale})` }
-        : { width: '', height: '', transformOrigin: '', transform: '' });
+      Object.assign(svg.style, { width: `${W * scale}px`, height: `${H * scale}px`, transformOrigin: '0 0', transform: `scale(${1 / scale})`, willChange: 'transform' });
     }
   };
   const thaw = () => {
     stage.classList.remove('zooming');
-    layOut(0);
+    if (laidAt !== state.scale) layOut();
   };
   const freeze = () => {
-    if (!perfLevel()) return;
-    const grown = state.scale / frozenAt;
-    if (!frozenAt || grown > 2 || grown < 0.4) layOut(state.scale); // al doblar el zoom se dibujan otra vez, para que no se vean borrosas
+    const grown = state.scale / laidAt;
+    if (!laidAt || grown > 4 || grown < 0.2) layOut(); // si cambia mucho se dibujan otra vez, para que no se vean borrosas
     stage.classList.add('zooming');
     clearTimeout(freezeTimer);
     freezeTimer = setTimeout(thaw, 140);
@@ -150,5 +147,5 @@ export function createViewport({ state, stage, canvas, W, H, maxScale, onApply }
     }
     lastSize = { width, height };
   }).observe(canvas);
-  return { apply, applySoon, fit, fitAnimated, fitScale, zoomAt, zoomCenter, centerOn, toPlan };
+  return { apply, layOut, applySoon, fit, fitAnimated, fitScale, zoomAt, zoomCenter, centerOn, toPlan };
 }

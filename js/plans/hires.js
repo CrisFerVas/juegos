@@ -5,13 +5,13 @@
 
 import { openPdf } from '../media/media.js';
 import { fileBlob } from '../core/db.js';
-import { perfLevel } from '../core/perf.js';
+import { perfLevel, whenCalm } from '../core/perf.js';
 
 const MAX_CANVAS_PIXELS = 16_000_000; // límite de lienzo en navegadores móviles
-// Según la potencia del dispositivo (nº 260): con el margen de alrededor, no más de estos píxeles; y resolución del dibujo a mitad
-// del pellizco (0 = se espera a soltar). Con el plano quieto la resolución es siempre la de la pantalla.
+// Según la potencia del dispositivo (nº 260): con el margen de alrededor, no más de estos píxeles; y cuánto
+// se espera sin tocar la pantalla para dibujar. Con el plano quieto la resolución es siempre la de la pantalla.
 const MARGIN_PIXELS = [8_000_000, 5_000_000, 3_500_000];
-const LIVE_DETAIL = [1, 0.6, 0];
+const REST_MS = [120, 250, 350];
 // Documentos PDF abiertos (caché pequeña, nº 206). Un documento que se está usando no se cierra nunca: antes, con muchos
 // planos, la lectura del texto en segundo plano abría otros PDF y cerraba el del plano a la vista en plena nitidez
 // («Cannot read properties of null (reading 'sendWithPromise')»). `users` = trabajos en curso (`withDoc`); `holders` = capas
@@ -119,14 +119,15 @@ export function regionFilter(page, x0, y0, x1, y1) {
  * @param stage     elemento transformado que contiene la imagen base y los pines
  * @param container área visible del visor
  * @param getState  () => ({ scale, tx, ty }) transformación actual del stage
- * @param baseScale () => resolución del fondo (1 = imagen completa); onSharp: al mostrar un dibujo nítido
+ * @param baseScale () => resolución del fondo (1 = imagen completa); isMoving: () => hay dedos encima; onSharp: al mostrar un dibujo nítido
  */
-export function createPdfLayer({ sheet, stage, container, getState, baseScale = () => 1, onSharp }) {
+export function createPdfLayer({ sheet, stage, container, getState, baseScale = () => 1, isMoving = () => false, onSharp }) {
   const noop = { schedule() {}, setEnabled() {}, canSharpen: () => false, ready: Promise.resolve(false) };
   if (!sheet.pdfFileId) return noop;
 
   let page = null;
   let task = null;
+  let drawing = false;
   let timer = null;
   let current = null; // lienzo mostrado
   let shown = null; // zona y resolución que cubre: { x0, y0, x1, y1, k }
@@ -141,29 +142,28 @@ export function createPdfLayer({ sheet, stage, container, getState, baseScale = 
     .then((doc) => doc.getPage(sheet.pdfPage || 1))
     .then((p) => {
       page = p;
-      mapPage(p).then(() => schedule(0)); // listo antes de que se amplíe
+      whenCalm(400, 15000).then(() => mapPage(p)).then(() => schedule(0)); // listo antes de que se amplíe
       return true;
     })
     .catch(() => false);
   // Un instante después: leer el PDF a la vez que se abre el plano lo retrasaba, y no hace falta hasta ampliar (nº 256)
-  const ready = new Promise((r) => setTimeout(() => r(stage.isConnected ? load() : false), 300));
+  const ready = new Promise((r) => setTimeout(() => whenCalm(300, 15000).then(() => r(stage.isConnected ? load() : false)), 300));
 
-  function schedule(delay = 90) {
+  // El dibujo exacto espera a que nadie toque la pantalla y se corta en cuanto se vuelve a tocar: calcularlo durante el gesto (o
+  // justo antes del siguiente) quitaba fotogramas en los teléfonos justos; mientras tanto se ven los cuadros de tiles.js (nº 262)
+  function schedule(delay = REST_MS[perfLevel()]) {
     clearTimeout(timer);
-    timer = setTimeout(() => render().catch(() => {}), delay);
-    // Durante un pellizco largo no se espera a soltar los dedos: cada vez que lo de debajo se queda corto se afina sobre la marcha (nº 258)
-    const detail = LIVE_DETAIL[perfLevel()];
-    if (live || !delay || !detail || !canSharpen()) return;
-    const want = getState().scale * Math.min(window.devicePixelRatio || 1, 3) * detail, now = performance.now();
-    if (want <= Math.max(shown?.k || 0, baseScale()) * 1.5 || now - lastLive < livePause) return;
-    live = true;
-    render(true).catch(() => {}).finally(() => {
-      live = false;
-      lastLive = performance.now();
-      livePause = Math.max(200, (lastLive - now) * 2); // si dibujar cuesta, más espaciado
-    });
+    timer = setTimeout(() => {
+      if (isMoving()) return schedule();
+      render().catch(() => {});
+    }, delay);
   }
-  let live = false, lastLive = 0, livePause = 200;
+  container.addEventListener('pointerdown', () => {
+    if (!task && !drawing) return;
+    task?.cancel();
+    generation++;
+    schedule();
+  }, true);
   const canSharpen = () => enabled && !!page?.recordedBBoxes;
 
   function clear() {
@@ -182,7 +182,7 @@ export function createPdfLayer({ sheet, stage, container, getState, baseScale = 
     canvas.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 120, easing: 'ease-out' }).finished.then(drop, drop);
   }
 
-  async function render(moving = false) {
+  async function render() {
     if (!enabled || !page || !stage.isConnected) return;
     const { scale, tx, ty } = getState();
     const dpr = Math.min(window.devicePixelRatio || 1, 3);
@@ -201,15 +201,14 @@ export function createPdfLayer({ sheet, stage, container, getState, baseScale = 
     let x1 = Math.min(W, (rect.width - tx) / scale);
     let y1 = Math.min(H, (rect.height - ty) / scale);
     if (x1 <= x0 || y1 <= y0) return clear();
-    // Ya está nítida (se movió un poco dentro de lo dibujado): nada que hacer. Lo dibujado a mitad del gesto no lleva margen: al
-    // parar se repite con él, o el primer movimiento obligaría a redibujar (nº 260)
-    if (shown && (moving || !shown.tight) && Math.abs(shown.k / (scale * dpr) - 1) < 0.02 && shown.x0 <= x0 && shown.y0 <= y0 && shown.x1 >= x1 && shown.y1 >= y1) {
+    // Ya está nítida (se movió un poco dentro de lo dibujado): nada que hacer.
+    if (shown && Math.abs(shown.k / (scale * dpr) - 1) < 0.02 && shown.x0 <= x0 && shown.y0 <= y0 && shown.x1 >= x1 && shown.y1 >= y1) {
       task?.cancel();
       generation++;
       return;
     }
     // Un margen alrededor de lo visible: al mover el plano un poco sigue nítido sin esperar
-    const spare = moving ? 0 : Math.min(1, MARGIN_PIXELS[perfLevel()] / ((x1 - x0) * (y1 - y0) * scale * dpr * scale * dpr) - 1);
+    const spare = Math.min(1, MARGIN_PIXELS[perfLevel()] / ((x1 - x0) * (y1 - y0) * scale * dpr * scale * dpr) - 1);
     if (spare > 0) {
       const m = (Math.sqrt(1 + spare) - 1) / 2;
       const mx = (x1 - x0) * m, my = (y1 - y0) * m;
@@ -219,7 +218,7 @@ export function createPdfLayer({ sheet, stage, container, getState, baseScale = 
       y1 = Math.min(H, y1 + my);
     }
 
-    let k = scale * dpr * (moving ? LIVE_DETAIL[perfLevel()] || 1 : 1); // píxeles de lienzo por píxel de la imagen base
+    let k = scale * dpr; // píxeles de lienzo por píxel de la imagen base
     const area = (x1 - x0) * (y1 - y0) * k * k;
     if (area > MAX_CANVAS_PIXELS) k *= Math.sqrt(MAX_CANVAS_PIXELS / area);
 
@@ -233,6 +232,7 @@ export function createPdfLayer({ sheet, stage, container, getState, baseScale = 
 
     task?.cancel();
     const gen = ++generation;
+    drawing = true;
     try {
       await mapPage(page); // si se amplía nada más abrir: esperar al mapa y dibujar solo la zona es más rápido que la hoja entera
       if (gen !== generation || !page) return;
@@ -251,10 +251,15 @@ export function createPdfLayer({ sheet, stage, container, getState, baseScale = 
         load();
       }
       return;
+    } finally {
+      if (gen === generation) {
+        drawing = false;
+        task = null;
+      }
     }
     retries = 0;
     if (gen !== generation || !stage.isConnected) return;
-    swap(canvas, { x0, y0, x1, y1, k, tight: moving });
+    swap(canvas, { x0, y0, x1, y1, k });
     onSharp?.();
   }
 
