@@ -180,3 +180,84 @@ test('ampliar un plano: debajo de la imagen completa siempre hay otra ligera, si
     await context.close();
   }
 });
+
+test('alejar: solo un poco menos que el plano entero, centrado y fijo, y sin montarse con el vecino al deslizar (nº 263)', async () => {
+  const { page, context, errors, touch, mid, box } = await open();
+  try {
+    const at = () => page.evaluate(() => {
+      const s = document.querySelector('#stage').getBoundingClientRect(), c = document.querySelector('#canvas').getBoundingClientRect();
+      const peeks = [...document.querySelectorAll('.sheet-peek')].map((p) => p.getBoundingClientRect());
+      return {
+        fill: Math.max(s.width / c.width, s.height / c.height),
+        offX: Math.abs(s.x + s.width / 2 - c.x - c.width / 2), offY: Math.abs(s.y + s.height / 2 - c.y - c.height / 2),
+        overlap: peeks.some((p) => p.left < s.right && p.right > s.left),
+      };
+    });
+    // Pellizco muy cerrado que además arrastra el plano hacia arriba y a un lado
+    await touch('touchStart', [mid.x - 140, mid.y], [mid.x + 140, mid.y]);
+    for (let i = 1; i <= 12; i++) await touch('touchMove', [mid.x - 140 + i * 11 - i * 4, mid.y - i * 12], [mid.x + 140 - i * 11 - i * 4, mid.y - i * 12]);
+    await touch('touchEnd');
+    await page.waitForTimeout(250);
+    let r = await at();
+    assert.ok(r.fill > 0.79 && r.fill < 0.83, `tamaño al alejar: ${JSON.stringify(r)}`);
+    assert.ok(r.offX < 1 && r.offY < 1, `descolocado: ${JSON.stringify(r)}`);
+    // Arrastrar en vertical no lo mueve
+    await touch('touchStart', [mid.x, mid.y]);
+    for (let i = 1; i <= 8; i++) await touch('touchMove', [mid.x, mid.y + i * 20]);
+    await page.waitForTimeout(60);
+    assert.ok((await at()).offY < 1, 'se movió en vertical');
+    await touch('touchEnd');
+    await page.waitForTimeout(400);
+    // A medio deslizar, el vecino asoma al lado, no encima
+    await touch('touchStart', [mid.x + 100, mid.y]);
+    for (let i = 1; i <= 8; i++) await touch('touchMove', [mid.x + 100 - i * 20, mid.y + i * 2]);
+    await page.waitForTimeout(60);
+    r = await at();
+    assert.ok(!r.overlap && r.offX > 100 && r.offY < 1, `al deslizar: ${JSON.stringify(r)}`);
+    await touch('touchMove', [mid.x + 95, mid.y]);
+    await touch('touchCancel');
+    await page.waitForTimeout(600);
+    // Ampliado se mueve en los dos ejes, sin poder perderlo de vista
+    await touch('touchStart', [mid.x - 20, mid.y], [mid.x + 20, mid.y]);
+    for (let i = 1; i <= 15; i++) await touch('touchMove', [mid.x - 20 - i * 10, mid.y], [mid.x + 20 + i * 10, mid.y]);
+    await touch('touchEnd');
+    for (let n = 0; n < 6; n++) {
+      await touch('touchStart', [mid.x - 100, mid.y - 200]);
+      for (let i = 1; i <= 8; i++) await touch('touchMove', [mid.x - 100 + i * 30, mid.y - 200 + i * 50]);
+      await touch('touchEnd');
+    }
+    await page.waitForTimeout(100);
+    const s = await page.locator('#stage').boundingBox();
+    assert.ok(s.x > box.x + 50 && s.x <= box.x + box.width / 2 + 1, `borde izquierdo en ${s.x}`);
+    assert.ok(s.y > box.y + 50 && s.y <= box.y + box.height / 2 + 1, `borde superior en ${s.y}`);
+    await expectNoErrors(page, errors);
+  } finally {
+    await context.close();
+  }
+});
+
+test('girar el teléfono con el plano entero: se ajusta al nuevo tamaño (nº 263); en PC la rueda y los botones respetan el mínimo', async () => {
+  const phone = await open();
+  const pc = await open({ desktop: true });
+  const fill = (page) => page.evaluate(() => {
+    const s = document.querySelector('#stage').getBoundingClientRect(), c = document.querySelector('#canvas').getBoundingClientRect();
+    return Math.max(s.width / c.width, s.height / c.height);
+  });
+  try {
+    const { width, height } = phone.page.viewportSize();
+    await phone.page.setViewportSize({ width: height, height: width });
+    await phone.page.waitForTimeout(400);
+    const turned = await fill(phone.page);
+    assert.ok(Math.abs(turned - 0.95) < 0.01, `al girar ocupa ${turned}`);
+    await pc.page.mouse.move(pc.mid.x + 200, pc.mid.y + 100);
+    for (let i = 0; i < 10; i++) await pc.page.mouse.wheel(0, 300);
+    await pc.page.waitForTimeout(250);
+    const small = await fill(pc.page);
+    assert.ok(Math.abs(small - 0.95 * 0.85) < 0.01, `con la rueda ocupa ${small}`);
+    await expectNoErrors(phone.page, phone.errors);
+    await expectNoErrors(pc.page, pc.errors);
+  } finally {
+    await phone.context.close();
+    await pc.context.close();
+  }
+});

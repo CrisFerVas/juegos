@@ -2984,7 +2984,12 @@ body { overflow-wrap: break-word; }
 
 /* Ampliar sin volver a dibujarlo todo en cada fotograma (nº 261; la clase la pone viewport.js) */
 .stage.zooming > .pins > * { will-change: transform; }
-@media (pointer: coarse) { .stage { box-shadow: none; } } /* se volvía a dibujar en cada fotograma */
+@media (pointer: coarse) { /* la sombra se volvía a dibujar en cada fotograma: un borde fino, que en claro la hoja no se distinguía (nº 263) */
+  .stage { box-shadow: 0 0 0 calc(var(--px, 1) * 1px) var(--border); }
+  .stage.zooming { box-shadow: none; } /* ni el borde: cambiaba en cada fotograma */
+  .sheet-peek { box-shadow: 0 0 0 1px var(--border); }
+  .sheet-paper { box-shadow: none; }
+}
 
 /* Imagen completa del plano en cuadros, entre el fondo y el dibujo nítido (nº 262) */
 .sheet-tiles { position: absolute; inset: 0; pointer-events: none; }

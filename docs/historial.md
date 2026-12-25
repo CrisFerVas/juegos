@@ -2574,3 +2574,13 @@ en el mismo commit que el cambio.
     - Medido (plano real, 8 gestos con pausas de 0,35 s, 2 núcleos, procesador frenado 4 veces): 47 y 45 tirones con la v265 → 20 y 14; con 60 pines y 60 anotaciones, de 10 a
       37 imágenes por segundo. Gráfica simulada por programa: vale para comparar, no son tiempos del teléfono.
     - Pruebas: adaptadas las de `sharpzoom.test.mjs` (cuadros que cubren la pantalla con los dedos encima, sin dibujar el PDF hasta soltar).
+
+263. **Alejar solo un poco, plano centrado y sin montarse con el vecino (v269)**. Captura del usuario: el plano reducido a la mitad, descolocado, y el siguiente encima al deslizar.
+    El mínimo de zoom era fijo (0,05), sin relación con la pantalla, y nada sujetaba la posición. En `viewport.js`:
+    - Al alejar, como mucho el 85 % del plano ajustado a la pantalla (`MIN_ZOOM`): dedos, rueda y botones.
+    - `hold()` en `apply()` (por ahí pasa todo movimiento): en el eje en el que el plano cabe, queda centrado y fijo; en el que no, se mueve sin poder perderlo de vista y
+      cualquier punto se puede llevar al centro. Así, al deslizar, el plano está siempre en su hueco y el vecino no se le monta encima.
+    - Al girar el teléfono (o cambiar el tamaño de la ventana) con el plano entero a la vista, se ajusta al nuevo tamaño; antes conservaba el de la otra orientación.
+    - Borde fino en la hoja en táctil: sin la sombra (nº 262) no se distinguía del fondo en el tema claro. Se quita mientras se amplía, y nunca con `outline`: se pinta por
+      encima de todo y añade una capa del tamaño de la hoja (de ~30 a 52 tirones en la medida del nº 262).
+    - Pruebas: dos en `swipe.test.mjs` (teléfono y PC).

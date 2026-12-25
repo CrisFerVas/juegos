@@ -4,7 +4,16 @@
 
 import { moving, perfLevel } from '../core/perf.js';
 
-const MIN_SCALE = 0.05;
+const MIN_ZOOM = 0.85; // al alejar, como mucho un poco menos que el plano entero en pantalla (nº 263)
+/**
+ * Posición de un eje (nº 263): si el plano cabe, centrado y fijo; si no, se mueve sin dejar un hueco mayor que lo que sobresale, y
+ * como mucho media pantalla (así cualquier punto se puede llevar al centro, lejos de las barras).
+ */
+const hold = (pos, size, view) => {
+  if (size <= view) return (view - size) / 2;
+  const slack = Math.min(view / 2, size - view);
+  return Math.min(slack, Math.max(view - size - slack, pos));
+};
 // Cuánto puede cambiar la escala a mitad de un gesto sin reajustar los pines, según la potencia del dispositivo (nº 260): son
 // ~2-5 px que no se notan en movimiento, y recalcular decenas de pines en cada fotograma era lo que más costaba al ampliar
 const PIN_STEP = [0.03, 0.1, 0.2];
@@ -17,7 +26,11 @@ export function createViewport({ state, stage, canvas, W, H, maxScale, onApply }
   const apply = (inGesture = false) => {
     cancelAnimationFrame(pending);
     pending = 0;
-    const whole = fitScale(); // medir antes de escribir: después obligaría al navegador a recalcularlo todo (nº 260)
+    const r = canvas.getBoundingClientRect(), whole = fitScale(r); // medir antes de escribir: después obligaría al navegador a recalcularlo todo (nº 260)
+    if (r.width && r.height) {
+      state.tx = hold(state.tx, W * state.scale, r.width);
+      state.ty = hold(state.ty, H * state.scale, r.height);
+    }
     if (state.scale !== appliedScale || !laidAt) inGesture === true ? freeze() : layOut();
     appliedScale = state.scale;
     stage.style.transform = `translate(${state.tx}px, ${state.ty}px) scale(${state.scale})`;
@@ -62,10 +75,7 @@ export function createViewport({ state, stage, canvas, W, H, maxScale, onApply }
     moving();
     pending ||= requestAnimationFrame(() => apply(true));
   };
-  const fitScale = () => {
-    const r = canvas.getBoundingClientRect();
-    return Math.min(r.width / W, r.height / H) * 0.95;
-  };
+  const fitScale = (r = canvas.getBoundingClientRect()) => Math.min(r.width / W, r.height / H) * 0.95;
   const fit = () => {
     const r = canvas.getBoundingClientRect();
     state.scale = fitScale();
@@ -74,7 +84,7 @@ export function createViewport({ state, stage, canvas, W, H, maxScale, onApply }
     apply();
   };
   const zoomAt = (factor, cx, cy, done = apply) => {
-    const next = Math.min(maxScale, Math.max(MIN_SCALE, state.scale * factor));
+    const next = Math.min(maxScale, Math.max(fitScale() * MIN_ZOOM, state.scale * factor));
     const k = next / state.scale;
     state.tx = cx - (cx - state.tx) * k;
     state.ty = cy - (cy - state.ty) * k;
@@ -140,7 +150,9 @@ export function createViewport({ state, stage, canvas, W, H, maxScale, onApply }
   let lastSize = null;
   new ResizeObserver(([entry]) => {
     const { width, height } = entry.contentRect;
-    if (lastSize && width && height) {
+    // Con el plano entero a la vista (p. ej. al girar el teléfono) se ajusta al nuevo tamaño: si no, quedaba muy pequeño o cortado
+    if (lastSize && width && height && state.scale <= fitScale(lastSize) * 1.08) fit();
+    else if (lastSize && width && height) {
       state.tx += (width - lastSize.width) / 2;
       state.ty += (height - lastSize.height) / 2;
       apply();
