@@ -2639,3 +2639,21 @@ en el mismo commit que el cambio.
       sesgo, workers, `blob:`, textos que ya pasan por `esc()`). `SECURITY.md`. Historial de git sin claves.
     - Pruebas: `server/test/hardening.test.js` (13), `twostep.test.mjs` (2), y casos nuevos en `teamsync` y `security` (fallan con la v272).
     - No hecho, por consultar al usuario: copias cifradas con contraseña y bloqueo de la app con PIN (añaden pantallas).
+
+268. **Máxima resolución mucho antes (v274)**. Captura del usuario con el zoom al máximo y todo borroso: «está demorando demasiado en cargar su máxima resolución».
+    - **Causa** (medida con su plano, 221 000 trazos): dibujar la zona visible cuesta solo 0,02-0,06 s. Lo lento era prepararse en **cada** apertura (leer todas las instrucciones y anotar qué trazos hay en cada parte, nº 257),
+      y además no empezaba hasta que se soltaba la pantalla un rato (`whenCalm`), porque ese trabajo pasaba por la página y quitaba fotogramas.
+    - **Hilo propio** (`plans/sharpworker.js`): pdf.js entero (lectura y dibujo) corre en un worker con su `CanvasFactory` y su `FilterFactory`; la página solo recibe la imagen terminada. Por eso ya se
+      lee desde que se abre el plano, aunque se esté ampliando. Sigue sin **dibujarse** con los dedos encima (nº 262). Al salir del plano se corta la lectura: al pasar varios seguidos no hacen cola.
+      Si el hilo falla, se dibuja desde la página como antes (`pagePainter`).
+    - **Mapa guardado** (`map:v1:<pdf>:<página>` en `meta`, ~58 KB comprimido): se hace de paso al subir el plano (`recordOperations` en `fileToSheets`) o la primera vez que se abre uno antiguo. Lleva la versión
+      de pdf.js y su tamaño; si no cuadra o está dañado se rehace. Se borra con el archivo; no va en las copias ni se sincroniza.
+    - Espera tras soltar los dedos: de 120/250/350 a 60/120/200 ms según la potencia.
+    - **Medido** con la CPU limitada a menos de un núcleo, desde que se sueltan los dedos hasta verse nítido: recién subido, de 3149 a 377 ms; al volver a abrir la app, de 1458 a 149 ms; ampliaciones siguientes, de 167 a 62 ms.
+      Pellizcando nada más abrir (página ×4 más lenta): de 2-3 fotogramas perdidos (el peor, 150 ms) a ninguno. Subir un plano tarda ~0,4 s más. Mismo dibujo, píxel a píxel, que la v273 (su plano y un PDF con
+      transparencias, degradados, máscaras, tramas e imágenes).
+    - **Costura**: en la captura una parte del dibujo no encajaba con la de al lado. No se puede reproducir sin la gráfica del teléfono; lo más probable es que un cuadro de 768 px estirado a más de 15 000 px pierda
+      precisión. Al ampliar mucho, los cuadros son de 192 o 48 px (`SIZES` en `tiles.js`) y ninguno pasa de 4000 px de pantalla.
+    - ⚙ › Diagnóstico: línea «Nitidez del último plano» (cuánto tardó en estar listo, de dónde salió el mapa y ms del último dibujo).
+    - Pruebas: 5 nuevas en `sharpzoom.test.mjs` y el zoom máximo en la de los cuadros. La del nº 265 fallaba con el ordenador cargado (también en la v273) por su límite de 400 ms: margen más amplio, misma exigencia.
+      Dos veces, en más de 200 repeticiones, contó un hueco de 1-2 fotogramas en las etiquetas al cambiar de plano en PC; no se pudo repetir ni en 112 cambios seguidos. Si vuelve, mirar ahí.

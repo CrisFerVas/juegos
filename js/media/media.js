@@ -1,6 +1,7 @@
 // Procesado de planos (PDF / imagen), miniaturas y compresión de fotos.
 
 import { saveFile, storeThumb } from '../core/db.js';
+import { packMap } from '../plans/pdfregion.js';
 import { isVideo, canCompressVideo, needsCompression, compressVideo } from './video.js';
 import { toast, progressToast, fmtSize } from '../core/ui.js';
 
@@ -95,7 +96,7 @@ async function thumbFrom(source, w, h, max = 480) {
  * - PDF: se conserva el PDF original (para redibujar en vectorial al hacer zoom) y se genera
  *   por página una imagen base sin pérdida (PNG) de la mayor resolución que admite el navegador.
  * - Imagen: se conserva el archivo original sin recomprimir.
- * Devuelve { pdf?: Blob, sheets: [{ name, blob, thumb, width, height, pdfPage? }] }
+ * Devuelve { pdf?: Blob, sheets: [{ name, blob, thumb, width, height, pdfPage?, map? }] } (`map`: para `storeMap` de db.js)
  */
 /** Número de páginas de un PDF (0 si no es PDF). */
 export const isPdf = (file) => file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
@@ -128,11 +129,13 @@ export async function fileToSheets(file, onProgress = () => {}) {
       const ctx = c.getContext('2d');
       ctx.fillStyle = '#fff';
       ctx.fillRect(0, 0, c.width, c.height);
-      await page.render({ canvasContext: ctx, viewport: vp }).promise;
+      // De paso se anota qué trazos hay en cada parte (nº 268): el plano estará nítido antes la primera vez que se amplíe
+      await page.render({ canvasContext: ctx, viewport: vp, recordOperations: true }).promise;
       const blob = await canvasToBlob(c, 'image/png');
       const thumb = await thumbFrom(c, c.width, c.height);
       sheets.push({
         name: pdf.numPages > 1 ? `${base} – pág. ${i}` : base, blob, thumb, width: c.width, height: c.height, pdfPage: i,
+        map: await packMap(page.recordedBBoxes?.buffer, window.pdfjsLib.version),
         // Tamaño real del papel (1 pt = 1/72 pulgada): permite calibrar con la escala del plano (1:50, 1:100...)
         pageWidthMm: Math.round((vp1.width / 72) * 25.4 * 10) / 10,
       });

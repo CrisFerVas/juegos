@@ -1,6 +1,6 @@
 // Proyecto de ejemplo de la app (nº 242): la «Torre Mirador» con su modelo 3D, un plano por piso dibujado con los mismos elementos y tareas en
 // esos planos. Todo se genera en el dispositivo, sin descargar nada.
-import { db, uid, saveFile, deleteProject, createProject, createTask, statusOf } from '../core/db.js';
+import { db, uid, saveFile, storeMap, deleteProject, createProject, createTask, statusOf } from '../core/db.js';
 import { userName, MEMBER_COLORS } from '../core/ui.js';
 import { fileToSheets } from '../media/media.js';
 import { loadPdfLib } from '../plans/exportplan.js';
@@ -57,6 +57,7 @@ export async function createDemoProject(onProgress = () => {}) {
     const sheets = [];
     for (const [i, p] of pages.entries()) {
       const { name, storey, m } = plans[i];
+      await storeMap(pdfFileId, p);
       const sheet = {
         id: uid(), projectId: pid, name, folder: FOLDER, version: 1, fileId: await saveFile(pid, p.blob, name), thumbId: await saveFile(pid, p.thumb, `${name} (miniatura)`),
         width: p.width, height: p.height, pdfFileId, pdfPage: p.pdfPage, pageWidthMm: p.pageWidthMm, uploadedAt: Date.now(), uploadedBy: userName(), createdAt: Date.now(),

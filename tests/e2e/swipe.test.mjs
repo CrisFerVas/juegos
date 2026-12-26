@@ -288,7 +288,7 @@ for (const desktop of [false, true]) {
         const read = db.byProject;
         db.byProject = async (...a) => {
           const r = await read(...a);
-          await new Promise((ok) => setTimeout(ok, 500));
+          await new Promise((ok) => setTimeout(ok, 1500));
           return r;
         };
         window.__look = (i) => {
@@ -308,9 +308,9 @@ for (const desktop of [false, true]) {
       const go = () => (desktop ? page.keyboard.press('ArrowRight') : flick(1));
       await page.evaluate(() => window.__look(3));
       await go();
-      await page.waitForFunction(() => window.__w.seen && window.__w.run, null, { timeout: 400 }); // asoman con el plano, sin esperar a leer
+      await page.waitForFunction(() => window.__w.seen && window.__w.run, null, { timeout: 1200 }); // asoman con el plano, sin esperar a leer
       await waitAt(3);
-      await page.waitForTimeout(700);
+      await page.waitForTimeout(2200);
       const w = await page.evaluate(() => Object.assign(window.__w, { on: false }));
       assert.deepEqual([w.gone, w.runGone], [0, 0], JSON.stringify(w));
       // Otro enseguida, sin dar tiempo a preparar el vecino: las etiquetas salen con el plano nuevo

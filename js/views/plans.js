@@ -1,4 +1,4 @@
-import { db, saveFile, deleteFile, fileUrl, uid, statusOf } from '../core/db.js';
+import { db, saveFile, storeMap, deleteFile, fileUrl, uid, statusOf } from '../core/db.js';
 import { esc, modal, toast, progressToast, confirmDialog, pickFiles, userName, trackOverlay, throwToTrash } from '../core/ui.js';
 import { icon } from '../core/icons.js';
 import { hasText, searchSheets, fold, forgetPdfText, warmTextIndex } from '../plans/plantext.js';
@@ -611,6 +611,7 @@ async function uploadInBackground(ctx, files, v, folder) {
           uploadedBy: userName(),
           createdAt: Date.now(),
         });
+        await storeMap(pdfFileId, p);
         if (pdfFileId) fromPdf.push(saved);
         count++;
       }
@@ -825,6 +826,7 @@ function editSheet(ctx, sheet) {
       sheet.thumbId = await saveFile(ctx.project.id, page.thumb, sheet.name + ' (miniatura)');
       sheet.pdfFileId = pdf ? await saveFile(ctx.project.id, pdf, file.name) : '';
       sheet.pdfPage = page.pdfPage || null;
+      await storeMap(sheet.pdfFileId, page);
       sheet.pageWidthMm = page.pageWidthMm || null;
       sheet.width = page.width;
       sheet.height = page.height;

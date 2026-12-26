@@ -231,6 +231,153 @@ test('al pellizcar no se usa la imagen completa (daba tirones) y hay nitidez ant
   await context.close();
 });
 
+test('hilo propio (nº 268): mismo dibujo que antes; el mapa se guarda al subir, se rehace si está dañado y se borra con el archivo', async () => {
+  const { page, context, errors } = await newPhone(browser);
+  await openApp(page, server.url);
+  const r = await page.evaluate(async (b64) => {
+    const { openPdf, fileToSheets } = await import('/js/media/media.js');
+    const { db, createProject, saveFile, storeMap, mapKey, deleteFile } = await import('/js/core/db.js');
+    const { createPdfLayer, sharpTimes } = await import('/js/plans/hires.js');
+    const file = new File([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], 'p.pdf', { type: 'application/pdf' });
+    const { sheets: [s] } = await fileToSheets(file);
+    const p = await createProject({ name: 'Hilo' });
+    const pg = await (await openPdf(file, { offThread: true })).getPage(1); // como se dibujaba antes
+    const pixels = (src, x = 0, y = 0, w = src.width, h = src.height) => {
+      const c = document.createElement('canvas');
+      c.width = w;
+      c.height = h;
+      const g = c.getContext('2d');
+      g.drawImage(src, -x, -y);
+      return g.getImageData(0, 0, w, h).data;
+    };
+    let asked = null; // lo último que se pidió dibujar al hilo
+    const post = Worker.prototype.postMessage;
+    Worker.prototype.postMessage = function (m, ...rest) {
+      if (m?.zone) asked = m;
+      return post.call(this, m, ...rest);
+    };
+    // Una capa de verdad, ampliada ×4 en mitad del plano; `diff`: píxeles distintos de los del dibujo de antes, con la hoja entera
+    const sharp = async (id) => {
+      const box = document.createElement('div'), stage = document.createElement('div');
+      box.style.cssText = 'position:fixed;left:0;top:0;width:300px;height:300px;overflow:hidden';
+      box.append(stage);
+      document.body.append(box);
+      const scale = 4;
+      const layer = createPdfLayer({ sheet: { pdfFileId: id, pdfPage: 1, width: s.width, height: s.height }, stage, container: box, getState: () => ({ scale, tx: -s.width * 2, ty: -s.height * 2 }) });
+      await layer.ready;
+      for (let i = 0; i < 100 && !stage.querySelector('.hires'); i++) await new Promise((ok) => { setTimeout(ok, 50); });
+      const c = stage.querySelector('.hires');
+      const full = document.createElement('canvas');
+      full.width = c.width;
+      full.height = c.height;
+      await pg.render({ canvas: full, viewport: pg.getViewport({ scale: asked.k }), transform: [1, 0, 0, 1, -asked.x, -asked.y] }).promise;
+      const a = pixels(c), b = pixels(full);
+      let diff = 0, ink = 0;
+      for (let i = 0; i < a.length; i += 4) {
+        if (Math.abs(a[i] - b[i]) > 8 || Math.abs(a[i + 1] - b[i + 1]) > 8) diff++;
+        if (b[i + 1] < 200) ink++;
+      }
+      box.remove();
+      return { map: sharpTimes.map, diff, ink };
+    };
+    const up = await saveFile(p.id, file, 'subido.pdf');
+    await storeMap(up, s);
+    const out = [await sharp(up)];
+    const old = await saveFile(p.id, file, 'antiguo.pdf'); // subido con una versión anterior: sin mapa
+    out.push(await sharp(old));
+    const saved = await db.metaGet(mapKey(old, 1));
+    const bad = await saveFile(p.id, file, 'roto.pdf');
+    await db.metaSet(mapKey(bad, 1), { ...saved, gz: saved.gz.slice(0, saved.gz.byteLength / 2) });
+    out.push(await sharp(bad));
+    const again = (await db.metaGet(mapKey(bad, 1))).gz.byteLength === saved.gz.byteLength;
+    await deleteFile(up);
+    await new Promise((ok) => { setTimeout(ok, 200); });
+    return { out, again, left: (await db.metaKeys('map:v1:')).sort().join() === [mapKey(old, 1), mapKey(bad, 1)].sort().join() };
+  }, pdf);
+  assert.deepEqual(r.out.map((o) => o.map), ['guardado', 'nuevo', 'nuevo']);
+  for (const o of r.out) {
+    assert.equal(o.diff, 0, `el hilo dibuja otra cosa: ${JSON.stringify(r.out)}`);
+    assert.ok(o.ink > 1000, 'zona vacía');
+  }
+  assert.ok(r.again, 'no se rehízo el mapa dañado');
+  assert.ok(r.left, 'el mapa de un archivo borrado sigue guardado');
+  await expectNoErrors(page, errors);
+  await context.close();
+});
+
+for (const broken of ['sharpworker.js', 'pdf.worker.min.mjs']) {
+  test(`si el hilo de dibujo no funciona (${broken}), se dibuja desde la página`, async () => {
+    const { page, context } = await newPhone(browser);
+    await openApp(page, server.url);
+    // El lector de pdf.js solo se corta dentro del hilo nuevo
+    let cut = 0;
+    if (broken === 'sharpworker.js') await context.route(/sharpworker\.js/, (route) => (cut++, route.abort()));
+    else {
+      await page.route(/sharpworker\.js/, async (route) => {
+        cut++;
+        const res = await route.fetch();
+        await route.fulfill({ response: res, body: (await res.text()).replace('pdf.worker.min.mjs', 'no-existe.mjs') });
+      });
+    }
+    await openPlan(page);
+    await page.waitForSelector('#stage.lite');
+    await page.locator('#stage').evaluate((s) => {
+      const r = s.parentElement.getBoundingClientRect();
+      for (let i = 0; i < 8; i++) s.parentElement.dispatchEvent(new WheelEvent('wheel', { deltaY: -240, clientX: r.x + r.width / 2, clientY: r.y + r.height / 2, bubbles: true, cancelable: true }));
+    });
+    await page.waitForSelector('#stage canvas.hires', { timeout: 15000 });
+    assert.ok(cut, 'no se cortó nada');
+    assert.equal(await page.evaluate(async () => (await import('/js/plans/hires.js')).sharpTimes.map), 'en la página');
+    await context.close();
+  });
+}
+
+test('el plano se prepara aunque no se suelte la pantalla (nº 268): nítido nada más soltar', async () => {
+  const { page, context, errors } = await newPhone(browser);
+  await openApp(page, server.url);
+  await openPlan(page);
+  const cdp = await context.newCDPSession(page);
+  const { width, height } = page.viewportSize();
+  const pts = (d) => [{ x: width / 2, y: height / 2 - d, id: 1 }, { x: width / 2, y: height / 2 + d, id: 2 }];
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: pts(20) });
+  let ready = false;
+  for (let i = 0; i < 200 && !ready; i++) { // los dedos no paran
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: pts(320 + (i % 2) * 6) });
+    await page.waitForTimeout(40);
+    ready = await page.evaluate(async () => (await import('/js/plans/hires.js')).sharpTimes.ready > 0);
+  }
+  assert.ok(ready, 'el PDF esperó a que se soltara la pantalla');
+  assert.equal(await page.locator('#stage canvas.hires').count(), 0, 'dibujó con los dedos encima');
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await page.waitForSelector('#stage canvas.hires', { timeout: 3000 });
+  await expectNoErrors(page, errors);
+  await context.close();
+});
+
+test('al salir de un plano se deja de leer (nº 268): el siguiente no espera a los anteriores', async () => {
+  const { page, context, errors } = await newPhone(browser);
+  await openApp(page, server.url);
+  const r = await page.evaluate(async (b64) => {
+    const w = new Worker('/js/plans/sharpworker.js', { type: 'module' });
+    const blob = new Blob([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))]);
+    const got = {};
+    w.onmessage = ({ data }) => (got[data.req] = data);
+    const until = async (n) => { for (let i = 0; i < 200 && !got[n]; i++) await new Promise((ok) => { setTimeout(ok, 25); }); return got[n]; };
+    w.postMessage({ req: 1, id: 'a', page: 1, blob });
+    w.postMessage({ cancel: 1 }); // antes de empezar
+    const one = await until(1);
+    w.postMessage({ req: 2, id: 'a', page: 1, blob }); // vuelve a ese plano: se lee como si nada
+    const two = await until(2);
+    w.postMessage({ req: 3, id: 'a', page: 1, k: 1, x: 0, y: 0, w: 50, h: 50, zone: [0, 0, 1, 1] });
+    const three = await until(3);
+    w.terminate();
+    return { one: one.cancelled, two: two.map, three: three.bitmap?.width };
+  }, pdf);
+  assert.deepEqual(r, { one: true, two: 'nuevo', three: 50 });
+  await expectNoErrors(page, errors);
+  await context.close();
+});
+
 test('sin PDF legible, al ampliar se usa la imagen completa', async () => {
   const { page, context } = await newPhone(browser);
   await openApp(page, server.url);
@@ -250,6 +397,20 @@ test('sin PDF legible, al ampliar se usa la imagen completa', async () => {
     for (let i = 0; i < 6; i++) s.parentElement.dispatchEvent(new WheelEvent('wheel', { deltaY: -240, clientX: r.x + r.width / 2, clientY: r.y + r.height / 2, bubbles: true, cancelable: true }));
   });
   await page.waitForFunction(() => !document.querySelector('#stage.lite, #stage.covered') || document.querySelector('.sheet-tiles:not(.hidden) > canvas'), null, { timeout: 8000 });
+  // Con el zoom al máximo, cuadros pequeños: ninguno estirado a un tamaño enorme (no encajaban entre sí, nº 268) y sin huecos
+  await page.locator('#stage').evaluate((s) => {
+    const r = s.parentElement.getBoundingClientRect();
+    for (let i = 0; i < 40; i++) s.parentElement.dispatchEvent(new WheelEvent('wheel', { deltaY: -240, clientX: r.x + r.width / 2, clientY: r.y + r.height / 2, bubbles: true, cancelable: true }));
+  });
+  await page.waitForFunction(() => {
+    const st = document.querySelector('#stage'), view = st.parentElement.getBoundingClientRect();
+    if (new DOMMatrix(getComputedStyle(st).transform).a < 15.9) return false;
+    const rs = [...st.querySelectorAll('.sheet-tiles:not(.hidden) > canvas')].map((c) => c.getBoundingClientRect()).filter((b) => b.width * devicePixelRatio < 4200);
+    return [0.02, 0.3, 0.6, 0.98].every((i) => [0.02, 0.3, 0.6, 0.98].every((j) => {
+      const x = view.left + view.width * i, y = view.top + view.height * j;
+      return rs.some((b) => x >= b.left && x <= b.right && y >= b.top && y <= b.bottom);
+    }));
+  }, null, { timeout: 8000 });
   await context.close();
 });
 

@@ -158,6 +158,8 @@ export const db = {
   metaGet: (key) => run('meta', 'readonly', (tx) => tx.objectStore('meta').get(key)).then((r) => r?.value),
   metaSet: (key, value) => run('meta', 'readwrite', (tx) => tx.objectStore('meta').put({ key, value })),
   metaDel: (key) => run('meta', 'readwrite', (tx) => tx.objectStore('meta').delete(key)),
+  /** Borra del almacén interno todo lo que empiece por `prefix`. */
+  metaDelAll: (prefix) => run('meta', 'readwrite', (tx) => tx.objectStore('meta').delete(IDBKeyRange.bound(prefix, `${prefix}\uffff`))),
   /** Claves del almacén interno que empiezan por `prefix`. */
   metaKeys: (prefix) => run('meta', 'readonly', (tx) => tx.objectStore('meta').getAllKeys()).then((ks) => (ks || []).filter((k) => String(k).startsWith(prefix))),
 };
@@ -223,6 +225,10 @@ const THUMB_PX = 360;
 const thumbKey = (id) => `thumb:v1:${id}`;
 /** Vistas de un plano a tamaño de pantalla (nº 256, sheetpreview.js). */
 export const viewKey = (id) => `view:v1:${id}`;
+/** Qué trazos hay en cada parte de un plano PDF (nº 268, sharpworker.js): se calcula una vez por dispositivo. */
+export const mapKey = (id, page = '') => `map:v1:${id}:${page}`;
+/** Guarda el mapa hecho al subir el plano (si no cabe, se hará al abrirlo). */
+export const storeMap = (pdfFileId, p) => (pdfFileId && p.map ? db.metaSet(mapKey(pdfFileId, p.pdfPage), p.map).catch(() => {}) : Promise.resolve());
 const thumbUrls = new Map();
 let thumbQueue = Promise.resolve();
 
@@ -286,6 +292,7 @@ export async function deleteFile(id) {
   await db.del('files', id);
   db.metaDel(thumbKey(id)).catch(() => {});
   db.metaDel(viewKey(id)).catch(() => {});
+  db.metaDelAll(mapKey(id)).catch(() => {});
 }
 
 /** Borra del dispositivo todos los datos de un proyecto sin generar cambios pendientes. */
@@ -296,6 +303,7 @@ export async function removeProjectLocal(projectId) {
         forgetFileUrl(it.id);
         await db.metaDel(thumbKey(it.id)).catch(() => {});
         await db.metaDel(viewKey(it.id)).catch(() => {});
+        await db.metaDelAll(mapKey(it.id)).catch(() => {});
       }
       await db.removeRemote(store, it.id);
     }

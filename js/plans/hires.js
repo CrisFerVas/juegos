@@ -4,15 +4,16 @@
 // Mientras tanto (o sin conexión, si el lector de PDF no está disponible) se ve la imagen base.
 
 import { openPdf } from '../media/media.js';
-import { fileBlob } from '../core/db.js';
+import { db, fileBlob, mapKey } from '../core/db.js';
 import { perfLevel, whenCalm } from '../core/perf.js';
 import { listenWhile, onGone } from '../core/ui.js';
+import { recordMap, boxFilter } from './pdfregion.js';
 
 const MAX_CANVAS_PIXELS = 16_000_000; // límite de lienzo en navegadores móviles
 // Según la potencia del dispositivo (nº 260): con el margen de alrededor, no más de estos píxeles; y cuánto
 // se espera sin tocar la pantalla para dibujar. Con el plano quieto la resolución es siempre la de la pantalla.
 const MARGIN_PIXELS = [8_000_000, 5_000_000, 3_500_000];
-const REST_MS = [120, 250, 350];
+const REST_MS = [60, 120, 200];
 // Documentos PDF abiertos (caché pequeña, nº 206). Un documento que se está usando no se cierra nunca: antes, con muchos
 // planos, la lectura del texto en segundo plano abría otros PDF y cerraba el del plano a la vista en plena nitidez
 // («Cannot read properties of null (reading 'sendWithPromise')»). `users` = trabajos en curso (`withDoc`); `holders` = capas
@@ -84,21 +85,14 @@ export async function pdfPageWidthMm(sheet) {
   }
 }
 
-// ---------- Dibujar solo lo que se ve (nº 257) ----------
-// Un plano de climatización son cientos de miles de trazos y antes se repasaban todos en cada ampliación, aunque en pantalla
-// hubiera un rincón: varios segundos en el teléfono. Una sola vez, en segundo plano, se anota qué parte de la hoja ocupa cada
-// trazo (`recordedBBoxes` de pdf.js) y después solo se dibujan los de la zona visible.
+// ---------- Dibujar solo lo que se ve (nº 257, pdfregion.js) ----------
 const maps = new WeakMap(); // página → promesa
 export function mapPage(page) {
   if (page.recordedBBoxes) return Promise.resolve();
   let p = maps.get(page);
   if (!p) {
-    const vp1 = page.getViewport({ scale: 1 });
-    const viewport = page.getViewport({ scale: 1000 / Math.max(vp1.width, vp1.height) });
     const canvas = document.createElement('canvas');
-    canvas.width = Math.ceil(viewport.width);
-    canvas.height = Math.ceil(viewport.height);
-    p = page.render({ canvas, viewport, recordOperations: true }).promise
+    p = recordMap(page, (width, height) => Object.assign(canvas, { width, height })).promise
       .catch(() => {}) // sin mapa se dibuja la hoja entera, como antes
       .finally(() => {
         canvas.width = canvas.height = 0;
@@ -109,11 +103,89 @@ export function mapPage(page) {
   return p;
 }
 /** Filtro para `page.render`: solo lo que toca la zona [x0, y0, x1, y1] (0-1 de la hoja). undefined si aún no hay mapa. */
-export function regionFilter(page, x0, y0, x1, y1) {
-  const b = page.recordedBBoxes;
-  if (!b) return undefined;
-  const e = 1 / 256; // margen para los trazos finos del borde
-  return (i) => !b.isEmpty(i) && b.minX(i) <= x1 + e && b.maxX(i) >= x0 - e && b.minY(i) <= y1 + e && b.maxY(i) >= y0 - e;
+export const regionFilter = (page, x0, y0, x1, y1) => boxFilter(page.recordedBBoxes?.buffer, x0, y0, x1, y1);
+
+// ---------- Quién dibuja ----------
+// Un «pintor» deja el plano listo (`ready`) y dibuja zonas: `paint({ k, x, y, w, h, zone })` → { promise: lienzo, cancel }.
+// El normal es un hilo propio (sharpworker.js, nº 268); si el navegador no puede con él, se dibuja desde la página como antes.
+
+let worker = null; // null: sin crear · false: aquí no funciona
+let lastReq = 0;
+const asked = new Map(); // petición → { resolve, reject }
+function ask(msg) {
+  if (worker === null) {
+    const broken = () => {
+      worker?.terminate?.();
+      worker = false;
+      for (const a of asked.values()) a.reject(new Error('sin hilo de dibujo'));
+      asked.clear();
+    };
+    worker = new Worker(new URL('./sharpworker.js', import.meta.url), { type: 'module' });
+    worker.onerror = broken;
+    worker.onmessage = ({ data }) => {
+      if (data.fatal) return broken();
+      const a = asked.get(data.req);
+      asked.delete(data.req);
+      if (data.error) a?.reject(Object.assign(new Error(data.error), { name: data.cancelled ? 'RenderingCancelledException' : 'Error' }));
+      else if (a) a.resolve(data);
+      else data.bitmap?.close();
+    };
+  }
+  const req = ++lastReq;
+  return { req, promise: new Promise((resolve, reject) => {
+    if (!worker) return reject(new Error('sin hilo de dibujo'));
+    asked.set(req, { resolve, reject });
+    worker.postMessage({ ...msg, req });
+  }) };
+}
+
+/** Tiempos del último plano (⚙ › Diagnóstico): ms hasta poder dibujarlo, de dónde salió su mapa y ms del último dibujo. */
+export const sharpTimes = { ready: 0, map: '', draw: 0 };
+
+async function threadPainter(sheet, stage) {
+  const id = sheet.pdfFileId, page = sheet.pdfPage || 1, key = mapKey(id, page);
+  const [blob, map] = await Promise.all([fileBlob(id), db.metaGet(key).catch(() => null)]);
+  if (!blob) throw new Error('PDF no disponible');
+  // Si se sale del plano antes de tenerlo leído, se deja: al pasar varios seguidos, el último no espera a los demás
+  const opening = ask({ id, page, blob, map });
+  let read = false;
+  onGone(stage, () => read || (worker && worker.postMessage({ cancel: opening.req })));
+  const r = await opening.promise.finally(() => (read = true));
+  if (r.save) db.metaSet(key, r.save).catch(() => {}); // sin sitio: se volverá a hacer
+  sharpTimes.map = r.map;
+  return {
+    width: r.width,
+    paint(zone) {
+      const { req, promise } = ask({ id, page, ...zone });
+      return {
+        cancel: () => worker && worker.postMessage({ cancel: req }),
+        promise: promise.then(({ bitmap }) => {
+          const canvas = document.createElement('canvas');
+          canvas.width = zone.w;
+          canvas.height = zone.h;
+          canvas.getContext('bitmaprenderer').transferFromImageBitmap(bitmap);
+          return canvas;
+        }),
+      };
+    },
+  };
+}
+
+async function pagePainter(sheet, alive) {
+  const page = await (await holdDoc(sheet.pdfFileId, alive)).getPage(sheet.pdfPage || 1);
+  await whenCalm(400, 15000);
+  await mapPage(page);
+  sharpTimes.map = 'en la página';
+  return {
+    width: page.getViewport({ scale: 1 }).width,
+    paint({ k, x, y, w, h, zone }) {
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const task = page.render({ canvas, viewport: page.getViewport({ scale: k }), transform: [1, 0, 0, 1, -x, -y], operationsFilter: regionFilter(page, ...zone) });
+      return { cancel: () => task.cancel(), promise: task.promise.then(() => canvas) };
+    },
+  };
 }
 
 /**
@@ -127,9 +199,8 @@ export function createPdfLayer({ sheet, stage, container, getState, baseScale = 
   const noop = { schedule() {}, setEnabled() {}, canSharpen: () => false, ready: Promise.resolve(false) };
   if (!sheet.pdfFileId) return noop;
 
-  let page = null;
+  let painter = null;
   let task = null;
-  let drawing = false;
   let timer = null;
   let current = null; // lienzo mostrado
   let shown = null; // zona y resolución que cubre: { x0, y0, x1, y1, k }
@@ -141,16 +212,24 @@ export function createPdfLayer({ sheet, stage, container, getState, baseScale = 
   const alive = () => stage.isConnected || Date.now() - born < 5000;
   onGone(stage, () => setTimeout(prune, 5000));
 
-  const load = () => holdDoc(sheet.pdfFileId, alive)
-    .then((doc) => doc.getPage(sheet.pdfPage || 1))
-    .then((p) => {
-      page = p;
-      whenCalm(400, 15000).then(() => mapPage(p)).then(() => schedule(0)); // listo antes de que se amplíe
+  const load = async () => {
+    try {
+      const p = await threadPainter(sheet, stage).catch(() => stage.isConnected && pagePainter(sheet, alive));
+      if (!p || !stage.isConnected) return false;
+      painter = p;
+      sharpTimes.ready = Date.now() - born;
+      schedule(0);
       return true;
-    })
-    .catch(() => false);
-  // Un instante después: leer el PDF a la vez que se abre el plano lo retrasaba, y no hace falta hasta ampliar (nº 256)
-  const ready = new Promise((r) => setTimeout(() => whenCalm(300, 15000).then(() => r(stage.isConnected ? load() : false)), 300));
+    } catch {
+      return false; // PDF ilegible: se queda la imagen
+    }
+  };
+  // Enseguida y sin esperar a que se suelte la pantalla: se lee en otro hilo (nº 268). Solo el nivel mínimo, con pocos núcleos, espera
+  // un momento de calma. El retraso deja que el plano se pinte antes (y que al pasar varios planos seguidos no se lean todos)
+  const ready = new Promise((r) => setTimeout(async () => {
+    if (perfLevel() === 2) await whenCalm(300, 3000);
+    r(stage.isConnected ? load() : false);
+  }, 150));
 
   // El dibujo exacto espera a que nadie toque la pantalla y se corta en cuanto se vuelve a tocar: calcularlo durante el gesto (o
   // justo antes del siguiente) quitaba fotogramas en los teléfonos justos; mientras tanto se ven los cuadros de tiles.js (nº 262)
@@ -162,8 +241,8 @@ export function createPdfLayer({ sheet, stage, container, getState, baseScale = 
     }, delay);
   }
   container.addEventListener('pointerdown', () => {
-    if (!task && !drawing) return;
-    task?.cancel();
+    if (!task) return;
+    task.cancel();
     generation++;
     schedule();
   }, true);
@@ -174,7 +253,7 @@ export function createPdfLayer({ sheet, stage, container, getState, baseScale = 
     clear();
     schedule();
   });
-  const canSharpen = () => enabled && !!page?.recordedBBoxes;
+  const canSharpen = () => enabled && !!painter;
 
   function clear() {
     current?.remove();
@@ -193,7 +272,7 @@ export function createPdfLayer({ sheet, stage, container, getState, baseScale = 
   }
 
   async function render() {
-    if (!enabled || !page || !stage.isConnected) return;
+    if (!enabled || !painter || !stage.isConnected) return;
     const { scale, tx, ty } = getState();
     const dpr = Math.min(window.devicePixelRatio || 1, 3);
     // Sólo merece la pena cuando la pantalla muestra más detalle que la imagen base.
@@ -232,43 +311,30 @@ export function createPdfLayer({ sheet, stage, container, getState, baseScale = 
     const area = (x1 - x0) * (y1 - y0) * k * k;
     if (area > MAX_CANVAS_PIXELS) k *= Math.sqrt(MAX_CANVAS_PIXELS / area);
 
-    const vp1 = page.getViewport({ scale: 1 });
-    const viewport = page.getViewport({ scale: (W / vp1.width) * k });
-    const canvas = document.createElement('canvas');
-    canvas.className = 'hires';
-    canvas.width = Math.ceil((x1 - x0) * k);
-    canvas.height = Math.ceil((y1 - y0) * k);
-    Object.assign(canvas.style, { left: `${x0}px`, top: `${y0}px`, width: `${canvas.width / k}px`, height: `${canvas.height / k}px` });
-
+    const w = Math.ceil((x1 - x0) * k), h = Math.ceil((y1 - y0) * k);
     task?.cancel();
     const gen = ++generation;
-    drawing = true;
+    const from = performance.now();
+    let canvas;
     try {
-      await mapPage(page); // si se amplía nada más abrir: esperar al mapa y dibujar solo la zona es más rápido que la hoja entera
-      if (gen !== generation || !page) return;
-      task = page.render({
-        canvas,
-        viewport,
-        transform: [1, 0, 0, 1, -x0 * k, -y0 * k],
-        operationsFilter: regionFilter(page, x0 / W, y0 / H, x1 / W, y1 / H),
-      });
-      await task.promise;
+      task = painter.paint({ k: (W / painter.width) * k, x: x0 * k, y: y0 * k, w, h, zone: [x0 / W, y0 / H, x1 / W, y1 / H] });
+      canvas = await task.promise;
     } catch (err) {
       if (err?.name === 'RenderingCancelledException') return; // cancelado por un nuevo zoom/desplazamiento
-      // El documento se cerró (no debería pasar): se vuelve a abrir una vez y se redibuja; mientras, se ve la imagen base
-      if (retries++ < 1 && stage.isConnected) {
-        page = null;
+      // El documento se cerró (se han abierto otros después): se vuelve a abrir una vez y se redibuja; mientras, se ve la imagen base
+      if (gen === generation && retries++ < 1 && stage.isConnected) {
+        painter = null;
         load();
       }
       return;
     } finally {
-      if (gen === generation) {
-        drawing = false;
-        task = null;
-      }
+      if (gen === generation) task = null;
     }
+    sharpTimes.draw = Math.round(performance.now() - from);
     retries = 0;
     if (gen !== generation || !stage.isConnected) return;
+    canvas.className = 'hires';
+    Object.assign(canvas.style, { left: `${x0}px`, top: `${y0}px`, width: `${w / k}px`, height: `${h / k}px` });
     swap(canvas, { x0, y0, x1, y1, k });
     onSharp?.();
   }

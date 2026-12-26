@@ -3,9 +3,12 @@
 // que la gráfica nunca reciba 64 MB de golpe. Con el plano quieto, hires.js pone encima el dibujo exacto del PDF.
 import { fileBlob } from '../core/db.js';
 
-const SIZE = 768; // px de la imagen (2,4 MB cada uno)
+// px de la imagen por lado (2,4 MB los grandes). Al ampliar mucho, cuadros más pequeños: estirado a más de 15 000 px de pantalla, uno
+// grande perdía precisión en la gráfica del teléfono y no encajaba con el de al lado (nº 268)
+const SIZES = [768, 192, 48];
+const MAX_ON_SCREEN = 4000;
 const ENOUGH = 1.5; // el fondo se puede estirar hasta esto antes de que hagan falta (con menos zoom solo costarían fotogramas)
-const PACE_MS = 45; // entre un cuadro y el siguiente
+const PACE_MS = 45; // entre un cuadro grande y el siguiente; los pequeños, uno por fotograma
 const IDLE_MS = 20000; // sin ampliar este tiempo se suelta la imagen completa (64 MB); se vuelve a leer al ampliar (nº 264)
 const KEEP = 24; // cuadros colocados a la vez, como mucho (más los que se ven)
 
@@ -37,13 +40,15 @@ export function createTiles({ sheet, stage, container, getState, from, canSharpe
     const { scale, tx, ty } = getState();
     if (scale * Math.min(window.devicePixelRatio || 1, 3) <= from * (canSharpen() ? ENOUGH : 1.05)) return null;
     if (!size) return [];
+    const px = scale * Math.min(window.devicePixelRatio || 1, 3);
+    const SIZE = SIZES.find((s) => s * px <= MAX_ON_SCREEN) || SIZES[SIZES.length - 1];
     const k = size.width / sheet.width; // la imagen puede no medir justo lo mismo que el plano
     const x0 = Math.max(0, (-tx / scale) * k), y0 = Math.max(0, (-ty / scale) * k);
     const x1 = Math.min(size.width, ((container.clientWidth - tx) / scale) * k), y1 = Math.min(size.height, ((container.clientHeight - ty) / scale) * k);
     const list = [];
     for (let j = Math.floor(y0 / SIZE); j * SIZE < y1; j++) {
       for (let i = Math.floor(x0 / SIZE); i * SIZE < x1; i++) {
-        list.push({ key: `${i},${j}`, i, j, d: Math.hypot((i + 0.5) * SIZE - (x0 + x1) / 2, (j + 0.5) * SIZE - (y0 + y1) / 2) });
+        list.push({ key: `${SIZE}:${i},${j}`, x: i * SIZE, y: j * SIZE, SIZE, d: Math.hypot((i + 0.5) * SIZE - (x0 + x1) / 2, (j + 0.5) * SIZE - (y0 + y1) / 2) });
       }
     }
     return list.sort((a, b) => a.d - b.d);
@@ -75,7 +80,7 @@ export function createTiles({ sheet, stage, container, getState, from, canSharpe
     const next = list.find(({ key }) => !tiles.has(key));
     if (!next) return;
     waiting = true;
-    const x = next.i * SIZE, y = next.j * SIZE;
+    const { x, y, SIZE } = next;
     // Un píxel de más a la derecha y abajo: sin rendijas entre cuadros
     const tile = { key: next.key, x, y, w: Math.min(SIZE + 1, size.width - x), h: Math.min(SIZE + 1, size.height - y) };
     tiles.set(next.key, { ...tile, canvas: null });
@@ -120,7 +125,7 @@ export function createTiles({ sheet, stage, container, getState, from, canSharpe
         return update();
       }
       arrived.push(data);
-      timer ||= setTimeout(() => requestAnimationFrame(place), PACE_MS);
+      timer ||= setTimeout(() => requestAnimationFrame(place), data.bitmap.width > SIZES[1] + 1 ? PACE_MS : 0);
     };
     worker.postMessage({ blob });
     const watch = setInterval(() => {
