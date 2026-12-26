@@ -1,8 +1,8 @@
 import { db, statusOf, saveTask, fileUrl, knownUrl, isOverdue, deleteFile } from '../core/db.js';
-import { esc, toast, avatar, fmtDate, userName, modal, listenWhile } from '../core/ui.js';
+import { esc, toast, avatar, fmtDate, userName, modal, listenWhile, drawingNow } from '../core/ui.js';
 import { icon } from '../core/icons.js';
 import { openTaskDrawer, newTaskForm, canModifyTask } from './taskDetail.js';
-import { canEdit } from '../core/sync.js';
+import { canEdit, session } from '../core/sync.js';
 import { createViewport, pinScaleFor } from '../plans/viewport.js';
 import { createViewerHistory } from '../plans/viewerhistory.js';
 import { bindViewerRail, bindViewerFocus } from '../plans/viewerfocus.js';
@@ -85,7 +85,12 @@ export async function renderViewer(view, ctx, sheetId, params) {
 
   const canvas = view.querySelector('#canvas');
   const stage = view.querySelector('#stage');
-  if (!src) fileUrl(sheet.fileId).then((u) => u && (stage.querySelector('img').src = u)).catch(logError('Imagen del plano'));
+  const loadImage = () => fileUrl(sheet.fileId).then((u) => {
+    if (u) stage.querySelector('img').src = u;
+    else if (stage.isConnected) toast(session.mode === 'server' ? 'Este plano aún no se ha descargado en este dispositivo: aparecerá cuando haya conexión' : 'No se encuentra la imagen de este plano en este dispositivo', 'warn', { key: 'sheet-missing' });
+    return u;
+  }).catch(logError('Imagen del plano'));
+  if (!src) loadImage().then((u) => u || listenWhile(stage, window, 'online', loadImage)); // sin ella se veía una hoja en blanco sin explicación (nº 266)
   const pinsEl = view.querySelector('#pins');
   const plate = mountSheetName(view, canvas, sheetLabel(sheet));
   const listEl = view.querySelector('#list');
@@ -1044,7 +1049,8 @@ export async function renderViewer(view, ctx, sheetId, params) {
   const ocrBtn = view.querySelector('#ocr-text');
   if (ocrBtn) ocrBtn.onclick = () => ocrDialog(ctx, currentSheet());
   const onOcr = (e) => {
-    if (!e.detail?.partial && e.detail?.sheetId === currentSheet().id && location.hash.includes(`/plans/${e.detail.sheetId}`)) ctx.rerender();
+    if (drawingNow() && canvas.isConnected) return void setTimeout(onOcr, 1500, e); // al terminar el trazo (nº 266)
+    if (canvas.isConnected && !e.detail?.partial && e.detail?.sheetId === currentSheet().id && location.hash.includes(`/plans/${e.detail.sheetId}`)) ctx.rerender();
   };
   listenWhile(canvas, window, 'obraplan:ocr', onOcr);
   // Ventanas de la barra superior: capas/filtros (ojo) y menú (⋮)

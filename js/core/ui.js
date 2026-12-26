@@ -221,6 +221,8 @@ export async function throwToTrash(el, target) {
 // para estrenar una versión nueva (nº 172; antes la recarga cortaba la subida de planos)
 let busyJobs = 0;
 export const appBusy = () => busyJobs > 0;
+/** Hay un trazo sin terminar en el plano (línea múltiple, zona, recorrido, área…): volver a pintar la pantalla lo borraría (nº 266). */
+export const drawingNow = () => !!document.querySelector('.markups-draft > *, .runs-draft > *');
 
 export function progressToast(title, msg = '', { action } = {}) {
   const t = makeToast('progress', msg, { title, action }).progress(undefined);
@@ -600,6 +602,21 @@ export function listenWhile(anchor, target, type, fn, opts) {
       scoped.delete(it);
     },
   };
+  scope(it);
+  return it.off;
+}
+/** Ejecuta `fn` una vez cuando `anchor` sale de la página (para soltar lo que tenga guardado, nº 266). */
+export function onGone(anchor, fn) {
+  const it = {
+    anchor,
+    off() {
+      scoped.delete(it);
+      fn();
+    },
+  };
+  scope(it);
+}
+function scope(it) {
   scoped.add(it);
   if (!sweepObs && typeof MutationObserver === 'function') {
     sweepObs = new MutationObserver(() => {
@@ -607,7 +624,6 @@ export function listenWhile(anchor, target, type, fn, opts) {
     });
     sweepObs.observe(document.body, { childList: true, subtree: true });
   }
-  return it.off;
 }
 /** Escuchas ligadas que siguen activas (para las pruebas). */
 export const listenerCount = () => scoped.size;

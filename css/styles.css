@@ -412,7 +412,6 @@ fieldset.plain:disabled input, fieldset.plain:disabled select, fieldset.plain:di
 .access-list select { width: auto; max-width: 200px; }
 .access-who { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .access-who strong { overflow: hidden; text-overflow: ellipsis; }
-.copyable { background: var(--surface-2); padding: 2px 6px; border-radius: var(--radius-sm); cursor: pointer; word-break: break-all; }
 @media (max-width: 900px) {
 
   .topbar .user-name { display: none; }
@@ -2884,7 +2883,7 @@ body { overflow-wrap: break-word; }
 .pdel { grid-template-columns: minmax(0, 1fr); }
 .modal-head > .icon-btn { flex: none; }
 .filters.expanded > select, .bulk-bar select { min-width: 0; max-width: 100%; }
-:is(.config-card, .modal-body, .settings-card) .btn { white-space: normal; max-width: 100%; overflow-wrap: break-word; }
+:is(.config-card, .modal-body) .btn { white-space: normal; max-width: 100%; overflow-wrap: break-word; }
 .seg-choice { flex-wrap: wrap; }
 .seg-choice button { min-width: min-content; padding-inline: 6px; overflow-wrap: normal; }
 @media (max-width: 900px) { .filters.expanded .search { flex: 1 1 60%; } }
@@ -2994,3 +2993,6 @@ body { overflow-wrap: break-word; }
 /* Imagen completa del plano en cuadros, entre el fondo y el dibujo nítido (nº 262) */
 .sheet-tiles { position: absolute; inset: 0; pointer-events: none; }
 .sheet-tiles > canvas { position: absolute; }
+
+/* «Restablecer la app» elegido en el menú de PC: legible también en oscuro (nº 266) */
+.config-nav a.danger.on { color: color-mix(in srgb, var(--danger-text) 70%, var(--text)); }

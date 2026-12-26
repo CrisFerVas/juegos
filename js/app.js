@@ -1,5 +1,5 @@
 import { db } from './core/db.js';
-import { esc, toast, initials, trackOverlay, logError, appBusy } from './core/ui.js';
+import { esc, toast, initials, trackOverlay, logError, appBusy, drawingNow } from './core/ui.js';
 import { icon } from './core/icons.js';
 import { applyTheme } from './core/theme.js';
 import { startPerf } from './core/perf.js';
@@ -217,7 +217,7 @@ async function downloadProject(id, token) {
 
 /** Cambió el rol en algún proyecto: se vuelve a pintar entera la pantalla (menús y permisos), sin interrumpir lo que se esté haciendo. */
 function refreshRoles() {
-  if (document.querySelector('.modal-backdrop') || document.activeElement?.matches('input, textarea, select') || appBusy()) setTimeout(refreshRoles, 1500);
+  if (document.querySelector('.modal-backdrop') || document.activeElement?.matches('input, textarea, select') || appBusy() || drawingNow()) setTimeout(refreshRoles, 1500);
   else if (current) route();
 }
 
@@ -568,7 +568,7 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   let waitingSince = 0;
   const reloadIfIdle = () => {
     // También espera a lo que trabaja en segundo plano (subir planos, OCR, copias): recargar lo cortaría a medias (nº 172)
-    const busy = (appBusy() && Date.now() - waitingSince < 15 * 60e3) || document.querySelector('#modal-root > *, .camera, .photo-editor, .drawer') || document.activeElement?.matches('input, textarea, select');
+    const busy = drawingNow() || (appBusy() && Date.now() - waitingSince < 15 * 60e3) || document.querySelector('#modal-root > *, .m3d, .camera, .photo-editor, .drawer') || document.activeElement?.matches('input, textarea, select');
     if (busy) return setTimeout(reloadIfIdle, 3000);
     location.reload();
   };

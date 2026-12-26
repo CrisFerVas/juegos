@@ -18,6 +18,7 @@ const MIME = {
 
 /**
  * Servidor estático de la carpeta del proyecto. `overrides`: { '/ruta': cuerpo } para simular archivos rotos.
+ * Un cuerpo que es función recibe la respuesta (p. ej. `(res) => res.destroy()`: la red se corta en ese archivo).
  * `stall(true)` deja las peticiones sin responder (red conectada pero que no avanza, como con mala cobertura).
  */
 export function serveApp(overrides = {}) {
@@ -26,6 +27,7 @@ export function serveApp(overrides = {}) {
   const server = createServer(async (req, res) => {
     if (stalled) return void held.push(res);
     const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+    if (typeof overrides[path] === 'function') return overrides[path](res);
     if (overrides[path] != null) {
       res.writeHead(200, { 'Content-Type': MIME[extname(path)] || 'text/plain', 'Cache-Control': 'no-store' });
       return res.end(overrides[path]);

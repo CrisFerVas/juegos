@@ -6,7 +6,7 @@
 import { openPdf } from '../media/media.js';
 import { fileBlob } from '../core/db.js';
 import { perfLevel, whenCalm } from '../core/perf.js';
-import { listenWhile } from '../core/ui.js';
+import { listenWhile, onGone } from '../core/ui.js';
 
 const MAX_CANVAS_PIXELS = 16_000_000; // límite de lienzo en navegadores móviles
 // Según la potencia del dispositivo (nº 260): con el margen de alrededor, no más de estos píxeles; y cuánto
@@ -41,9 +41,10 @@ function entry(fileId) {
 
 /** Cierra los documentos más antiguos que nadie usa hasta quedar en `MAX_OPEN` (los que se usan se quedan aunque haya más). */
 function prune() {
+  // Primero, en todos: con pocos PDF abiertos, las capas cerradas se quedaban apuntadas y con ellas su visor entero (nº 266)
+  for (const e of docs.values()) for (const alive of [...e.holders]) if (!alive()) e.holders.delete(alive);
   for (const [id, e] of docs) {
     if (docs.size <= MAX_OPEN) break;
-    for (const alive of [...e.holders]) if (!alive()) e.holders.delete(alive);
     if (e.users || e.holders.size) continue;
     docs.delete(id);
     e.promise.then((d) => d.loadingTask.destroy()).catch(() => {});
@@ -138,6 +139,7 @@ export function createPdfLayer({ sheet, stage, container, getState, baseScale = 
   // El documento sigue abierto mientras la capa esté en la página (o recién creada, antes de colocarse)
   const born = Date.now();
   const alive = () => stage.isConnected || Date.now() - born < 5000;
+  onGone(stage, () => setTimeout(prune, 5000));
 
   const load = () => holdDoc(sheet.pdfFileId, alive)
     .then((doc) => doc.getPage(sheet.pdfPage || 1))

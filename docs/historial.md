@@ -2603,3 +2603,20 @@ en el mismo commit que el cambio.
     - La última lista de equipos queda en memoria (`knownItems`): al pasar varios planos seguidos, sin vecino preparado, las etiquetas salen con el plano y se releen después.
     - En el visor, buscar etiquetas siempre dentro de `#equip-links` (hay otras en los vecinos).
     - Pruebas: dos en `swipe.test.mjs` (teléfono y PC, con lecturas de 0,5 s), que fallan con la v270.
+
+266. **Auditoría general (v272)**. Pedida por el usuario; con `docs/prompt-auditoria-completa.md`, centrada en lo cambiado de la v259 a la v271. Informe: `docs/PlanMark-auditoria-general-2026-12.pdf`
+    (`node scripts/auditoria-pdf.mjs auditoria-general-2026-12 v272`). Seis fallos, todos corregidos:
+    - **Crítica, equipo**: el servidor entregaba los `.mjs` como `application/octet-stream` y, con `nosniff`, el navegador los rechaza: con servidor no se podía subir ningún PDF. La auditoría
+      nº 255 no lo vio porque el servidor estático de las e2e sí ponía el tipo. Pruebas: tipo de cada extensión servida (`security.test.js`) y subir un PDF con el servidor (`teamsync`).
+    - **Alta, actualización a medias**: el service worker pedía cada archivo a la red y lo guardaba encima de la caché: un corte a mitad mezclaba dos versiones y la app no arrancaba
+      («does not provide an export named…»), tampoco sin conexión, hasta volver la red. Ahora los archivos de `SHELL` salen siempre de la caché de su versión (completa, `addAll`), y la nueva entra al
+      instalarse entera, con la recarga de siempre. De paso, arranque con 250 ms de retraso por archivo: de 5,1 a 0,34 s. Un teléfono con la v271 cortado al pasar a esta se recupera solo al volver la red.
+    - **Alta, memoria**: la caché de vistas (`sheetpreview.js`, por sus lienzos) y la de PDF abiertos (`hires.js`, `holders` que solo se limpiaban con más de 3 PDF) retenían el visor entero de cada
+      plano visitado: ~830 elementos y 146 escuchas por plano (ya pasaba en la v259). `onGone(ancla, fn)` en `ui.js` suelta los lienzos y `prune` limpia todos. 40 planos: de 33 300 elementos a 200 en el inicio.
+    - **Media**: un trazo a medias se perdía al recargarse la app, acabar el OCR de ese plano o cambiar el rol → `drawingNow()`. El visor 3D abierto también retrasa la recarga.
+    - **Media, equipo**: plano sin descargar y sin conexión = hoja en blanco sin explicación → aviso, y aparece al volver la red.
+    - **Baja**: contraste de «Restablecer la app» elegido, en PC oscuro (4,14 → más de 4,5; comprobado con axe-core).
+    - **Proceso**: `npm run check` avisa de nombres de otro módulo usados sin importar (un fallo así se coló durante esta misma auditoría). Prueba nueva de la escala general en planos que son imágenes.
+    - Comprobado sin fallos: datos de la v259 idénticos al abrirlos ahora, 26 pantallas con axe-core, memoria de las demás pantallas y del 3D, 200 planos y 500 tareas (≤ 131 ms por lista), carga con 200 usuarios
+      (sync p95 102 ms), `npm audit` sin avisos, 10 fallos a propósito (9 detectados; el décimo, con la prueba nueva).
+    - Para buscar fugas: instantánea del montón por CDP y camino desde la raíz hasta un `<div class="viewer">`; contar `Nodes` tras `collectGarbage`, no solo las escuchas.

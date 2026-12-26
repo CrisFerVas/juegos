@@ -1,7 +1,7 @@
 // Service worker: permite usar la app sin conexión (los datos ya viven en IndexedDB)
 // y muestra los avisos de tareas pendientes (sincronización periódica en segundo plano).
 importScripts('js/project/reminders-core.js');
-const CACHE = 'obraplan-v271';
+const CACHE = 'obraplan-v272';
 const SHELL = [
   './',
   'index.html',
@@ -139,7 +139,13 @@ self.addEventListener('activate', (e) => {
   );
 });
 
-// Red primero (para recibir actualizaciones) y caché como respaldo sin conexión.
+// Los archivos de la app (SHELL) salen siempre de la copia completa que se guardó al instalar esta versión (nº 266). Antes se pedían uno
+// a uno a la red y se guardaban encima: si la cobertura fallaba a mitad de una actualización quedaban mezcladas dos versiones y la
+// app no volvía a arrancar, tampoco sin conexión. La versión nueva llega entera (`install`) y la app se recarga para usarla.
+const SHELL_URLS = new Set(SHELL.map((u) => new URL(u, self.location.href).href));
+const fromShell = async (e, request, key) => (await (await caches.open(CACHE)).match(key)) || networkFirst(e, request);
+
+// Lo demás (3D, OCR, tutoriales): red primero y caché como respaldo sin conexión.
 self.addEventListener('fetch', (e) => {
   const { request } = e;
   // Archivo compartido a la app instalada (WhatsApp › Compartir › PlanMark, nº 128): se guarda y se abre «Recibir un proyecto»
@@ -153,14 +159,16 @@ self.addEventListener('fetch', (e) => {
   if (url.pathname.includes('/api/')) return;
   const cacheable = url.origin === self.location.origin; // las librerías van en vendor/ (nº 110)
   if (!cacheable) return;
-  // Archivos de la app: siempre se pregunta al servidor si hay versión nueva (GitHub Pages permite
-  // guardarlos 10 min en la caché del navegador y las actualizaciones tardaban en llegar).
-  // La comprobación es ligera: si no cambió, el servidor responde «304 sin cambios».
   const sameOrigin = url.origin === self.location.origin;
   // Manifiesto con los colores del tema elegido: en Android la barra de navegación de la app instalada
   // toma theme_color del manifiesto (se aplica cuando Chrome actualiza la app instalada).
   if (sameOrigin && url.pathname.endsWith('/manifest.webmanifest')) {
     e.respondWith(themedManifest(request));
+    return;
+  }
+  const key = url.origin + url.pathname;
+  if (SHELL_URLS.has(key)) {
+    e.respondWith(fromShell(e, request, key));
     return;
   }
   e.respondWith(networkFirst(e, request));

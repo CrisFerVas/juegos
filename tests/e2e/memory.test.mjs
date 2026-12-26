@@ -136,3 +136,39 @@ test('memoria: las fotos en calidad original se muestran en las listas con una m
   await expectNoErrors(page, errors);
   await context.close();
 });
+
+// La caché de vistas y la de PDF abiertos guardaban el visor entero de cada plano visitado (auditoría nº 266): la memoria subía sin
+// parar al recorrer planos. Se cuentan los elementos vivos tras recoger la basura; las escuchas ya no bastaban para verlo.
+test('memoria: al recorrer planos PDF no se acumulan los visores ya cerrados', async () => {
+  const { page, context, errors } = await newPhone(browser);
+  await openApp(page, server.url);
+  const { pid, sheets } = await page.evaluate(async () => {
+    const { createDemoProject } = await import('/js/project/modeldemo.js');
+    const p = await createDemoProject();
+    return { pid: p.id, sheets: (await (await import('/js/core/db.js')).db.byProject('sheets', p.id)).map((s) => s.id) };
+  });
+  const cdp = await context.newCDPSession(page);
+  await cdp.send('Performance.enable');
+  const nodes = async () => {
+    await cdp.send('HeapProfiler.collectGarbage');
+    return (await cdp.send('Performance.getMetrics')).metrics.find((m) => m.name === 'Nodes').value;
+  };
+  const visit = async (n) => {
+    for (let i = 0; i < n; i++) {
+      await page.evaluate((h) => (location.hash = h), `#/p/${pid}/plans/${sheets[i % sheets.length]}`);
+      await page.locator('#stage img').waitFor({ state: 'attached' });
+      await page.waitForTimeout(500);
+    }
+    await page.evaluate(() => (location.hash = '#/'));
+    let min = Infinity; // lo del último plano se suelta a los pocos segundos
+    for (let i = 0; i < 16 && min > 1500; i++) {
+      await page.waitForTimeout(500);
+      min = Math.min(min, await nodes());
+    }
+    return min;
+  };
+  const n = await visit(12); // antes: más de 9000
+  assert.ok(n < 1500, `elementos vivos en el inicio tras 12 planos: ${n}`);
+  await expectNoErrors(page, errors);
+  await context.close();
+});

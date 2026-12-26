@@ -5,7 +5,7 @@
 import { db, fileBlob, fileUrl, viewKey } from '../core/db.js';
 import { logError } from '../core/errors.js';
 import { whenCalm } from '../core/perf.js';
-import { listenWhile } from '../core/ui.js';
+import { listenWhile, onGone } from '../core/ui.js';
 import { createTiles } from './tiles.js';
 
 const KEEP = 6; // planos con la vista preparada a la vez
@@ -202,6 +202,9 @@ export function mountArrival(sheet, stage, container, isMoving, getState, canSha
   if (container.clientWidth) rememberBox(container.clientWidth, container.clientHeight);
   const a = arriving?.sheetId === sheet.id ? arriving : null;
   arriving = null;
+  // La caché guarda los lienzos: el que se quede dentro de un visor ya cerrado retendría en memoria el visor entero (nº 266)
+  const root = stage.closest('.viewer') || stage;
+  onGone(stage, () => root.querySelectorAll('canvas').forEach((c) => c.remove()));
   const img = stage.querySelector('img');
   let zoomed = false;
   let tiles = null;

@@ -212,3 +212,16 @@ for (const desktop of [false, true]) {
     await context.close();
   });
 }
+
+// Planos subidos como imagen: la general medida en uno vale para los del mismo tamaño y no para los demás (nº 266, no lo cubría nada)
+test('escala general en planos que son imágenes: metros exactos, y solo en los del mismo tamaño', async () => {
+  const { page, context } = await newPhone(browser);
+  await openApp(page, server.url);
+  const r = await page.evaluate(async () => {
+    const { calibrationOf } = await import('/js/plans/planscale.js');
+    const project = { planScale: { n: null, mPerPx: 0.02, w: 1000, h: 800, sheetId: 'a' } };
+    return [{ width: 1000, height: 800 }, { width: 2000, height: 800 }, { width: 1000, height: 800, pdfFileId: 'p' }].map((s) => calibrationOf(s, project)?.metersPerWidth ?? null);
+  });
+  assert.deepEqual(r, [20, null, null]);
+  await context.close();
+});

@@ -2,6 +2,7 @@
 //  1. Sintaxis de todos los .js (app, service worker, servidor, scripts, pruebas y pruebas/k6).
 //  2. Importaciones entre módulos de la app: el archivo existe y exporta los nombres importados
 //     (un error aquí deja la app en blanco en el teléfono).
+//     Tampoco se usa un nombre de otro módulo sin importarlo.
 //  3. La lista SHELL de sw.js coincide con los archivos reales (si no, falla el modo sin conexión).
 //  4. La versión de sw.js (CACHE), package.json y CLAUDE.md coinciden.
 //  5. Lo que index.html carga existe y su política de seguridad deja pasar el importmap.
@@ -78,6 +79,20 @@ for (const file of appScripts()) {
   for (const m of src.matchAll(/import\(\s*['"](\.[^'"]+)['"]\s*\)/g)) {
     const target = resolve(file, m[1]);
     if (!existsSync(join(ROOT, target))) fail(`Importación dinámica: ${file} carga «${m[1]}», que no existe`);
+  }
+}
+
+// Nombres de otro módulo usados sin importarlos: es un fallo que solo salta al llegar a esa línea en el teléfono (nº 266).
+// Se avisa si `nombre(` o `nombre.` aparece en un archivo que ni lo importa ni lo declara (variable, parámetro, método…).
+{
+  const exported = new Set(appScripts().flatMap((f) => [...exportsOf(f)]).filter((n) => n !== 'default'));
+  for (const file of appScripts()) {
+    const src = read(file).replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`\\])\/\/[^\n]*/g, '$1');
+    for (const n of exported) {
+      if (!new RegExp(`(?<![\\w.$'"\`#/-])${n}(?=\\s*[(.])`).test(src)) continue;
+      const declared = new RegExp(`import[^;]*[{,\\s]${n}\\b[^;]*from|(?:const|let|var|function\\*?|class)\\s+${n}\\b|(?:const|let|var)\\s*\\{[^}]*\\b${n}\\b|(?:const|let|var)\\s[^;]*[,[]\\s*${n}\\b|[({,]\\s*${n}\\s*(?:=[^=>][^,)}]*)?[,)}]|\\b${n}\\s*=>|async ${n}\\(|^\\s+${n}\\([^)]*\\)\\s*\\{`, 'm');
+      if (!declared.test(src)) fail(`Falta importar: ${file} usa «${n}» y no lo importa ni lo declara`);
+    }
   }
 }
 

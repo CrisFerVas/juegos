@@ -293,3 +293,24 @@ test('dos personas editan y comentan la misma tarea sin conexión: se juntan y l
   await a.context.close();
   await b.context.close();
 });
+
+// El servidor entregaba los módulos .mjs con un tipo que el navegador rechaza: con servidor no se podía subir ningún PDF. Y un plano
+// que aún no se había descargado se veía como una hoja en blanco, sin explicación (auditoría nº 266).
+test('subir un PDF con el servidor y abrirlo en otro dispositivo: sin red lo explica y al volver aparece', async () => {
+  const a = await device('ana'), b = await device('beto');
+  const { pid, sid } = await a.page.evaluate(async () => {
+    const { createDemoProject } = await import('/js/project/modeldemo.js');
+    const p = await createDemoProject(); // sus planos son PDF
+    return { pid: p.id, sid: (await (await import('/js/core/db.js')).db.byProject('sheets', p.id))[0].id };
+  });
+  await sync(a);
+  await join(a, b, pid, 'seguidor');
+  await sync(b);
+  await b.context.setOffline(true);
+  await b.page.evaluate((h) => (location.hash = h), `#/p/${pid}/plans/${sid}`);
+  await b.page.waitForFunction(() => /aún no se ha descargado/.test(document.querySelector('.toast')?.innerText || ''), null, { timeout: 8000 });
+  await b.context.setOffline(false);
+  await b.page.waitForFunction(() => document.querySelector('#stage img')?.naturalWidth > 1000, null, { timeout: 15000 });
+  await a.context.close();
+  await b.context.close();
+});

@@ -33,6 +33,18 @@ test('solo se sirven los archivos de la app: con «..%2f» no se sale de sus car
   for (const p of ['/', '/server/app.js', '/package.json', '/una/ruta']) assert.match(await (await fetch(base + p)).text(), /<title>PlanMark/, p);
 });
 
+test('cada archivo de la app sale con su tipo: con «nosniff», el navegador rechaza un módulo o un wasm sin él (nº 266)', async () => {
+  const root = path.resolve(import.meta.dirname, '../..');
+  const files = ['index.html', 'manifest.webmanifest', 'sw.js', ...['css', 'js', 'icons', 'vendor', 'tutoriales'].flatMap((d) => fs.readdirSync(path.join(root, d), { recursive: true }).map((f) => `${d}/${f}`))];
+  const oneOfEach = new Map(files.filter((f) => /\.\w+$/.test(f) && !f.endsWith('.md')).map((f) => [path.extname(f), f]));
+  assert.ok(oneOfEach.size > 8);
+  for (const [ext, f] of oneOfEach) {
+    const type = (await fetch(`${base}/${f}`)).headers.get('content-type');
+    assert.notEqual(type, 'application/octet-stream', f);
+    if (/^\.m?js$/.test(ext)) assert.match(type, /^text\/javascript/, f);
+  }
+});
+
 test('cabeceras de seguridad en la página y en la API', async () => {
   const h = (await fetch(base, { headers: { 'X-Forwarded-Proto': 'https' } })).headers;
   assert.match(h.get('content-security-policy'), /frame-ancestors 'self'/);
