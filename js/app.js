@@ -362,7 +362,7 @@ async function route() {
     boards: () => renderEquipment(view, ctx, new URLSearchParams(query), 'board'),
     metrados: () => renderMetrados(view, ctx),
   };
-  const render = renderers[section] || renderers.plans;
+  const render = Object.hasOwn(renderers, section) ? renderers[section] : renderers.plans; // «#/p/…/constructor» no es una pantalla
   ctx.rerender = async () => {
     // Si mientras tanto se cambió de pantalla, no se vuelve a pintar esta encima de la nueva
     if (token !== renderToken) return;
@@ -480,6 +480,7 @@ async function boot() {
     else if (type === 'remote-change') refreshFromRemote();
     else if (type === 'roles') refreshRoles();
     else if (type === 'rejected') toast('Algunos cambios no se guardaron porque no tienes permiso. Se ha restaurado la versión del servidor.', 'error');
+    else if (type === 'server-full') toast(detail, 'error');
     else if (type === 'project-removed' && current?.ctx?.project.id === detail) {
       toast('Ya no tienes acceso a este proyecto', 'error');
       navigate('#/');

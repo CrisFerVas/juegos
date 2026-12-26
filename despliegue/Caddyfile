@@ -1,0 +1,9 @@
+# HTTPS automático (Let's Encrypt). Pasa de http a https y envía a la app la IP real y si la conexión iba cifrada.
+{$DOMINIO} {
+	encode zstd gzip
+	reverse_proxy app:3000 {
+		# Se descarta lo que diga el cliente: la IP la pone Caddy
+		header_up X-Forwarded-For {remote_host}
+	}
+	header -Server
+}

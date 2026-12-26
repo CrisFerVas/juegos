@@ -37,12 +37,14 @@ export function renderAuth(root, { onDone, message = '', invite = null, verify =
   let mode = verify ? 'verify' : invite ? 'register' : 'login';
   let info = null; // datos de la invitación
   let inviteError = '';
+  let pending = null; // lo ya escrito mientras se pide el segundo paso (nº 267)
   const kept = {}; // valores escritos que se conservan al cambiar de modo o tras un error
 
   const subtitle = {
     login: 'Inicia sesión para acceder a los proyectos de tu equipo.',
     register: 'Crea tu cuenta. Si te han invitado por email, usa ese mismo email.',
     verify: '',
+    second: 'Abre tu aplicación de códigos (Google Authenticator, Microsoft Authenticator…) y escribe el de PlanMark.',
     recover: 'Escribe tu email, uno de tus códigos de recuperación (o el código que te dé el administrador del servidor) y la contraseña nueva.',
   };
 
@@ -62,6 +64,9 @@ export function renderAuth(root, { onDone, message = '', invite = null, verify =
       verify: `
         <p>Te enviamos un código de 6 cifras a <strong>${esc(session.user?.email || '')}</strong>. Si no lo ves, mira en la carpeta de spam.</p>
         <label class="field"><span>Código</span><input name="code" class="auth-code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="000000" required /></label>`,
+      second: `
+        <label class="field"><span>Código de verificación</span><input name="code" class="auth-code" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" maxlength="11" placeholder="000000" required /></label>
+        <p class="muted small">¿No tienes el teléfono? Escribe aquí uno de tus códigos de recuperación.</p>`,
       login: `
         ${emailField}
         ${passwordField({ autocomplete: 'current-password' })}
@@ -81,9 +86,10 @@ export function renderAuth(root, { onDone, message = '', invite = null, verify =
           (<code>npm run admin -- reset-password tu@email</code>). Es válido 24 horas y un solo uso.</p>
         </details>`,
     }[mode];
-    const submit = { verify: 'Confirmar correo', login: 'Iniciar sesión', register: inviteBox && info ? 'Crear cuenta y unirme' : 'Crear cuenta', recover: 'Cambiar contraseña y entrar' }[mode];
+    const submit = { verify: 'Confirmar correo', second: 'Entrar', login: 'Iniciar sesión', register: inviteBox && info ? 'Crear cuenta y unirme' : 'Crear cuenta', recover: 'Cambiar contraseña y entrar' }[mode];
     const switcher = {
       verify: '<button class="link" type="button" id="resend">Enviar otro código</button> · <button class="link" type="button" id="other-account">Usar otro correo</button>',
+      second: '<button class="link" type="button" data-mode="login">‹ Volver a iniciar sesión</button>',
       login: '¿No tienes cuenta? <button class="link" type="button" data-mode="register">Crear una cuenta</button>',
       register: '¿Ya tienes cuenta? <button class="link" type="button" data-mode="login">Iniciar sesión</button>',
       recover: '<button class="link" type="button" data-mode="login">‹ Volver a iniciar sesión</button>',
@@ -95,7 +101,8 @@ export function renderAuth(root, { onDone, message = '', invite = null, verify =
           <div class="brand auth-brand"><img src="icons/icon-64.png" alt="" /> PlanMark</div>
           ${mode === 'recover' ? '<h2 class="auth-title">Recuperar la contraseña</h2>' : ''}
           ${mode === 'verify' ? '<h2 class="auth-title">Confirma tu correo</h2>' : ''}
-          ${subtitle[mode] && !(info && mode !== 'recover') ? `<p class="muted">${esc(subtitle[mode])}</p>` : ''}
+          ${mode === 'second' ? '<h2 class="auth-title">Segundo paso</h2>' : ''}
+          ${subtitle[mode] && !(info && !['recover', 'second'].includes(mode)) ? `<p class="muted">${esc(subtitle[mode])}</p>` : ''}
           ${inviteBox}
           ${message && !error ? `<p class="auth-note">${esc(message)}</p>` : ''}
           ${error ? `<p class="auth-error" role="alert">${esc(error)}</p>` : ''}
@@ -115,6 +122,7 @@ export function renderAuth(root, { onDone, message = '', invite = null, verify =
         Object.assign(kept, Object.fromEntries(new FormData(form)));
         mode = b.dataset.mode;
         message = '';
+        pending = null;
         draw();
       };
     });
@@ -146,6 +154,7 @@ export function renderAuth(root, { onDone, message = '', invite = null, verify =
       }
       const v = Object.fromEntries(new FormData(form));
       Object.assign(kept, v);
+      if (mode !== 'second') pending = { mode, ...v };
       const btn = form.querySelector('[type=submit]');
       btn.disabled = true;
       btn.textContent = 'Un momento...';
@@ -154,13 +163,13 @@ export function renderAuth(root, { onDone, message = '', invite = null, verify =
         let projectId = null;
         let joined = false;
         if (mode === 'verify') await verifyEmail(v.code);
-        else if (mode === 'login') await login(v.email, v.password);
+        else if (pending.mode === 'login') await login(pending.email, pending.password, mode === 'second' ? v.code : undefined);
         else if (mode === 'register') {
           await register(v.name, v.email, v.password, okInvite);
           joined = session.user.verified !== false; // sin correo que confirmar, el servidor ya dio el acceso
           if (joined && okInvite) projectId = Object.keys(session.roles)[0] || null;
         } else {
-          const r = await recover(v.email, v.code, v.password);
+          const r = await recover(pending.email, pending.code, pending.password, mode === 'second' ? v.code : undefined);
           sessionStorage.setItem('obraplan.recovered', String(r.recoveryCodesLeft ?? ''));
         }
         if (session.user.verified === false) {
@@ -170,7 +179,13 @@ export function renderAuth(root, { onDone, message = '', invite = null, verify =
         }
         if (okInvite && !joined) projectId = (await acceptInvite(okInvite)).project.id;
         onDone(projectId);
+        pending = null;
       } catch (err) {
+        if (err.need === 'code' && mode !== 'second') {
+          mode = 'second';
+          message = '';
+          return draw();
+        }
         draw(err.status ? err.message : 'No se pudo conectar con el servidor. Revisa tu conexión.');
       }
     };

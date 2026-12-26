@@ -9,7 +9,9 @@ import { Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
 import { openStore, SYNCED_STORES, ROLES } from './store.js';
-import { inviteMail, codeMail } from './mail.js';
+import { inviteMail, codeMail, alertMail } from './mail.js';
+import { openVault, newSecret, toBase32, totpUri, checkTotp } from './twofactor.js';
+import { weakPassword } from './passwords.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PUBLIC_ENTRIES = new Set(['index.html', 'manifest.webmanifest', 'sw.js', 'css', 'js', 'icons', 'vendor', 'tutoriales']);
@@ -18,7 +20,9 @@ const MIME = {
   '.mjs': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.webm': 'video/webm', '.json': 'application/json', '.webmanifest': 'application/manifest+json',
   '.png': 'image/png', '.jpg': 'image/jpeg', '.ico': 'image/x-icon', '.wasm': 'application/wasm',
 };
-const SESSION_TTL = 30 * 86400000;
+const SESSION_TTL = 30 * 86400000; // sin usarla
+const SESSION_MAX = 180 * 86400000; // aunque se use a diario (nº 267): una sesión robada no vale para siempre
+const AUDIT_DAYS = 365; // lo que se guarda el registro de seguridad
 const MAX_JSON = 25 * 1024 * 1024; // sincronización y comprobación de copias (con sesión)
 const MAX_SMALL_JSON = 256 * 1024; // resto de rutas: acceso, cuenta, invitaciones… (nº 237: sin sesión se admitían 25 MB)
 const MAX_BACKUP_JSON = 200 * 1024 * 1024; // datos.json de una copia en la nube (sin los archivos)
@@ -49,9 +53,10 @@ function removePartials(dir) {
 }
 
 class HttpError extends Error {
-  constructor(status, message) {
+  constructor(status, message, data = null) {
     super(message);
     this.status = status;
+    this.data = data; // campos añadidos a la respuesta
   }
 }
 
@@ -103,9 +108,10 @@ async function verifyPassword(password, stored, gate) {
   const actual = await scrypt(gate, String(password), Buffer.from(saltHex, 'hex'), expected.length, ...(cost ? [cost] : []));
   return known && crypto.timingSafeEqual(expected, actual);
 }
-function checkNewPassword(password) {
+function checkNewPassword(password, own) {
   if (password.length < 8) throw new HttpError(400, 'La contraseña debe tener al menos 8 caracteres');
   if (password.length > 200) throw new HttpError(400, 'La contraseña es demasiado larga');
+  if (weakPassword(password, own)) throw new HttpError(400, 'Esa contraseña es muy fácil de adivinar. Prueba con tres o cuatro palabras que no tengan relación.');
 }
 
 // ---------- Códigos (recuperación, restablecimiento, invitación) ----------
@@ -199,15 +205,18 @@ export function applyDelta(snap, delta) {
  * - `mailer` (server/mail.js) y `appUrl` (dirección pública de la app, para los enlaces de los correos): con ellos se envían las
  *   invitaciones y se exige confirmar el email con un código (nº 251). Sin ellos, el administrador reparte el enlace personal.
  * - `backupQuota`: bytes de archivos de copia por usuario (por defecto 20 GB).
+ * - `projectQuota` y `minFree` (nº 267): bytes de archivos por proyecto (0 = sin límite) y espacio libre que se deja siempre en el disco.
+ *   Con el disco lleno SQLite no puede guardar nada y se para todo; así, lo único que se detiene son las subidas de archivos.
  */
 export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = false, corsOrigins = '*', backupQuota = 20 * 1024 ** 3, apiLimit = 1200,
-  userLimit = 600, hashSlots = 2, hashQueue = 2000, mailer = null, appUrl = '' }) {
+  userLimit = 600, hashSlots = 2, hashQueue = 2000, mailer = null, appUrl = '', projectQuota = 0, minFree = 0 }) {
   const gate = { slots: Math.max(1, hashSlots), queueMax: Math.max(0, hashQueue), busy: 0, queue: [] };
   fs.mkdirSync(path.join(dataDir, 'files'), { recursive: true });
   fs.mkdirSync(path.join(dataDir, 'backups'), { recursive: true });
   removePartials(dataDir); // subidas que quedaron a medias si el servidor se apagó
   const store = openStore(path.join(dataDir, 'obraplan.db'));
   const { q } = store;
+  const vault = openVault(dataDir);
   const attempts = new Map(); // límite de intentos de acceso por IP
   const failures = new Map(); // intentos fallidos por cuenta (email) → [instantes]
   const traffic = new Map(); // peticiones a la API en el último minuto por IP (sin sesión) o por sesión (límite general contra abusos)
@@ -294,8 +303,61 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = 
       throw err;
     }
     if (ok) failures.delete(key);
-    else log(`seguridad: contraseña incorrecta (${key.startsWith('yo:') ? key : maskEmail(key)}) desde ${clientIp(req)}`);
+    else {
+      log(`seguridad: contraseña incorrecta (${key.startsWith('yo:') ? key : maskEmail(key)}) desde ${clientIp(req)}`);
+      const id = key.startsWith('yo:') ? key.slice(3) : q.userByEmail.get(key)?.id;
+      audit('contraseña incorrecta', id, req, id ? '' : maskEmail(key));
+    }
     return ok;
+  }
+
+  /** Anota un hecho de seguridad (nº 267). Nunca lleva contraseñas, códigos ni emails completos. */
+  function audit(event, userId, req, detail = '') {
+    q.insertAudit.run(Date.now(), userId || null, event, detail || null, req ? clientIp(req) : null, req ? describeAgent(req.headers['user-agent']) : null);
+  }
+  /** Avisa por correo a la persona de algo importante en su cuenta. No espera ni falla: es solo un aviso. */
+  function notify(user, title, detail) {
+    if (!mailer || !user.verified_at) return;
+    try {
+      mailQuota(`aviso:${user.email}`, 10);
+    } catch {
+      return;
+    }
+    const when = `${new Intl.DateTimeFormat('es', { dateStyle: 'long', timeStyle: 'short', timeZone: 'America/Lima' }).format(new Date())} (hora de Perú)`;
+    sendMail(user.email, alertMail({ title, detail, when, url: appUrl }));
+  }
+  /**
+   * Segundo paso (nº 267): código de la aplicación de códigos o uno de recuperación (que se gasta). `except`: hash del código de recuperación ya
+   * presentado para cambiar la contraseña, que no puede servir también para esto.
+   */
+  function secondFactor(user, code, req, except = '') {
+    const key = `2fa:${user.id}`;
+    checkLocked(key);
+    const row = q.userTotp.get(user.id);
+    const text = String(code || '').replace(/\s/g, '');
+    if (/^\d{6}$/.test(text)) {
+      let step = 0;
+      try {
+        step = checkTotp(vault.open(row.totp, user.id), text, row.totp_step || 0);
+      } catch (err) {
+        log(`seguridad: no se pudo leer la verificación en dos pasos de ${user.id}: ${err.message}`);
+      }
+      if (step) {
+        q.setTotpStep.run(step, user.id);
+        return failures.delete(key);
+      }
+    } else {
+      const hash = hashCode(text);
+      if (hash !== except && q.deleteRecovery.run(user.id, hash).changes) {
+        audit('código de recuperación usado', user.id, req);
+        return failures.delete(key);
+      }
+    }
+    failed(key);
+    audit('segundo paso incorrecto', user.id, req);
+    // Quien llega aquí ya sabe la contraseña: si falla varias veces, la persona debe saberlo
+    if (failures.get(key).length === 3) notify(user, 'Alguien sabe tu contraseña', 'Han escrito bien tu contraseña, pero no el código de verificación. No han entrado.');
+    throw new HttpError(401, 'El código no es correcto. Escribe el que ves ahora en tu aplicación de códigos.', { need: 'code' });
   }
 
   /**
@@ -333,7 +395,7 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = 
     // En la base de datos solo está el hash del token (nº 211); `token` es ese hash de aquí en adelante
     const token = sha256(raw);
     const s = q.session.get(token);
-    if (!s || Date.now() - s.last_seen > SESSION_TTL) throw new HttpError(401, 'La sesión ha caducado');
+    if (!s || Date.now() - s.last_seen > SESSION_TTL || Date.now() - s.created_at > SESSION_MAX) throw new HttpError(401, 'La sesión ha caducado');
     if (Date.now() - s.last_seen > 60000) q.touchSession.run(Date.now(), token);
     const user = q.userById.get(s.user_id);
     if (!user) throw new HttpError(401, 'Usuario no encontrado');
@@ -347,7 +409,7 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = 
       return null;
     }
   };
-  const publicUser = (u) => ({ id: u.id, email: u.email, name: u.name, createdAt: u.created_at, verified: !needsVerify(u) });
+  const publicUser = (u) => ({ id: u.id, email: u.email, name: u.name, createdAt: u.created_at, verified: !needsVerify(u), twoStep: !!u.totp_on });
   /** ¿Falta confirmar el email? Solo se exige si el servidor puede enviar correos (nº 251). */
   const needsVerify = (u) => !!mailer && !u.verified_at;
 
@@ -439,6 +501,34 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = 
     projectName: projectName(inv.project_id), role: inv.role, expiresAt: inv.expires_at, invitedBy: q.userById.get(inv.invited_by)?.name || '',
   });
 
+  function newRecoveryCodes(userId) {
+    const codes = Array.from({ length: 8 }, () => makeCode(2));
+    store.transaction(() => {
+      q.deleteRecoveryOf.run(userId); // los anteriores dejan de valer
+      for (const c of codes) q.insertRecovery.run(userId, hashCode(c), Date.now());
+    });
+    return codes;
+  }
+
+  /** Datos personales de una cuenta: los suyos, no los de los demás ni el contenido de los proyectos (eso va en la copia de seguridad). */
+  function myData(user) {
+    const day = (t) => (t ? new Date(t).toISOString() : null);
+    const projects = q.rolesOf.all(user.id);
+    const docs = (query, id, key) => query.all(id, key).map((r) => JSON.parse(r.data));
+    return {
+      generado: day(Date.now()),
+      cuenta: { id: user.id, nombre: user.name, email: user.email, creada: day(user.created_at), emailConfirmado: day(user.verified_at), dosPasos: !!user.totp_on },
+      preferencias: readPrefs(user.id),
+      sesiones: q.sessionsOf.all(user.id).map((s) => ({ dispositivo: describeAgent(s.agent || ''), abierta: day(s.created_at), ultimoUso: day(s.last_seen) })),
+      proyectos: projects.map((r) => ({ id: r.project_id, nombre: projectName(r.project_id), rol: r.role, propietario: !!r.owner,
+        ficha: docs(q.myCards, r.project_id, user.email).map(({ name, role, company, phone, email }) => ({ nombre: name, cargo: role, empresa: company, telefono: phone, email })),
+        tareasCreadas: docs(q.myTasks, r.project_id, user.id).map((d) => ({ numero: d.number, titulo: d.title, creada: day(d.createdAt) })) })),
+      invitaciones: q.invitationsForEmail.all(user.email, 0).filter(() => user.verified_at).map((i) => ({ proyecto: projectName(i.project_id), rol: i.role, caduca: day(i.expires_at) })),
+      copiasEnLaNube: q.backupsOf.all(user.id).map((b) => ({ fecha: day(b.created_at), dispositivo: b.device, proyectos: b.projects, archivos: b.files })),
+      actividad: q.auditOf.all(user.id, 5000).map((a) => ({ fecha: day(a.at), hecho: a.event, detalle: a.detail, ip: a.ip, dispositivo: a.device })),
+    };
+  }
+
   /** Proyectos que impiden borrar la cuenta: es su único administrador y hay más personas. */
   function blockingProjects(userId) {
     return q.membershipsOf.all(userId)
@@ -463,6 +553,7 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = 
    * borra el trozo; antes la promesa se quedaba esperando para siempre con el archivo abierto y el «.part» en disco.
    */
   async function saveUpload(req, dest, max = MAX_FILE) {
+    await checkDisk(Number(req.headers['content-length']) || 0);
     fs.mkdirSync(path.dirname(dest), { recursive: true });
     const tmp = `${dest}.${crypto.randomBytes(6).toString('hex')}.part`;
     let size = 0;
@@ -485,6 +576,30 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = 
       }
       throw new HttpError(400, 'La subida se interrumpió');
     }
+  }
+  const FULL = 'El servidor se ha quedado sin espacio. Avisa a quien lo gestiona: tus archivos siguen en este dispositivo y se enviarán después.';
+  let disk = { at: 0, free: Infinity };
+  /** Deja siempre `minFree` libre en el disco. 507: la app conserva el archivo y lo reintenta más tarde. */
+  async function checkDisk(incoming) {
+    if (!minFree) return;
+    if (Date.now() - disk.at > 5000) {
+      const s = await fs.promises.statfs(dataDir);
+      disk = { at: Date.now(), free: s.bavail * s.bsize };
+    }
+    if (disk.free - incoming < minFree) {
+      log(`disco casi lleno: quedan ${(disk.free / 1024 ** 3).toFixed(1)} GB libres`);
+      throw new HttpError(507, FULL);
+    }
+  }
+  const sizeOf = (file) => fs.promises.stat(file).then((s) => s.size, () => 0);
+  /** Sitio que le queda a un proyecto para guardar `id` (lo que ocupa ahora ese archivo no cuenta: se sustituye). */
+  async function projectRoom(projectId, id) {
+    if (!projectQuota) return Infinity;
+    const dir = path.join(dataDir, 'files', projectId);
+    const names = await fs.promises.readdir(dir).catch(() => []);
+    let used = 0;
+    for (const n of names) if (n !== id) used += await sizeOf(path.join(dir, n));
+    return projectQuota - used;
   }
   /** Envía un archivo del disco; si falla al leerlo, cierra la respuesta sin tumbar el servidor (antes: error sin controlar). */
   function sendFile(res, file, headers) {
@@ -837,7 +952,7 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = 
       const password = String(body.password || '');
       if (!EMAIL_RE.test(email) || email.length > 200) throw new HttpError(400, 'Introduce un email válido');
       if (!name) throw new HttpError(400, 'Introduce tu nombre');
-      checkNewPassword(password);
+      checkNewPassword(password, [email, name]);
       // Una cuenta sin confirmar no bloquea a la dueña del correo: registrarse otra vez la sustituye (nunca llegó a tener nada dentro)
       const taken = () => {
         const u = q.userByEmail.get(email);
@@ -865,6 +980,7 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = 
         if (inv && !needsVerify(user)) acceptInvite(validInvite(inv.token), user.id);
       });
       log(`registro: ${maskEmail(email)}`);
+      audit('registro', user.id, req);
       if (needsVerify(user)) await sendVerifyCode(user.id, email).catch(() => {}); // si falla, puede pedir otro
       return send(res, 201, newSession(user, req));
     }
@@ -876,6 +992,14 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = 
       const user = q.userByEmail.get(email);
       if (!(await guardedVerify(email, body.password, user?.pass, req))) throw new HttpError(401, 'Email o contraseña incorrectos');
       if (!user.pass.startsWith(HASH_PREFIX)) q.updateUserPass.run(await hashPassword(String(body.password), gate), user.id); // coste antiguo
+      if (user.totp_on) {
+        if (!body.code) attempts.get(clientIp(req))?.pop(); // la contraseña era buena: no es un intento fallido
+        if (!body.code) throw new HttpError(401, 'Escribe el código de 6 cifras de tu aplicación de códigos.', { need: 'code' });
+        secondFactor(user, body.code, req);
+      }
+      const device = describeAgent(req.headers['user-agent']);
+      if (!q.knownDevice.get(user.id, device)) notify(user, 'Nuevo acceso a tu cuenta', `Se ha iniciado sesión desde un dispositivo nuevo: ${device}.`);
+      audit('entrar', user.id, req);
       // Un inicio de sesión correcto no gasta intentos de su IP (nº 217): 40 personas de una obra tras la misma wifi que
       // entran por la mañana no deben bloquear a la 31.ª. Los intentos fallidos sí cuentan.
       attempts.get(clientIp(req))?.pop();
@@ -897,10 +1021,13 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = 
       if (!viaReset && !viaRecovery) {
         failed(email);
         log(`seguridad: código de recuperación incorrecto (${maskEmail(email)}) desde ${clientIp(req)}`);
+        audit('código para cambiar la contraseña incorrecto', user?.id, req, user ? '' : maskEmail(email));
         throw new HttpError(401, 'El email o el código no son correctos (o el código ya se usó o ha caducado)');
       }
-      checkNewPassword(password);
+      checkNewPassword(password, [email, user.name]);
+      if (user.totp_on && !body.second) throw new HttpError(401, 'Escribe también el código de 6 cifras de tu aplicación de códigos.', { need: 'code' });
       const pass = await hashPassword(password, gate);
+      if (user.totp_on) secondFactor(user, body.second, req, viaRecovery ? hash : '');
       store.transaction(() => {
         if (viaReset) q.deleteResetCode.run(hash);
         else q.deleteRecovery.run(user.id, hash);
@@ -909,6 +1036,8 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = 
       });
       failures.delete(email);
       log(`contraseña recuperada: ${maskEmail(email)}`);
+      audit('contraseña recuperada', user.id, req);
+      notify(user, 'Se cambió tu contraseña', 'La contraseña de tu cuenta se cambió con un código de recuperación.');
       return send(res, 200, { ...newSession(user, req), recoveryCodesLeft: q.recoveryCount.get(user.id).n });
     }
 
@@ -953,6 +1082,8 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = 
         q.deleteEmailCode.run(user.id);
       });
       log(`email confirmado: ${maskEmail(row.email)}`);
+      audit('email confirmado', user.id, req, maskEmail(row.email));
+      if (row.email !== user.email) notify(user, 'Se cambió el correo de tu cuenta', `Ahora se entra con ${maskEmail(row.email)}. Este correo ya no sirve para entrar.`);
       return send(res, 200, { user: publicUser({ ...user, email: row.email, verified_at: now }), projects: projectsList(user.id) });
     }
     if (p === '/me/verify/send' && method === 'POST') {
@@ -981,6 +1112,7 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = 
       }
       const project = store.transaction(() => acceptInvite(inv, user.id));
       log(`acceso: ${user.id} acepta la invitación a ${project.id} como ${project.role}`);
+      audit('invitación aceptada', user.id, req, `${project.id} · ${project.role}`);
       return send(res, 200, { project, projects: projectsList(user.id), projectName: name });
     }
 
@@ -1006,13 +1138,14 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = 
       }
       if (email !== user.email) q.updateUserEmail.run(email, user.id);
       log(`cambio de email: ${maskEmail(user.email)} → ${maskEmail(email)}`);
+      audit('email cambiado', user.id, req, maskEmail(email));
       return send(res, 200, { user: publicUser({ ...user, email }), projects: projectsList(user.id) });
     }
     if (p === '/me/password' && method === 'POST') {
       const body = await readJSON(req);
       if (!(await guardedVerify(`yo:${user.id}`, body.current, q.userPass.get(user.id).pass, req))) throw new HttpError(403, 'La contraseña actual no es correcta');
       const next = String(body.password || '');
-      checkNewPassword(next);
+      checkNewPassword(next, [user.email, user.name]);
       const pass = await hashPassword(next, gate);
       store.transaction(() => {
         q.updateUserPass.run(pass, user.id);
@@ -1020,7 +1153,50 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = 
         q.deleteResetCodesOf.run(user.id);
       });
       log(`contraseña cambiada: ${maskEmail(user.email)}`);
+      audit('contraseña cambiada', user.id, req);
+      notify(user, 'Se cambió tu contraseña', `La contraseña de tu cuenta se cambió desde ${describeAgent(req.headers['user-agent'])}.`);
       return send(res, 200, { ok: true });
+    }
+    // Verificación en dos pasos (nº 267): preparar (devuelve el secreto para la aplicación de códigos), activar con un código y quitar
+    if (parts[0] === 'me' && parts[1] === 'two-step' && parts.length <= 3) {
+      const body = await readJSON(req);
+      const row = q.userTotp.get(user.id);
+      if (method === 'POST' && parts[2] === 'setup') {
+        if (!(await guardedVerify(`yo:${user.id}`, body.password, q.userPass.get(user.id).pass, req))) throw new HttpError(403, 'La contraseña no es correcta');
+        if (row.totp_on) throw new HttpError(409, 'La verificación en dos pasos ya está activada');
+        const secret = newSecret();
+        q.setTotp.run(vault.seal(secret, user.id), null, null, user.id);
+        return send(res, 200, { secret: toBase32(secret), uri: totpUri(secret, user.email) });
+      }
+      if (method === 'POST' && parts[2] === 'enable') {
+        if (row.totp_on || !row.totp) throw new HttpError(409, 'Vuelve a empezar la activación');
+        checkLocked(`2fa:${user.id}`);
+        const step = checkTotp(vault.open(row.totp, user.id), String(body.code || '').replace(/\s/g, ''));
+        if (!step) {
+          failed(`2fa:${user.id}`);
+          throw new HttpError(400, 'El código no es correcto. Comprueba que la hora del teléfono está en automático y escribe el código que ves ahora.');
+        }
+        // Sin códigos de recuperación, perder el teléfono sería perder la cuenta: se dan aquí si no tenía
+        const codes = q.recoveryCount.get(user.id).n ? null : newRecoveryCodes(user.id);
+        q.setTotp.run(row.totp, Date.now(), step, user.id);
+        failures.delete(`2fa:${user.id}`);
+        audit('dos pasos activada', user.id, req);
+        notify(user, 'Verificación en dos pasos activada', 'Desde ahora se pide también un código al entrar.');
+        return send(res, 200, { user: publicUser({ ...user, totp_on: 1 }), codes });
+      }
+      if (method === 'DELETE' && parts.length === 2) {
+        if (!(await guardedVerify(`yo:${user.id}`, body.password, q.userPass.get(user.id).pass, req))) throw new HttpError(403, 'La contraseña no es correcta');
+        if (row.totp_on) secondFactor(user, body.code, req);
+        q.setTotp.run(null, null, null, user.id);
+        audit('dos pasos desactivada', user.id, req);
+        notify(user, 'Verificación en dos pasos desactivada', 'Ahora se entra solo con la contraseña.');
+        return send(res, 200, { user: publicUser({ ...user, totp_on: null }) });
+      }
+    }
+    // Todo lo que el servidor sabe de esta persona (nº 267): derecho de acceso de la Ley 29733
+    if (p === '/me/export' && method === 'GET') {
+      audit('descarga de sus datos', user.id, req);
+      return send(res, 200, myData(user));
     }
     if (p === '/me/sessions' && method === 'GET') {
       const mine = sessionId(token);
@@ -1042,12 +1218,8 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = 
     if (p === '/me/recovery-codes' && method === 'POST') {
       const body = await readJSON(req);
       if (!(await guardedVerify(`yo:${user.id}`, body.password, q.userPass.get(user.id).pass, req))) throw new HttpError(403, 'La contraseña no es correcta');
-      const codes = Array.from({ length: 8 }, () => makeCode(2));
-      store.transaction(() => {
-        q.deleteRecoveryOf.run(user.id); // los anteriores dejan de valer
-        for (const c of codes) q.insertRecovery.run(user.id, hashCode(c), Date.now());
-      });
-      return send(res, 200, { codes });
+      audit('códigos de recuperación creados', user.id, req);
+      return send(res, 200, { codes: newRecoveryCodes(user.id) });
     }
     if (p === '/me' && method === 'DELETE') {
       const body = await readJSON(req);
@@ -1069,7 +1241,9 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = 
         q.deleteRecoveryOf.run(user.id);
         q.deleteResetCodesOf.run(user.id);
         q.deleteEmailCode.run(user.id);
+        q.deleteAuditOf.run(user.id);
         q.deleteUser.run(user.id);
+        audit('cuenta eliminada', null, null);
       });
       removeUserBackups(user.id); // sus copias en la nube también se borran
       log(`cuenta eliminada: ${maskEmail(user.email)}`);
@@ -1114,7 +1288,9 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = 
         if (!canWrite(role, 'files')) throw new HttpError(403, 'No tienes permiso para subir archivos');
         const existing = q.doc.get('files', id);
         if (existing && existing.project_id !== projectId) throw new HttpError(409, 'Conflicto de identificador');
-        const size = await saveUpload(req, filePath(projectId, id));
+        const room = await projectRoom(projectId, id);
+        if ((Number(req.headers['content-length']) || 1) > room) throw new HttpError(507, `Este proyecto ha llegado a su límite de ${fmtGB(projectQuota)} en el servidor. Borra archivos que no necesites o avisa a quien lo gestiona.`);
+        const size = await saveUpload(req, filePath(projectId, id), Math.min(MAX_FILE, room));
         return send(res, 200, { ok: true, size });
       }
       if (method === 'GET') {
@@ -1161,6 +1337,7 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = 
         const inv = { token: crypto.randomBytes(18).toString('base64url'), email, role, created_at: now, expires_at: now + INVITE_DAYS * 86400000 };
         q.setInvitation.run(projectId, email, role, user.id, now, inv.token, inv.expires_at);
         log(`acceso: ${user.id} invita a ${maskEmail(email)} como ${role} en ${projectId}`);
+        audit('invita', user.id, req, `${maskEmail(email)} · ${role} · ${projectId}`);
         const sent = await sendMail(email, inviteMail({
           projectName: projectName(projectId), role, invitedBy: user.name, email, days: INVITE_DAYS, url: `${appUrl}/#/invite/${inv.token}`,
         }));
@@ -1182,6 +1359,7 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = 
           if (!ROLES.includes(role)) throw new HttpError(400, 'Rol no válido');
           q.setMembership.run(projectId, targetId, role, Date.now());
           log(`acceso: ${user.id} cambia a ${targetId} de ${current.role} a ${role} en ${projectId}`);
+          audit('cambia un rol', user.id, req, `${targetId} · ${current.role} → ${role} · ${projectId}`);
           return send(res, 200, { ok: true });
         }
         if (method === 'DELETE') {
@@ -1189,6 +1367,7 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = 
           if (lastAdmin) throw new HttpError(400, 'El proyecto necesita al menos un administrador');
           q.deleteMembership.run(projectId, targetId);
           log(`acceso: ${user.id} quita a ${targetId} (${current.role}) de ${projectId}`);
+          audit('quita el acceso', user.id, req, `${targetId} · ${current.role} · ${projectId}`);
           return send(res, 200, { ok: true });
         }
       }
@@ -1222,6 +1401,9 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = 
       'X-Content-Type-Options': 'nosniff',
       'Referrer-Policy': 'strict-origin-when-cross-origin',
       'X-Frame-Options': 'SAMEORIGIN',
+      // Otras webs no pueden meter archivos de la app en las suyas ni quedarse con una referencia a su ventana (nº 267)
+      'Cross-Origin-Resource-Policy': 'same-origin',
+      'Cross-Origin-Opener-Policy': 'same-origin-allow-popups',
       'Permissions-Policy': 'camera=(self), microphone=(self), geolocation=(), payment=(), usb=()',
       // Los scripts permitidos los fija la propia página (index.html): así vale también en GitHub Pages, que no deja poner cabeceras
       ...(path.extname(full) === '.html' ? { 'Content-Security-Policy': "frame-ancestors 'self'; base-uri 'self'; object-src 'none'" } : {}),
@@ -1240,6 +1422,18 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = 
     res.setHeader('Access-Control-Max-Age', '86400');
   }
 
+  /** Si el proxy dice que la conexión llegó sin cifrar (nº 267): la página se manda a https y la API se niega (una contraseña iría a la vista). */
+  function toHttps(req, res, url) {
+    if (!hops || String(req.headers['x-forwarded-proto'] || '').split(',').at(-1).trim().toLowerCase() !== 'http' || url.pathname === '/api/health') return false;
+    if (url.pathname.startsWith('/api/')) throw new HttpError(403, 'Conexión sin cifrar: usa la dirección con https://');
+    const host = String(req.headers.host || '');
+    const target = appUrl || (/^[A-Za-z0-9.-]+$/.test(host) ? `https://${host}` : '');
+    if (!target) throw new HttpError(403, 'Conexión sin cifrar: usa la dirección con https://');
+    res.writeHead(308, { Location: target + url.pathname.replace(/^\/+/, '/') + url.search });
+    res.end();
+    return true;
+  }
+
   const server = http.createServer(async (req, res) => {
     let url;
     try {
@@ -1249,6 +1443,7 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = 
       return res.end();
     }
     try {
+      if (toHttps(req, res, url)) return;
       if (url.pathname.startsWith('/api/')) {
         cors(req, res);
         if (req.method === 'OPTIONS') {
@@ -1263,7 +1458,7 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = 
     } catch (err) {
       const status = err.status || 500;
       if (status === 500) log(`error: ${err.stack || err}`);
-      if (!res.headersSent) send(res, status, { error: status === 500 ? 'Error interno del servidor' : err.message });
+      if (!res.headersSent) send(res, status, { ...err.data, error: status === 500 ? 'Error interno del servidor' : err.message });
       else res.end();
     }
   });
@@ -1283,7 +1478,8 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = 
     }
   };
   const cleanup = setInterval(tidy(() => {
-    q.deleteOldSessions.run(Date.now() - SESSION_TTL);
+    q.deleteOldSessions.run(Date.now() - SESSION_TTL, Date.now() - SESSION_MAX);
+    q.deleteOldAudit.run(Date.now() - AUDIT_DAYS * 86400000);
     q.deleteOldResetCodes.run(Date.now());
     q.deleteOldInvitations.run(Date.now() - 30 * 86400000); // las caducadas se ven un mes, por si hay que renovarlas
     for (const { user_id: u } of q.backupUsers.all()) pruneBackups(u);

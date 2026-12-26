@@ -1,6 +1,8 @@
 // Tareas de administración del servidor desde la línea de comandos.
 //   npm run admin -- reset-password <email> [horas]   Código de un solo uso para restablecer la contraseña
 //   npm run admin -- users                            Lista de cuentas
+//   npm run admin -- actividad [email] [cuántos]      Registro de seguridad: accesos, contraseñas, permisos (nº 267)
+//   npm run admin -- quitar-dos-pasos <email>         Si perdió el teléfono y los códigos de recuperación
 //   npm run admin -- prueba-carga crear <usuarios>    Cuentas y obras inventadas para las pruebas k6 (nº 217); solo en un
 //   npm run admin -- prueba-carga borrar              servidor de pruebas: se niega si hay cuentas reales
 // Usa la misma carpeta de datos que el servidor (DATA_DIR, por defecto ./data). Puede ejecutarse con el servidor en marcha.
@@ -36,10 +38,27 @@ if (cmd === 'reset-password') {
     FROM users u LEFT JOIN memberships m ON m.user_id = u.id GROUP BY u.id ORDER BY u.created_at`).all();
   for (const r of rows) console.log(`${r.email}\t${r.name}\t${r.projects} proyecto(s)\t${new Date(r.created_at).toISOString().slice(0, 10)}`);
   if (!rows.length) console.log('No hay cuentas.');
+} else if (cmd === 'actividad') {
+  const email = args.find((a) => a.includes('@'))?.trim().toLowerCase();
+  const limit = Math.min(10000, Number(args.find((a) => /^\d+$/.test(a))) || 100);
+  const user = email && q.userByEmail.get(email);
+  if (email && !user) fail(`No existe ninguna cuenta con el email «${email}».`);
+  const rows = user ? q.auditOf.all(user.id, limit).map((r) => ({ ...r, email })) : q.auditAll.all(limit);
+  for (const r of rows.reverse()) console.log([new Date(r.at).toISOString(), r.event, r.email || r.user_id || '-', r.ip || '-', r.device || '-', r.detail || ''].join('\t'));
+  if (!rows.length) console.log('Aún no hay nada anotado.');
+} else if (cmd === 'quitar-dos-pasos') {
+  const email = String(args[0] || '').trim().toLowerCase();
+  const user = email && q.userByEmail.get(email);
+  if (!user) fail(`No existe ninguna cuenta con el email «${email}».`);
+  if (!user.totp_on) fail('Esa cuenta no tiene la verificación en dos pasos activada.');
+  q.setTotp.run(null, null, null, user.id);
+  q.deleteSessionsOf.run(user.id);
+  q.insertAudit.run(Date.now(), user.id, 'dos pasos quitada por el administrador del servidor', null, null, null);
+  console.log('Quitada, y cerradas sus sesiones. Comprueba antes, por otro medio (una llamada), que de verdad te lo pide esa persona.');
 } else if (cmd === 'prueba-carga') {
   await loadTestData(args[0], Number(args[1]));
 } else {
-  console.log('Uso:\n  npm run admin -- reset-password <email> [horas]\n  npm run admin -- users\n  npm run admin -- prueba-carga crear <usuarios> | borrar');
+  console.log('Uso:\n  npm run admin -- reset-password <email> [horas]\n  npm run admin -- users\n  npm run admin -- actividad [email] [cuántos]\n  npm run admin -- quitar-dos-pasos <email>\n  npm run admin -- prueba-carga crear <usuarios> | borrar');
 }
 
 /**

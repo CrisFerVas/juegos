@@ -1,4 +1,13 @@
 .git
+.github
 data
 node_modules
+respaldos
+resultados
+android
+docs
+pruebas
+tests
 server/test
+*.env
+.env*

@@ -83,7 +83,7 @@ function normalize(store, obj) {
 }
 // Datos que vienen de fuera (un proyecto que te comparten, una copia, el servidor): los identificadores, colores y números van a
 // atributos HTML y a estilos, y ahí no debe entrar nada que cierre el atributo (nº 237). Los textos se protegen al pintarlos con `esc()`.
-const CODE_KEY = /^(id|kind|type|color|status|number|w|h|x|y|cx|cy|r|width|height|fontSize|angle|rotation|points|at)$|(Id|Ids|At)$/;
+const CODE_KEY = /^(id|kind|type|color|status|number|w|h|x|y|cx|cy|r|width|height|fontSize|angle|rotation|points|at|version)$|(Id|Ids|At)$/;
 function cleanCodes(v, code = false) {
   if (typeof v === 'string') return code && /["'<>`]/.test(v) ? v.replace(/["'<>`]/g, '') : v;
   if (!v || typeof v !== 'object') return v;

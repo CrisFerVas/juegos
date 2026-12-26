@@ -9,6 +9,7 @@ const SCHEMA = `
   PRAGMA journal_mode = WAL;
   PRAGMA busy_timeout = 5000;
   PRAGMA synchronous = NORMAL;
+  PRAGMA secure_delete = ON; -- lo borrado (cuentas, códigos, proyectos) se sobrescribe, no queda en el archivo (nº 267)
   CREATE TABLE IF NOT EXISTS users (
     id TEXT PRIMARY KEY,
     email TEXT UNIQUE NOT NULL,
@@ -68,6 +69,18 @@ const SCHEMA = `
     expires_at INTEGER NOT NULL,
     tries INTEGER NOT NULL DEFAULT 0
   );
+  -- Registro de seguridad (nº 267): accesos, contraseñas, permisos. Sin contraseñas ni códigos; se borra al año
+  CREATE TABLE IF NOT EXISTS audit (
+    id INTEGER PRIMARY KEY,
+    at INTEGER NOT NULL,
+    user_id TEXT,
+    event TEXT NOT NULL,
+    detail TEXT,
+    ip TEXT,
+    device TEXT
+  );
+  CREATE INDEX IF NOT EXISTS audit_user ON audit (user_id, at);
+  CREATE INDEX IF NOT EXISTS audit_at ON audit (at);
   -- Índices para que las consultas frecuentes no recorran toda la tabla con muchos usuarios (nº 209)
   CREATE INDEX IF NOT EXISTS memberships_user ON memberships (user_id);
   CREATE INDEX IF NOT EXISTS sessions_user ON sessions (user_id);
@@ -107,7 +120,7 @@ const SCHEMA = `
 /** Columnas añadidas después de la primera versión (las bases de datos antiguas se amplían al abrir). */
 const MIGRATIONS = [['sessions', 'agent', 'TEXT'], ['users', 'prefs', 'TEXT'], ['backups', 'changes', 'INTEGER'],
   ['users', 'verified_at', 'INTEGER'], ['invitations', 'token', 'TEXT'], ['invitations', 'expires_at', 'INTEGER'],
-  ['memberships', 'owner', 'INTEGER']];
+  ['memberships', 'owner', 'INTEGER'], ['users', 'totp', 'TEXT'], ['users', 'totp_on', 'INTEGER'], ['users', 'totp_step', 'INTEGER']];
 
 /** El propietario pasa al administrador más antiguo en los proyectos que no tienen (nº 252). `where`: limita a un proyecto. */
 const CLAIM_OWNER = (where) => `UPDATE memberships AS m SET owner = 1 WHERE ${where} m.role = 'admin'
@@ -141,12 +154,23 @@ export function openStore(file) {
 
   const q = {
     userByEmail: db.prepare('SELECT * FROM users WHERE email = ?'),
-    userById: db.prepare('SELECT id, email, name, created_at, verified_at FROM users WHERE id = ?'),
+    userById: db.prepare('SELECT id, email, name, created_at, verified_at, totp_on FROM users WHERE id = ?'),
     insertUser: db.prepare('INSERT INTO users (id, email, name, pass, created_at) VALUES (?, ?, ?, ?, ?)'),
     updateUserName: db.prepare('UPDATE users SET name = ? WHERE id = ?'),
     updateUserEmail: db.prepare('UPDATE users SET email = ?, verified_at = NULL WHERE id = ?'),
     updateUserPass: db.prepare('UPDATE users SET pass = ? WHERE id = ?'),
     userPass: db.prepare('SELECT pass FROM users WHERE id = ?'),
+    userTotp: db.prepare('SELECT totp, totp_on, totp_step FROM users WHERE id = ?'),
+    setTotp: db.prepare('UPDATE users SET totp = ?, totp_on = ?, totp_step = ? WHERE id = ?'),
+    setTotpStep: db.prepare('UPDATE users SET totp_step = ? WHERE id = ?'),
+    insertAudit: db.prepare('INSERT INTO audit (at, user_id, event, detail, ip, device) VALUES (?, ?, ?, ?, ?, ?)'),
+    auditOf: db.prepare('SELECT at, event, detail, ip, device FROM audit WHERE user_id = ? ORDER BY at DESC, id DESC LIMIT ?'),
+    auditAll: db.prepare('SELECT a.*, u.email FROM audit a LEFT JOIN users u ON u.id = a.user_id ORDER BY a.at DESC, a.id DESC LIMIT ?'),
+    knownDevice: db.prepare(`SELECT 1 FROM audit WHERE user_id = ? AND event IN ('entrar', 'registro') AND device = ? LIMIT 1`),
+    deleteOldAudit: db.prepare('DELETE FROM audit WHERE at < ?'),
+    deleteAuditOf: db.prepare('DELETE FROM audit WHERE user_id = ?'),
+    myTasks: db.prepare(`SELECT data FROM docs WHERE project_id = ? AND store = 'tasks' AND deleted = 0 AND json_extract(data, '$.createdById') = ?`),
+    myCards: db.prepare(`SELECT data FROM docs WHERE project_id = ? AND store = 'members' AND deleted = 0 AND lower(trim(json_extract(data, '$.email'))) = ?`),
     userPrefs: db.prepare('SELECT prefs FROM users WHERE id = ?'),
     updateUserPrefs: db.prepare('UPDATE users SET prefs = ? WHERE id = ?'),
     deleteUser: db.prepare('DELETE FROM users WHERE id = ?'),
@@ -210,7 +234,7 @@ export function openStore(file) {
     deleteProjectDocs: db.prepare(`DELETE FROM docs WHERE project_id = ? AND store <> 'projects'`),
     deleteProjectMemberships: db.prepare('DELETE FROM memberships WHERE project_id = ?'),
     deleteProjectInvitations: db.prepare('DELETE FROM invitations WHERE project_id = ?'),
-    deleteOldSessions: db.prepare('DELETE FROM sessions WHERE last_seen < ?'),
+    deleteOldSessions: db.prepare('DELETE FROM sessions WHERE last_seen < ? OR created_at < ?'),
     // Copias en la nube (nº 209)
     backupsOf: db.prepare('SELECT id, created_at, device, projects, files, files_bytes, data_bytes, changes FROM backups WHERE user_id = ? ORDER BY created_at DESC'),
     backup: db.prepare('SELECT * FROM backups WHERE id = ? AND user_id = ?'),

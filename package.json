@@ -1,6 +1,6 @@
 {
   "name": "obraplan",
-  "version": "0.272.0",
+  "version": "0.273.0",
   "description": "Gestión de obra: planos, tareas en plano, equipo y sincronización multiusuario.",
   "private": true,
   "type": "module",
@@ -9,6 +9,7 @@
   },
   "scripts": {
     "start": "node --disable-warning=ExperimentalWarning server/index.js",
+    "start:seguro": "node scripts/start-seguro.mjs",
     "check": "node scripts/check.mjs",
     "tutoriales": "node scripts/tutoriales.mjs",
     "release": "node scripts/release.mjs",

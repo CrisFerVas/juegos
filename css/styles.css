@@ -2996,3 +2996,8 @@ body { overflow-wrap: break-word; }
 
 /* «Restablecer la app» elegido en el menú de PC: legible también en oscuro (nº 266) */
 .config-nav a.danger.on { color: color-mix(in srgb, var(--danger-text) 70%, var(--text)); }
+
+/* Verificación en dos pasos (nº 267). El QR va siempre sobre blanco: sin él, en oscuro no lo leen las aplicaciones de códigos. */
+.two-step-qr { width: 200px; margin: 12px auto; padding: 12px; background: #fff; border-radius: var(--radius); }
+.two-step-qr svg { display: block; width: 100%; height: auto; }
+.two-step-key code { overflow-wrap: anywhere; }

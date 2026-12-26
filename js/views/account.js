@@ -3,6 +3,7 @@ import { esc, toast, modal, confirmDialog, download, fmtDateTime, userName, setU
 import { session, api, logout, updateAccount, forgetSession, verifyEmail } from '../core/sync.js';
 import { passwordField, bindPasswordToggles } from './auth.js';
 import { icon } from '../core/icons.js';
+import { qrSvg } from '../backup/shareproject.js';
 
 const dateFmt = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'long', year: 'numeric' });
 
@@ -82,9 +83,16 @@ export async function renderAccount(view) {
         </div>
       </section>
 
+      <section class="card" id="two-step-card">
+        <h3>Verificación en dos pasos</h3>
+        <p class="muted small">Al entrar en un dispositivo se pide, además de la contraseña, un código de tu teléfono. Aunque alguien adivine tu contraseña, no podrá entrar.</p>
+        <p id="two-step-status" class="small"></p>
+        <button class="btn" id="two-step" type="button"></button>
+      </section>
+
       <section class="card" id="recovery-card">
         <h3>Códigos de recuperación</h3>
-        <p class="muted small">Sirven para entrar si olvidas la contraseña (en «¿Olvidaste tu contraseña?»). Cada código vale una vez.
+        <p class="muted small">Sirven para entrar si olvidas la contraseña (en «¿Olvidaste tu contraseña?») o no tienes el teléfono del segundo paso. Cada código vale una vez.
           Guárdalos fuera del teléfono: en una nota, un correo a ti mismo o impresos.</p>
         <p id="recovery-status" class="small">…</p>
         <button class="btn" id="make-codes" type="button">Crear códigos</button>
@@ -100,17 +108,34 @@ export async function renderAccount(view) {
         <p class="muted small">Al cerrar la sesión, los cambios que aún no se hayan enviado se quedan en este dispositivo y se envían cuando vuelvas a entrar con la misma cuenta.</p>
         <button class="btn" id="logout" type="button">Cerrar sesión</button>
         <hr />
+        <h3>Tus datos</h3>
+        <p class="muted small">Un archivo con lo que el servidor guarda de ti: cuenta, proyectos, dispositivos y actividad.</p>
+        <button class="btn" id="my-data" type="button">Descargar mis datos</button>
+        <hr />
         <h3 class="text-danger">Eliminar la cuenta</h3>
         <p class="muted small" id="delete-help">Se borra tu cuenta y pierdes el acceso a todos los proyectos. Los proyectos en los que solo estás tú se eliminan del servidor.</p>
         <button class="btn btn-danger" id="delete-account" type="button">Eliminar mi cuenta</button>
       </section>
     </div>`;
 
+  const twoStep = view.querySelector('#two-step');
+  const showTwoStep = () => {
+    const on = !!session.user.twoStep;
+    view.querySelector('#two-step-status').innerHTML = on ? '<strong>Activada.</strong>' : 'Desactivada.';
+    twoStep.textContent = on ? 'Desactivar' : 'Activar';
+  };
+  showTwoStep();
+  twoStep.addEventListener('click', () => (session.user.twoStep ? disableTwoStep : enableTwoStep)(() => {
+    showTwoStep();
+    loadMe();
+  }));
+
   let me = null;
   const loadMe = async () => {
     try {
       me = await api('/me');
       updateAccount(me.user, me.projects);
+      showTwoStep();
       const n = me.recoveryCodesLeft;
       view.querySelector('#recovery-status').innerHTML = n
         ? `Te quedan <strong>${n}</strong> código(s) sin usar.${n <= 2 ? ' <span class="text-danger">Crea unos nuevos pronto.</span>' : ''}`
@@ -191,6 +216,14 @@ export async function renderAccount(view) {
 
   view.querySelector('#logout').addEventListener('click', () => logout());
 
+  view.querySelector('#my-data').addEventListener('click', async () => {
+    try {
+      download('planmark-mis-datos.json', JSON.stringify(await api('/me/export'), null, 2), 'application/json');
+    } catch (err) {
+      toast(err.status ? err.message : 'Sin conexión: no se pudieron descargar tus datos', 'error');
+    }
+  });
+
   view.querySelector('#delete-account').addEventListener('click', () => {
     formModal({
       title: 'Eliminar mi cuenta',
@@ -208,6 +241,68 @@ export async function renderAccount(view) {
         setTimeout(forgetSession, 600);
       },
     });
+  });
+}
+
+/** Activar (nº 267): contraseña → QR para la aplicación de códigos → escribir un código, para comprobar que funciona antes de exigirlo. */
+function enableTwoStep(onDone) {
+  formModal({
+    title: 'Activar la verificación en dos pasos',
+    body: `
+      <p class="small">Necesitas una aplicación de códigos en tu teléfono. Son gratis: <strong>Google Authenticator</strong>, <strong>Microsoft Authenticator</strong> o <strong>Aegis</strong>.</p>
+      ${passwordField({ label: 'Tu contraseña (para confirmar)' })}`,
+    submitLabel: 'Continuar',
+    action: async (v) => {
+      const { secret, uri } = await api('/me/two-step/setup', { method: 'POST', body: { password: v.password } });
+      const qr = await qrSvg(uri, 'Código QR para la aplicación de códigos');
+      setTimeout(() => scanSecret({ secret, uri, qr }, onDone), 50);
+    },
+  });
+}
+function scanSecret({ secret, uri, qr }, onDone) {
+  const m = formModal({
+    title: 'Añade PlanMark a tu aplicación',
+    body: `
+      <p class="small"><strong>1.</strong> Si estás en el teléfono, toca «Abrir la aplicación de códigos». Si estás en el PC, escanea el QR con ella.</p>
+      <div class="two-step-qr">${qr}</div>
+      <div class="btn-row"><a class="btn" href="${esc(uri)}">Abrir la aplicación de códigos</a><button type="button" class="btn" data-copy>Copiar la clave</button></div>
+      <p class="muted small two-step-key">Clave, por si hay que escribirla a mano: <code>${esc(secret.match(/.{1,4}/g).join(' '))}</code></p>
+      <label class="field"><span><strong>2.</strong> Escribe el código de 6 cifras que te muestra</span>
+        <input name="code" class="auth-code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="000000" required /></label>`,
+    submitLabel: 'Activar',
+    action: async (v) => {
+      const r = await api('/me/two-step/enable', { method: 'POST', body: { code: v.code } });
+      updateAccount(r.user);
+      onDone();
+      toast('Verificación en dos pasos activada', 'ok', { important: true });
+      if (r.codes) setTimeout(() => showCodes(r.codes), 50);
+    },
+  });
+  m.el.querySelector('[data-copy]').onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(secret);
+      toast('Clave copiada', 'ok', { important: true });
+    } catch {
+      getSelection().selectAllChildren(m.el.querySelector('.two-step-key code'));
+    }
+  };
+}
+function disableTwoStep(onDone) {
+  formModal({
+    title: 'Desactivar la verificación en dos pasos',
+    body: `
+      <p class="small">Después se entrará solo con la contraseña.</p>
+      ${passwordField({ label: 'Tu contraseña' })}
+      <label class="field"><span>Código de tu aplicación (o uno de recuperación)</span>
+        <input name="code" class="auth-code" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" maxlength="11" placeholder="000000" required /></label>`,
+    submitLabel: 'Desactivar',
+    danger: true,
+    action: async (v) => {
+      const r = await api('/me/two-step', { method: 'DELETE', body: { password: v.password, code: v.code } });
+      updateAccount(r.user);
+      onDone();
+      toast('Verificación en dos pasos desactivada', 'ok', { important: true });
+    },
   });
 }
 

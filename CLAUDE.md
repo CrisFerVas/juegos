@@ -34,18 +34,21 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   `docs/prompt-obraplan.txt` (especificación para otras IA), `docs/prompt-auditoria.md` (auditoría repetible de seguridad y código, nº 237),
   `docs/prompt-auditoria-completa.md` (auditoría de todo el funcionamiento, nº 253; ejecutada en el nº 255: informe en
   `docs/PlanMark-auditoria-completa-2026-12.pdf`, se regenera con `node scripts/auditoria-pdf.mjs auditoria-completa-2026-12 v259`; la última, nº 266: `auditoria-general-2026-12`).
+- **Seguridad** (nº 267): `docs/seguridad/` (controles y su estado, servidor, incidentes, datos personales). **PlanMark no está certificada** en ISO 27001/27701 ni SOC 2: no decir lo contrario en ningún sitio.
+  Al cambiar un control, actualizar su tabla.
 - **Dos modos** (`js/core/sync.js` decide al arrancar):
   - *Local*: sin servidor (GitHub Pages, vista previa). Datos solo en IndexedDB del navegador.
   - *Equipo*: si responde `api/health`, pide login; sincroniza con el servidor.
 - **Servidor** (`server/`): Node ≥ 22.5, sin dependencias, SQLite integrado (`node:sqlite`).
   `npm start` (PORT, HOST, DATA_DIR=./data; TRUST_PROXY = número de proxies delante, CORS_ORIGINS, BACKUP_QUOTA_GB, nº 209; SNAPSHOT_DAYS, nº 211;
-  IP_LIMIT, API_LIMIT, USER_LIMIT, nº 217: límite de peticiones por sesión, no por IP, y cola de contraseñas con 503 si se llena; SMTP_URL, MAIL_FROM y APP_URL, nº 251: correos),
-  `npm run test:server` (62 tests: `api.test.js`, `account.test.js`, `invites.test.js`, `robust.test.js`, `backup.test.js`, `security.test.js`, `roles.test.js`), `npm run carga -- 200 100`
+  IP_LIMIT, API_LIMIT, USER_LIMIT, nº 217: límite de peticiones por sesión, no por IP, y cola de contraseñas con 503 si se llena; SMTP_URL, MAIL_FROM y APP_URL, nº 251: correos;
+  MIN_FREE_GB, PROJECT_QUOTA_GB, nº 267),
+  `npm run test:server` (75 tests: `hardening.test.js`, `api.test.js`, `account.test.js`, `invites.test.js`, `robust.test.js`, `backup.test.js`, `security.test.js`, `roles.test.js`), `npm run carga -- 200 100`
   (prueba de carga, también en la CI), `node scripts/carga1000.mjs 1000 5` + `node scripts/carga1000-informe.mjs` (prueba de 1000 usuarios con
   la app real en 3 teléfonos e informe PDF `docs/PlanMark-prueba-1000-usuarios.pdf`, nº 216; ~9 min; con escalones `1000,2500,…,15000 3`
   → `docs/PlanMark-prueba-15000-usuarios.pdf`, nº 217), **pruebas k6** en `pruebas/k6/` (`npm run pruebas:k6`, flujo de GitHub «Prueba
-  de carga (k6)», `npm run admin -- prueba-carga crear|borrar`; instrucciones en `pruebas/k6/LEEME.md`, nº 217), `npm run admin -- reset-password <email>` / `users` (`server/admin.js`). `Dockerfile` incluido
-  (no probado; con HEALTHCHECK). **Copia en la nube** (nº 209): `/api/backups` (lista, `check`, `files/:id`, guardar, restaurar,
+  de carga (k6)», `npm run admin -- prueba-carga crear|borrar`; instrucciones en `pruebas/k6/LEEME.md`, nº 217), `npm run admin -- reset-password <email>` / `users` / `actividad` / `quitar-dos-pasos` (`server/admin.js`). `Dockerfile` (probado en el nº 267) y
+  `despliegue/` (Compose + Caddy con HTTPS); `npm run start:seguro` = permisos de Node al mínimo; pasos en `docs/seguridad/servidor.md`. **Copia en la nube** (nº 209): `/api/backups` (lista, `check`, `files/:id`, guardar, restaurar,
   borrar); datos.json comprimido en la tabla `backups`, archivos en `DATA_DIR/backups/<usuario>/` una vez por id; admite copias de solo
   cambios (`obraplan-delta`, `applyDelta`) y guarda la versión completa; conserva las 10 últimas y una por día del último mes (nº 210).
 - **Datos** (`js/core/db.js`, IndexedDB versión 8). Almacenes sincronizados:
@@ -78,12 +81,13 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   instalar `canvas`): `helpers.mjs` sirve la app con un servidor estático propio, emula Pixel 7 (`newPhone`; con
   `{ desktop: true }` PC 1440×900), **bloquea** los CDN (todo va en `vendor/`) y `expectNoErrors` falla si hubo errores de JS
   **o** entradas en el registro de errores. Un archivo por área: `app` (pantallas, ventanas, avisos), `viewer` (visor y
-  anotaciones), `camera`, `equipment`, `ocr`, `model3d`, `measure3d`, `plansmove`, `projectmenu`, `share`, `feedback`, `offline`,
+  anotaciones), `camera`, `equipment`, `ocr`, `model3d`, `measure3d`, `plansmove`, `projectmenu`, `share`, `feedback`, `offline`, `twostep`,
   `metrados`, `memory`, `diagnostics`, `cloudbackup`, `devicebackup`, `photoreport`, `planscale`, `security`, `restoreany`, `modelsearch`, `demoproject`, `swipe`, `overflow`, `invites` y `teamsync` (con el servidor de equipo), `roundtrip` (copias de ida y vuelta), `correctness`, `openplan`, `sharpzoom`. Las pruebas de una función se hacen en teléfono **y** en PC.
-  Total actual: 62 pruebas del servidor + 227 e2e. Desde la v153 los archivos e2e corren **3 a la vez**
+  Total actual: 75 pruebas del servidor + 231 e2e. Desde la v153 los archivos e2e corren **3 a la vez**
   (`--test-concurrency=3`, ~3 min en total con `npm test`; antes ~6,5 min): cada archivo tiene su propio servidor y navegador,
   así que una prueba nueva no debe depender de otro archivo. Si un archivo crece mucho, partirlo por tema (como `viewer.test.mjs`).
-- CI: `.github/workflows/ci.yml` (Node 22, `npm ci`, `playwright install --with-deps chromium`, check + servidor + e2e).
+- CI: `.github/workflows/ci.yml` (Node 22, `npm ci`, `playwright install --with-deps chromium`, check + servidor + e2e) y `seguridad.yml` (CodeQL y librerías). Las acciones van fijadas
+  por su huella, con la versión en un comentario.
 
 ## Reglas del código (resumen de lo aprendido; detalle en el historial)
 - **Servidor con muchos usuarios** (nº 209): nada síncrono que tarde (contraseñas con `scrypt` asíncrono, nunca `*Sync` de
@@ -92,7 +96,8 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
   (comprobar con `EXPLAIN QUERY PLAN`); contadores en memoria con limpieza; probar con `npm run carga`.
 - **Seguridad** (nº 237): la CSP de `index.html` bloquea scripts en línea, `onclick="…"`, `eval` y scripts de otras webs (un dominio nuevo hay que
   añadirlo ahí; al cambiar el importmap, `npm run check` da la huella). Todo dato de fuera entra por `db.put`/`applyRemote` (`cleanCodes`). En el servidor:
-  comprobar una ruta **después** de resolverla, contraseñas siempre con `guardedVerify`, emails en registros con `maskEmail`. En pruebas,
+  comprobar una ruta **después** de resolverla, contraseñas siempre con `guardedVerify`, emails en registros con `maskEmail`,
+  hechos de seguridad con `audit()` (sin secretos) y avisos con `notify()` (nº 267). Lo que venga de la dirección (`params.get`) también lleva `esc()`; un campo nuevo que se pinte sin `esc()` (números) va en `CODE_KEY`. En pruebas,
   `waitForFunction` con funciones, no con texto.
 - **Fechas** (nº 255): el día de hoy o de una fecha, con `todayISO()`/`dayISO(at)` de `db.js`, nunca `toISOString().slice(0, 10)` (de noche en Perú da el día siguiente).
 - **Sincronización** (nº 255): el proyecto se envía antes que sus archivos y datos; un archivo solo se da por rechazado con los códigos de `REFUSED` (lo demás se
@@ -165,6 +170,7 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 | `js/views/auth.js`, `js/views/account.js` | Acceso (login/registro/recuperar, invitación) y «Mi cuenta» (`#/account`) |
 | `js/views/viewer.js` | Visor de planos: gestos/pellizco, pines, modos view/add/place/draw/photo (plantilla en `viewertpl.js`, selector en `sheetpicker.js`, búsqueda en `findtext.js`, teclado en `viewerkeys.js`; desde la v153 también `plans/viewport.js` zoom y coordenadas, `viewerhistory.js` deshacer/rehacer, `viewerfocus.js` barra plegable y «solo el plano», `viewercompare.js` comparar, `autolinks.js` `mountAutoLinks`) |
 | `js/project/invites.js`, `server/mail.js` | Invitar a un proyecto (correo + rol, nº 251), invitaciones recibidas en el inicio; envío SMTP y textos de los correos |
+| `server/twofactor.js`, `passwords.js`, `hardening.js` | Dos pasos (TOTP y secreto cifrado), contraseñas fáciles, permisos y avisos al arrancar (nº 267) |
 | `js/core/icons.js` | Iconos SVG de línea por nombre (`icon('pin')`) para menú, barras y visor |
 | `js/plans/linkpins.js` | Enlaces a otros planos (`type:'link'`) y archivos adjuntos (`type:'attach'`) en el plano |
 | `js/media/video.js` | Reducir videos a 720p / 30 fps (canvas + MediaRecorder) |
@@ -207,12 +213,12 @@ ancladas, anotaciones, mediciones, comparación de versiones, fotos en obra, par
 
 ## Historial
 
-El registro numerado de todo lo hecho (nº 1-266, con detalles, causas y pruebas) está en **`docs/historial.md`**. Los «nº N»
+El registro numerado de todo lo hecho (nº 1-267, con detalles, causas y pruebas) está en **`docs/historial.md`**. Los «nº N»
 de este archivo y del código remiten a él. Al terminar una funcionalidad, añadir ahí su entrada con el número siguiente
-(próximo: **nº 267**) y, si cambia la forma de trabajar, actualizar también este archivo.
+(próximo: **nº 268**) y, si cambia la forma de trabajar, actualizar también este archivo.
 
 ## Estado actual (para retomar)
-- Última versión publicada: **v272** (`CACHE` en `sw.js`; auditoría general, nº 266; equipos y metrados llegan con el plano al deslizar, nº 265; el plano ya no empieza en negro, nº 264; alejar solo un poco y plano centrado y fijo, nº 263; al ampliar, cuadros de la imagen y el PDF solo en reposo, nº 262; ampliar sin redibujar anotaciones y pines en dispositivos justos, nº 261; la app se adapta a la potencia del dispositivo, nº 260; abrir un plano al cerrarse un menú ya no se deshace, nº 259; pellizco sin tirones, nº 258; nitidez al ampliar ~20 veces más rápida, nº 257; planos que se abren al instante, nº 256; auditoría completa, nº 255; propietario del proyecto e invitados en el Equipo, nº 252; invitaciones por correo con rol y confirmación del correo, nº 251; tutoriales en vídeo, nº 248, y su botón en el inicio, nº 249; sin apartado de Novedades, nº 250; copia de seguridad con dos opciones, nº 247; textos largos que se salían, nº 246; sin destello al ampliar, nº 245; nombre y barras quietos al pasar de plano, nº 244; deslizar entre planos sin paradas, nº 243; la Torre Mirador como proyecto de ejemplo y su 3D solo ahí, nº 242; tareas dentro del modelo 3D quitadas, nº 241; buscador del modelo 3D, nº 239; restaurar copias en cualquier formato, nº 238; auditoría de seguridad, nº 237; escala solo manual, nº 236; icono de wincha para Metrados, nº 235; metrados de vuelta como beta, nº 234; escala general de los planos en Ajustes del proyecto, nº 233; encabezados y botones en azul liso, nº 232; respuesta inmediata al tocar y esquinas redondeadas, nº 231; dos combinaciones de colores del icono a prueba en ⚙ › Apariencia, nº 228; copia compartida en partes de menos de 50 MB, nº 224; copia en un solo archivo compartible (PDF), nº 223; estados de Equipos en desplegable, nº 221; visor 3D sin WebGL explicado, nº 220), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
+- Última versión publicada: **v273** (`CACHE` en `sw.js`; refuerzo de seguridad, nº 267; auditoría general, nº 266; equipos y metrados llegan con el plano al deslizar, nº 265; el plano ya no empieza en negro, nº 264; alejar solo un poco y plano centrado y fijo, nº 263; al ampliar, cuadros de la imagen y el PDF solo en reposo, nº 262; ampliar sin redibujar anotaciones y pines en dispositivos justos, nº 261; la app se adapta a la potencia del dispositivo, nº 260; abrir un plano al cerrarse un menú ya no se deshace, nº 259; pellizco sin tirones, nº 258; nitidez al ampliar ~20 veces más rápida, nº 257; planos que se abren al instante, nº 256; auditoría completa, nº 255; propietario del proyecto e invitados en el Equipo, nº 252; invitaciones por correo con rol y confirmación del correo, nº 251; tutoriales en vídeo, nº 248, y su botón en el inicio, nº 249; sin apartado de Novedades, nº 250; copia de seguridad con dos opciones, nº 247; textos largos que se salían, nº 246; sin destello al ampliar, nº 245; nombre y barras quietos al pasar de plano, nº 244; deslizar entre planos sin paradas, nº 243; la Torre Mirador como proyecto de ejemplo y su 3D solo ahí, nº 242; tareas dentro del modelo 3D quitadas, nº 241; buscador del modelo 3D, nº 239; restaurar copias en cualquier formato, nº 238; auditoría de seguridad, nº 237; escala solo manual, nº 236; icono de wincha para Metrados, nº 235; metrados de vuelta como beta, nº 234; escala general de los planos en Ajustes del proyecto, nº 233; encabezados y botones en azul liso, nº 232; respuesta inmediata al tocar y esquinas redondeadas, nº 231; dos combinaciones de colores del icono a prueba en ⚙ › Apariencia, nº 228; copia compartida en partes de menos de 50 MB, nº 224; copia en un solo archivo compartible (PDF), nº 223; estados de Equipos en desplegable, nº 221; visor 3D sin WebGL explicado, nº 220), rama `claude/fieldwire-like-app-xgfr2a` subida y vista previa
   actualizada. El usuario usa GitHub Pages en Android (modo local, sin servidor; todos sus datos en IndexedDB del teléfono).
 - **Copia en un solo archivo (nº 223-224)**: en su teléfono falló con «Permission denied» (copia > 50 MB, límite de Chrome); desde la
   v230 va en partes. Pendiente de confirmar que envía cada parte por WhatsApp y que se restaura eligiendo todas las partes descargadas.
@@ -221,6 +227,8 @@ de este archivo y del código remiten a él. Al terminar una funcionalidad, aña
 - **Restaurar en otro teléfono (nº 238)**: al usuario no le leyó la copia; arreglado lo encontrado, pendiente de que confirme (si falla, pedirle el
   nombre del archivo y el mensaje). Los selectores de copias van sin `accept`.
 - **Escala (nº 236)**: solo la pone el usuario; leerla del plano se hizo (nº 222) y pidió quitarlo: no volver a proponerlo.
+- **Seguridad (nº 267)**: pendiente de que el usuario active en GitHub los avisos privados, Dependabot alerts y Secret Protection (pasos en `docs/seguridad/README.md`) y los dos pasos de su cuenta, y de que
+  decida sobre las copias cifradas y el PIN de la app.
 - **Auditorías (nº 255 y 266)**: hechas y corregidas. Falta que el usuario haga las 8 comprobaciones del último informe en su teléfono.
 - **Planes (nº 254)**: presentación editable en https://claude.ai/artifact/95veBwz8denomi6XBHVg75 (privada, sin costos internos). Personal, Obra, Equipo y Empresa, en `docs/planes.md`. Nombres aprobados; precios por confirmar; nada aplicado en la app.
 - **Metrados (beta, nº 234)**: el usuario los pidió de vuelta tras quitarlos en la v209 (nº 203). Pendiente de que los pruebe en obra; cuando
@@ -304,7 +312,7 @@ de este archivo y del código remiten a él. Al terminar una funcionalidad, aña
 - **Nitidez y pellizco (nº 257-258)**: con la v261 aún notaba «lag breves» al ampliar; pendiente de que confirme la v264 en su teléfono. El plano que envió (`…PL-7001-02`, A1, 364 000 instrucciones) **no va al repo**.
 - **Deslizar entre planos (nº 243)**: el usuario dice que mejoró (v249); pendiente de confirmar que ya no parpadean el nombre (nº 244) ni el plano al empezar a ampliar (nº 245). No volver a montar el visor durante la animación. Toda capa nueva del plano va también en `neighborOverlay` (nº 265), o aparece tarde.
 - ⚠️ **Antes de publicar el servidor** (auditoría nº 237): verificar el email ya está (nº 251), pero **solo se exige con `SMTP_URL`**: contratar un
-  servicio de correo y probarlo de verdad. Falta un límite de espacio por proyecto. Antes de publicar la app: política de privacidad (Ley 29733) y licencia.
+  servicio de correo y probarlo de verdad. El límite de espacio por proyecto ya está (nº 267; falta que dependa del plan). Antes de publicar la app: política de privacidad (Ley 29733) y licencia.
 - **Compartir proyecto en modo cooperativo** (recordatorio pedido por el usuario el 30/11/2026): hecho en el nº 251. Con servidor, el menú del proyecto
   invita al mismo proyecto; en local (GitHub Pages) sigue enviando una copia hasta que se publique el servidor.
 - **Play Store (demo), lo que queda** (lista dada al usuario el 30/11/2026; el punto 3, la app, está hecho en el nº 110): elegir un

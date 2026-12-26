@@ -33,7 +33,7 @@ Funciona en el navegador (escritorio, tablet y móvil) de dos maneras:
 | **Notas de voz** | En los comentarios de una tarea, el micrófono graba una nota de voz que se escucha en la ficha y se sincroniza como las fotos. |
 | **Equipo** | Personas con rol, empresa, contacto y color; recuento de tareas abiertas por persona. |
 | **Ajustes** | Datos del proyecto, categorías personalizadas, nombre del usuario, copia de seguridad completa (.json con planos y fotos) y borrado del proyecto. |
-| **Cuentas y accesos** | Registro con email y contraseña; acceso a cada proyecto como **Administrador**, **Miembro** o **Seguidor** (solo lectura). Se invita **por proyecto**, con el correo de la persona y el rol que tendrá: recibe un correo (o su enlace personal por WhatsApp), que solo sirve para ese correo y caduca en 7 días. Nadie puede cambiar su propio rol. Quien crea el proyecto es su **propietario**: nadie puede quitarlo y solo él puede eliminar el proyecto. Al unirse, la persona aparece en **Equipo**. Las cuentas nuevas confirman su correo con un código. **Mi cuenta**: cambiar nombre, email y contraseña, ver los dispositivos con sesión abierta y cerrarlos, códigos de recuperación de un solo uso y eliminar la cuenta. «¿Olvidaste tu contraseña?» con un código de recuperación o uno que genere el administrador del servidor. Bloqueo temporal tras 8 intentos fallidos. |
+| **Cuentas y accesos** | Registro con email y contraseña; acceso a cada proyecto como **Administrador**, **Miembro** o **Seguidor** (solo lectura). Se invita **por proyecto**, con el correo de la persona y el rol que tendrá: recibe un correo (o su enlace personal por WhatsApp), que solo sirve para ese correo y caduca en 7 días. Nadie puede cambiar su propio rol. Quien crea el proyecto es su **propietario**: nadie puede quitarlo y solo él puede eliminar el proyecto. Al unirse, la persona aparece en **Equipo**. Las cuentas nuevas confirman su correo con un código. **Mi cuenta**: cambiar nombre, email y contraseña, ver los dispositivos con sesión abierta y cerrarlos, códigos de recuperación de un solo uso y eliminar la cuenta. «¿Olvidaste tu contraseña?» con un código de recuperación o uno que genere el administrador del servidor. Bloqueo temporal tras 8 intentos fallidos. **Verificación en dos pasos** con una aplicación de códigos gratuita, aviso por correo de accesos nuevos y **Descargar mis datos**. |
 | **Sincronización** | Local primero: todo se guarda en el dispositivo y se sincroniza en segundo plano (cada 15 s, al volver la conexión y al editar). Indicador de estado y cambios pendientes. Los comentarios simultáneos se fusionan y los números de tarea duplicados se renumeran. |
 | **Interfaz** | En el móvil, menú lateral **☰** con las secciones y accesos a tareas abiertas, vencidas, «mis tareas» y todas (con su número); botón flotante **+**. Planos en **carpetas desplegables** con miniaturas y menú ⋮ por carpeta. Visor con barra superior (plano, capas 👁, menú ⋮), **barra vertical de herramientas** a la derecha (tarea, foto, anotar, deshacer/rehacer; se puede plegar) y la versión del plano abajo a la izquierda (tócala para comparar). Al anotar, las herramientas se agrupan y despliegan a la izquierda (dibujo, formas, medición, color y grosor). |
 | **PDF de varias páginas** | Al subir un PDF con varios planos, la app avisa y pregunta qué hacer con ese archivo: **separarlo** en planos individuales o **mantenerlo como un solo documento** (un elemento en la lista; en el visor se pasa de página con ‹ ›). Un documento se puede separar después desde su menú ⋮. |
@@ -71,6 +71,8 @@ Variables de entorno:
 | `MAIL_FROM` | usuario de `SMTP_URL` | Remitente: `PlanMark <avisos@tudominio.pe>` |
 | `APP_URL` | (no) | Dirección pública de la app (`https://…`), para los enlaces de los correos. Obligatoria con `SMTP_URL` |
 | `BACKUP_QUOTA_GB` | 20 | Espacio de copias en la nube por usuario |
+| `PROJECT_QUOTA_GB` | 50 | Espacio de archivos por proyecto (0 = sin límite) |
+| `MIN_FREE_GB` | 1 | Lo que se deja siempre libre en el disco: al llegar ahí solo se paran las subidas de archivos |
 | `SNAPSHOT_DAYS` | 7 | Copias diarias de la base de datos en `DATA_DIR/snapshots` (0 = ninguna). Los archivos (planos, fotos) necesitan la copia del disco del alojamiento |
 
 **Copia en la nube**: (en la app sale «En proceso»; se activa en `serverOpen`, `js/backup/backupui.js`): cada usuario guarda copias en el servidor, solas cada 2 h
@@ -88,6 +90,8 @@ de restablecimiento (un solo uso, 24 h por defecto):
 ```bash
 npm run admin -- reset-password persona@empresa.com [horas]
 npm run admin -- users          # lista de cuentas
+npm run admin -- actividad [email] [cuántos]   # registro de seguridad: accesos, contraseñas, permisos
+npm run admin -- quitar-dos-pasos <email>      # perdió el teléfono y los códigos
 ```
 
 Con Docker:
@@ -96,6 +100,9 @@ Con Docker:
 docker build -t obraplan .
 docker run -p 3000:3000 -v obraplan-data:/data obraplan
 ```
+
+**Para un servidor abierto a internet**, seguir [`docs/seguridad/servidor.md`](docs/seguridad/servidor.md): `despliegue/` trae Docker Compose con HTTPS
+automático y gratis (Caddy). Sin Docker, `npm run start:seguro` arranca con los permisos de Node al mínimo.
 
 Para publicarla en internet sirve cualquier plataforma que ejecute Node o Docker con un **disco persistente** montado en `DATA_DIR`
 (Render, Railway, Fly.io, un VPS...). Pon delante HTTPS (estas plataformas lo incluyen) y haz copias de la carpeta de datos.
@@ -148,6 +155,8 @@ server/app.js           API HTTP (cuentas, permisos, sincronización, archivos) 
 server/store.js         Esquema y consultas SQLite
 server/test/            Pruebas de la API (node --test)
 Dockerfile              Imagen para desplegar el servidor
+despliegue/             Docker Compose + Caddy (HTTPS automático) para publicarlo
+docs/seguridad/         Controles, servidor seguro, incidentes y datos personales
 ```
 
 ### Cómo funciona la sincronización

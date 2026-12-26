@@ -50,8 +50,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
           cache: npm
@@ -69,7 +69,7 @@ jobs:
           MINUTOS: ${{ inputs.minutos }}
           ESCALONES: ${{ inputs.escalones }}
         run: node pruebas/k6/local.mjs "$USUARIOS" "$ESCENARIO" "$MINUTOS" "$ESCALONES"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: informe-pdf
           path: resultados/PlanMark-prueba-k6.pdf
@@ -100,7 +100,7 @@ jobs:
       matrix:
         tramo: ${{ fromJSON(needs.preparar.outputs.tramos) }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Instalar k6
         run: |
           curl -fsSL -o k6.tgz "https://github.com/grafana/k6/releases/download/${K6_VERSION}/k6-${K6_VERSION}-linux-amd64.tar.gz"
@@ -121,7 +121,7 @@ jobs:
           [ "$ESCENARIO" = escalones ] && USUARIOS=$(echo "$ESCALONES" | tr ',' '\n' | sort -n | tail -1)
           export USUARIOS
           k6 run --quiet --no-usage-report pruebas/k6/planmark.js || echo "k6 terminó con código $? (umbral no cumplido o fallo): el informe lo explica"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: k6-${{ matrix.tramo }}
           path: resultados/k6-${{ matrix.tramo }}.json
@@ -132,20 +132,20 @@ jobs:
     if: always() && needs.carga.result != 'skipped'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           pattern: k6-*
           path: resultados
           merge-multiple: true
       - run: node pruebas/k6/informe.mjs resultados resultados/PlanMark-prueba-k6.pdf
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: informe-pdf
           path: resultados/PlanMark-prueba-k6.pdf

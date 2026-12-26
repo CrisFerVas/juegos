@@ -2620,3 +2620,22 @@ en el mismo commit que el cambio.
     - Comprobado sin fallos: datos de la v259 idénticos al abrirlos ahora, 26 pantallas con axe-core, memoria de las demás pantallas y del 3D, 200 planos y 500 tareas (≤ 131 ms por lista), carga con 200 usuarios
       (sync p95 102 ms), `npm audit` sin avisos, 10 fallos a propósito (9 detectados; el décimo, con la prueba nueva).
     - Para buscar fugas: instantánea del montón por CDP y camino desde la raíz hasta un `<div class="viewer">`; contar `Nodes` tras `collectGarbage`, no solo las escuchas.
+
+267. **Refuerzo de seguridad gratuito (v273)**. El usuario preguntó por hardening, SOC 2, ISO 27001 e ISO 27701 y pidió aplicar lo que fuera gratis. Controles y lo que falta, en `docs/seguridad/README.md`.
+    - **Dos fallos reales en la app** (existían desde hace tiempo): el botón «volver» del visor copiaba el `?back=` de la dirección sin `esc()`, y `sheet.version` de un proyecto recibido no pasaba por
+      `cleanCodes`. Con un enlace o un proyecto preparado se podía meter contenido falso en la pantalla; la CSP impedía ejecutar código. El primero lo encontró CodeQL; el segundo, al buscar
+      parecidos. Repasados con código escondido todos los campos numéricos: ninguno más. `#/p/<id>/__proto__` ya no da error.
+    - **Verificación en dos pasos** (`server/twofactor.js`, TOTP RFC 6238, sin librerías): Mi cuenta › Activar (QR, clave o abrir la aplicación). El secreto va cifrado (AES-256-GCM) con `DATA_DIR/clave.key`,
+      fuera de la base de datos. Cada código vale una vez; sirve también uno de recuperación. Se pide además al cambiar la contraseña con un código. Bloqueo propio (`2fa:<id>`), que no se borra al acertar la
+      contraseña, y aviso a la persona al tercer fallo. `npm run admin -- quitar-dos-pasos`. La API responde `need: 'code'`.
+    - **Cuentas**: contraseñas fáciles rechazadas (`server/passwords.js`, sin consultar nada fuera), sesión de 180 días como máximo, avisos por correo (dispositivo nuevo, contraseña, correo, dos pasos).
+    - **Registro de seguridad** (tabla `audit`, 1 año, sin contraseñas ni correos completos; `npm run admin -- actividad`) y **Descargar mis datos** (`/me/export`). Se borra con la cuenta.
+    - **Servidor**: `PROJECT_QUOTA_GB` y `MIN_FREE_GB` (507: la app guarda el archivo, sigue sincronizando lo demás y lo reintenta a la media hora), sin HTTPS la API se niega y la página se redirige,
+      `secure_delete`, carpeta de datos solo para su cuenta (700/600), copia diaria revisada al hacerla, cabeceras COOP y CORP, y avisos «· Seguridad:» al arrancar (`server/hardening.js`).
+      `npm run start:seguro` y la imagen de Docker usan `--permission` de Node.
+    - **`despliegue/`**: Docker Compose y Caddy (HTTPS gratis y automático). Probados aquí la imagen y el `Caddyfile` con las mismas restricciones (solo lectura, sin permisos, sin root): es la primera vez que se
+      prueba el `Dockerfile`. El Compose completo solo se validó (`config`): aquí Docker no tiene red propia. El certificado real, sin probar hasta tener dominio.
+    - **GitHub**: flujo «Seguridad» (CodeQL + `npm audit` + firmas, en cada subida y los lunes) y acciones fijadas por su huella. CodeQL deja 12 avisos revisados que son falsas alarmas (alfabeto de 32 caracteres sin
+      sesgo, workers, `blob:`, textos que ya pasan por `esc()`). `SECURITY.md`. Historial de git sin claves.
+    - Pruebas: `server/test/hardening.test.js` (13), `twostep.test.mjs` (2), y casos nuevos en `teamsync` y `security` (fallan con la v272).
+    - No hecho, por consultar al usuario: copias cifradas con contraseña y bloqueo de la app con PIN (añaden pantallas).

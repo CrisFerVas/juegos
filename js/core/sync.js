@@ -8,6 +8,7 @@ const SESSION_KEY = 'obraplan.session';
 const SYNC_INTERVAL = 15000;
 const BATCH = 150;
 const BATCH_BYTES = 8 * 1024 * 1024; // el servidor admite 25 MB por envío: con anotaciones grandes, 150 podían pasarse
+let fullUntil = 0; // el servidor no tiene sitio para más archivos hasta entonces (nº 267)
 const REFUSED = [400, 403, 404, 409, 413]; // respuestas definitivas a una subida: repetirla no sirve
 
 export const session = {
@@ -57,14 +58,10 @@ export async function api(path, { method = 'GET', body, raw, headers = {} } = {}
     cache: 'no-store',
   });
   if (!res.ok) {
-    let message = `Error ${res.status}`;
-    try {
-      message = (await res.json()).error || message;
-    } catch {
-      /* respuesta sin JSON */
-    }
-    const err = new Error(message);
+    const data = await res.json().catch(() => null); // null: respuesta sin JSON
+    const err = new Error(data?.error || `Error ${res.status}`);
     err.status = res.status;
+    err.need = data?.need; // 'code': falta el segundo paso (nº 267)
     throw err;
   }
   return res.headers.get('content-type')?.includes('json') ? res.json() : res.blob();
@@ -144,15 +141,16 @@ function acceptSession(data) {
   persist();
 }
 
-export async function login(email, password) {
-  acceptSession(await api('/login', { method: 'POST', body: { email, password } }));
+/** `code`: el de la aplicación de códigos o uno de recuperación, si la cuenta tiene verificación en dos pasos (nº 267). */
+export async function login(email, password, code) {
+  acceptSession(await api('/login', { method: 'POST', body: { email, password, code } }));
 }
 export async function register(name, email, password, invite) {
   acceptSession(await api('/register', { method: 'POST', body: { name, email, password, ...(invite ? { invite } : {}) } }));
 }
 /** Nueva contraseña con un código de recuperación o de restablecimiento. Inicia sesión al terminar. */
-export async function recover(email, code, password) {
-  const data = await api('/recover', { method: 'POST', body: { email, code, password } });
+export async function recover(email, code, password, second) {
+  const data = await api('/recover', { method: 'POST', body: { email, code, password, second } });
   acceptSession(data);
   return data;
 }
@@ -266,7 +264,9 @@ export async function syncNow() {
     // Los proyectos, primero: el servidor rechaza lo que llega de uno que aún no conoce. Al restaurar una copia se guardan antes los
     // archivos, y todos los planos y fotos se perdían (nº 255)
     const order = (e) => (e.store === 'projects' && e.op === 'put' ? 0 : 1);
-    const queue = (await db.outboxAll()).sort((a, b) => order(a) - order(b) || a.at - b.at).slice(0, BATCH);
+    // Con el servidor sin espacio (nº 267) se envía todo lo demás; los archivos esperan aquí y se reintentan a la media hora
+    const isFull = Date.now() < fullUntil;
+    const queue = (await db.outboxAll()).filter((e) => !isFull || e.store !== 'files' || e.op === 'del').sort((a, b) => order(a) - order(b) || a.at - b.at).slice(0, BATCH);
     const entries = [];
     let bytes = 0;
     const changes = [];
@@ -302,6 +302,11 @@ export async function syncNow() {
         // Un fallo pasajero (servidor ocupado o reiniciándose) no puede dar el archivo por subido: los demás no lo tendrían nunca (nº 255)
         if (REFUSED.includes(err.status)) uploaded.add(entry.key);
         else if (err.status === 401) throw err;
+        else if (err.status === 507) {
+          fullUntil = Date.now() + 30 * 60000;
+          emit('server-full', err.message);
+          break;
+        }
         else busy = true;
       }
     }
@@ -351,7 +356,7 @@ export async function syncNow() {
       failures = 0;
       retryAt = 0;
     }
-    setStatus(busy ? 'error' : 'ok');
+    setStatus(busy || (Date.now() < fullUntil && session.pending > 0) ? 'error' : 'ok');
   } catch (err) {
     session.pending = await db.outboxCount().catch(() => session.pending);
     if (err.status === 401) {

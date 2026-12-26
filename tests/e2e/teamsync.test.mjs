@@ -314,3 +314,30 @@ test('subir un PDF con el servidor y abrirlo en otro dispositivo: sin red lo exp
   await a.context.close();
   await b.context.close();
 });
+
+// Con el servidor sin espacio para archivos (nº 267), lo demás debe seguir llegando, y el archivo se queda guardado hasta que quepa.
+test('servidor lleno: la foto espera en el teléfono y las tareas siguen sincronizando', async () => {
+  const a = await device('ana');
+  const ids = await seed(a);
+  await sync(a);
+  let tries = 0;
+  let full = true;
+  await a.context.route('**/api/files/*', (r) => (r.request().method() === 'PUT' && full ? (tries++, r.fulfill({ status: 507, json: { error: 'El servidor se ha quedado sin espacio' } })) : r.continue()));
+  await a.page.evaluate(async (pid) => {
+    const { db } = await import('/js/core/db.js');
+    for (const id of ['foto1', 'foto2']) await db.put('files', { id, projectId: pid, name: `${id}.jpg`, type: 'image/jpeg', size: 4, createdAt: Date.now(), blob: new Blob(['foto']) });
+    await (await import('/js/core/sync.js')).syncNow();
+  }, ids.p);
+  await a.page.waitForSelector('.toast:has-text("sin espacio")');
+  await patch(a, 'tasks', ids.task, { title: 'Con el servidor lleno' });
+  await a.page.evaluate(async () => (await import('/js/core/sync.js')).syncNow());
+  await until(a.page, async () => (await (await import('/js/core/db.js')).db.outboxAll()).every((e) => e.store === 'files'));
+  assert.equal(tries, 1, 'no se vuelve a gastar datos subiendo lo que no cabe');
+  const left = await a.page.evaluate(async () => (await (await import('/js/core/db.js')).db.outboxAll()).map((e) => e.id).sort());
+  assert.deepEqual(left, ['foto1', 'foto2']);
+  // Al volver a haber sitio (aquí, al abrir la app otra vez), suben solas
+  full = false;
+  await a.page.reload();
+  assert.equal(await sync(a), true);
+  await a.context.close();
+});

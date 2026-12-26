@@ -20,12 +20,12 @@ function receiveUrl(project) {
 }
 
 /** Código QR (SVG) de un texto. La librería va en vendor/ (funciona sin conexión). */
-async function qrSvg(text) {
+export async function qrSvg(text, alt = 'Código QR para abrir PlanMark') {
   const { default: qrcode } = await import(new URL('../../vendor/qrcode/qrcode.mjs', import.meta.url).href);
   const qr = qrcode(0, 'M');
   qr.addData(text);
   qr.make();
-  return qr.createSvgTag({ cellSize: 4, margin: 0, scalable: true, alt: 'Código QR para abrir PlanMark' });
+  return qr.createSvgTag({ cellSize: 4, margin: 0, scalable: true, alt });
 }
 
 /** Ventana «Compartir proyecto»: enviar la copia y enlace + QR para que la otra persona la abra. */

@@ -1,0 +1,40 @@
+# Servidor de PlanMark listo para internet (nº 267): la app y Caddy delante, que consigue y renueva gratis el certificado HTTPS.
+# Pasos en docs/seguridad/servidor.md:  cp ejemplo.env .env  →  rellenarlo  →  docker compose up -d --build
+name: planmark
+services:
+  app:
+    build: ..
+    restart: unless-stopped
+    environment:
+      TRUST_PROXY: "1"
+      APP_URL: https://${DOMINIO:?falta DOMINIO en .env}
+      CORS_ORIGINS: ${CORS_ORIGINS:-https://crisfervas.github.io}
+      SMTP_URL: ${SMTP_URL:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+      PROJECT_QUOTA_GB: ${PROJECT_QUOTA_GB:-50}
+    volumes: ["datos:/data"]
+    # Sin «ports»: solo se llega a la app a través de Caddy, siempre cifrado
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 200
+    mem_limit: ${MEMORIA:-1g}
+    logging: &registro
+      options: { max-size: 10m, max-file: "10" }
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on: [app]
+    ports: ["80:80", "443:443", "443:443/udp"]
+    environment:
+      DOMINIO: ${DOMINIO}
+    volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro", "caddy:/data"]
+    read_only: true
+    tmpfs: [/config]
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: ["no-new-privileges:true"]
+    logging: *registro
+volumes:
+  datos:
+  caddy:

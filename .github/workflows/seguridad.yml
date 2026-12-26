@@ -1,0 +1,40 @@
+# Revisión de seguridad automática y gratuita (nº 267): CodeQL busca fallos conocidos en el código de la app y del servidor, y se comprueba que
+# ninguna librería tenga avisos. En cada subida y cada lunes, porque los avisos nuevos salen aunque el código no cambie.
+name: Seguridad
+
+on:
+  push:
+  schedule:
+    - cron: '17 9 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  codeql:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      security-events: write # publicar los avisos en la pestaña Security del repositorio
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          languages: javascript-typescript
+          queries: security-extended
+          config: |
+            paths-ignore: [vendor, node_modules, tests, server/test, pruebas, scripts/proyecto-prueba]
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+  librerias:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - run: npm audit --audit-level=moderate
+      - name: Firmas de las librerías (que nadie las haya cambiado por el camino)
+        run: npm ci --ignore-scripts && npm audit signatures

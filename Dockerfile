@@ -15,4 +15,5 @@ EXPOSE 3000
 # El alojamiento reinicia el contenedor si la API o la base de datos dejan de responder
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s CMD wget -qO- "http://127.0.0.1:${PORT}/api/health" || exit 1
 USER node
-CMD ["node", "--disable-warning=ExperimentalWarning", "server/index.js"]
+# Permisos de Node al mínimo (nº 267): solo lee la app y solo escribe en /data; no puede abrir otros programas
+CMD ["node", "--disable-warning=ExperimentalWarning", "--disable-warning=SecurityWarning", "--permission", "--allow-fs-read=/app", "--allow-fs-read=/data", "--allow-fs-write=/data", "--allow-worker", "server/index.js"]

@@ -13,3 +13,6 @@ android/app/demo.keystore
 android/local.properties
 respaldos/
 resultados/
+.env
+*.env
+!despliegue/ejemplo.env

@@ -18,6 +18,11 @@ try {
 } finally {
   db.close();
 }
+// Una copia que no se puede leer no es una copia (nº 267): se revisa antes de darla por buena y de borrar las antiguas
+const copy = new DatabaseSync(workerData.dest, { readOnly: true });
+const check = copy.prepare('PRAGMA quick_check').get();
+copy.close();
+if (Object.values(check)[0] !== 'ok') throw new Error('la copia está dañada: ' + Object.values(check)[0]);
 parentPort.postMessage('ok');
 `;
 

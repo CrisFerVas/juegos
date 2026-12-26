@@ -32,7 +32,7 @@ for (const desktop of [false, true]) {
       };
       const evil = { ...copy, project: spoil(copy.project, 'project') };
       for (const s of ['members', 'tasks', 'markups', 'forms', 'folders', 'equipment', 'quantities', 'templates']) evil[s] = spoil(copy[s] || [], s);
-      evil.sheets = copy.sheets.map((s) => ({ ...s, name: s.name + BAD }));
+      evil.sheets = copy.sheets.map((s) => ({ ...s, name: s.name + BAD, version: `2${BAD}` }));
       evil.tasks.forEach((t, i) => { t.id = copy.tasks[i].id; });
       evil.quantities.push({ id: 'q1', name: `Ducto${BAD}`, color: `red${BAD}`, unit: 'm' });
       evil.markups.push({ id: 'r1', type: 'run', itemId: 'q1', sheetId: copy.sheets[0].id, points: [[0.1, 0.1], [0.5, 0.5]], done: [] });
@@ -50,6 +50,23 @@ for (const desktop of [false, true]) {
     await context.close();
   });
 }
+
+// Lo encontró CodeQL (nº 267): el botón «volver» del visor copiaba en la página un trozo de la dirección sin protegerlo
+test('un enlace manipulado a un plano no mete nada en la página', async () => {
+  const { page, context, errors } = await newPhone(browser);
+  await openApp(page, server.url);
+  const pid = await loadDemo(page);
+  const sheet = await page.evaluate(async (p) => (await (await import('/js/core/db.js')).db.byProject('sheets', p))[0].id, pid);
+  const back = encodeURIComponent(`#/p/${pid}/x"><form class="intruso"><input name="clave"></form>`);
+  await page.evaluate((h) => { location.hash = h; }, `#/p/${pid}/plans/${sheet}?back=${back}`);
+  await page.waitForSelector('#viewer-back');
+  assert.equal(await page.locator('.intruso').count(), 0);
+  // Una sección con el nombre de una función propia de JavaScript abre los planos, sin error
+  await page.evaluate((h) => { location.hash = h; }, `#/p/${pid}/__proto__`);
+  await page.waitForSelector('.sheet-card, .folder-card');
+  await expectNoErrors(page, errors);
+  await context.close();
+});
 
 test('la política de seguridad bloquea los scripts ajenos', async () => {
   const { page, context } = await newPhone(browser);

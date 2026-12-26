@@ -22,7 +22,7 @@ export function viewerHTML({ ctx, sheet, src, W, H, versions, docSiblings, pageI
   return `
     <div class="viewer">
       <div class="viewer-toolbar">
-        <a class="icon-btn" id="viewer-back" href="${backHref || `#/p/${ctx.project.id}/plans${normPath(sheet.folder) ? `?f=${encodeURIComponent(normPath(sheet.folder))}` : ''}`}" title="${backHref ? 'Volver' : 'Volver a la carpeta del plano'}" aria-label="Volver">${icon('back')}</a>
+        <a class="icon-btn" id="viewer-back" href="${esc(backHref) || `#/p/${ctx.project.id}/plans${normPath(sheet.folder) ? `?f=${encodeURIComponent(normPath(sheet.folder))}` : ''}`}" title="${backHref ? 'Volver' : 'Volver a la carpeta del plano'}" aria-label="Volver">${icon('back')}</a>
         <button id="sheet-switch" class="sheet-switch" type="button" aria-label="Cambiar de plano" aria-haspopup="listbox" aria-expanded="false">
           <span class="sheet-switch-name">${esc(sheetLabel(sheet))}</span>${icon('chevronDown', 18)}
         </button>

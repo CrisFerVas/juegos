@@ -208,3 +208,13 @@ export function codeMail({ code, reason, minutes }) {
 <p style="font-size:13px;color:#5a6876">Caduca en ${minutes} minutos. No se lo des a nadie. Si no lo has pedido tú, ignora este mensaje.</p>`),
   };
 }
+
+/** Aviso de algo importante en la cuenta (nº 267): así, si no fue la persona, se entera enseguida. */
+export function alertMail({ title, detail, when, url }) {
+  const act = 'Si has sido tú, no tienes que hacer nada. Si no, entra en PlanMark, cambia la contraseña y cierra los dispositivos que no reconozcas (Mi cuenta).';
+  return {
+    subject: `PlanMark: ${title}`,
+    text: `${title}\n\n${detail}\n${when}\n\n${act}\n${url ? `\n${url}\n` : ''}`,
+    html: page(`<p><strong>${escHtml(title)}</strong></p><p>${escHtml(detail)}<br>${escHtml(when)}</p><p style="font-size:13px;color:#5a6876">${act}</p>`),
+  };
+}

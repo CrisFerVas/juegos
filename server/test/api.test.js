@@ -52,7 +52,7 @@ test('registro, login y validaciones', async () => {
   ana = await register('ana@obra.test', 'Ana');
   assert.ok(ana.token);
   assert.equal(ana.user.email, 'ana@obra.test');
-  assert.equal((await call('POST', '/api/register', { body: { email: 'ANA@obra.test', name: 'x', password: '12345678' } })).status, 409);
+  assert.equal((await call('POST', '/api/register', { body: { email: 'ANA@obra.test', name: 'x', password: 'otra-clave-larga' } })).status, 409);
   assert.equal((await call('POST', '/api/register', { body: { email: 'z@obra.test', name: 'x', password: 'corta' } })).status, 400);
   assert.equal((await call('POST', '/api/login', { body: { email: 'ana@obra.test', password: 'mala-clave' } })).status, 401);
   const login = await call('POST', '/api/login', { body: { email: 'Ana@Obra.test', password: 'contraseña-segura' } });
