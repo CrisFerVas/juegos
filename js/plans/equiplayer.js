@@ -3,7 +3,7 @@
 import { esc, modal, logError } from '../core/ui.js';
 import { inkOn, scopeOf } from './equipment.js';
 import { ICON_EYE, ICON_MOVE, ICON_TRASH } from './photopins.js';
-import { KINDS, kindOf, loadItems, statusOfItem } from './equipitems.js';
+import { KINDS, kindOf, knownItems, loadItems, statusOfItem } from './equipitems.js';
 
 /** Menú de un elemento ubicado en el plano (pulsación larga o clic derecho, nº 191): ver la ficha, moverlo o quitarlo del plano. */
 export function equipPinMenu(name, { view, move, remove }, list = 'Equipos') {
@@ -24,6 +24,29 @@ export function equipPinMenu(name, { view, move, remove }, list = 'Equipos') {
   }));
 }
 
+const LAYER_KEYS = { equip: 'obraplan.equipLinks', board: 'obraplan.boardLinks' };
+/** ¿Se ven en este dispositivo los equipos (o los tableros) en los planos? */
+const layerOn = (kind) => {
+  try {
+    return localStorage.getItem(LAYER_KEYS[kind]) !== '0';
+  } catch {
+    return true; // sin almacenamiento
+  }
+};
+/** Elementos ubicados en un plano, con lo que necesita su etiqueta. */
+const pinsOf = (items, sheet) => items.filter((it) => it.scope === scopeOf(sheet)).flatMap((it) => it.places.filter((pl) => pl.sheet.id === sheet.id)
+  .map((pl) => ({ id: it.id, key: it.key, cat: it.cat, kind: kindOf(it), text: it.display, color: statusOfItem(it).color, x: pl.pin.x, y: pl.pin.y })));
+/** Etiquetas: cuadradas las de tableros (`is-board`), redondeadas las de equipos. */
+const tagsHTML = (pins) => pins.map((e) => `<span class="equip-pin${e.kind === 'board' ? ' is-board' : ''}" data-equip-pin="${esc(e.id)}" title="${esc(e.cat)} ${esc(e.text)}: ver la ficha" style="left:${e.x * 100}%;top:${e.y * 100}%;--c:${e.color};--ink:${inkOn(e.color)}"><b>${esc(e.text)}</b></span>`).join('');
+/** Etiquetas de un plano vecino, para que asome con ellas al deslizar (nº 265). */
+export async function equipOverlay(ctx, sheet) {
+  const el = document.createElement('div');
+  el.className = 'equip-links';
+  el.innerHTML = tagsHTML(pinsOf(knownItems(ctx) || (await loadItems(ctx)), sheet));
+  for (const kind of Object.keys(LAYER_KEYS)) el.classList.toggle(`hide-${kind}`, !layerOn(kind));
+  return el;
+}
+
 /**
  * Capa del visor con los elementos ubicados en el plano (etiquetas verdes con su nombre). Devuelve `at(p, pad)`: el elemento
  * bajo el punto `p` (0-1) con un margen `pad = [mx, my]` para el dedo, o null. Se recuerda por dispositivo si se ve o no.
@@ -32,20 +55,13 @@ export function mountEquipLayer(view, ctx, sheet) {
   const box = view.querySelector('#equip-links');
   // Dos interruptores en 👁 (nº 200): «Equipos» y «Tableros», recordados por dispositivo
   const layers = {
-    equip: { chip: view.querySelector('#filter-equip'), key: 'obraplan.equipLinks', on: true },
-    board: { chip: view.querySelector('#filter-board'), key: 'obraplan.boardLinks', on: true },
+    equip: { chip: view.querySelector('#filter-equip'), key: LAYER_KEYS.equip, on: layerOn('equip') },
+    board: { chip: view.querySelector('#filter-board'), key: LAYER_KEYS.board, on: layerOn('board') },
   };
-  for (const l of Object.values(layers)) {
-    try {
-      l.on = localStorage.getItem(l.key) !== '0';
-    } catch {
-      /* sin almacenamiento */
-    }
-  }
   const apply = () => {
     for (const [k, l] of Object.entries(layers)) {
       l.chip?.classList.toggle('active', l.on);
-      box.classList.toggle(`hide-${k}`, !l.on);
+      for (const b of view.querySelectorAll('.equip-links')) b.classList.toggle(`hide-${k}`, !l.on); // también en los vecinos ya preparados
     }
   };
   apply();
@@ -62,22 +78,24 @@ export function mountEquipLayer(view, ctx, sheet) {
     };
   }
   let pins = [];
-  const render = () => loadItems(ctx)
-    .then((items) => {
-      pins = items.filter((it) => it.scope === scopeOf(sheet)).flatMap((it) => it.places.filter((pl) => pl.sheet.id === sheet.id).map((pl) => ({ id: it.id, key: it.key, cat: it.cat, kind: kindOf(it), text: it.display, color: statusOfItem(it).color, x: pl.pin.x, y: pl.pin.y })));
-      if (!box.isConnected) return;
-      // Tableros con etiqueta cuadrada (`is-board`), equipos redondeada
-      box.innerHTML = pins.map((e) => `<span class="equip-pin${e.kind === 'board' ? ' is-board' : ''}" data-equip-pin="${esc(e.id)}" title="${esc(e.cat)} ${esc(e.text)}: ver la ficha" style="left:${e.x * 100}%;top:${e.y * 100}%;--c:${e.color};--ink:${inkOn(e.color)}"><b>${esc(e.text)}</b></span>`).join('');
-      for (const [k, l] of Object.entries(layers)) {
-        if (!l.chip) continue;
-        const n = pins.filter((e) => e.kind === k).length;
-        l.chip.textContent = `${KINDS[k].title} (${n})`;
-        l.chip.classList.toggle('hidden', !n);
-      }
-    })
-    .catch(logError('Equipos en el plano'));
-  render();
+  const show = (items) => {
+    pins = pinsOf(items, sheet);
+    if (!box.isConnected) return;
+    const html = tagsHTML(pins);
+    if (html !== shown) box.innerHTML = shown = html;
+    for (const [k, l] of Object.entries(layers)) {
+      if (!l.chip) continue;
+      const n = pins.filter((e) => e.kind === k).length;
+      l.chip.textContent = `${KINDS[k].title} (${n})`;
+      l.chip.classList.toggle('hidden', !n);
+    }
+  };
+  let shown = null;
+  const render = () => loadItems(ctx).then(show).catch(logError('Equipos en el plano'));
+  if (knownItems(ctx)) show(knownItems(ctx));
+  const ready = render();
   return {
+    ready, // etiquetas pintadas
     at(p, [mx, my]) {
       // Las etiquetas quedan encima del punto: zona de toque más amplia (solo las capas visibles)
       return pins.find((e) => layers[e.kind].on && Math.abs(p.x - e.x) <= mx * 4 && p.y <= e.y + my && p.y >= e.y - my * 5) || null;

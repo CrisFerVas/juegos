@@ -19,14 +19,14 @@ import { createFindBar } from '../plans/findtext.js';
 import { mountAutoLinks } from '../plans/autolinks.js';
 import { calibrationOf } from '../plans/planscale.js';
 import { measuredScaleDialog, scaleText, sheetScaleDialog } from './scaledialogs.js';
-import { mountEquipLayer, equipPinMenu } from '../plans/equiplayer.js';
+import { equipOverlay, mountEquipLayer, equipPinMenu } from '../plans/equiplayer.js';
 import { openEquipByKey, placeEquipPin, unplaceEquipPin } from './equipcard.js';
 import { newItemDialog, askNewCategory } from './equipdialogs.js';
 import { equipCats, BOARD_CAT } from '../plans/equipment.js';
 import { ocrDialog } from '../plans/ocr.js';
 import { logError } from '../core/errors.js';
 import { bindViewerKeys } from '../plans/viewerkeys.js';
-import { bindViewerRuns, RUN_MODES } from '../plans/viewerruns.js';
+import { bindViewerRuns, runsOverlay, RUN_MODES } from '../plans/viewerruns.js';
 import { tutorialSeen, openTutorial } from '../core/tutorials.js';
 import { createLoupe } from '../plans/loupe.js';
 import { openSheetPicker, sheetLabel } from './sheetpicker.js';
@@ -770,6 +770,8 @@ export async function renderViewer(view, ctx, sheetId, params) {
     pins.className = 'pins';
     pins.innerHTML = pinsHTML({ ctx, sheet: s, tasks: ctx.tasks.filter((t) => t.sheetId === s.id && t.x != null), photoPins: photos, links });
     el.append(pins);
+    pins.before(await equipOverlay(ctx, s));
+    await runsOverlay(ctx, s, el);
     if (markupsVisible) {
       const layer = createMarkupLayer({ ctx, sheet: s, stage: el, getScale: () => k, getCalibration: () => calibrationOf(s, ctx.project, s.pageWidthMm || null) });
       layer.setHiddenColors(hiddenColors);
@@ -1223,7 +1225,7 @@ export async function renderViewer(view, ctx, sheetId, params) {
       move: () => {
         state.moveEquip = { id: eq.id, name, from: { x: eq.x, y: eq.y } };
         setMode('moveequip');
-        view.querySelector(`.equip-pin[data-equip-pin="${CSS.escape(eq.id)}"]`)?.classList.add('pin-moving');
+        view.querySelector(`#equip-links [data-equip-pin="${CSS.escape(eq.id)}"]`)?.classList.add('pin-moving');
       },
       remove: async () => {
         const pin = await unplaceEquipPin(ctx, eq.id, sheet);
@@ -1341,7 +1343,8 @@ export async function renderViewer(view, ctx, sheetId, params) {
   drawPins();
   applyVisible();
   await markup.load(docs);
-  arrival.ready();
+  // La copia que venía en el carrusel se quita cuando equipos y metrados ya están pintados: si no, desaparecían un momento (nº 265)
+  Promise.all([equipLayer.ready, runsRef.ready]).then(() => arrival.ready());
   await new Promise((r) => requestAnimationFrame(r));
   if (!touched) fit();
   setMode(state.mode);
@@ -1365,7 +1368,7 @@ export async function renderViewer(view, ctx, sheetId, params) {
     const pin = equipLayer.pinOf(equipKey);
     if (pin) {
       centerOn(pin.x, pin.y, fitScale() * 2.5);
-      const el = view.querySelector(`[data-equip-pin="${CSS.escape(pin.id)}"]`);
+      const el = view.querySelector(`#equip-links [data-equip-pin="${CSS.escape(pin.id)}"]`);
       el?.classList.add('flash');
       setTimeout(() => el?.classList.remove('flash'), 2400);
     }

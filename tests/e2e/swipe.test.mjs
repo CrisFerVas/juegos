@@ -261,3 +261,65 @@ test('girar el teléfono con el plano entero: se ajusta al nuevo tamaño (nº 26
     await pc.context.close();
   }
 });
+
+for (const desktop of [false, true]) {
+  test(`cambiar de plano: equipos y metrados llegan con el plano y no desaparecen ni un fotograma (nº 265, ${desktop ? 'PC' : 'teléfono'})`, async () => {
+    const { page, context, errors, sheets, waitAt, flick } = await open({ desktop });
+    try {
+      await page.evaluate(async (ids) => {
+        const { db } = await import('/js/core/db.js');
+        const { scopeOf } = await import('/js/plans/equipment.js');
+        const list = await Promise.all(ids.map((id) => db.get('sheets', id)));
+        const pid = list[0].projectId;
+        await db.put('quantities', { id: 'q1', projectId: pid, name: 'Ducto', color: '#7c3aed', createdAt: 1 });
+        for (const [i, s] of list.entries()) {
+          await db.put('equipment', { id: `e${i}`, projectId: pid, key: `UMA-${i}`, display: `UMA-${i}`, cat: 'Equipo', scope: scopeOf(s), status: 'pending', photoIds: [], pins: [{ sheetId: s.id, x: 0.4, y: 0.4 }], createdAt: 1 });
+          await db.put('markups', { id: `r${i}`, projectId: pid, sheetId: s.id, type: 'run', itemId: 'q1', points: [[0.3, 0.6], [0.7, 0.6]], done: [], createdAt: 1 });
+        }
+        location.hash = `#/p/${pid}/plans`;
+      }, sheets);
+      await page.waitForFunction(() => !document.querySelector('#stage'));
+      await page.evaluate((id) => (location.hash = `${location.hash}/${id}`), sheets[2]);
+      await page.waitForSelector('#equip-links .equip-pin');
+      await page.waitForFunction(() => document.querySelectorAll('.sheet-peek .markups-saved > *').length >= 2, null, { timeout: 20000 });
+      // Teléfono con el almacenamiento lento
+      await page.evaluate(async () => {
+        const { db } = await import('/js/core/db.js');
+        const read = db.byProject;
+        db.byProject = async (...a) => {
+          const r = await read(...a);
+          await new Promise((ok) => setTimeout(ok, 500));
+          return r;
+        };
+        window.__look = (i) => {
+          const w = (window.__w = { seen: 0, gone: 0, run: 0, runGone: 0, on: true });
+          const c = document.querySelector('#canvas').getBoundingClientRect();
+          const shown = (el) => { const r = el.getBoundingClientRect(); return getComputedStyle(el).visibility === 'visible' && r.right > c.left && r.left < c.right; };
+          const tick = () => {
+            if ([...document.querySelectorAll('.equip-pin')].some((e) => e.textContent === `UMA-${i}` && shown(e))) w.seen++;
+            else if (w.seen) w.gone++;
+            if (document.querySelector(`[data-run="r${i}"]`) && [...document.querySelectorAll(`[data-run="r${i}"]`)].some(shown)) w.run++;
+            else if (w.run) w.runGone++;
+            if (w.on) requestAnimationFrame(tick);
+          };
+          tick();
+        };
+      });
+      const go = () => (desktop ? page.keyboard.press('ArrowRight') : flick(1));
+      await page.evaluate(() => window.__look(3));
+      await go();
+      await page.waitForFunction(() => window.__w.seen && window.__w.run, null, { timeout: 400 }); // asoman con el plano, sin esperar a leer
+      await waitAt(3);
+      await page.waitForTimeout(700);
+      const w = await page.evaluate(() => Object.assign(window.__w, { on: false }));
+      assert.deepEqual([w.gone, w.runGone], [0, 0], JSON.stringify(w));
+      // Otro enseguida, sin dar tiempo a preparar el vecino: las etiquetas salen con el plano nuevo
+      await go();
+      await waitAt(4);
+      assert.equal(await page.evaluate(() => document.querySelector('#equip-links').textContent), 'UMA-4');
+      await expectNoErrors(page, errors);
+    } finally {
+      await context.close();
+    }
+  });
+}

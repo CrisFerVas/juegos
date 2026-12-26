@@ -12,6 +12,21 @@ import { mountRunLayer, doneFraction, runItems, partidaDialog, lengthPx, addDone
 export const RUN_MODES = ['run', 'runpaint', 'rununpaint'];
 const fmtM = (m) => `${m.toLocaleString('es', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} m`;
 
+/** ¿Se ven los metrados en los planos en este dispositivo? */
+const runsOn = () => {
+  try {
+    return localStorage.getItem('obraplan.runLinks') !== '0';
+  } catch {
+    return true; // sin almacenamiento
+  }
+};
+/** Recorridos de un plano vecino, para que asome con ellos al deslizar (nº 265). */
+export async function runsOverlay(ctx, sheet, stage) {
+  const layer = mountRunLayer({ ctx, sheet, stage });
+  layer.setVisible(runsOn());
+  await layer.load();
+}
+
 export function bindViewerRuns({ view, ctx, sheet, stage, canvas, state, setMode, closeFlyouts, calibration, openScale }) {
   const layer = mountRunLayer({ ctx, sheet, stage });
   const W = sheet.width, H = sheet.height;
@@ -24,8 +39,7 @@ export function bindViewerRuns({ view, ctx, sheet, stage, canvas, state, setMode
   bar.addEventListener('pointerdown', (e) => e.stopPropagation());
 
   // ---- Capa visible u oculta (👁 › Metrados), recordado en este dispositivo ----
-  let shown = true;
-  try { shown = localStorage.getItem('obraplan.runLinks') !== '0'; } catch { /* sin almacenamiento */ }
+  let shown = runsOn();
   const syncChip = () => {
     const n = layer.runs().length;
     chip.classList.toggle('hidden', !n);
@@ -37,9 +51,10 @@ export function bindViewerRuns({ view, ctx, sheet, stage, canvas, state, setMode
   chip.onclick = () => {
     shown = !shown;
     try { localStorage.setItem('obraplan.runLinks', shown ? '1' : '0'); } catch { /* sin almacenamiento */ }
+    for (const svg of view.querySelectorAll('.stage-ghost > .runs')) svg.style.display = shown ? '' : 'none'; // los vecinos ya preparados
     syncChip();
   };
-  layer.load().then(syncChip).catch(logError('Metrados: cargar'));
+  const ready = layer.load().then(syncChip).catch(logError('Metrados: cargar'));
 
   // ---- Barra inferior del modo ----
   const undo = []; // { kind: 'run', run } | { kind: 'paint', change }
@@ -278,5 +293,5 @@ export function bindViewerRuns({ view, ctx, sheet, stage, canvas, state, setMode
     }
   });
 
-  return { gestures, onMode, at, openRun, refresh: syncBar };
+  return { gestures, onMode, at, openRun, refresh: syncBar, ready };
 }

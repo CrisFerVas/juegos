@@ -168,7 +168,7 @@ const SCENES = {
       await sleep(1700);
       t.say('Tócalo para cambiar su estado');
       await t.page.addStyleTag({ content: '.toast { visibility: hidden !important; pointer-events: none !important; }' }); // tapa la ficha
-      await t.tap('.equip-pin');
+      await t.tap('#equip-links .equip-pin');
       await sleep(1300);
       await t.tap('.modal [data-set=installed]');
       await sleep(1100);

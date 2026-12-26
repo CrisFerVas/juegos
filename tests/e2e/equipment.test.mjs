@@ -89,7 +89,7 @@ async function addOnPlan(page, desktop, { cat, newCat, name, fx = 0.5, fy = 0.5 
   await page.fill('.modal [name=code]', name);
   await page.click('.modal [type=submit]');
   await page.waitForSelector('.modal', { state: 'detached' });
-  await page.waitForSelector(`.equip-pin b:text-is("${name}")`);
+  await page.waitForSelector(`#equip-links .equip-pin b:text-is("${name}")`);
 }
 
 for (const desktop of [false, true]) {
@@ -107,7 +107,7 @@ for (const desktop of [false, true]) {
 
     // Estación 02: un tablero y un equipo
     await openPlan(page, pid, 'eq-1');
-    assert.equal(await page.locator('.equip-link, .equip-pin').count(), 0, 'nada marcado solo');
+    assert.equal(await page.locator('#equip-links .equip-link, #equip-links .equip-pin').count(), 0, 'nada marcado solo');
     await page.click('#equip-btn');
     await page.waitForSelector('#equip-menu .flyout-item');
     assert.deepEqual(await page.locator('#equip-menu [data-equip-cat]').allInnerTexts(), ['Equipo', 'Tablero']);
@@ -133,25 +133,25 @@ for (const desktop of [false, true]) {
     assert.ok(Math.abs(tg.pins[0].x - 0.3) < 0.02 && Math.abs(tg.pins[0].y - 0.4) < 0.02, JSON.stringify(tg.pins));
     assert.equal(docs.find((d) => d.display === 'VC-3').cat, 'Válvula');
     // Tableros con etiqueta cuadrada y su propio interruptor en 👁 (nº 200)
-    assert.equal(await page.locator('.equip-pin.is-board').count(), 1);
-    assert.equal(await page.locator('.equip-pin:not(.is-board)').count(), 2);
+    assert.equal(await page.locator('#equip-links .equip-pin.is-board').count(), 1);
+    assert.equal(await page.locator('#equip-links .equip-pin:not(.is-board)').count(), 2);
     assert.equal(await page.locator('#filter-board').innerText(), 'Tableros (1)');
     assert.equal(await page.locator('#filter-equip').innerText(), 'Equipos (2)');
     await page.evaluate(() => document.querySelector('#filter-board').click());
-    assert.ok(!(await page.locator('.equip-pin.is-board').isVisible()), 'tableros ocultos');
-    assert.ok(await page.locator('.equip-pin:not(.is-board)').first().isVisible(), 'los equipos siguen');
+    assert.ok(!(await page.locator('#equip-links .equip-pin.is-board').isVisible()), 'tableros ocultos');
+    assert.ok(await page.locator('#equip-links .equip-pin:not(.is-board)').first().isVisible(), 'los equipos siguen');
     await page.evaluate(() => document.querySelector('#filter-board').click());
-    assert.ok(await page.locator('.equip-pin.is-board').isVisible());
+    assert.ok(await page.locator('#equip-links .equip-pin.is-board').isVisible());
 
     // Estación 03: otro TG-1 (el mismo nombre en otra carpeta es otro tablero)
     await openPlan(page, pid, 'eq-2');
-    assert.equal(await page.locator('.equip-pin').count(), 0, 'los de la otra estación no salen aquí');
+    assert.equal(await page.locator('#equip-links .equip-pin').count(), 0, 'los de la otra estación no salen aquí');
     await addOnPlan(page, desktop, { cat: 'Tablero', name: 'TG-1' });
     docs = await equipDocs(page, pid);
     assert.deepEqual(docs.filter((d) => d.display === 'TG-1').map((d) => d.scope).sort(), ['Estación 02/Ventilación', 'Estación 03/Ventilación']);
     // Tocar la etiqueta abre su ficha, con la categoría y la carpeta
     await page.waitForSelector('.toast', { state: 'detached', timeout: 10000 }).catch(() => {});
-    const tag = await page.locator('.equip-pin b').boundingBox();
+    const tag = await page.locator('#equip-links .equip-pin b').boundingBox();
     await tap(page, desktop, tag.x + tag.width / 2, tag.y + tag.height / 2);
     await page.waitForSelector('.modal .eq-type');
     assert.match(await page.locator('.modal .eq-type').innerText(), /Tablero ·\s+Estación 03 › Ventilación/);
@@ -198,7 +198,7 @@ for (const desktop of [false, true]) {
     const cdp = desktop ? null : await context.newCDPSession(page);
     // Mantener pulsado (teléfono) o clic derecho (PC) sobre la etiqueta abre el menú
     const openMenu = async () => {
-      const tag = await page.locator('.equip-pin b').boundingBox();
+      const tag = await page.locator('#equip-links .equip-pin b').boundingBox();
       const x = tag.x + tag.width / 2, y = tag.y + tag.height / 2;
       if (desktop) await page.mouse.click(x, y, { button: 'right' });
       else {
@@ -215,7 +215,7 @@ for (const desktop of [false, true]) {
     await page.click('.modal [data-act="move"]');
     await page.waitForSelector('.modal', { state: 'detached' });
     assert.match(await page.locator('#hint').innerText(), /Toca el nuevo punto de UI-2\.04\/1/);
-    assert.equal(await page.locator('.equip-pin.pin-moving').count(), 1);
+    assert.equal(await page.locator('#equip-links .equip-pin.pin-moving').count(), 1);
     const box = await page.locator('#stage img').boundingBox();
     await tap(page, desktop, box.x + box.width * 0.7, box.y + box.height * 0.65);
     await until(page, async (p) => {
@@ -225,10 +225,10 @@ for (const desktop of [false, true]) {
     let pins = await pinOf();
     assert.equal(pins.length, 1, 'el mismo punto, movido (no uno nuevo)');
     assert.ok(Math.abs(pins[0].x - 0.7) < 0.02 && Math.abs(pins[0].y - 0.65) < 0.02, JSON.stringify(pins));
-    assert.equal(await page.locator('.equip-pin.pin-moving').count(), 0);
+    assert.equal(await page.locator('#equip-links .equip-pin.pin-moving').count(), 0);
     assert.equal(await page.locator('#hint').isVisible(), false);
     // La etiqueta está en su sitio nuevo
-    const tag = await page.locator('.equip-pin').boundingBox();
+    const tag = await page.locator('#equip-links .equip-pin').boundingBox();
     assert.ok(Math.abs(tag.x + tag.width / 2 - (box.x + box.width * 0.7)) < 6, 'la etiqueta se movió');
     // Deshacer lo devuelve a su sitio
     await page.locator('.toast button', { hasText: 'Deshacer' }).click();
@@ -242,15 +242,15 @@ for (const desktop of [false, true]) {
     await page.click('.modal [data-act="move"]');
     await page.waitForSelector('.modal', { state: 'detached' });
     await page.click('#hint button');
-    assert.equal(await page.locator('.equip-pin.pin-moving').count(), 0);
+    assert.equal(await page.locator('#equip-links .equip-pin.pin-moving').count(), 0);
     assert.ok(Math.abs((await pinOf())[0].x - 0.3) < 0.02);
     // Quitar de este plano: sigue en la lista; Deshacer lo vuelve a poner
     await openMenu();
     await page.click('.modal [data-act="remove"]');
-    await page.waitForSelector('.equip-pin', { state: 'detached' });
+    await page.waitForSelector('#equip-links .equip-pin', { state: 'detached' });
     assert.deepEqual(await pinOf(), []);
     await page.locator('.toast button', { hasText: 'Deshacer' }).click();
-    await page.waitForSelector('.equip-pin');
+    await page.waitForSelector('#equip-links .equip-pin');
     assert.equal((await pinOf()).length, 1);
     // «Ver ficha» abre la ficha
     await page.waitForSelector('.toast', { state: 'detached', timeout: 10000 }).catch(() => {});
@@ -272,7 +272,7 @@ for (const desktop of [false, true]) {
     await addOnPlan(page, desktop, { cat: 'Equipo', name: 'UMA-07', fx: 0.3, fy: 0.4 });
     await page.waitForSelector('.toast', { state: 'detached', timeout: 10000 }).catch(() => {});
     // Quitar la etiqueta del plano (menú de la etiqueta)
-    const tag = await page.locator('.equip-pin b').boundingBox();
+    const tag = await page.locator('#equip-links .equip-pin b').boundingBox();
     const x = tag.x + tag.width / 2, y = tag.y + tag.height / 2;
     if (desktop) await page.mouse.click(x, y, { button: 'right' });
     else {
@@ -282,7 +282,7 @@ for (const desktop of [false, true]) {
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     }
     await page.click('.modal [data-act="remove"]');
-    await page.waitForSelector('.equip-pin', { state: 'detached' });
+    await page.waitForSelector('#equip-links .equip-pin', { state: 'detached' });
     // En la lista: aviso en la fila, filtro «Sin ubicar» y botón «Ubicar»
     await page.goto(`${server.url}#/p/${pid}/equipment`);
     await settle(page);
@@ -308,7 +308,7 @@ for (const desktop of [false, true]) {
     assert.match(await page.locator('#hint').innerText(), /Toca el plano donde está UMA-07/);
     const box = await page.locator('#stage img').boundingBox();
     await tap(page, desktop, box.x + box.width * 0.6, box.y + box.height * 0.5);
-    await page.waitForSelector('.equip-pin');
+    await page.waitForSelector('#equip-links .equip-pin');
     assert.equal((await equipDocs(page, pid)).find((d) => d.display === 'UMA-07').pins.length, 1);
     await page.goto(`${server.url}#/p/${pid}/equipment`);
     await settle(page);
@@ -373,7 +373,7 @@ for (const desktop of [false, true]) {
     assert.match(await page.locator('#hint').innerText(), /Toca el plano donde está UI-2\.05\/1/);
     const box = await page.locator('#stage img').boundingBox();
     await tap(page, desktop, box.x + box.width * 0.6, box.y + box.height * 0.4);
-    await page.waitForSelector('.equip-pin b:text-is("UI-2.05/1")');
+    await page.waitForSelector('#equip-links .equip-pin b:text-is("UI-2.05/1")');
     assert.ok(!(await page.evaluate(() => location.hash)).includes('placeEquip'), 'la dirección ya no pide ubicar');
     const doc = (await equipDocs(page, pid))[0];
     assert.equal(doc.scope, 'Estación 02/Ventilación');
@@ -387,7 +387,7 @@ for (const desktop of [false, true]) {
     assert.deepEqual(await groupTitles(page), ['Unidades interior']);
     await rowOf(page, 'UI-2.05/1').click();
     await page.click('.modal .eq-place');
-    await page.waitForSelector('.equip-pin.flash', { timeout: 8000 });
+    await page.waitForSelector('#equip-links .equip-pin.flash', { timeout: 8000 });
     await settle(page);
     if (desktop) await page.click('#viewer-back');
     else await page.goBack();
@@ -442,7 +442,7 @@ for (const desktop of [false, true]) {
     assert.match(await rowOf(page, 'TG-1').innerText(), /Instalado/);
     // En el plano, el menú ofrece las categorías nuevas
     await openPlan(page, pid, 'eq-1');
-    await page.waitForSelector('.equip-pin b:text-is("UMA-01")');
+    await page.waitForSelector('#equip-links .equip-pin b:text-is("UMA-01")');
     await page.click('#equip-btn');
     await page.waitForSelector('#equip-menu .flyout-item');
     assert.deepEqual(await page.locator('#equip-menu [data-equip-cat]').allInnerTexts(), ['Equipo', 'Sensor', 'Tablero']);
@@ -811,8 +811,8 @@ for (const desktop of [false, true]) {
 
     // En el plano de la Estación 03 solo salen los suyos; repetir un nombre de la misma carpeta avisa antes de juntarlos
     await openPlan(page, pid, 'eq-2');
-    await page.waitForSelector('.equip-pin b:text-is("UMA-01")');
-    assert.equal(await page.locator('.equip-pin').count(), 1);
+    await page.waitForSelector('#equip-links .equip-pin b:text-is("UMA-01")');
+    assert.equal(await page.locator('#equip-links .equip-pin').count(), 1);
     await page.click('#equip-btn');
     await page.locator('#equip-menu [data-equip-cat]', { hasText: 'Equipo' }).click();
     await page.waitForSelector('#hint:not(.hidden)');
@@ -827,7 +827,7 @@ for (const desktop of [false, true]) {
     await page.waitForTimeout(600);
     await page.click('.modal [type=submit]');
     await page.waitForSelector('.modal', { state: 'detached' });
-    await page.waitForSelector('.equip-pin b:text-is("UMA-02")');
+    await page.waitForSelector('#equip-links .equip-pin b:text-is("UMA-02")');
     const all = await equipDocs(page, pid);
     assert.equal(all.length, 3, 'no se creó otro');
     assert.deepEqual(all.find((d) => d.display === 'UMA-02').pins.map((x) => x.sheetId), ['eq-2']);
@@ -846,18 +846,18 @@ for (const desktop of [false, true]) {
     await addPlans(page, pid);
     await openPlan(page, pid, 'eq-1');
     await addOnPlan(page, desktop, { cat: 'Equipo', name: 'VE-TOP', fx: 0.4, fy: 0.5 });
-    const pinColor = () => page.locator('.equip-pin b').evaluate((b) => getComputedStyle(b).backgroundColor);
+    const pinColor = () => page.locator('#equip-links .equip-pin b').evaluate((b) => getComputedStyle(b).backgroundColor);
     assert.equal(await pinColor(), 'rgb(148, 163, 184)', 'Pendiente = gris');
     // Cambiar el estado desde la ficha (tocando la etiqueta): la etiqueta cambia de color
     await page.waitForSelector('.toast', { state: 'detached', timeout: 10000 }).catch(() => {});
-    const tag = await page.locator('.equip-pin b').boundingBox();
+    const tag = await page.locator('#equip-links .equip-pin b').boundingBox();
     await tap(page, desktop, tag.x + tag.width / 2, tag.y + tag.height / 2);
     await page.waitForSelector('.modal [data-set="tested"]');
     await page.click('.modal [data-set="tested"]');
     await until(page, async () => (await import('/js/core/db.js')).db.all('equipment').then((d) => d.some((x) => x.status === 'tested')));
     await page.keyboard.press('Escape');
     await page.waitForSelector('.modal', { state: 'detached' });
-    await until(page, () => getComputedStyle(document.querySelector('.equip-pin b')).backgroundColor === 'rgb(245, 158, 11)');
+    await until(page, () => getComputedStyle(document.querySelector('#equip-links .equip-pin b')).backgroundColor === 'rgb(245, 158, 11)');
 
     // Equipos › Estados: renombrar «Probado» y cambiarle el color; añadir uno
     await page.goto(`${server.url}#/p/${pid}/equipment`);
@@ -897,8 +897,8 @@ for (const desktop of [false, true]) {
 
     // En el plano la etiqueta toma el color nuevo (texto blanco sobre violeta)
     await openPlan(page, pid, 'eq-1');
-    await until(page, () => getComputedStyle(document.querySelector('.equip-pin b')).backgroundColor === 'rgb(124, 58, 237)');
-    assert.equal(await page.locator('.equip-pin b').evaluate((b) => getComputedStyle(b).color), 'rgb(255, 255, 255)');
+    await until(page, () => getComputedStyle(document.querySelector('#equip-links .equip-pin b')).backgroundColor === 'rgb(124, 58, 237)');
+    assert.equal(await page.locator('#equip-links .equip-pin b').evaluate((b) => getComputedStyle(b).color), 'rgb(255, 255, 255)');
 
     // Quitar el estado en uso: pide confirmación y el elemento se ve como el primero (Pendiente), sin borrar su estado
     await page.goto(`${server.url}#/p/${pid}/equipment`);
@@ -982,7 +982,7 @@ for (const desktop of [false, true]) {
 
     // La etiqueta del plano usa el último estado marcado (Comisionado, violeta)
     await openPlan(page, pid, 'eq-1');
-    await until(page, () => [...document.querySelectorAll('.equip-pin b')].some((b) => getComputedStyle(b).backgroundColor === 'rgb(124, 58, 237)'));
+    await until(page, () => [...document.querySelectorAll('#equip-links .equip-pin b')].some((b) => getComputedStyle(b).backgroundColor === 'rgb(124, 58, 237)'));
 
     // «Pendiente» quita todas las marcas
     await page.goto(`${server.url}#/p/${pid}/equipment`);

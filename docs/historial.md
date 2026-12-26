@@ -2595,3 +2595,11 @@ en el mismo commit que el cambio.
     - **Precaución**: fuera `alpha: false` de los lienzos (nº 261): sin contenido, un lienzo opaco puede verse negro. No se pudo reproducir aquí. Misma fluidez al ampliar
       (48-52 fotogramas por segundo frente a 48-54, dentro del ruido), con ~13 % más de trabajo de la gráfica.
     - Pruebas: tres en `openplan.test.mjs` (fallan con la v269).
+
+265. **Los equipos y los metrados llegan con el plano al deslizar (v271)**. El usuario notaba que, al pasar de plano, los nombres de sus equipos tardaban en aparecer. El plano vecino que
+    asoma (nº 243) llevaba tareas, fotos, enlaces y anotaciones, pero no las etiquetas de Equipos/Tableros ni los recorridos de Metrados: se leían del almacenamiento después de llegar.
+    - `equipOverlay` (`equiplayer.js`) y `runsOverlay` (`viewerruns.js`) los añaden a la copia del vecino, respetando los interruptores de 👁 (también en los vecinos ya preparados).
+    - Esa copia no se quita hasta que las capas propias están pintadas (`ready`), para que no desaparezcan un momento.
+    - La última lista de equipos queda en memoria (`knownItems`): al pasar varios planos seguidos, sin vecino preparado, las etiquetas salen con el plano y se releen después.
+    - En el visor, buscar etiquetas siempre dentro de `#equip-links` (hay otras en los vecinos).
+    - Pruebas: dos en `swipe.test.mjs` (teléfono y PC, con lecturas de 0,5 s), que fallan con la v270.

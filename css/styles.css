@@ -2379,8 +2379,8 @@ html[data-nav="sheet"] #view > *, #view.entered > *, #view.entered .folder-body 
 .stage.lite > img { clip-path: inset(50%); } /* sigue en su sitio, pero ni se pinta ni se descomprime (nº 258) */
 .stage-ghost { position: absolute; left: 0; top: 0; transform-origin: 0 0; pointer-events: none; }
 .stage > .stage-ghost { width: 100%; height: 100%; z-index: 4; }
-.stage-ghost > .markups { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; }
-.stage.arriving > :is(.markups, .pins) { visibility: hidden; }
+.stage-ghost > :is(.markups, .runs) { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; }
+.stage.arriving > :is(.markups, .pins, .runs, .equip-links) { visibility: hidden; }
 #view-rail.intro-off .rail-tools { animation: none; }
 
 /* nº 169-170 · Equipos por carpeta: botón desplegable con la carpeta elegida y menú con el árbol de carpetas y subcarpetas

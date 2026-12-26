@@ -31,8 +31,13 @@ function itemOf(ctx, doc) {
 export async function loadItems(ctx) {
   await separateByFolder(ctx);
   const docs = await equipDocs(ctx.project.id);
-  return docs.filter((d) => !d.dismissed).map((d) => itemOf(ctx, d)).sort((a, b) => byCode(a.display, b.display));
+  const items = docs.filter((d) => !d.dismissed).map((d) => itemOf(ctx, d)).sort((a, b) => byCode(a.display, b.display));
+  last = { pid: ctx.project.id, items };
+  return items;
 }
+// Última lista leída: al cambiar de plano las etiquetas salen con ella al momento, mientras se vuelve a leer (nº 265)
+let last = null;
+export const knownItems = (ctx) => (last?.pid === ctx.project.id ? last.items : null);
 
 /**
  * Cada carpeta, sus elementos (nº 182). Un documento que tiene puntos en planos de otra carpeta (datos de versiones anteriores
