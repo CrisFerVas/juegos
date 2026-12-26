@@ -411,6 +411,7 @@ de este archivo y del código remiten a él. Al terminar una funcionalidad, aña
 - `node --check` no detecta importaciones de nombres que no existen: por eso `scripts/check.mjs` las revisa aparte
   (análisis con expresiones regulares: `export const/function/class`, `export { }` y `export const { a, b } = obj`).
 - **CI de GitHub** (verde desde el nº 215; antes fallaba desde la v216 sin que se viera): es más lenta y con otras fuentes que el
-  contenedor. En pruebas: Enter con `page.press(<campo>, 'Enter')`, no `keyboard.press` (`modal()` enfoca su primer campo a los 30 ms);
+  contenedor. En pruebas: Enter con `page.press(<campo>, 'Enter')`, no `keyboard.press` (`modal()` enfoca su primer campo a los 30 ms;
+  por lo mismo, en una ventana con varios campos esperar a que ese primero tenga el cursor antes del primer `fill`, o un texto acaba en otro campo, nº 267);
   medidas de diseño con margen (no igualdades al píxel); recargar tras usar el almacenamiento privado (`navigator.storage.getDirectory`)
   tumba su navegador. Tras subir, mirar el resultado: `gh api "repos/CrisFerVas/juegos/actions/runs?head_sha=<sha>"` (run «Pruebas»).

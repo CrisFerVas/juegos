@@ -106,6 +106,8 @@ for (const desktop of [false, true]) {
     await page.evaluate(() => (location.hash = '#/account'));
     await page.waitForFunction(() => /Activada/.test(document.querySelector('#two-step-status')?.textContent));
     await page.click('#two-step');
+    // La ventana pone el cursor en su primer campo a los 30 ms: si cae a mitad del segundo `fill`, el código acaba en la contraseña
+    await page.waitForFunction(() => document.activeElement?.matches('.modal [name=password]'));
     await page.fill('.modal [name=password]', 'otra-frase-distinta');
     await page.fill('.modal [name=code]', codes[2]);
     await submit();
