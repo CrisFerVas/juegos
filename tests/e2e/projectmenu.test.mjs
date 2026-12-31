@@ -77,7 +77,7 @@ for (const desktop of [false, true]) {
     // La lista se rehace tras borrar: con la máquina cargada el primer clic podía caer en el botón que se estaba sustituyendo
     await settle(page);
     await page.waitForTimeout(300);
-    const [chooserEv] = await Promise.all([page.waitForEvent('filechooser', { timeout: 15000 }), page.locator('#import').click()]);
+    const [chooserEv] = await Promise.all([page.waitForEvent('filechooser', { timeout: 15000 }), page.locator(desktop ? '.home-side [data-side=import]' : '#import').click()]);
     await chooserEv.setFiles({ name: file.suggestedFilename(), mimeType: 'application/zip', buffer: zip });
     await page.waitForSelector('.project-card >> text=Oficinas Centro Norte', { timeout: 15000 });
     assert.deepEqual(await counts(page, pid), before, 'vuelve completo');

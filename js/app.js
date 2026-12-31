@@ -7,7 +7,8 @@ import { statusOf, isOverdue } from './core/db.js';
 import { session, initSession, onSync, logout, canEdit, roleOf, ROLE_LABELS, syncNow, acceptInvite, updateAccount, api } from './core/sync.js';
 import { renderAuth } from './views/auth.js';
 import { renderAccount } from './views/account.js';
-import { renderProjects } from './views/projects.js';
+import { renderProjects, projectForm, importFiles } from './views/projects.js';
+import { renderHomeTasks, renderHomePhotos } from './views/homelists.js';
 import { renderDashboard } from './views/dashboard.js';
 import { renderPlans } from './views/plans.js';
 import { renderViewer } from './views/viewer.js';
@@ -324,8 +325,10 @@ async function route() {
     const account = parts[0] === 'account';
     const config = parts[0] === 'config';
     const receive = parts[0] === 'recibir'; // enlace o QR de «Compartir proyecto» (nº 128)
-    document.title = account ? 'PlanMark · Mi cuenta' : config ? 'PlanMark · Configuración' : receive ? 'PlanMark · Recibir un proyecto' : 'PlanMark · Proyectos';
-    current = account || config || receive ? null : { projects: true };
+    const list = { tareas: 'Tareas', fotos: 'Fotos recientes' }[parts[0]]; // de todos los proyectos (nº 282)
+    const home = !account && !config && !receive; // con el menú lateral en PC
+    document.title = list ? `PlanMark · ${list}` : account ? 'PlanMark · Mi cuenta' : config ? 'PlanMark · Configuración' : receive ? 'PlanMark · Recibir un proyecto' : 'PlanMark · Proyectos';
+    current = home ? { projects: true } : null;
     document.body.classList.remove('readonly');
     app.innerHTML = `
       <header class="topbar">
@@ -335,13 +338,21 @@ async function route() {
         <button class="icon-btn app-menu-btn" data-appmenu title="Configuración de la app" aria-label="Configuración de la app" aria-haspopup="menu">${icon('settings')}</button>
         ${userMenu()}
       </header>
-      <main class="page" id="view"></main>`;
+      ${home ? '<div class="home-shell"><aside class="sidebar home-side" aria-label="Menú de inicio"></aside>' : ''}
+      <main class="page" id="view"></main>${home ? '</div>' : ''}`;
     bindChrome();
+    app.querySelector('.home-side')?.addEventListener('click', (e) => {
+      const act = e.target.closest('[data-side]')?.dataset.side;
+      if (act === 'new') projectForm();
+      else if (act === 'import') importFiles(() => (location.hash.replace(/^#\/?/, '') ? navigate('#/') : route()));
+    });
     if (account) await renderAccount(document.getElementById('view'));
     else if (receive) await renderReceive(document.getElementById('view'), new URLSearchParams(query));
     else if (config) {
       await renderAppSettings(document.getElementById('view'), parts[1] || '');
-    } else {
+    } else if (parts[0] === 'tareas') await renderHomeTasks(document.getElementById('view'), parts[1] || '');
+    else if (parts[0] === 'fotos') await renderHomePhotos(document.getElementById('view'), loadContext);
+    else {
       await renderProjects(document.getElementById('view'));
     }
     if (token === renderToken) setTimeout(markEntered, 180);

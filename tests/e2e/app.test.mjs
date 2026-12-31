@@ -603,12 +603,12 @@ for (const desktop of [false, true]) {
     assert.equal(await page.locator('.empty .home-tut').isVisible(), true);
     await loadDemo(page);
     await page.goto(`${server.url}#/`);
-    await page.click('.home-more .home-tut');
+    await page.click(desktop ? '.home-side a[href="#/config/tutoriales"]' : '.home-more .home-tut');
     await page.waitForSelector('.tut-item');
     await settle(page);
     await page.goBack();
     await page.waitForSelector('.project-card');
-    await page.click('.home-more .home-tut');
+    await page.click(desktop ? '.home-side a[href="#/config/tutoriales"]' : '.home-more .home-tut');
     await page.waitForSelector('.tut-item');
     await settle(page);
     const n = await page.locator('.tut-item').count();

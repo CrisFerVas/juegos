@@ -2758,3 +2758,10 @@ en el mismo commit que el cambio.
     - **No aplicado**: su icono de descarga en las miniaturas (se queda el del nº 280) y el tope de la capa de anotaciones al ampliar (`viewport.js`), que además relajaba una prueba. Medido con densidad 2,8 y 60
       anotaciones y 60 pines: misma fluidez, más dibujo en el zoom normal (~258 → ~349 ms) y menos solo muy ampliado (~334 → ~286 ms).
     - Pruebas: `resume.test.js` (servidor), `fieldtools.test.mjs`, dos en `teamsync`, una en `cloudbackup`, y casos nuevos en `photos`, `photoreport` y `roundtrip`.
+282. **Inicio en PC a todo el ancho (v288)**: el usuario lo veía «muy vacío y simple»; de cinco propuestas con imágenes eligió la 1 (panel lateral). Solo desde 901 px de ancho y 541 de alto: el teléfono, también en
+     horizontal, sigue igual (`.home-side`, `.home-pc`).
+    - `views/homeside.js`: menú lateral (tareas de todos los proyectos con su número, fotos recientes, los 10 proyectos más recientes, nuevo, tutoriales, importar, configuración), cifras y «Para atender» (6 tareas:
+      primero lo vencido, luego por fecha y por prioridad) con la última copia. Lo que ya está en el menú se quita de la página.
+    - `views/homelists.js`: listas de todos los proyectos, `#/tareas/<abiertas|vencidas|verificar|mias>` y `#/fotos` (las 120 últimas; al tocar una se abre en su proyecto con `?see=`).
+    - «Mis tareas» solo sale con servidor (las asignadas a la cuenta); sin él es «Tareas abiertas», porque no hay cuenta que diga cuáles son suyas.
+    - Pruebas: `homepc.test.mjs`; las pantallas nuevas, en `overflow.test.mjs`. Propuestas descartadas: proyecto a la vista, tabla, seguir donde lo dejaste y semana de obra.

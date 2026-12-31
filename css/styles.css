@@ -3138,3 +3138,63 @@ button.run-row { cursor: pointer; }
 .install-steps { margin: 8px 0 0; padding-left: 1.3em; display: flex; flex-direction: column; gap: 8px; font-size: var(--fs-small); line-height: 1.45; }
 /* El menú de medir, por encima del nombre del plano (el botón queda abajo en vertical) */
 @media (orientation: portrait) { [data-vgroup="scale"] > .flyout { top: auto; bottom: 0; transform: none; transform-origin: bottom right; } }
+
+/* =========================================================================
+   Nº 282 · Inicio en PC: menú lateral, cifras y «Para atender», a todo el ancho. En el teléfono (también en horizontal) no se ve
+   nada de esto y el inicio sigue igual.
+   ========================================================================= */
+.home-side, .home-pc { display: none; }
+.home-dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.home-filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.home-filters .chip { text-decoration: none; }
+.home-list { padding: 4px 18px; }
+.home-row { display: grid; grid-template-columns: 10px minmax(0, 1fr); gap: 4px 12px; align-items: center; padding: 12px 0; color: var(--text); font-size: var(--fs-small); }
+.home-row > * { overflow-wrap: anywhere; min-width: 0; }
+.home-row > :nth-child(n + 3) { grid-column: 2; }
+.home-row > :empty:not(.home-dot) { display: none; }
+.home-row strong { font-weight: 600; font-size: var(--fs-body); }
+.home-row + .home-row, .home-task, .home-copy { border-top: 1px solid var(--card-line); }
+.home-photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 14px; }
+.home-photo { display: grid; gap: 2px; min-width: 0; align-content: start; color: var(--text); }
+.home-photo > :is(strong, small) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-photo strong { margin-top: 6px; font-size: var(--fs-small); font-weight: 600; }
+@media (min-width: 901px) and (min-height: 541px) {
+  .home-shell { display: grid; grid-template-columns: var(--sidebar) minmax(0, 1fr); align-items: start; }
+  .home-shell > .home-side { display: flex; top: 56px; height: calc(100vh - 56px); padding-top: 8px; overflow: hidden auto; scrollbar-width: thin; scrollbar-color: var(--side-line) transparent; border-right: 1px solid var(--side-line); }
+  .home-side .nav-item { min-height: 40px; border: 0; background: transparent; font-family: inherit; text-align: left; cursor: pointer; }
+  .home-side .nav-item.active { background: var(--side-on); }
+  .home-side .nav-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .home-side .sidebar-foot { gap: 1px; }
+  .home-side-title { padding: 8px 19px 6px; color: var(--side-muted); font-size: var(--fs-small); font-weight: 650; }
+  .home-shell > .page { width: 100%; max-width: 1720px; margin: 0; padding: 28px 32px 40px; }
+  .home-shell .home-hero { margin-bottom: 20px; }
+  /* Lo que ya está en el menú lateral */
+  .home-shell .home-col :is(#new, #import, .home-tut) { display: none; }
+  .home-kpis { display: grid; grid-template-columns: repeat(4, 1fr); margin-bottom: 24px; }
+  .home-kpis .kpi { color: var(--text); }
+  .home-attend { display: block; padding: 18px 20px 8px; margin-top: 24px; }
+  .home-attend .home-sec-head { margin-bottom: 12px; }
+  .home-task { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; gap: 3px 12px; align-items: baseline; padding: 12px 0; color: var(--text); }
+  .home-task strong { grid-column: 2 / -1; font-size: var(--fs-small); font-weight: 650; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .home-task small:nth-of-type(1) { grid-column: 2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .home-task .text-danger { font-weight: 650; }
+  .home-none { padding: 0 0 14px; margin: 0; }
+  .home-copy { display: grid; gap: 2px; padding: 14px 0 12px; color: var(--text); }
+  .home-copy strong { font-size: var(--fs-body); font-weight: 650; }
+  .home-shell .project-grid { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; }
+  .home-shell .project-card { max-width: 640px; }
+  .home-shell .project-cover { height: 190px; }
+  .home-row { grid-template-columns: 10px minmax(0, 2.4fr) minmax(0, 1.1fr) minmax(0, 1.3fr) 170px; gap: 16px; min-height: 48px; padding: 8px 0; }
+  .home-row > :nth-child(n + 3) { grid-column: auto; }
+  .home-row > :empty:not(.home-dot) { display: block; }
+  .home-row > :last-child { text-align: right; }
+  .home-photos { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
+}
+@media (min-width: 1200px) and (min-height: 541px) {
+  .home-cols { display: grid; grid-template-columns: minmax(0, 1fr) clamp(300px, 24%, 380px); gap: 24px; align-items: start; }
+  .home-attend { margin-top: 0; }
+}
+@media (hover: hover) and (pointer: fine) {
+  :is(.home-task, .home-row, .home-copy):hover strong, .home-photo:hover strong { color: var(--accent); }
+  .home-kpis a.kpi:hover { background: var(--surface-2); }
+}

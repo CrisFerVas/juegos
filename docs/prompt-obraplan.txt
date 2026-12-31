@@ -44,7 +44,7 @@ numeradas y dime en qué orden van. Todo el texto de la interfaz y los comentari
 
 3. ESTRUCTURA Y NAVEGACIÓN
 --------------------------
-- Pantalla de inicio: lista de proyectos (tarjetas), botón flotante "+" para crear, cargar proyecto de ejemplo
+- Pantalla de inicio (en PC: menú lateral, cifras y tareas por atender de todos los proyectos): lista de proyectos (tarjetas), botón flotante "+" para crear, cargar proyecto de ejemplo
   e importar copia. Arriba a la derecha, un botón ⚙ que despliega un menú (vidrio esmerilado) con la
   CONFIGURACIÓN DE LA APP (ver sección 12).
 - Al abrir un proyecto se entra directamente en PLANOS.

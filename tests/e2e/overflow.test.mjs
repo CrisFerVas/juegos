@@ -60,7 +60,7 @@ for (const desktop of [false, true]) {
       const look = async (where) => bad.push(...(await page.evaluate(spills)).map((x) => `${where}: ${x}`));
       const config = ['perfil', 'apariencia', 'fotos', 'avisos', 'copia', 'tutoriales', 'comentarios', 'almacenamiento', 'diagnostico', 'acerca', 'restablecer'];
       const sections = ['dashboard', 'plans', 'tasks', 'photos', 'equipment', 'boards', 'metrados', 'models', 'forms', 'team', 'settings', 'trash'];
-      for (const hash of ['#/', ...config.map((s) => `#/config/${s}`), ...sections.map((s) => `#/p/${id}/${s}`)]) {
+      for (const hash of ['#/', '#/tareas/abiertas', '#/fotos', ...config.map((s) => `#/config/${s}`), ...sections.map((s) => `#/p/${id}/${s}`)]) {
         await go(hash);
         await look(hash);
       }

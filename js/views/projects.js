@@ -1,10 +1,11 @@
-import { db, createProject, importProject, statusOf, isOverdue, fileUrl } from '../core/db.js';
+import { createProject, importProject, statusOf, isOverdue, fileUrl } from '../core/db.js';
 import { icon } from '../core/icons.js';
 import { esc, onGone, modal, toast, progressToast, pickFiles, fmtDateTime, userName } from '../core/ui.js';
 import { session, roleOf, ROLE_LABELS } from '../core/sync.js';
 import { lastBackupAt } from './diagnostics.js';
 import { logError } from '../core/errors.js';
 import { addSelfToNewProjects } from '../core/profile.js';
+import { homeData, fillHomeSide, homeStats, homeAttend } from './homeside.js';
 import { isInstalled, canOfferInstall, onInstallChange, triggerInstall } from '../core/install.js';
 
 const BACKUP_WARN_DAYS = 7;
@@ -111,15 +112,15 @@ function greeting() {
 }
 
 export async function renderProjects(view) {
-  const [projects, allTasks, sheets] = await Promise.all([db.all('projects'), db.all('tasks'), db.all('sheets')]);
-  const tasks = allTasks.filter((t) => !t.trashedAt); // las de la papelera no cuentan (nº 81)
-  projects.sort((a, b) => b.updatedAt - a.updatedAt);
-  // Inicio = solo los proyectos (nº 83): el resumen de tareas está en el Panel de cada proyecto
+  const data = await homeData();
+  const { projects, tasks, sheets } = data;
+  fillHomeSide(data, 'home');
+  // En el teléfono, solo los proyectos (nº 83); en PC, además, las cifras y «Para atender» (nº 282)
 
   const stats = (pid) => {
     const t = tasks.filter((x) => x.projectId === pid);
     const o = t.filter((x) => statusOf(x.status).open);
-    const sh = sheets.filter((x) => x.projectId === pid && !x.trashedAt);
+    const sh = sheets.filter((x) => x.projectId === pid);
     const cover = sh.sort((a, b) => (a.folder || '').localeCompare(b.folder || '') || a.name.localeCompare(b.name, 'es', { numeric: true }))[0];
     return { total: t.length, open: o.length, overdue: o.filter(isOverdue).length, plans: sh.length, cover, done: t.length - o.length };
   };
@@ -146,6 +147,8 @@ export async function renderProjects(view) {
         </div>
         <p class="small"><button class="link" id="import">Importar una copia de seguridad</button></p>
       </div>` : `
+      <div class="home-cols"><div class="home-col">
+      ${homeStats(data)}
       <div class="home-sec-head home-projects-head" id="projects">
         <h2>Proyectos</h2>
         <div class="home-tools">
@@ -189,6 +192,7 @@ export async function renderProjects(view) {
         <a class="btn btn-sm home-tut" href="#/config/tutoriales">${icon('play', 18)} Tutoriales</a>
       </div>
       ${backupWarning(projects.length > 0)}
+      </div>${homeAttend(data)}</div>
       <button class="fab mobile-only" id="new-fab" aria-label="Nuevo proyecto">${icon('plus', 28)}</button>`}
   `;
 
@@ -257,36 +261,39 @@ export async function renderProjects(view) {
       projectMenu(p, { onDeleted: () => renderProjects(view) });
     })
   );
-  view.querySelector('#import')?.addEventListener('click', async () => {
-    // Sin filtro por tipo (nº 238): Android pone en gris los archivos cuyo tipo no reconoce, y la copia para compartir es un PDF (o varios)
-    const files = await pickFiles({ multiple: true });
-    if (!files.length) return;
-    const [file] = files;
-    // Copia de la app (.zip, PDF o sus partes): se restaura igual que en ⚙ › Copia de seguridad. Se mira el contenido, no el nombre
-    if ((await file.slice(0, 1).text().catch(() => '')) !== '{') {
-      const pt = progressToast('Restaurando la copia', files.length === 1 ? file.name : `${files.length} archivos`);
-      try {
-        const { restoreFromZips } = await import('../backup/devicebackup.js');
-        const r = await restoreFromZips(files, (m, f) => pt.update(m, f));
-        pt.done(`${r.projects} proyecto${r.projects === 1 ? '' : 's'} y ${r.files} archivos`, 'Copia restaurada');
-        renderProjects(view);
-      } catch (err) {
-        if (!err.expected) logError('Importar copia')(err);
-        pt.fail(err.message || 'No se pudo leer la copia', 'No se pudo restaurar');
-      }
-      return;
-    }
-    try {
-      const p = await importProject(JSON.parse(await file.text()));
-      toast('Proyecto importado');
-      location.hash = `#/p/${p.id}/plans`;
-    } catch (err) {
-      toast(err.message || 'No se pudo importar', 'error');
-    }
-  });
+  view.querySelector('#import')?.addEventListener('click', () => importFiles(() => renderProjects(view)));
 }
 
-function projectForm() {
+/** Elegir un proyecto o una copia y restaurarla. `done` vuelve a pintar el inicio. */
+export async function importFiles(done) {
+  // Sin filtro por tipo (nº 238): Android pone en gris los archivos cuyo tipo no reconoce, y la copia para compartir es un PDF (o varios)
+  const files = await pickFiles({ multiple: true });
+  if (!files.length) return;
+  const [file] = files;
+  // Copia de la app (.zip, PDF o sus partes): se restaura igual que en ⚙ › Copia de seguridad. Se mira el contenido, no el nombre
+  if ((await file.slice(0, 1).text().catch(() => '')) !== '{') {
+    const pt = progressToast('Restaurando la copia', files.length === 1 ? file.name : `${files.length} archivos`);
+    try {
+      const { restoreFromZips } = await import('../backup/devicebackup.js');
+      const r = await restoreFromZips(files, (m, f) => pt.update(m, f));
+      pt.done(`${r.projects} proyecto${r.projects === 1 ? '' : 's'} y ${r.files} archivos`, 'Copia restaurada');
+      done();
+    } catch (err) {
+      if (!err.expected) logError('Importar copia')(err);
+      pt.fail(err.message || 'No se pudo leer la copia', 'No se pudo restaurar');
+    }
+    return;
+  }
+  try {
+    const p = await importProject(JSON.parse(await file.text()));
+    toast('Proyecto importado');
+    location.hash = `#/p/${p.id}/plans`;
+  } catch (err) {
+    toast(err.message || 'No se pudo importar', 'error');
+  }
+}
+
+export function projectForm() {
   modal({
     title: 'Nuevo proyecto',
     body: `
