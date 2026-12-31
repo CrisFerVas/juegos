@@ -594,7 +594,7 @@ for (const desktop of [false, true]) {
 }
 
 for (const desktop of [false, true]) {
-  test(`tutoriales (${desktop ? 'PC' : 'teléfono'}): pocos, en vídeo, con su texto; pausa, cierre y aviso sin conexión (nº 248)`, async () => {
+  test(`tutoriales (${desktop ? 'PC' : 'teléfono'}): al menos 12, en vídeo, con su texto; pausa, cierre y aviso sin conexión (nº 248 y 283)`, async () => {
     const { page, context, errors } = await newPhone(browser, { desktop });
     await openApp(page, server.url);
     await page.waitForTimeout(800);
@@ -612,7 +612,8 @@ for (const desktop of [false, true]) {
     await page.waitForSelector('.tut-item');
     await settle(page);
     const n = await page.locator('.tut-item').count();
-    assert.ok(n >= 6 && n <= 9, `son pocos (${n})`);
+    assert.ok(n >= 12, `faltan tutoriales (${n})`);
+    assert.equal(await page.locator('.tut-group').count(), 4, 'por grupos');
     // Todas las portadas y todos los vídeos existen y se pueden reproducir
     const bad = await page.evaluate(async () => {
       const { TUTORIALS } = await import('/js/core/tutorials.js');
@@ -645,9 +646,25 @@ for (const desktop of [false, true]) {
     if (desktop) await page.keyboard.press('Escape');
     else await page.click('[data-tut=close]');
     await page.waitForSelector('.tut-wrap', { state: 'detached' });
-    if (!desktop) {
+    await page.waitForFunction(() => !history.state?.ovl);
+    // El del PC es apaisado: también cabe, y no se deforma
+    const wideFits = async (where) => {
+      await page.click('.tut-item[data-open-tut="pc"]');
+      await page.waitForFunction(() => document.querySelector('.tut-card video').videoWidth > 0);
+      const [c, r, size] = [await page.locator('.tut-card').boundingBox(), await page.evaluate(() => {
+        const v = document.querySelector('.tut-card video');
+        return [v.videoWidth / v.videoHeight, v.clientWidth / v.clientHeight];
+      }), page.viewportSize()];
+      assert.ok(c.x >= 0 && c.y >= 0 && c.x + c.width <= size.width && c.y + c.height <= size.height, `el del PC cabe entero (${where})`);
+      assert.ok(Math.abs(r[0] - r[1]) < 0.06, `el del PC, con su forma (${where}): ${r}`);
+      await page.click('[data-tut=close]');
+      await page.waitForSelector('.tut-wrap', { state: 'detached' });
       await page.waitForFunction(() => !history.state?.ovl);
+    };
+    await wideFits('normal');
+    if (!desktop) {
       await page.setViewportSize({ width: 830, height: 380 }); // en horizontal
+      await wideFits('horizontal');
       await page.click('.tut-item[data-open-tut="medir"]');
       const c = await page.locator('.tut-card').boundingBox();
       assert.ok(c.y >= 0 && c.y + c.height <= 380, 'cabe en horizontal');

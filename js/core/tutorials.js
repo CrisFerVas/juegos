@@ -1,5 +1,5 @@
-// Tutoriales (nº 84 y 248): vídeos cortos de la propia app, con el dedo dibujado, en Configuración › Tutoriales. Pocos y de lo que
-// más se usa. Se graban con `npm run tutoriales`, que deja tutoriales/<id>.webm, su portada .webp y los textos de tutcues.js.
+// Tutoriales (nº 84 y 248): vídeos cortos de la propia app, con una mano dibujada, en Configuración › Tutoriales (nº 283:
+// por grupos). Se graban con `npm run tutoriales`, que deja tutoriales/<id>.webm, su portada .webp y los textos de tutcues.js.
 // No salen solos, salvo los de funciones en pruebas (`note`), que se abren la primera vez que se usan para avisar.
 import { esc, trackOverlay } from './ui.js';
 import { icon } from './icons.js';
@@ -8,19 +8,27 @@ import { TUT_CUES } from './tutcues.js';
 const SEEN_KEY = 'obraplan.tutorialsSeen';
 
 const ALL = [
-  { id: 'planos', title: 'Moverte por los planos' },
-  { id: 'tareas', title: 'Crear una tarea' },
-  { id: 'anotar', title: 'Dibujar y resaltar' },
-  { id: 'medir', title: 'Medir' },
-  { id: 'fotos', title: 'Fotos en el plano' },
-  { id: 'equipos', title: 'Equipos y tableros' },
-  { id: 'modelos3d', title: 'Modelo 3D' },
-  { id: 'copias', title: 'Copia de seguridad' },
-  { id: 'metrar', title: 'Metrados (beta)', note: 'Función beta, en pruebas: comprueba las medidas importantes por otro medio.' },
+  { id: 'proyecto', group: 'Planos', title: 'Crear un proyecto y subir planos' },
+  { id: 'planos', group: 'Planos', title: 'Moverte por los planos' },
+  { id: 'anotar', group: 'Planos', title: 'Dibujar y resaltar' },
+  { id: 'medir', group: 'Planos', title: 'Medir' },
+  { id: 'equipos', group: 'Planos', title: 'Equipos y tableros' },
+  { id: 'metrar', group: 'Planos', title: 'Metrados (beta)', note: 'Función beta, en pruebas: comprueba las medidas importantes por otro medio.' },
+  { id: 'fotos', group: 'Fotos', title: 'Fotos en el plano' },
+  { id: 'editarfoto', group: 'Fotos', title: 'Anotar y medir en una foto' },
+  { id: 'album', group: 'Fotos', title: 'Ver y descargar las fotos' },
+  { id: 'tareas', group: 'Tareas y partes', title: 'Crear una tarea' },
+  { id: 'seguimiento', group: 'Tareas y partes', title: 'Comentar y completar' },
+  { id: 'informe', group: 'Tareas y partes', title: 'Informe en PDF o Word' },
+  { id: 'partes', group: 'Tareas y partes', title: 'Partes con firma' },
+  { id: 'modelos3d', group: 'Más', title: 'Modelo 3D' },
+  { id: 'copias', group: 'Más', title: 'Copia de seguridad' },
+  { id: 'pc', group: 'Más', title: 'PlanMark en el PC' },
   // Solo se abre desde su propia herramienta
   { id: 'recortar', title: 'Recortar resaltado', note: 'Función experimental: si algo no queda bien, usa Deshacer.', hidden: true },
 ];
-export const TUTORIALS = ALL.filter((t) => !t.hidden && TUT_CUES[t.id]).map((t) => ({ ...t, secs: TUT_CUES[t.id].secs, cover: fileOf(t.id, 'webp') }));
+export const TUTORIALS = ALL.filter((t) => !t.hidden && TUT_CUES[t.id]).map((t) => ({ ...t, secs: TUT_CUES[t.id].secs, wide: TUT_CUES[t.id].wide, cover: fileOf(t.id, 'webp') }));
+export const TUTORIAL_GROUPS = [...new Set(TUTORIALS.map((t) => t.group))].map((name) => ({ name, items: TUTORIALS.filter((t) => t.group === name) }));
 
 function fileOf(id, ext) {
   return new URL(`../../tutoriales/${id}.${ext}`, import.meta.url).href;
@@ -45,11 +53,11 @@ function markSeen(id) {
 export function openTutorial(id) {
   const tut = ALL.find((t) => t.id === id);
   if (!tut || !TUT_CUES[id] || document.querySelector('.tut-wrap:not(.closing)')) return;
-  const { cues } = TUT_CUES[id];
+  const { cues, wide } = TUT_CUES[id];
   const wrap = document.createElement('div');
   wrap.className = 'tut-wrap';
   wrap.innerHTML = `
-    <section class="tut-card" role="dialog" aria-modal="true" aria-label="${esc(tut.title)}">
+    <section class="tut-card${wide ? ' tut-wide' : ''}" role="dialog" aria-modal="true" aria-label="${esc(tut.title)}">
       <header class="tut-head">
         <h2>${esc(tut.title)}</h2>
         <button type="button" class="icon-btn" data-tut="close" aria-label="Cerrar">${icon('close', 20)}</button>

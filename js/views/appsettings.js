@@ -15,7 +15,7 @@ import { currentTheme, currentColors, setTheme, setColors } from '../core/theme.
 import { resetPrefs } from '../core/prefs.js';
 import { renderDiagnostics } from './diagnostics.js';
 import { renderFeedback } from './feedback.js';
-import { TUTORIALS, openTutorial } from '../core/tutorials.js';
+import { TUTORIAL_GROUPS, openTutorial } from '../core/tutorials.js';
 import { isInstalled, canOfferInstall, onInstallChange, triggerInstall } from '../core/install.js';
 
 /** Secciones (también son las opciones del menú ⚙ de la barra). */
@@ -162,11 +162,13 @@ export async function renderAppSettings(view, section = '') {
         <section class="card config-card" id="sec-tutoriales">
           <h3>${appIcon('tutoriales', 30)} Tutoriales</h3>
           <p class="muted small">Vídeos de unos segundos. Toca uno para verlo.</p>
-          <div class="tut-list" id="tut-list">${TUTORIALS.map((t) => `
-            <button type="button" class="tut-item" data-open-tut="${t.id}">
+          <div id="tut-list">${TUTORIAL_GROUPS.map((g) => `
+            <h4 class="tut-group">${esc(g.name)}</h4>
+            <div class="tut-list">${g.items.map((t) => `
+            <button type="button" class="tut-item${t.wide ? ' tut-item-wide' : ''}" data-open-tut="${t.id}">
               <span class="tut-thumb"><img src="${t.cover}" alt="" loading="lazy" decoding="async" /><span class="tut-play">${icon('play', 16)}</span><em>${t.secs} s</em></span>
               <strong>${esc(t.title)}</strong>
-            </button>`).join('')}</div>
+            </button>`).join('')}</div>`).join('')}</div>
         </section>
 
         <section class="card config-card" id="sec-comentarios">

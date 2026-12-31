@@ -2765,3 +2765,13 @@ en el mismo commit que el cambio.
     - `views/homelists.js`: listas de todos los proyectos, `#/tareas/<abiertas|vencidas|verificar|mias>` y `#/fotos` (las 120 últimas; al tocar una se abre en su proyecto con `?see=`).
     - «Mis tareas» solo sale con servidor (las asignadas a la cuenta); sin él es «Tareas abiertas», porque no hay cuenta que diga cuáles son suyas.
     - Pruebas: `homepc.test.mjs`; las pantallas nuevas, en `overflow.test.mjs`. Propuestas descartadas: proyecto a la vista, tabla, seguir donde lo dejaste y semana de obra.
+283. **Tutoriales nuevos, con mano y más calidad (v289)**: el usuario pidió ponerlos al día con la interfaz actual, al menos 12, más realistas y fluidos, y con una mano transparente que haga los gestos.
+    - 16 en la lista (más «Recortar», que solo se abre desde su herramienta), en cuatro grupos: Planos, Fotos, Tareas y partes, Más. Nuevos: crear un proyecto y subir planos, anotar y medir en una foto, ver y
+      descargar las fotos, comentar y completar una tarea, informe, partes con firma y PlanMark en el PC (apaisado, `pc: true` en la escena → `wide` en `tutcues.js` → `.tut-wide`). Los demás, grabados de nuevo.
+    - **Fluidez**: grabando en directo salían unos 10-20 fotogramas por segundo. Ahora la app va 5 veces más despacio (`slowClock`: temporizadores, fotogramas, hora de los gestos; las animaciones del CSS con
+      `Animation.setPlaybackRate`) y el vídeo se acelera lo mismo: 50 por segundo. En las escenas, `sleep` es tiempo del vídeo y `real`, tiempo del ordenador.
+    - **Calidad**: 1080×2160 (antes 720×1440); el del PC, 1600×900.
+    - **Mano** (`scripts/tutmano.mjs`, `showHand`): la primera (realista, con brazo) no le gustó; mandó de modelo la mano de icono blanca con contorno oscuro. Dibujada por código; toca con el índice y pellizca con
+      índice y pulgar siguiendo los toques de verdad, se acerca antes de tocar y se aparta al terminar. En el PC se ve el puntero del ratón.
+    - Encontrado al grabar y corregido: «Desde / Hasta» del informe salía siempre (la rejilla `.row2` ganaba a `hidden`) y «Completada» se partía en dos líneas al editar una tarea en el teléfono.
+    - Pruebas: la de tutoriales de `app.test.mjs` pide al menos 12, los cuatro grupos y que el apaisado quepa sin deformarse en teléfono (vertical y horizontal) y PC.

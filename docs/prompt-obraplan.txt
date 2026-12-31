@@ -100,8 +100,8 @@ numeradas y dime en qué orden van. Todo el texto de la interfaz y los comentari
   Solo se puede anotar DENTRO de la hoja (empezar fuera mueve el plano; lo que sale se ajusta al borde).
 - BUSCAR TEXTO escrito en los planos PDF (p. ej. el nombre de un equipo): desde el buscador de Planos aparecen
   los planos que lo contienen; al abrir uno se centra y resalta brevemente la coincidencia (con ˄ ˅ si hay varias).
-- TUTORIALES: en Configuración › Tutoriales, unos pocos vídeos cortos (10-20 s) grabados con la propia app, con el dedo
-  dibujado y una frase debajo que cambia con el vídeo; se repiten solos y se paran al tocarlos. No salen solos, salvo los de
+- TUTORIALES: en Configuración › Tutoriales, 16 vídeos cortos por grupos (10-20 s) grabados con la propia app, con una mano
+  transparente que hace los gestos y una frase debajo que cambia con el vídeo; se repiten solos y se paran al tocarlos. No salen solos, salvo los de
   funciones en pruebas la primera vez que se usan.
 - PC con teclado: Ctrl+F buscar texto, Ctrl+Z / Ctrl+Y deshacer/rehacer, Supr eliminar y Ctrl+D copiar la
   anotación seleccionada, Intro terminar y Retroceso quitar el último tramo, Esc cerrar.

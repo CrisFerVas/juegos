@@ -1,90 +1,155 @@
 // Generado por scripts/tutoriales.mjs: duración de cada vídeo y sus textos con el segundo en que salen. No editar a mano.
 export const TUT_CUES = {
+  "proyecto": {
+    "secs": 15,
+    "cues": [
+      [0, "Toca + para crear un proyecto"],
+      [2.3, "Ponle nombre y créalo"],
+      [6.5, "Elige los planos en PDF o imagen"],
+      [10.3, "Listo: tócalo para abrirlo"]
+    ]
+  },
   "planos": {
-    "secs": 14,
+    "secs": 16,
     "cues": [
       [0, "Abre la carpeta y toca un plano"],
-      [4.3, "Separa dos dedos para acercarte"],
-      [10.4, "Desliza para ver el siguiente plano"]
+      [5, "Separa dos dedos para acercarte"],
+      [11.4, "Desliza para ver el siguiente plano"]
     ]
   },
   "tareas": {
-    "secs": 10,
+    "secs": 13,
     "cues": [
       [0, "Toca el pin de la barra"],
-      [1.9, "Toca el punto del problema"],
-      [2.9, "Escribe qué pasa y guarda"],
-      [7.8, "Queda como un pin en el plano"]
+      [2.3, "Toca el punto del problema"],
+      [3.7, "Escribe qué pasa y guarda"],
+      [10.1, "Queda como un pin en el plano"]
+    ]
+  },
+  "seguimiento": {
+    "secs": 15,
+    "cues": [
+      [0, "En Tareas, toca la que quieras ver"],
+      [3.4, "Escribe un comentario"],
+      [7.5, "Al acabar: Editar › Completada"],
+      [12.1, "Quien la revisa la verifica"]
+    ]
+  },
+  "informe": {
+    "secs": 10,
+    "cues": [
+      [0, "En Tareas, pulsa Informe"],
+      [3.1, "Elige PDF o Word"],
+      [6, "Pulsa Crear informe"],
+      [7.5, "El archivo queda en Descargas"]
     ]
   },
   "anotar": {
-    "secs": 13,
+    "secs": 15,
     "cues": [
       [0, "Toca el lápiz para dibujar"],
-      [1.9, "Dibuja con un dedo"],
-      [5, "Cambia el color o la herramienta"],
-      [10.7, "Toca ✓ para terminar"]
+      [2.3, "Dibuja con un dedo"],
+      [4.9, "Cambia el color o la herramienta"],
+      [12.5, "Toca ✓ para terminar"]
     ]
   },
   "medir": {
-    "secs": 14,
+    "secs": 11,
     "cues": [
-      [0, "Toca el lápiz y luego la regla"],
-      [3.8, "Comprueba la escala del plano"],
-      [6.6, "Arrastra de un punto a otro"],
-      [12.2, "La medida sale en metros"]
+      [0, "Toca la regla de la barra"],
+      [2.5, "Elige Medir distancia"],
+      [4.1, "Arrastra de un punto a otro"],
+      [8.9, "La medida sale en metros"]
     ]
   },
   "fotos": {
-    "secs": 11,
+    "secs": 13,
     "cues": [
       [0, "Toca la cámara de la barra"],
-      [1.8, "Toca dónde estás en el plano"],
-      [5, "Haz la foto y pulsa Listo"],
-      [8.3, "Toca el icono para verla"]
+      [2.2, "Toca dónde estás en el plano"],
+      [6.4, "Haz la foto y pulsa Listo"],
+      [10.5, "Toca el icono para verla"]
+    ]
+  },
+  "editarfoto": {
+    "secs": 17,
+    "cues": [
+      [0, "Abre una foto y toca el lápiz"],
+      [4.7, "Con la medida, arrastra la flecha"],
+      [8.5, "Escribe la medida que tomaste"],
+      [11.8, "También puedes señalar con una nube"]
+    ]
+  },
+  "album": {
+    "secs": 17,
+    "cues": [
+      [0, "Fotos reúne las de todo el proyecto"],
+      [4.2, "Toca una para ver dónde se hizo"],
+      [8.6, "Con la flecha descargas esa foto"],
+      [10.9, "O elige varias y descárgalas juntas"]
     ]
   },
   "equipos": {
-    "secs": 12,
+    "secs": 15,
     "cues": [
       [0, "Toca + y elige qué agregar"],
-      [3, "Toca su sitio y escribe el nombre"],
-      [7.1, "Tócalo para cambiar su estado"]
+      [3.8, "Toca su sitio y escribe el nombre"],
+      [9.3, "Tócalo para cambiar su estado"]
+    ]
+  },
+  "partes": {
+    "secs": 18,
+    "cues": [
+      [0, "Pulsa Nuevo parte y elige el tipo"],
+      [4.5, "Marca cada punto"],
+      [9.2, "Firma con el dedo"],
+      [15.3, "Imprímelo o guárdalo en PDF"]
     ]
   },
   "modelos3d": {
-    "secs": 14,
+    "secs": 16,
     "cues": [
       [0, "Toca el modelo para abrirlo"],
-      [3.6, "Un dedo gira, dos dedos acercan"],
-      [8.6, "Con la lupa buscas un elemento"]
+      [4.1, "Un dedo gira, dos dedos acercan"],
+      [8.8, "Con la lupa buscas un elemento"]
     ]
   },
   "metrar": {
-    "secs": 20,
+    "secs": 22,
     "cues": [
       [0, "Toca la wincha y crea una partida"],
-      [5.6, "Traza el recorrido con el dedo"],
-      [12.8, "Elige Pintar avance"],
-      [15, "Repasa lo que ya está instalado"]
+      [7.5, "Traza el recorrido con el dedo"],
+      [14.9, "Elige Pintar avance"],
+      [18, "Repasa lo que ya está instalado"]
     ]
   },
   "recortar": {
-    "secs": 12,
+    "secs": 14,
     "cues": [
       [0, "Con un resaltado ya hecho…"],
-      [4.4, "Elige Recortar resaltado"],
-      [6.9, "Pon el recuadro sobre lo que sobra"],
-      [9.5, "Pulsa Borrar dentro"]
+      [5.4, "Elige Recortar resaltado"],
+      [8.7, "Pon el recuadro sobre lo que sobra"],
+      [11.2, "Pulsa Borrar dentro"]
     ]
   },
   "copias": {
-    "secs": 8,
+    "secs": 9,
     "cues": [
       [0, "Entra en ⚙ › Copia de seguridad"],
       [1.7, "Pulsa Guardar copia"],
-      [3.6, "El archivo queda en Descargas"],
-      [6.6, "En otro teléfono: Restaurar copia"]
+      [4.1, "El archivo queda en Descargas"],
+      [7.1, "En otro teléfono: Restaurar copia"]
+    ]
+  },
+  "pc": {
+    "secs": 13,
+    "wide": true,
+    "cues": [
+      [0, "A la izquierda, el menú de todas tus obras"],
+      [1.8, "Las cifras abren la lista de tareas"],
+      [4.3, "Pulsa una tarea para ver su ficha"],
+      [8.3, "Este es el menú del proyecto"],
+      [10.3, "Con la casa vuelves al inicio"]
     ]
   }
 };

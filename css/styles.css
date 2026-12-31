@@ -287,7 +287,7 @@ input[type=checkbox], input[type=radio] { width: auto; accent-color: var(--accen
 .title-input { font-size: var(--fs-title); font-weight: 600; border-color: transparent; padding: 6px 8px; margin: 0 0 12px -8px; width: calc(100% + 8px); background: transparent; }
 .title-input:hover { border-color: var(--border); }
 .status-picker { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 16px; }
-.status-btn { flex: 1; min-width: 74px; padding: 8px 6px; border-radius: var(--radius); border: 2px solid var(--border); background: var(--surface); color: var(--text); font: 600 var(--fs-label) var(--font); cursor: pointer; }
+.status-btn { flex: 1; min-width: 86px; padding: 8px 6px; border-radius: var(--radius); border: 2px solid var(--border); background: var(--surface); color: var(--text); font: 600 var(--fs-label) var(--font); cursor: pointer; }
 .status-btn:hover { border-color: var(--c); }
 .status-btn.active { background: var(--c); border-color: var(--c); color: #fff; }
 .field-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
@@ -3198,3 +3198,19 @@ button.run-row { cursor: pointer; }
   :is(.home-task, .home-row, .home-copy):hover strong, .home-photo:hover strong { color: var(--accent); }
   .home-kpis a.kpi:hover { background: var(--surface-2); }
 }
+
+/* Nº 283: tutoriales por grupos y vídeo apaisado (el del PC) */
+.tut-group { margin: 18px 0 0; font-size: var(--fs-small); color: var(--muted); }
+.tut-item-wide { grid-column: span 2; }
+.tut-item-wide .tut-thumb { aspect-ratio: 16 / 9; }
+.tut-item-wide .tut-thumb img { object-position: center; }
+.tut-card.tut-wide { width: min(100%, calc(var(--vh) * 16 / 9), 960px); }
+.tut-wide .tut-screen video { aspect-ratio: 16 / 9; }
+@media (max-height: 520px) and (orientation: landscape) {
+  .tut-card.tut-wide { --vh: calc(100dvh - 120px); display: flex; }
+  .tut-wide .tut-screen { width: 100%; }
+  .tut-wide .tut-text { min-height: 0; }
+}
+
+/* Nº 283: «Desde / Hasta» del informe solo con las fechas elegidas a mano (la rejilla ganaba a `hidden`) */
+.report-dates[hidden] { display: none; }

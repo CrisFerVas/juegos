@@ -102,6 +102,7 @@ for (const desktop of [false, true]) {
     // La opción elegida se recuerda
     await page.click('#report');
     await page.waitForSelector('.modal .report-format');
+    assert.equal(await page.locator('.report-dates').isVisible(), false, 'Desde/Hasta solo al elegir las fechas (nº 283)');
     assert.equal(await page.locator('.report-format input[value=docx]').isChecked(), true);
     await page.click('.modal [data-close]');
 
