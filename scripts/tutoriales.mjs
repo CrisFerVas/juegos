@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chromium, devices } from 'playwright';
 import { PDFDocument } from 'pdf-lib';
-import { slowClock, showHand, showMouse } from './tutmano.mjs';
+import { slowClock, handPose, HAND_SCALE, showHand, showMouse } from './tutmano.mjs';
 import { ROOT } from './project.mjs';
 import { serveApp, quietBackupPrompt } from '../tests/e2e/helpers.mjs';
 
@@ -72,11 +72,11 @@ const SCENES = {
       await t.page.waitForSelector('#stage img');
       await sleep(1300);
       t.say('Separa dos dedos para acercarte');
-      await t.pinch(150, 330, 40, 150);
+      await t.pinch(130, 330, true);
       await sleep(700);
       await t.drag([[230, 420], [120, 340]]);
       await sleep(700);
-      await t.pinch(150, 330, 150, 30);
+      await t.pinch(130, 330, false);
       await sleep(900);
       t.say('Desliza para ver el siguiente plano');
       await t.drag([[290, 340], [50, 335]], 260);
@@ -364,7 +364,7 @@ const SCENES = {
       t.say('Un dedo gira, dos dedos acercan');
       await t.drag([[90, 400], [250, 370]], 1300);
       await sleep(500);
-      await t.pinch(150, 400, 40, 90, 1000);
+      await t.pinch(130, 400, true);
       await sleep(700);
       t.say('Con la lupa buscas un elemento');
       await t.tap('[data-act=search]');
@@ -500,6 +500,7 @@ async function record(id, server, browser, shots) {
     localStorage.setItem('obraplan.apariencia', 'light');
   });
   await context.addInitScript(slowClock, SLOW);
+  await context.addInitScript({ content: `window.__pose = ${handPose}; window.__pose.scale = ${HAND_SCALE};` });
   await context.addInitScript(scene.pc ? showMouse : showHand);
   const page = await context.newPage();
   if (id !== 'proyecto') page.on('filechooser', () => {}); // el selector de archivos del sistema no se puede grabar
@@ -560,12 +561,12 @@ async function record(id, server, browser, shots) {
       await t.go(`#/p/${demo.id}/plans/${demo.sheets[n]}`);
       await page.waitForSelector('#stage img');
       await real(4000);
-      if (near) await t.pinch(120, 330, 40, 88, 400); // el plano entero se ve muy pequeño en el vídeo
-      await t.approach([W * 0.9, H + 40], null, 50); // empieza sin la mano a la vista
+      if (near) await t.zoomIn(120, 330, 2.2); // el plano entero se ve muy pequeño en el vídeo
+      await t.approach([W * 0.9, H + 40], 1, 50); // empieza sin la mano a la vista
       await real(5000);
     },
     /** La mano (en PC, el puntero) va al punto antes de tocar. */
-    approach: (p, q = null, ms = 380) => page.evaluate(([a, b, m]) => window.__hand.to(a, b, m), [p, q, ms]),
+    approach: (p, open = 1, ms = 380) => page.evaluate(([a, o, m]) => window.__hand.to(a, o, m), [p, open, ms]),
     async press(x, y, ms = 130) {
       await t.approach([x, y]);
       await touch('touchStart', [[x, y]]);
@@ -611,13 +612,24 @@ async function record(id, server, browser, shots) {
       await t.glide(ms, at, ms > 300); // un deslizamiento rápido suelta con velocidad
       await touch('touchEnd', []);
     },
-    async pinch(x, y, from, to, ms = 900) {
-      const pair = (d) => [[x - d * 0.3, y + d * 0.72], [x + d * 0.3, y - d * 0.72]];
-      const [thumb, index] = pair(from);
-      await t.approach(index, thumb, 480);
-      await touch('touchStart', pair(from));
-      await sleep(90);
-      await t.glide(ms, (k) => pair(from + (to - from) * k));
+    /** Ampliar sin que salga en el vídeo (antes de empezar a grabar). */
+    async zoomIn(x, y, times) {
+      const pair = (d) => [[x - d, y], [x + d, y]];
+      await touch('touchStart', pair(30));
+      await t.glide(300, (k) => pair(30 + 30 * (times - 1) * k));
+      await touch('touchEnd', []);
+    },
+    /** Pellizco alrededor de (x, y): la palma quieta y los dedos se abren (`open`, acerca ~2,7 veces) o se cierran. */
+    async pinch(x, y, open, ms = 1000) {
+      const pair = (o) => {
+        const { index, thumb } = handPose(open ? o : 1 - o);
+        return [thumb.tip, index.tip].map((p) => [x + (p[0] - 81) * HAND_SCALE, y + (p[1] - 240) * HAND_SCALE]);
+      };
+      await t.approach(pair(0)[1], open ? 0 : 1, 480);
+      await touch('touchStart', pair(0));
+      await sleep(110);
+      await t.glide(ms, pair);
+      await sleep(80);
       await touch('touchEnd', []);
     },
     /** El puntero va hasta el elemento a velocidad de persona. */

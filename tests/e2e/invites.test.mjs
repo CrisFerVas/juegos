@@ -170,6 +170,8 @@ test('olvidar la contraseña: el código llega por correo', async () => {
   await page.waitForSelector('#auth-form');
   await signUp(page, 'Ana', 'olvido@x.test');
   await confirmCode(page, 'olvido@x.test');
+  // Preferencias que se estaban guardando al cerrar la sesión: no cuenta como error (nº 284)
+  await page.evaluate(async () => (await import('/js/core/prefs.js')).startPrefsSync(() => Promise.reject(Object.assign(new Error('La sesión ha caducado'), { status: 401 })), null));
   await page.evaluate(async () => (await import('/js/core/sync.js')).logout());
   await page.waitForSelector('[data-mode=recover]');
   await page.click('[data-mode=recover]');

@@ -2775,3 +2775,7 @@ en el mismo commit que el cambio.
       índice y pulgar siguiendo los toques de verdad, se acerca antes de tocar y se aparta al terminar. En el PC se ve el puntero del ratón.
     - Encontrado al grabar y corregido: «Desde / Hasta» del informe salía siempre (la rejilla `.row2` ganaba a `hidden`) y «Completada» se partía en dos líneas al editar una tarea en el teléfono.
     - Pruebas: la de tutoriales de `app.test.mjs` pide al menos 12, los cuatro grupos y que el apaisado quepa sin deformarse en teléfono (vertical y horizontal) y PC.
+284. **La mano de los tutoriales se mueve como una de verdad (v290)**: en su captura los dedos salían estirados al pellizcar, porque se alargaban hasta los dos toques. Ahora manda la postura (`handPose` en
+    `scripts/tutmano.mjs`): palma quieta y tamaño fijo, índice y pulgar giran desde su nudillo y el índice se dobla al cerrarse. Los toques salen de esa misma postura, así que el gesto nunca pide más de lo que la
+    mano alcanza (amplía ~2,7 veces por pellizco; para más, dos pellizcos seguidos). Grabados de nuevo los dos vídeos que pellizcan: `planos` y `modelos3d`.
+    También: cerrar sesión mientras se guardaban las preferencias ya no apunta un error en el registro (hacía fallar a veces una prueba de `invites`).

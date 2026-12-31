@@ -125,6 +125,8 @@ export async function resetPrefs() {
 
 // ---------- Sincronización con la cuenta (modo equipo) ----------
 let lastSent = null;
+// Sesión cerrada mientras se guardaban: no es un fallo, se guardan al volver a entrar (nº 284)
+const pushFailed = (err) => err?.status !== 401 && logError('Preferencias: subir')(err);
 const fingerprint = async () => {
   const { updatedAt, ...rest } = await exportPrefs();
   return JSON.stringify(rest);
@@ -138,12 +140,12 @@ export async function startPrefsSync(api, remote) {
   const localAt = Number(ls.get(STAMP_KEY)) || 0;
   if (remote?.updatedAt > localAt) await importPrefs(remote);
   lastSent = await fingerprint();
-  if (!remote || localAt > (remote.updatedAt || 0)) push(api).catch(logError('Preferencias: subir'));
+  if (!remote || localAt > (remote.updatedAt || 0)) push(api).catch(pushFailed);
   const check = async () => {
     const fp = await fingerprint();
     if (fp === lastSent) return;
     ls.set(STAMP_KEY, String(Date.now()));
-    push(api).catch(logError('Preferencias: subir'));
+    push(api).catch(pushFailed);
   };
   setInterval(check, 5000);
   document.addEventListener('visibilitychange', () => document.hidden && check());

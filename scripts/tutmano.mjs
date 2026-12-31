@@ -17,31 +17,49 @@ export function slowClock(slow) {
   Object.defineProperty(Event.prototype, 'timeStamp', { configurable: true, get() { return stamp.call(this) / slow; } });
 }
 
-/** Mano transparente con forma de icono (la eligió el usuario, nº 283): señala con el índice y, al pellizcar, usa índice y pulgar. Sigue a los toques de verdad. */
+/**
+ * Postura de la mano según lo abierta que esté (`open`: 0 índice y pulgar casi juntos, 1 abierta y también la de señalar).
+ * La palma no se mueve ni cambia de tamaño: los dedos giran desde su nudillo y el índice, al cerrarse, se dobla hacia la pantalla
+ * (se ve algo más corto y arqueado). Medidas en el cuadro del icono; la usan el dibujo y los toques, que así siempre coinciden.
+ */
+export function handPose(open) {
+  const mix = (a, b) => a + (b - a) * open;
+  const finger = (base, len, deg, bend) => {
+    const a = (deg * Math.PI) / 180, tip = [base[0] - len * Math.cos(a), base[1] - len * Math.sin(a)];
+    const mid = [(base[0] + tip[0]) / 2 + bend * Math.sin(a) * 0.5, (base[1] + tip[1]) / 2 - bend * Math.cos(a)];
+    return { base, tip, mid };
+  };
+  return { index: finger([215, 330], mix(222, 313), mix(41, 64.8), mix(52, 0)), thumb: finger([330, 425], mix(246, 252), mix(27, 3), mix(-24, 0)) };
+}
+export const HAND_SCALE = 0.27;
+
+/** Mano transparente con forma de icono (la eligió el usuario, nº 283): señala con el índice y, al pellizcar, usa índice y pulgar. Sigue a los toques de verdad.
+ * Necesita antes `window.__pose = handPose`. */
 export function showHand() {
   if (location.protocol === 'about:') return;
   const dpr = devicePixelRatio;
   const cv = document.createElement('canvas'), solid = document.createElement('canvas');
   cv.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;z-index:2147483647;pointer-events:none';
   const g = cv.getContext('2d'), h = solid.getContext('2d');
-  // tip: punta del índice; thumb: punta del pulgar (solo al pellizcar); two: 0 señala · 1 pellizca; press: 0-1; rest: 0-1 apartada
-  const s = { tip: [innerWidth + 60, innerHeight + 40], thumb: [innerWidth, innerHeight + 100], two: 0, press: 0, rest: 0 };
+  // tip: punta del índice; open: postura (ver handPose); press: 0-1; rest: 0-1 apartada
+  const s = { tip: [innerWidth + 60, innerHeight + 40], open: 1, press: 0, rest: 0 };
   let ripples = [], anims = [], drawing = false;
   const mix = (a, b, k) => a + (b - a) * k;
   const mixP = (a, b, k) => [mix(a[0], b[0], k), mix(a[1], b[1], k)];
   const ease = (k) => (k < 0.5 ? 4 * k ** 3 : 1 - (2 - 2 * k) ** 3 / 2);
 
   // Mano de icono (blanca, contorno oscuro). Medidas en un cuadro de 600 con la punta del índice en (82, 47)
-  const K = 0.27, INK = '#2f3a3f';
-  const INDEX = [[82, 47], [215, 330], 38], THUMB = [[78, 412], [330, 425], 42, 78];
+  const K = window.__pose.scale, INK = '#2f3a3f';
+  const INDEX_R = 38, THUMB_R = [42, 78];
   const FINGERS = [[[235, 162], [330, 370]], [[321, 138], [420, 350]], [[408, 113], [500, 315]]];
   const PALM = [[205, 290], [300, 230], [470, 220], [538, 318], [556, 385], [571, 414], [558, 432], [372, 528], [350, 534], [334, 524], [312, 494], [240, 420]];
   const GAPS = [[[186, 158], [225, 244]], [[275, 140], [311, 222]], [[362, 116], [397, 198]]];
-  /** Dedo de un punto a otro, más ancho en la base si `r1` es mayor. */
-  function limb(path, p, q, r0, r1 = r0) {
+  /** Dedo por tres puntos (curva suave), más ancho en la base si `r1` es mayor. */
+  function limb(path, p, q, r0, r1 = r0, m = mixP(p, q, 0.5)) {
     const n = 48;
     for (let i = 0; i <= n; i++) {
-      const u = i / n, r = mix(r0, r1, u), x = mix(p[0], q[0], u), y = mix(p[1], q[1], u);
+      const u = i / n, v = 1 - u, r = mix(r0, r1, u);
+      const [x, y] = [0, 1].map((k) => v * v * p[k] + 2 * v * u * (2 * m[k] - (p[k] + q[k]) / 2) + u * u * q[k]);
       path.moveTo(x + r, y);
       path.arc(x, y, r, 0, Math.PI * 2);
     }
@@ -66,22 +84,12 @@ export function showHand() {
     const lift = 1 - s.press; // en el aire, la mano queda algo por debajo del punto y su sombra más lejos
     const away = [s.rest * 34, s.rest * 58];
     const T = [s.tip[0] + lift * 5 + away[0], s.tip[1] + lift * 9 + away[1]];
-    const P = [s.thumb[0] + lift * 3 + away[0], s.thumb[1] + lift * 9 + away[1]];
-    // Con un dedo, la mano cuelga de la punta del índice. Con dos, la palma se acerca al separarlos y se aleja al juntarlos,
-    // para que los dedos midan siempre casi lo mismo
-    const gap = Math.max(1, Math.hypot(T[0] - P[0], T[1] - P[1]));
-    const side = [(P[1] - T[1]) / gap, (T[0] - P[0]) / gap]; // hacia la palma
-    const far = Math.sqrt(Math.max(30 ** 2, 74 ** 2 - (gap / 2 - 18) ** 2));
-    const turn = s.two * 0.42;
-    const cos = Math.cos(turn) * K, sin = Math.sin(turn) * K;
-    const spin = (p) => [p[0] * cos - p[1] * sin, p[0] * sin + p[1] * cos];
-    const root = spin([265, 375]); // entre la base del índice y la del pulgar
-    const O = mixP([T[0] - INDEX[0][0] * K, T[1] - INDEX[0][1] * K],
-      [(T[0] + P[0]) / 2 + side[0] * far - root[0], (T[1] + P[1]) / 2 + side[1] * far - root[1]], s.two);
-    const at = (p) => { const q = spin(p); return [O[0] + q[0], O[1] + q[1]]; };
+    const pose = window.__pose(s.open);
+    const O = [T[0] - pose.index.tip[0] * K, T[1] - pose.index.tip[1] * K];
+    const at = (p) => [O[0] + p[0] * K, O[1] + p[1] * K];
     const shape = new Path2D();
-    limb(shape, T, at(INDEX[1]), INDEX[2] * K);
-    limb(shape, mixP(at(THUMB[0]), P, s.two), at(THUMB[1]), mix(THUMB[2], INDEX[2] + 2, s.two) * K, mix(THUMB[3], 62, s.two) * K);
+    limb(shape, at(pose.index.tip), at(pose.index.base), INDEX_R * K, INDEX_R * K, at(pose.index.mid));
+    limb(shape, at(pose.thumb.tip), at(pose.thumb.base), THUMB_R[0] * K, THUMB_R[1] * K, at(pose.thumb.mid));
     for (const [p, q] of FINGERS) limb(shape, at(p), at(q), 43 * K);
     const palm = new Path2D();
     PALM.forEach((p, i) => palm[i ? 'lineTo' : 'moveTo'](...at(p)));
@@ -155,17 +163,15 @@ export function showHand() {
     if (r) run('rest', ms, (k) => (s.rest = mix(r, 0, k)));
   };
   window.__hand = {
-    /** Lleva la mano a un punto (o a dos, para pellizcar) con una curva suave, como quien va a tocar. */
-    to(p, q, ms) {
+    /** Lleva la punta del índice a un punto con una curva suave, y la mano a esa postura mientras llega. */
+    to(p, open, ms) {
       wakeUp(ms);
-      const from = [...s.tip], th = [...s.thumb], two = s.two;
+      const from = [...s.tip], was = s.open;
       const bow = Math.min(40, Math.hypot(p[0] - from[0], p[1] - from[1]) * 0.14);
-      if (!two && q) { th[0] = from[0] - 1; th[1] = from[1] + 98; }
       return run('move', ms, (k) => {
         s.tip = mixP(from, p, k);
         s.tip[1] += Math.sin(k * Math.PI) * bow;
-        if (q) s.thumb = mixP(th, q, k);
-        s.two = mix(two, q ? 1 : 0, k);
+        s.open = mix(was, open, k);
       });
     },
   };
@@ -185,8 +191,15 @@ export function showHand() {
     }
     if (all.length === 1 && !up) { s.tip = [all[0].clientX, all[0].clientY]; }
     if (all.length > 1) {
-      const [a, b] = all.sort((x, y) => x.identifier - y.identifier);
-      s.thumb = [a.clientX, a.clientY];
+      const [a, b] = all.sort((x, y) => x.identifier - y.identifier); // pulgar e índice
+      const gap = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) / K;
+      let lo = 0, hi = 1;
+      for (let i = 0; i < 20; i++) {
+        const o = (lo + hi) / 2, { index, thumb } = window.__pose(o);
+        if (Math.hypot(index.tip[0] - thumb.tip[0], index.tip[1] - thumb.tip[1]) < gap) lo = o;
+        else hi = o;
+      }
+      s.open = lo;
       s.tip = [b.clientX, b.clientY];
     }
     wake();

@@ -13,8 +13,8 @@ export const TUT_CUES = {
     "secs": 16,
     "cues": [
       [0, "Abre la carpeta y toca un plano"],
-      [5, "Separa dos dedos para acercarte"],
-      [11.4, "Desliza para ver el siguiente plano"]
+      [4.9, "Separa dos dedos para acercarte"],
+      [11.7, "Desliza para ver el siguiente plano"]
     ]
   },
   "tareas": {
@@ -110,7 +110,7 @@ export const TUT_CUES = {
     "secs": 16,
     "cues": [
       [0, "Toca el modelo para abrirlo"],
-      [4.1, "Un dedo gira, dos dedos acercan"],
+      [4, "Un dedo gira, dos dedos acercan"],
       [8.8, "Con la lupa buscas un elemento"]
     ]
   },
