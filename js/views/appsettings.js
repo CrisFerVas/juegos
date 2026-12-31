@@ -11,7 +11,7 @@ import { FLASH_MODES } from '../media/camera.js';
 import { stampSettings, setStampSettings, stampText } from '../media/photostamp.js';
 import { renderReminders } from './settings.js';
 import { renderBackupCard } from '../backup/backupui.js';
-import { currentTheme, currentColors, setTheme, setColors } from '../core/theme.js';
+import { COLORS, currentTheme, currentColors, setTheme, setColors } from '../core/theme.js';
 import { resetPrefs } from '../core/prefs.js';
 import { renderDiagnostics } from './diagnostics.js';
 import { renderFeedback } from './feedback.js';
@@ -119,9 +119,9 @@ export async function renderAppSettings(view, section = '') {
           </div>
           <p class="muted small" style="margin-top:12px">Hasta que elijas uno, la app usa el de tu dispositivo.</p>
           <p class="pop-title" style="margin-top:16px">Colores (a prueba)</p>
-          <div class="theme-pick" role="radiogroup" aria-label="Colores">
-            ${[['marino', '1 · Marino y amarillo'], ['azul', '2 · Azul y celeste']].map(([id, label]) => `<label class="theme-opt">
-              <span class="theme-demo colors-demo colors-demo-${id}" aria-hidden="true"><i></i></span>
+          <div class="theme-pick colors-pick" role="radiogroup" aria-label="Colores">
+            ${Object.entries(COLORS).map(([id, { label, bar, fab }]) => `<label class="theme-opt">
+              <span class="theme-demo colors-demo" style="--d-bar:${bar};--d-fab:${fab}" aria-hidden="true"><i></i></span>
               <span><input type="radio" name="colors" value="${id}" ${currentColors() === id ? 'checked' : ''} />${label}</span></label>`).join('')}
           </div>
         </section>

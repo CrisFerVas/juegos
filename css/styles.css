@@ -1,6 +1,6 @@
 /* Colores del icono de PlanMark (nº 228): encabezados azules con una línea de color, en claro y en oscuro. Dos combinaciones a
    prueba, que se eligen en Apariencia: la de :root («marino»: línea y «+» amarillos) y [data-colors="azul"] (línea celeste y «+»
-   naranja). Superficies planas y opacas, sin degradados ni brillos; los estados y lo vencido conservan sus colores.
+   naranja). Superficies planas y opacas, sin degradados ni brillos; los estados y lo vencido conservan sus colores. Hay cinco más en themes.css (nº 285).
    `data-theme` y `data-colors` los pone siempre index.html antes de pintar. */
 :root {
   --bg: #e6eef8;
@@ -59,6 +59,8 @@
   --danger-text: #f7a59c;
   --on-danger: #161616;
   --warn: #d0a050;
+  --btn: #1a61c2;
+  --btn-hover: #2470d6;
   --shadow-sm: 0 1px 4px rgba(0, 0, 0, .4);
   --shadow-lg: 0 8px 24px rgba(0, 0, 0, .5);
   color-scheme: dark;
@@ -2725,8 +2727,6 @@ html.sel-menus label:has(> select:not([multiple]):not([size]):not([data-native])
 .colors-demo { height: 84px; }
 .colors-demo::before { background: var(--d-bar); }
 .colors-demo::after { content: ''; position: absolute; right: 8px; bottom: 8px; width: 24px; height: 24px; border-radius: var(--radius-sm); background: var(--d-fab); }
-.colors-demo-marino { --d-bar: #012357; --d-fab: #eec14f; }
-.colors-demo-azul { --d-bar: #023e96; --d-fab: #d9480f; }
 .colors-demo i { width: 46%; }
 
 /* Al pasar el ratón, el color principal. Solo con ratón: en táctil el efecto se queda pegado tras el toque */
@@ -2750,8 +2750,8 @@ html.sel-menus label:has(> select:not([multiple]):not([size]):not([data-native])
 }
 
 /* Nº 232 · En oscuro, los botones principales también en azul (el acento claro queda para textos, iconos y selección) */
-:where(:root[data-theme="dark"]) .btn-primary { background: #1a61c2; border-color: #1a61c2; color: #ffffff; }
-:where(:root[data-theme="dark"]) .btn-primary:hover { background: #2470d6; border-color: #2470d6; }
+:where(:root[data-theme="dark"]) .btn-primary { background: var(--btn); border-color: var(--btn); color: #ffffff; }
+:where(:root[data-theme="dark"]) .btn-primary:hover { background: var(--btn-hover); border-color: var(--btn-hover); }
 
 /* Nº 233 · Escala general de los planos (Ajustes del proyecto) */
 .scale-now { margin: 0 0 4px; }
@@ -3214,3 +3214,7 @@ button.run-row { cursor: pointer; }
 
 /* Nº 283: «Desde / Hasta» del informe solo con las fechas elegidas a mano (la rejilla ganaba a `hidden`) */
 .report-dates[hidden] { display: none; }
+
+/* Nº 285 · Siete combinaciones de colores en ⚙ › Apariencia */
+.colors-pick { grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); max-width: 620px; }
+.colors-pick .colors-demo { height: 72px; }

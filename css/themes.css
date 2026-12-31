@@ -1,0 +1,295 @@
+/* Cinco combinaciones de colores a prueba (nº 285), además de las dos de styles.css (nº 228). Se eligen en ⚙ › Apariencia; la lista está en
+   js/core/theme.js (COLORS). Solo cambian variables: los estados, las prioridades y lo vencido conservan sus colores.
+   Va antes de glass.css, que ajusta el vidrio en oscuro y en los dispositivos justos. Para quitar una: su bloque y su línea de COLORS. */
+
+/* Grafito: gris carbón con naranja de obra */
+:root[data-colors="grafito"] {
+  --bar: #24282d;
+  --bar-text: #ffffff;
+  --bar-hover: #43464a;
+  --bar-line: #ee8a3c;
+  --fab: #ee8a3c;
+  --on-fab: #191c20;
+  --side-text: #eef0f2;
+  --side-muted: #c6ccd3;
+  --side-on-text: #ffffff;
+  --side-on-icon: #f0964f;
+  --bg: #e8ebed;
+  --surface: #ffffff;
+  --surface-2: #f0f2f3;
+  --border: #cfd4da;
+  --text: #1b1e22;
+  --muted: #4b4d50;
+  --accent: #2f4a63;
+  --on-accent: #ffffff;
+  --accent-soft: #e2e6e9;
+  --accent-hover: #263b4f;
+  --fill: #ee8a3c;
+  --side: #1f2227;
+  --side-line: #43464a;
+  --side-hover: #2f3338;
+  --side-on: #3a3e42;
+  --wash-1: #c6ccd3;
+  --wash-2: #dbdee3;
+  --card-line: rgba(36, 40, 45, 0.1);
+  --glass: rgba(250, 251, 251, 0.84);
+  --lift: 0 1px 2px rgba(36, 40, 45, 0.05), 0 6px 18px rgba(36, 40, 45, 0.07);
+  --float: 0 18px 48px rgba(27, 30, 34, 0.3);
+}
+:root[data-colors="grafito"][data-theme="dark"] {
+  --side-on-icon: #ee8a3c;
+  --bg: #121417;
+  --surface: #202327;
+  --surface-2: #2b2f34;
+  --border: #3c4148;
+  --text: #f4f5f6;
+  --muted: #bdc4cb;
+  --accent: #bcd2e6;
+  --on-accent: #121417;
+  --accent-soft: #343a40;
+  --accent-hover: #d7e4f0;
+  --side: #181b1e;
+  --side-line: #2d3136;
+  --side-hover: #26292e;
+  --side-on: #2d3136;
+  --wash-1: #303439;
+  --wash-2: #282c31;
+  --card: rgba(65, 71, 77, 0.4);
+  --card-line: rgba(141, 153, 166, 0.18);
+  --glass: rgba(32, 35, 39, 0.9);
+  --btn: #50677c;
+  --btn-hover: #5e7386;
+}
+
+/* Bosque: verde profundo con latón */
+:root[data-colors="bosque"] {
+  --bar: #15382e;
+  --bar-text: #ffffff;
+  --bar-hover: #36544b;
+  --bar-line: #dcb457;
+  --fab: #dcb457;
+  --on-fab: #0f2720;
+  --side-text: #edf4f1;
+  --side-muted: #c3d9d0;
+  --side-on-text: #ffffff;
+  --side-on-icon: #dcb457;
+  --bg: #e7f0ec;
+  --surface: #ffffff;
+  --surface-2: #eff5f3;
+  --border: #ccdfd7;
+  --text: #102a23;
+  --muted: #425751;
+  --accent: #1b644b;
+  --on-accent: #ffffff;
+  --accent-soft: #dfe9e6;
+  --accent-hover: #16503c;
+  --fill: #dcb457;
+  --side: #123028;
+  --side-line: #36544b;
+  --side-hover: #214238;
+  --side-on: #2c4c43;
+  --wash-1: #c3d9d0;
+  --wash-2: #d8e7e1;
+  --card-line: rgba(21, 56, 46, 0.1);
+  --glass: rgba(250, 252, 251, 0.84);
+  --lift: 0 1px 2px rgba(21, 56, 46, 0.05), 0 6px 18px rgba(21, 56, 46, 0.07);
+  --float: 0 18px 48px rgba(16, 42, 35, 0.3);
+}
+:root[data-colors="bosque"][data-theme="dark"] {
+  --bg: #0c1814;
+  --surface: #192923;
+  --surface-2: #243730;
+  --border: #354d44;
+  --text: #f3f7f6;
+  --muted: #b9d3c8;
+  --accent: #a5dcc4;
+  --on-accent: #0c1814;
+  --accent-soft: #2b3f37;
+  --accent-hover: #c9eadc;
+  --side: #12201b;
+  --side-line: #273a33;
+  --side-hover: #20312a;
+  --side-on: #273a33;
+  --wash-1: #293d36;
+  --wash-2: #22342d;
+  --card: rgba(58, 83, 73, 0.4);
+  --card-line: rgba(134, 179, 160, 0.18);
+  --glass: rgba(25, 41, 35, 0.9);
+  --btn: #296d56;
+  --btn-hover: #3a7964;
+}
+
+/* Petróleo: azul verdoso con cobre */
+:root[data-colors="petroleo"] {
+  --bar: #0e3a45;
+  --bar-text: #ffffff;
+  --bar-hover: #30565f;
+  --bar-line: #e39257;
+  --fab: #e39257;
+  --on-fab: #0a2930;
+  --side-text: #ecf4f5;
+  --side-muted: #bfdadf;
+  --side-on-text: #ffffff;
+  --side-on-icon: #e8aa7d;
+  --bg: #e5f0f2;
+  --surface: #ffffff;
+  --surface-2: #eef5f7;
+  --border: #c9e0e4;
+  --text: #0b2c34;
+  --muted: #3e585f;
+  --accent: #0c6172;
+  --on-accent: #ffffff;
+  --accent-soft: #dde9eb;
+  --accent-hover: #0a4e5b;
+  --fill: #e39257;
+  --side: #0c323b;
+  --side-line: #30565f;
+  --side-hover: #1a444e;
+  --side-on: #264e58;
+  --wash-1: #bfdadf;
+  --wash-2: #d6e7eb;
+  --card-line: rgba(14, 58, 69, 0.1);
+  --glass: rgba(250, 252, 252, 0.84);
+  --lift: 0 1px 2px rgba(14, 58, 69, 0.05), 0 6px 18px rgba(14, 58, 69, 0.07);
+  --float: 0 18px 48px rgba(11, 44, 52, 0.3);
+}
+:root[data-colors="petroleo"][data-theme="dark"] {
+  --side-on-icon: #e39257;
+  --bg: #08171c;
+  --surface: #15282e;
+  --surface-2: #20363d;
+  --border: #304c53;
+  --text: #f2f8f9;
+  --muted: #b5d4da;
+  --accent: #a6e0ea;
+  --on-accent: #08171c;
+  --accent-soft: #283f45;
+  --accent-hover: #caecf2;
+  --side: #0e1f24;
+  --side-line: #223a40;
+  --side-hover: #1b3036;
+  --side-on: #223a40;
+  --wash-1: #253d43;
+  --wash-2: #1d3339;
+  --card: rgba(53, 83, 90, 0.4);
+  --card-line: rgba(127, 180, 191, 0.18);
+  --glass: rgba(21, 40, 46, 0.9);
+  --btn: #1b6a7a;
+  --btn-hover: #2d7685;
+}
+
+/* Acero: azul grisáceo con celeste */
+:root[data-colors="acero"] {
+  --bar: #33475b;
+  --bar-text: #ffffff;
+  --bar-hover: #506172;
+  --bar-line: #a9d6ee;
+  --fab: #a9d6ee;
+  --on-fab: #243240;
+  --side-text: #eff3f7;
+  --side-muted: #cad7e4;
+  --side-on-text: #ffffff;
+  --side-on-icon: #a9d6ee;
+  --bg: #eaeff4;
+  --surface: #ffffff;
+  --surface-2: #f1f5f8;
+  --border: #d2dde8;
+  --text: #263544;
+  --muted: #4b5764;
+  --accent: #2a5b87;
+  --on-accent: #ffffff;
+  --accent-soft: #e1e8ee;
+  --accent-hover: #22496c;
+  --fill: #a9d6ee;
+  --side: #2c3d4e;
+  --side-line: #506172;
+  --side-hover: #3d5063;
+  --side-on: #435668;
+  --wash-1: #cad7e4;
+  --wash-2: #dde5ed;
+  --card-line: rgba(51, 71, 91, 0.1);
+  --glass: rgba(251, 252, 253, 0.84);
+  --lift: 0 1px 2px rgba(51, 71, 91, 0.05), 0 6px 18px rgba(51, 71, 91, 0.07);
+  --float: 0 18px 48px rgba(38, 53, 68, 0.3);
+}
+:root[data-colors="acero"][data-theme="dark"] {
+  --bg: #10181f;
+  --surface: #1f2932;
+  --surface-2: #2a3641;
+  --border: #3d4b58;
+  --text: #f4f7fa;
+  --muted: #c1d1df;
+  --accent: #b5daf0;
+  --on-accent: #10181f;
+  --accent-soft: #313f49;
+  --accent-hover: #d3e9f6;
+  --side: #172027;
+  --side-line: #2d3944;
+  --side-hover: #25303a;
+  --side-on: #2d3944;
+  --wash-1: #303c48;
+  --wash-2: #28333d;
+  --card: rgba(66, 81, 95, 0.4);
+  --card-line: rgba(148, 175, 200, 0.18);
+  --glass: rgba(31, 41, 50, 0.9);
+  --btn: #37658e;
+  --btn-hover: #477197;
+}
+
+/* Cobre: marrón café con cobre */
+:root[data-colors="cobre"] {
+  --bar: #3b2a25;
+  --bar-text: #ffffff;
+  --bar-hover: #564844;
+  --bar-line: #e2a35c;
+  --fab: #e2a35c;
+  --on-fab: #291d1a;
+  --side-text: #f6f2f0;
+  --side-muted: #e2d4cc;
+  --side-on-text: #ffffff;
+  --side-on-icon: #e2a35c;
+  --bg: #f3eeea;
+  --surface: #ffffff;
+  --surface-2: #f7f4f2;
+  --border: #e6dad4;
+  --text: #2c201c;
+  --muted: #584f4c;
+  --accent: #6f4a30;
+  --on-accent: #ffffff;
+  --accent-soft: #ebe6e2;
+  --accent-hover: #593b26;
+  --fill: #e2a35c;
+  --side: #332420;
+  --side-line: #564844;
+  --side-hover: #453530;
+  --side-on: #4f3f3b;
+  --wash-1: #e2d4cc;
+  --wash-2: #ece3de;
+  --card-line: rgba(59, 42, 37, 0.1);
+  --glass: rgba(253, 252, 251, 0.84);
+  --lift: 0 1px 2px rgba(59, 42, 37, 0.05), 0 6px 18px rgba(59, 42, 37, 0.07);
+  --float: 0 18px 48px rgba(44, 32, 28, 0.3);
+}
+:root[data-colors="cobre"][data-theme="dark"] {
+  --bg: #1a1311;
+  --surface: #2d2320;
+  --surface-2: #3c312c;
+  --border: #54463f;
+  --text: #f9f6f5;
+  --muted: #ddcdc3;
+  --accent: #ecd3b4;
+  --on-accent: #1a1311;
+  --accent-soft: #443932;
+  --accent-hover: #f4e5d2;
+  --side: #231a18;
+  --side-line: #3f342f;
+  --side-hover: #352b27;
+  --side-on: #3f342f;
+  --wash-1: #433731;
+  --wash-2: #392e29;
+  --card: rgba(91, 76, 68, 0.4);
+  --card-line: rgba(196, 168, 152, 0.18);
+  --glass: rgba(45, 35, 32, 0.9);
+  --btn: #78553c;
+  --btn-hover: #83634c;
+}

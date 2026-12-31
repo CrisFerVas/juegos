@@ -188,7 +188,14 @@ for (const desktop of [false, true]) test(`aspecto: Claro y Oscuro (los del disp
   await page.click('.theme-opt:has([value=light])');
   await page.emulateMedia({ colorScheme: 'dark' });
   assert.equal(await css('--bg'), '#e6eef8');
-  // Dos combinaciones de colores a prueba (nº 228): se cambian al momento y se recuerdan
+  // Siete combinaciones de colores a prueba (nº 228 y 285): cada muestra es la que se aplica
+  assert.equal(await page.locator('[name=colors]').count(), 7);
+  for (const [id, { bar, fab }] of Object.entries(await page.evaluate(() => import('/js/core/theme.js').then((m) => m.COLORS)))) {
+    await page.click(`.theme-opt:has([value=${id}])`);
+    assert.deepEqual([await css('--bar'), await css('--fab')], [bar, fab], id);
+  }
+  await page.click('.theme-opt:has([value=marino])');
+  // Se cambian al momento y se recuerdan
   assert.ok(await page.locator('[name=colors][value=marino]').isChecked());
   await page.click('.theme-opt:has([value=azul])');
   assert.equal(await css('--bar'), '#023e96');
@@ -210,14 +217,15 @@ for (const desktop of [false, true]) test(`aspecto: Claro y Oscuro (los del disp
     await until(page, (t) => document.documentElement.dataset.theme === t, colorScheme);
     for (const [a, b, min] of [['--text', '--bg', 7], ['--muted', '--bg', 4.5], ['--muted', '--surface-2', 4.5], ['--on-accent', '--accent', 7],
       ['--side-text', '--side', 7], ['--side-on-text', '--side-on', 7], ['--bar-text', '--bar', 7], ['--on-fab', '--fab', 4], ['--danger-text', '--surface', 4.5], ['--on-danger', '--danger', 4.5], ['--danger-text', '--danger-soft', 4.5]]) {
-      for (const colors of ['azul', 'marino']) {
+      for (const colors of ['azul', 'grafito', 'bosque', 'petroleo', 'acero', 'cobre', 'marino']) {
         await page.evaluate((c) => { document.documentElement.dataset.colors = c; }, colors);
         const r = ratio(await css(a), await css(b));
         assert.ok(r >= min, `${colorScheme}, ${colors}: ${a} sobre ${b} = ${r.toFixed(2)}`);
       }
     }
     // Vidrio en capas (nº 273): legible en el peor caso (lo que puede quedar debajo) y sin desenfoque donde frenaría
-    const poor = await page.evaluate((dark) => {
+    const poor = await page.evaluate(({ dark, all }) => all.flatMap((colors) => {
+      document.documentElement.dataset.colors = colors;
       const rgba = (value) => {
         const c = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
         const probe = document.body.appendChild(Object.assign(document.createElement('i'), { style: `color:${value}` }));
@@ -238,9 +246,9 @@ for (const desktop of [false, true]) test(`aspecto: Claro y Oscuro (los del disp
         ['--bar-text', over(v('--bar-glass'), [255, 255, 255])], ['--side-text', over(v('--side-glass'), [255, 255, 255])]];
       return cases.map(([n, bg]) => {
         const [x, y] = [lum(v(n)), lum(bg)].sort((m, k) => k - m);
-        return [n, bg.map(Math.round).join(), +((x + 0.05) / (y + 0.05)).toFixed(2)];
-      }).filter(([, , r]) => r < 4.5);
-    }, colorScheme === 'dark');
+        return [colors, n, bg.map(Math.round).join(), +((x + 0.05) / (y + 0.05)).toFixed(2)];
+      }).filter(([, , , r]) => r < 4.5);
+    }), { dark: colorScheme === 'dark', all: ['azul', 'grafito', 'bosque', 'petroleo', 'acero', 'cobre', 'marino'] });
     assert.deepEqual(poor, [], colorScheme);
     for (const hash of ['#/', `#/p/${pid}/dashboard`, `#/p/${pid}/plans`, `#/p/${pid}/tasks`]) {
       await page.goto(server.url + hash);

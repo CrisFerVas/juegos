@@ -44,9 +44,9 @@
   --float: 0 18px 48px rgba(0, 0, 0, .55);
 }
 :root:is([data-perf="1"], [data-perf="2"]) { --blur: none; --glass: rgba(249, 252, 255, .98); --bar-glass: var(--bar); --side-glass: var(--side); }
-:root[data-theme="dark"]:is([data-perf="1"], [data-perf="2"]) { --glass: rgba(17, 33, 63, .98); }
+:root[data-theme="dark"]:is([data-perf="1"], [data-perf="2"]) { --glass: var(--surface); }
 @media (prefers-reduced-transparency: reduce) {
-  :root, :root[data-theme="dark"] { --blur: none; --glass: var(--surface); --card: var(--surface); --bar-glass: var(--bar); --side-glass: var(--side); }
+  :root:root:root, :root:root[data-theme="dark"] { --blur: none; --glass: var(--surface); --card: var(--surface); --bar-glass: var(--bar); --side-glass: var(--side); }
 }
 
 /* ---------- Texto ---------- */

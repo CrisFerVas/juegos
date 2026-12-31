@@ -2779,3 +2779,7 @@ en el mismo commit que el cambio.
     `scripts/tutmano.mjs`): palma quieta y tamaño fijo, índice y pulgar giran desde su nudillo y el índice se dobla al cerrarse. Los toques salen de esa misma postura, así que el gesto nunca pide más de lo que la
     mano alcanza (amplía ~2,7 veces por pellizco; para más, dos pellizcos seguidos). Grabados de nuevo los dos vídeos que pellizcan: `planos` y `modelos3d`.
     También: cerrar sesión mientras se guardaban las preferencias ya no apunta un error en el registro (hacía fallar a veces una prueba de `invites`).
+285. **Cinco combinaciones de colores más, a prueba (v291)**: pidió propuestas sobrias y, tras verlas en láminas, probarlas todas. Se suman a Marino y Azul en ⚙ › Apariencia: **Grafito** (carbón y naranja), **Bosque** (verde
+    y latón), **Petróleo** (azul verdoso y cobre), **Acero** (azul grisáceo y celeste) y **Cobre** (café y cobre), cada una en claro y oscuro. Variables en `css/themes.css` (se carga antes de `glass.css`) y lista en `COLORS` de
+    `js/core/theme.js`, de donde salen las muestras y el color de la barra del sistema. `index.html` ya no conoce los nombres. Los botones principales en oscuro usan `--btn`. Los estados, las prioridades y lo vencido no
+    cambian. La prueba «aspecto» mide el contraste de las siete, también sobre el vidrio. **Cuando elija**: borrar los bloques de las demás, sus líneas de `COLORS` y, si queda una, el selector.
