@@ -2,6 +2,7 @@
 // fecha y hora de cada una y un recorte del plano que muestra dónde se tomaron. Se descarga en PDF (reportpdf.js) o en
 // Word .docx (reportdocx.js), a elección del usuario. Las fotos se reducen a REPORT_PX para que el archivo se pueda enviar
 // por correo o WhatsApp; los vídeos no caben en un documento y solo se cuentan.
+import { photoStage, STAGE_NAMES } from '../media/photostage.js';
 import { db, fileBlob, fileIsVideo, statusOf } from '../core/db.js';
 import { esc, modal, toast, progressToast, download, userName, fileSafe, logError } from '../core/ui.js';
 import { flattenPhoto } from '../media/photodownload.js';
@@ -164,16 +165,25 @@ async function collectReport(ctx, { tasks = [], pins = true, sheetId = '', from 
   return items;
 }
 
+/** Logo del proyecto (empresa o cliente), reducido para la cabecera del informe. */
+async function loadLogo(id) {
+  if (!id) return null;
+  const blob = await fileBlob(id).catch(() => null);
+  return blob ? toJpeg(blob, 600).catch(() => null) : null;
+}
+
 /**
  * Prepara el informe (fotos reducidas y recortes del plano). `onProgress(hechas, total)`.
- * Devuelve { title, subtitle, info: [[etiqueta, valor]], sections: [...] } para reportpdf.js / reportdocx.js.
+ * Devuelve { title, subtitle, logos, info: [[etiqueta, valor]], sections: [...] } para reportpdf.js / reportdocx.js.
  */
 async function prepareReport(ctx, items, { periodLabel = '' } = {}, onProgress = () => {}) {
   const annotated = new Set((await db.byProject('markups', ctx.project.id)).filter((m) => String(m.sheetId).startsWith('photo:')).map((m) => m.sheetId.slice(6)));
+  const [companyLogo, clientLogo] = await Promise.all([loadLogo(ctx.project.logoCompanyId), loadLogo(ctx.project.logoClientId)]);
+  const logos = companyLogo || clientLogo ? { company: companyLogo, client: clientLogo } : null;
   const total = items.reduce((a, it) => a + it.photos.length, 0);
   let done = 0;
   let missing = 0;
-  const photosOf = async (it) => {
+  const photosOf = async (it, doc = null) => {
     const out = [];
     for (const [i, p] of it.photos.entries()) {
       const image = await photoImage(ctx, p.id, annotated);
@@ -182,7 +192,8 @@ async function prepareReport(ctx, items, { periodLabel = '' } = {}, onProgress =
         missing++;
         continue;
       }
-      out.push({ image, caption: `Foto ${i + 1} · ${fmtStamp(p.at)}` });
+      const stage = photoStage(doc, p.id);
+      out.push({ image, stage, caption: `${STAGE_NAMES[stage] || `Foto ${i + 1}`} · ${fmtStamp(p.at)}` });
     }
     return out;
   };
@@ -195,6 +206,12 @@ async function prepareReport(ctx, items, { periodLabel = '' } = {}, onProgress =
       const m = ctx.member(t.assigneeId);
       const sheet = ctx.sheet(t.sheetId);
       const comments = (t.comments || []).map((c) => ({ by: c.by, at: fmtStamp(c.at), text: c.audioId ? `Nota de voz (${fmtDur(c.dur)})${c.text ? ` · ${c.text}` : ''}` : c.text }));
+      const allPhotos = await photosOf(it, t);
+      const before = allPhotos.filter((p) => p.stage === 'before');
+      const after = allPhotos.filter((p) => p.stage === 'after');
+      const pairs = [];
+      for (let i = 0; i < Math.max(before.length, after.length); i++) pairs.push({ before: before[i] || null, after: after[i] || null });
+      const photos = pairs.length ? allPhotos.filter((p) => !p.stage) : allPhotos;
       sections.push({
         title: `#${t.number} · ${t.title}`,
         color: st.color,
@@ -209,7 +226,8 @@ async function prepareReport(ctx, items, { periodLabel = '' } = {}, onProgress =
         text: t.description || '',
         plan: sheet && t.x != null ? { name: sheet.name, image: await planCrop(sheet, t.x, t.y, { label: String(t.number), color: st.color }).catch(() => null) } : sheet ? { name: sheet.name, image: null } : null,
         checklist: (t.checklist || []).map((c) => ({ text: c.text, done: !!c.done })),
-        photos: await photosOf(it),
+        pairs,
+        photos,
         videos: it.videos,
         comments,
       });
@@ -226,6 +244,7 @@ async function prepareReport(ctx, items, { periodLabel = '' } = {}, onProgress =
         meta: [['Plano', sheet.name], ['Tomadas por', p.author], ['Fecha', fmtStamp(p.createdAt)]].filter(([, v]) => v),
         text: '',
         plan: { name: sheet.name, image: await planCrop(sheet, p.points[0][0], p.points[0][1], { color: '#2563eb' }).catch(() => null) },
+        pairs: [],
         photos: await photosOf(it),
         videos: it.videos,
         checklist: [],
@@ -233,11 +252,12 @@ async function prepareReport(ctx, items, { periodLabel = '' } = {}, onProgress =
       });
     }
   }
-  const nPhotos = sections.reduce((a, s) => a + (s.photos?.length || 0), 0);
+  const nPhotos = sections.reduce((a, s) => a + (s.photos?.length || 0) + (s.pairs || []).reduce((k, r) => k + (r.before ? 1 : 0) + (r.after ? 1 : 0), 0), 0);
   const nTasks = items.filter((i) => i.kind === 'task').length;
   return {
     title: 'Informe fotográfico',
     subtitle: ctx.project.name,
+    logos,
     info: [
       ['Proyecto', ctx.project.name],
       ['Dirección', ctx.project.address || ''],

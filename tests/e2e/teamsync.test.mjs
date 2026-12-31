@@ -341,3 +341,70 @@ test('servidor lleno: la foto espera en el teléfono y las tareas siguen sincron
   assert.equal(await sync(a), true);
   await a.context.close();
 });
+
+test('un archivo grande sigue donde se cortó y nunca se da por subido a medias (nº 281)', async () => {
+  const a = await device('ana');
+  const b = await device('beto');
+  const ids = await seed(a);
+  assert.ok(await sync(a));
+  await join(a, b, ids.p, 'miembro');
+  const sent = [];
+  let cut = true, clash = 5;
+  await a.context.route('**/api/files/*/part', async (r) => {
+    const req = r.request();
+    if (req.method() !== 'PATCH') return r.continue();
+    const at = Number(req.headers()['x-upload-offset']);
+    // Primero, el servidor insiste en otra cantidad (antes, un 409 repetido borraba el archivo de la lista de pendientes)
+    if (clash-- > 0) return r.fulfill({ status: 409, json: { error: 'Desfase', offset: 0 } });
+    if (at > 0 && cut) return (cut = false), r.abort();
+    sent.push(at);
+    return r.continue();
+  });
+  const file = await a.page.evaluate(async (pid) => {
+    const bytes = new Uint8Array(9 * 1024 * 1024).map((_, i) => (i * 7 + (i >> 12)) % 256);
+    return (await import('/js/core/db.js')).saveFile(pid, new Blob([bytes], { type: 'image/jpeg' }), 'grande.jpg');
+  }, ids.p);
+  const queued = () => a.page.evaluate(async (id) => (await (await import('/js/core/db.js')).db.outboxAll()).some((e) => e.id === id), file);
+  await a.page.evaluate(async () => (await import('/js/core/sync.js')).syncNow());
+  assert.equal(await queued(), true, 'sigue pendiente tras los rechazos');
+  clash = 0;
+  await sync(a);
+  await until(a.page, async () => (await (await import('/js/core/db.js')).db.outboxCount()) === 0, null, { timeout: 30000 });
+  assert.equal(await queued(), false);
+  assert.deepEqual(sent, [0, 4 * 1024 * 1024, 8 * 1024 * 1024], 'cada bloque, una sola vez');
+  assert.ok(await sync(b));
+  const same = await b.page.evaluate(async (id) => {
+    const u = new Uint8Array(await (await (await import('/js/core/db.js')).fileBlob(id)).arrayBuffer());
+    return u.length === 9 * 1024 * 1024 && u.every((v, i) => v === (i * 7 + (i >> 12)) % 256);
+  }, file);
+  assert.equal(same, true);
+  await a.context.close();
+  await b.context.close();
+});
+
+test('«solo con Wi-Fi»: con datos móviles lo grande espera sin frenar las tareas, y sube al llegar el Wi-Fi (nº 281)', async () => {
+  const a = await device('ana');
+  const ids = await seed(a);
+  assert.ok(await sync(a));
+  await a.page.evaluate(() => {
+    localStorage.setItem('obraplan.syncWifiOnly', '1');
+    window.__net = 'cellular';
+    Object.defineProperty(navigator.connection, 'type', { get: () => window.__net, configurable: true });
+  });
+  const first = [];
+  await a.context.route('**/api/sync', (r) => (first.push(...r.request().postDataJSON().changes.map((c) => c.store)), r.continue()));
+  await a.page.evaluate(async (pid) => (await import('/js/core/db.js')).saveFile(pid, new Blob([new Uint8Array(3 * 1024 * 1024)], { type: 'image/jpeg' }), 'g.jpg'), ids.p);
+  await patch(a, 'tasks', ids.task, { title: 'Con datos móviles' });
+  await until(a.page, async () => (await (await import('/js/core/db.js')).db.outboxAll()).every((e) => e.store === 'files'));
+  await a.page.waitForTimeout(600);
+  assert.ok(first.length < 12, `sincroniza sin parar: ${first.length}`);
+  assert.equal(await a.page.evaluate(async () => (await (await import('/js/core/db.js')).db.outboxCount())), 1);
+  await a.page.evaluate(() => {
+    window.__net = 'wifi';
+    navigator.connection.dispatchEvent(new Event('change'));
+  });
+  await until(a.page, async () => (await (await import('/js/core/db.js')).db.outboxCount()) === 0);
+  await a.page.goto(`${url}#/config/fotos`);
+  await a.page.waitForSelector('#sync-wifi-only:checked');
+  await a.context.close();
+});

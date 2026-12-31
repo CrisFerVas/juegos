@@ -7,6 +7,10 @@
   <title>PlanMark · Gestión de obra</title>
   <meta name="description" content="Gestión de proyectos de construcción: planos, tareas en plano, listas de pendientes y equipo." />
   <meta name="theme-color" content="#012357" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="PlanMark" />
   <!-- Claro u oscuro antes de pintar, sin destellos: el elegido en Apariencia o el del dispositivo, y sus colores (nº 227-228, js/core/theme.js) -->
   <script>
     (() => {
@@ -17,7 +21,7 @@
       // Política de seguridad (nº 237): solo se ejecutan los scripts de la app, nunca uno metido en un texto, una
       // foto o un proyecto recibido. Se pone desde aquí para no aplicarla en la vista previa de Claude, que añade los suyos.
       // El «sha256» es el del importmap de más abajo: si cambia, `npm run check` dice cuál poner.
-      if (!/claude/.test(location.hostname)) {
+      if (!/(^|\.)claude(usercontent\.com|\.ai)$/i.test(location.hostname)) {
         const m = document.createElement('meta');
         m.httpEquiv = 'Content-Security-Policy';
         m.content = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-SHxCwE7fxh3xkAXvRvuGFUh2OBkC0AZW8mvItgv1WFU='; style-src 'self' 'unsafe-inline'; "

@@ -3054,11 +3054,24 @@ button.run-row { cursor: pointer; }
 .run-row-del, .run-row-del svg { color: var(--danger-text, var(--danger)); }
 
 /* Fotos del proyecto (nº 279): cuadrícula por carpeta y plano, selección y foto con el sitio al que corresponde */
-.ph-filter { max-width: 420px; margin-bottom: 4px; }
+.ph-tools { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; margin-bottom: 8px; }
+.ph-filter { flex: 1 1 220px; max-width: 420px; margin-bottom: 0; }
+.ph-fold-all { flex: none; min-height: 44px; }
+.ph-fold-all.collapsed svg { transform: rotate(-90deg); }
 .ph .folder-title span { min-width: 0; overflow-wrap: anywhere; }
 .ph .folder-title svg { flex: none; }
+.ph-folder-head { cursor: pointer; user-select: none; padding: 6px 4px; border-radius: var(--radius-sm); }
+.ph-folder-head .ph-chev { display: inline-flex; flex: none; transition: transform .12s; }
+.ph-folder.collapsed .ph-folder-head .ph-chev { transform: rotate(-90deg); }
+.ph-folder-head .ph-folder-count { margin-left: auto; font-size: var(--fs-label); font-weight: 500; flex: none; }
+.ph-folder.collapsed .ph-folder-body { display: none; }
 .ph-group { padding: 12px; margin-bottom: 12px; }
-.ph-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.ph-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; cursor: pointer; }
+.ph-group.collapsed .ph-head { margin-bottom: 0; }
+.ph-group.collapsed .ph-grid { display: none; }
+.ph-group-fold { flex: none; margin-left: -8px; }
+.ph-group-fold svg { transition: transform .12s; }
+.ph-group.collapsed .ph-group-fold svg { transform: rotate(-90deg); }
 .ph-name { flex: 1; min-width: 0; }
 .ph-name > :is(a, strong) { display: block; font-size: var(--fs-body); font-weight: 600; line-height: 1.3; color: var(--text); overflow-wrap: anywhere; }
 .ph-name small { font-size: var(--fs-small); }
@@ -3103,3 +3116,25 @@ button.run-row { cursor: pointer; }
   .ph-view .pv-info { width: min(320px, 38%); max-height: none; border-top: 0; border-left: 1px solid var(--border); justify-content: space-between; }
   .ph-view .pv-actions .btn { flex: 1 1 100%; }
 }
+
+/* Logos de empresa y cliente, etiquetas Antes/Después en fotos e instalar la app (nº 281) */
+.logo-slots { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+.logo-slot { display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); }
+.logo-slot-label { font-size: var(--fs-small); font-weight: 600; color: var(--text); }
+.logo-preview { height: 72px; display: flex; align-items: center; justify-content: center; padding: 6px; border-radius: var(--radius-sm); background: #fff; border: 1px dashed var(--border); overflow: hidden; }
+.logo-preview img { width: 100%; height: 100%; object-fit: contain; }
+.logo-slot-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.photo-stage-tag { position: absolute; left: 4px; bottom: 4px; z-index: 2; padding: 2px 6px; border-radius: var(--radius-sm);
+  background: rgba(15, 23, 42, .75); color: #fff; font: 600 var(--fs-label) var(--font); line-height: 1.2; pointer-events: none; }
+.photo-stage-tag.is-before, .photo-stage-pill.is-before { background: #b91c1c; color: #fff; }
+.photo-stage-tag.is-after, .photo-stage-pill.is-after { background: #15803d; color: #fff; }
+.photo-stage-pill { display: inline-block; padding: 3px 10px; border-radius: var(--radius-sm); font: 600 var(--fs-small) var(--font); }
+.pv-stage-pick { display: flex; gap: 8px; flex-wrap: wrap; }
+.pv-stage-pick .btn { flex: 1 1 0; justify-content: center; }
+.pv-stage-pick .btn.is-before { background: #b91c1c; border-color: #b91c1c; color: #fff; }
+.pv-stage-pick .btn.is-after { background: #15803d; border-color: #15803d; color: #fff; }
+.home-hero { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+.home-install { flex: none; align-self: center; }
+.install-steps { margin: 8px 0 0; padding-left: 1.3em; display: flex; flex-direction: column; gap: 8px; font-size: var(--fs-small); line-height: 1.45; }
+/* El menú de medir, por encima del nombre del plano (el botón queda abajo en vertical) */
+@media (orientation: portrait) { [data-vgroup="scale"] > .flyout { top: auto; bottom: 0; transform: none; transform-origin: bottom right; } }

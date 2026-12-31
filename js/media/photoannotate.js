@@ -283,7 +283,10 @@ export async function flattenAnnotatedPhoto(container) {
   copy.querySelectorAll('.markups-draft, .markups-sel, .markups-clipwin').forEach((g) => g.remove());
   copy.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
   copy.style.fontFamily = getComputedStyle(container).fontFamily;
-  const W = img.naturalWidth, H = img.naturalHeight;
+  const MAX_PIXELS = 16_000_000; // tope seguro de lienzo en navegadores móviles (fotos de 48-50 Mpx)
+  const rawW = img.naturalWidth, rawH = img.naturalHeight;
+  const k = rawW * rawH > MAX_PIXELS ? Math.sqrt(MAX_PIXELS / (rawW * rawH)) : 1;
+  const W = Math.max(1, Math.round(rawW * k)), H = Math.max(1, Math.round(rawH * k));
   const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(copy)], { type: 'image/svg+xml' }));
   try {
     const over = new Image();
@@ -293,6 +296,7 @@ export async function flattenAnnotatedPhoto(container) {
     canvas.width = W;
     canvas.height = H;
     const g = canvas.getContext('2d');
+    g.imageSmoothingQuality = 'high';
     g.drawImage(img, 0, 0, W, H);
     g.drawImage(over, 0, 0, W, H);
     const blob = await new Promise((res) => canvas.toBlob(res, 'image/jpeg', 0.92));

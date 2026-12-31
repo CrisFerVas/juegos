@@ -193,27 +193,28 @@ export async function fileIsVideo(id) {
 
 /** Dirección de un archivo ya leído, o '' si aún no (sin esperar). */
 export const knownUrl = (id) => urlCache.get(id) || '';
-export async function fileUrl(id) {
-  if (!id) return '';
-  if (urlCache.has(id)) return urlCache.get(id);
+export async function fileBlob(id) {
+  if (!id) return null;
   const f = await db.get('files', id);
-  if (!f) return '';
+  if (!f) return null;
   if (!f.blob) {
     const blob = remoteFileFetcher ? await remoteFileFetcher(id).catch(() => null) : null;
-    if (!blob) return '';
+    if (!blob) return null;
     f.blob = blob;
     await db.applyRemote('files', f);
   }
-  const url = URL.createObjectURL(f.blob);
-  urlCache.set(id, url);
-  return url;
+  return f.blob;
 }
 
-/** Devuelve el contenido (Blob) de un archivo, descargándolo del servidor si hace falta. */
-export async function fileBlob(id) {
-  if (!id) return null;
-  if (!(await fileUrl(id))) return null;
-  return (await db.get('files', id))?.blob || null;
+export async function fileUrl(id) {
+  if (!id) return '';
+  if (urlCache.has(id)) return urlCache.get(id);
+  const blob = await fileBlob(id);
+  if (!blob) return '';
+  if (urlCache.has(id)) return urlCache.get(id);
+  const url = URL.createObjectURL(blob);
+  urlCache.set(id, url);
+  return url;
 }
 
 // ---------- Miniaturas de fotos (nº 177) ----------
@@ -486,7 +487,16 @@ export async function importProject(backup) {
     if (!map.has(id)) map.set(id, uid());
     return map.get(id);
   };
-  const project = { ...backup.project, id: remap(backup.project.id), updatedAt: Date.now() };
+  const remapStages = (stages) => (stages && typeof stages === 'object'
+    ? Object.fromEntries(Object.entries(stages).map(([k, v]) => [remap(k), v]))
+    : undefined);
+  const project = {
+    ...backup.project,
+    id: remap(backup.project.id),
+    ...(backup.project.logoCompanyId ? { logoCompanyId: remap(backup.project.logoCompanyId) } : {}),
+    ...(backup.project.logoClientId ? { logoClientId: remap(backup.project.logoClientId) } : {}),
+    updatedAt: Date.now(),
+  };
   if (project.planScale?.sheetId) project.planScale = { ...project.planScale, sheetId: remap(project.planScale.sheetId) };
   const pid = project.id;
   await db.put('projects', project);
@@ -508,7 +518,8 @@ export async function importProject(backup) {
   for (const f of backup.folders || []) await db.put('folders', { ...f, id: remap(f.id), projectId: pid });
   for (const m of backup.models || []) await db.put('models', { ...m, id: remap(m.id), projectId: pid, fileId: remap(m.fileId), ...(m.thumbId ? { thumbId: remap(m.thumbId) } : {}) });
   for (const e of backup.equipment || []) {
-    await db.put('equipment', { ...e, id: remap(e.id), projectId: pid, photoIds: (e.photoIds || []).map(remap), ...(e.pins ? { pins: e.pins.map((x) => ({ ...x, sheetId: remap(x.sheetId) })) } : {}) });
+    const photoStages = remapStages(e.photoStages);
+    await db.put('equipment', { ...e, id: remap(e.id), projectId: pid, photoIds: (e.photoIds || []).map(remap), ...(photoStages ? { photoStages } : {}), ...(e.pins ? { pins: e.pins.map((x) => ({ ...x, sheetId: remap(x.sheetId) })) } : {}) });
   }
   for (const q of backup.quantities || []) await db.put('quantities', { ...q, id: remap(q.id), projectId: pid });
   for (const t of backup.templates || []) await db.put('templates', { ...t, id: remap(t.id), projectId: pid });
@@ -527,6 +538,7 @@ export async function importProject(backup) {
     });
   }
   for (const t of backup.tasks || []) {
+    const photoStages = remapStages(t.photoStages);
     await db.put('tasks', {
       ...t,
       id: remap(t.id),
@@ -534,6 +546,7 @@ export async function importProject(backup) {
       sheetId: remap(t.sheetId),
       assigneeId: remap(t.assigneeId),
       photoIds: (t.photoIds || []).map(remap),
+      ...(photoStages ? { photoStages } : {}),
       comments: (t.comments || []).map((c) => (c.audioId ? { ...c, audioId: remap(c.audioId) } : c)), // notas de voz (nº 212)
       ...(t.photoPinId ? { photoPinId: remap(t.photoPinId) } : {}),
     });

@@ -30,6 +30,7 @@ import { closeTaskDrawer, refreshTaskDrawer, openTaskDrawer } from './views/task
 import { start as startReminders } from './project/reminders.js';
 import { startBackupScheduler } from './backup/backupui.js';
 import { startSelectMenus } from './core/selectmenu.js';
+import { initInstall } from './core/install.js';
 
 const app = document.getElementById('app');
 
@@ -609,6 +610,7 @@ function showLogin(message, invite = null, verify = false) {
   });
 }
 
+initInstall();
 startPerf();
 boot();
 

@@ -1,10 +1,11 @@
 import { db, createProject, importProject, statusOf, isOverdue, fileUrl } from '../core/db.js';
 import { icon } from '../core/icons.js';
-import { esc, modal, toast, progressToast, pickFiles, fmtDateTime, userName } from '../core/ui.js';
+import { esc, onGone, modal, toast, progressToast, pickFiles, fmtDateTime, userName } from '../core/ui.js';
 import { session, roleOf, ROLE_LABELS } from '../core/sync.js';
 import { lastBackupAt } from './diagnostics.js';
 import { logError } from '../core/errors.js';
 import { addSelfToNewProjects } from '../core/profile.js';
+import { isInstalled, canOfferInstall, onInstallChange, triggerInstall } from '../core/install.js';
 
 const BACKUP_WARN_DAYS = 7;
 const NAG_KEY = 'obraplan.backupNagUntil';
@@ -130,6 +131,7 @@ export async function renderProjects(view) {
         <h1>${greeting()}</h1>
         <p>${esc(date.charAt(0).toUpperCase() + date.slice(1))}</p>
       </div>
+      ${!canOfferInstall() ? '' : `<button type="button" class="btn btn-primary btn-sm home-install" id="install-app">${icon('download', 16)} Instalar app</button>`}
     </section>
     ${session.mode === 'server' ? '<div id="my-invites"></div>' : ''}
     ${projects.length === 0 ? `
@@ -199,16 +201,22 @@ export async function renderProjects(view) {
     if (url) img.src = url;
     else img.replaceWith(Object.assign(document.createElement('span'), { className: 'project-cover-pattern' }));
   });
+  const installBtn = view.querySelector('#install-app');
+  if (installBtn) {
+    installBtn.addEventListener('click', () => triggerInstall());
+    onGone(installBtn, onInstallChange(() => isInstalled() && installBtn.remove()));
+  }
   view.querySelector('#project-search')?.addEventListener('input', (e) => {
     const q = e.target.value.trim().toLowerCase();
     view.querySelectorAll('.project-card').forEach((c) => (c.hidden = !!q && !c.dataset.name.includes(q)));
   });
 
   view.querySelector('#backup-now')?.addEventListener('click', async (e) => {
-    e.currentTarget.disabled = true;
+    const btn = e.currentTarget;
+    btn.disabled = true;
     const { doDeviceBackup } = await import('../backup/backupui.js');
     if (await doDeviceBackup()) view.querySelector('#backup-warning')?.remove();
-    else e.target.disabled = false;
+    else btn.disabled = false;
   });
   view.querySelector('#backup-later')?.addEventListener('click', () => {
     try {

@@ -15,8 +15,8 @@ const run = (t, { b = false, size = 0, color = '' } = {}) => {
   const pr = `${b ? '<w:b/>' : ''}${color ? `<w:color w:val="${color}"/>` : ''}${size ? `<w:sz w:val="${Math.round(size * 2)}"/>` : ''}`;
   return String(t ?? '').split(/\r?\n/).map((ln, i) => `<w:r>${pr ? `<w:rPr>${pr}</w:rPr>` : ''}${i ? '<w:br/>' : ''}<w:t xml:space="preserve">${xml(ln)}</w:t></w:r>`).join('');
 };
-const para = (runs, { style = '', after = 80, keep = false, border = '' } = {}) =>
-  `<w:p><w:pPr>${style ? `<w:pStyle w:val="${style}"/>` : ''}${keep ? '<w:keepNext/>' : ''}${border}<w:spacing w:after="${after}"/></w:pPr>${runs}</w:p>`;
+const para = (runs, { style = '', after = 80, keep = false, border = '', align = '' } = {}) =>
+  `<w:p><w:pPr>${style ? `<w:pStyle w:val="${style}"/>` : ''}${keep ? '<w:keepNext/>' : ''}${border}<w:spacing w:after="${after}"/>${align ? `<w:jc w:val="${align}"/>` : ''}</w:pPr>${runs}</w:p>`;
 
 export async function buildReportDocx(report) {
   const media = []; // { name, blob }
@@ -46,12 +46,26 @@ ${rows.map((cells) => `<w:tr><w:trPr><w:cantSplit/></w:trPr>${cells.map((c, i) =
   };
 
   const body = [];
+  if (report.logos?.company || report.logos?.client) {
+    const logoCell = (img, align = '') => {
+      if (!img) return '';
+      const k = Math.min(150 / img.w, 42 / img.h);
+      return para(image(img, img.w * k, img.h * k), { after: 0, align });
+    };
+    body.push(table([CW / 2, CW / 2], [[logoCell(report.logos.company), logoCell(report.logos.client, 'right')]]));
+    body.push(para('', { after: 120, border: '<w:pBdr><w:bottom w:val="single" w:sz="4" w:space="1" w:color="CBD5E1"/></w:pBdr>' }));
+  }
   body.push(para(run(report.title), { style: 'Title' }));
   body.push(para(run(report.subtitle, { size: 13, color: '64748B' }), { after: 200 }));
   body.push(table([100, CW - 100], report.info.map(([k, v]) => [para(run(k, { b: true, size: 9, color: '64748B' }), { after: 40 }), para(run(v), { after: 40 })])));
   body.push(para('', { after: 120, border: '<w:pBdr><w:bottom w:val="single" w:sz="6" w:space="1" w:color="BFCADB"/></w:pBdr>' }));
 
   const colW = (CW - 14) / 2;
+  const photoCell = (p) => {
+    if (!p) return para(run('Sin foto', { size: 8.5, color: '94A3B8' }), { after: 120 });
+    const k = Math.min(colW / p.image.w, 280 / p.image.h);
+    return para(image(p.image, p.image.w * k, p.image.h * k), { after: 20 }) + para(run(p.caption, { size: 8.5, color: '64748B' }), { after: 120 });
+  };
   for (const s of report.sections) {
     if (s.heading) {
       body.push(para(run(s.heading), { style: 'Heading1', keep: true }));
@@ -68,12 +82,17 @@ ${rows.map((cells) => `<w:tr><w:trPr><w:cantSplit/></w:trPr>${cells.map((c, i) =
       ]]));
       body.push(para('', { after: 60 }));
     } else if (s.plan) body.push(para(run(`Plano: ${s.plan.name}`, { size: 9, color: '64748B' })));
+    if (s.pairs?.length) {
+      const pairRows = [[
+        para(run('ANTES · Observación', { b: true, size: 9, color: 'B91C1C' }), { after: 60 }),
+        para(run('DESPUÉS · Levantamiento', { b: true, size: 9, color: '15803D' }), { after: 60 }),
+      ]];
+      for (const pair of s.pairs) pairRows.push([photoCell(pair.before), photoCell(pair.after)]);
+      body.push(table([CW / 2, CW / 2], pairRows));
+    }
     const rows = [];
     for (let i = 0; i < s.photos.length; i += 2) {
-      rows.push(s.photos.slice(i, i + 2).map((p) => {
-        const k = Math.min(colW / p.image.w, 280 / p.image.h);
-        return para(image(p.image, p.image.w * k, p.image.h * k), { after: 20 }) + para(run(p.caption, { size: 8.5, color: '64748B' }), { after: 120 });
-      }));
+      rows.push(s.photos.slice(i, i + 2).map(photoCell));
     }
     for (const r of rows) if (r.length < 2) r.push('');
     if (rows.length) body.push(table([CW / 2, CW / 2], rows));

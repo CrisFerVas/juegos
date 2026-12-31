@@ -15,6 +15,7 @@ const SYNCED = {
   colors: 'obraplan.colores',
   photoQuality: 'obraplan.photoQuality',
   photoStamp: 'obraplan.photoStamp',
+  syncWifiOnly: 'obraplan.syncWifiOnly',
   equipCats: 'obraplan.equipCats',
   equipStatus: 'obraplan.equipStatus',
   flashMode: 'obraplan.flashMode',

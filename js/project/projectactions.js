@@ -11,13 +11,13 @@ const ascii = (s) => String(s || 'proyecto').normalize('NFD').replace(/[̀-ͯ]/g
 const day = todayISO;
 
 /** Cuánto ocupa y qué contiene un proyecto. */
-async function projectStats(pid) {
+async function projectStats(pid, project = null) {
   const [sheets, tasks, files, forms, models] = await Promise.all(['sheets', 'tasks', 'files', 'forms', 'models'].map((s) => db.byProject(s, pid)));
-  // Las imágenes de los planos y sus miniaturas no cuentan como fotos
-  const planFiles = new Set(sheets.flatMap((s) => [s, ...(s.versions || [])].flatMap((v) => [v.fileId, v.thumbId, v.pdfFileId])).concat(models.map((m) => m.thumbId)));
+  // Las imágenes de los planos, miniaturas y logos no cuentan como fotos
+  const nonPhotos = new Set(sheets.flatMap((s) => [s, ...(s.versions || [])].flatMap((v) => [v.fileId, v.thumbId, v.pdfFileId])).concat(models.map((m) => m.thumbId), [project?.logoCompanyId, project?.logoClientId].filter(Boolean)));
   return {
     sheets: sheets.filter((s) => !s.trashedAt).length, tasks: tasks.length, forms: forms.length, models: models.length,
-    photos: files.filter((f) => /^(image|video)\//.test(f.type || '') && !planFiles.has(f.id)).length,
+    photos: files.filter((f) => /^(image|video)\//.test(f.type || '') && !nonPhotos.has(f.id)).length,
     bytes: files.reduce((a, f) => a + (f.size || f.blob?.size || 0), 0),
   };
 }
@@ -45,7 +45,7 @@ export async function downloadProjectBackup(project) {
 
 /** Ventana para eliminar un proyecto para siempre, con la opción de descargar antes su copia. */
 export async function deleteProjectDialog(project, { onDeleted } = {}) {
-  const st = await projectStats(project.id);
+  const st = await projectStats(project.id, project);
   const server = session.mode === 'server';
   const parts = [`${st.sheets} plano${st.sheets === 1 ? '' : 's'}`, `${st.tasks} tarea${st.tasks === 1 ? '' : 's'}`, st.photos ? `${st.photos} fotos y vídeos` : '', st.forms ? `${st.forms} parte${st.forms === 1 ? '' : 's'}` : '', st.models ? `${st.models} modelo${st.models === 1 ? '' : 's'} 3D` : ''].filter(Boolean);
   let saved = false;
@@ -73,10 +73,14 @@ export async function deleteProjectDialog(project, { onDeleted } = {}) {
   const del = el.querySelector('[data-pd=delete]');
   el.querySelector('[data-pd=sure]').addEventListener('change', (e) => (del.disabled = !e.target.checked));
   el.querySelector('[data-pd=backup]').addEventListener('click', async (e) => {
-    e.currentTarget.disabled = true;
-    saved = await downloadProjectBackup(project);
-    e.currentTarget.disabled = false;
-    el.querySelector('.pdel-saved').hidden = !saved;
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    try {
+      saved = await downloadProjectBackup(project);
+      el.querySelector('.pdel-saved').hidden = !saved;
+    } finally {
+      btn.disabled = false;
+    }
   });
   del.addEventListener('click', async () => {
     del.disabled = true;

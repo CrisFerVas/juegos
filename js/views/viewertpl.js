@@ -56,6 +56,7 @@ export function viewerHTML({ ctx, sheet, src, W, H, versions, docSiblings, pageI
           <button class="action-item" id="export-pdf" role="menuitem">${icon('download')}<span>Descargar PDF con anotaciones</span></button>
           ${sheet.pdfFileId ? `<button class="action-item" id="find-text" role="menuitem">${icon('search')}<span>Buscar texto en el plano</span></button>` : ''}
           ${sheet.pdfFileId ? `<button class="action-item" id="ocr-text" role="menuitem">${icon('search')}<span>Reconocer texto dibujado (OCR)</span></button>` : ''}
+          <button class="action-item write" id="menu-calibrate" role="menuitem">${TOOL.calibrate.i}<span>Calibrar escala del plano</span></button>
           <button class="action-item" id="zoom-fit" role="menuitem">${icon('fit')}<span>Ajustar a la pantalla</span></button>
         </div>
       </div>
@@ -105,6 +106,15 @@ export function viewerHTML({ ctx, sheet, src, W, H, versions, docSiblings, pageI
               </div>
               <button class="rail-btn write" id="photo-mode" title="Añadir fotos en un punto del plano" aria-label="Foto">${icon('camera')}</button>
               <button class="rail-btn write" id="markup-mode" title="Dibujar, escribir y medir sobre el plano" aria-label="Anotar">${icon('pencil')}</button>
+              <div class="rail-group write" data-vgroup="scale">
+                <button class="rail-btn" id="scale-rail-btn" title="Calibrar escala y medir" aria-label="Calibrar escala y medir" aria-expanded="false">${TOOL.measure.i}</button>
+                <div class="flyout flyout-labeled" role="menu" aria-label="Calibrar y medir">
+                  <button class="flyout-item" id="scale-calibrate" role="menuitem">${TOOL.calibrate.i}<span>Calibrar escala</span></button>
+                  <button class="flyout-item" data-quick-measure="measure" role="menuitem">${TOOL.measure.i}<span>Medir distancia</span></button>
+                  <button class="flyout-item" data-quick-measure="path" role="menuitem">${TOOL.path.i}<span>Medir recorrido</span></button>
+                  <button class="flyout-item" data-quick-measure="area" role="menuitem">${TOOL.area.i}<span>Medir área</span></button>
+                </div>
+              </div>
               <span class="rail-sep write"></span>
               <button class="rail-btn write" id="hist-undo" title="Deshacer la última acción" aria-label="Deshacer" disabled>${icon('undo')}</button>
               <button class="rail-btn write" id="hist-redo" title="Rehacer" aria-label="Rehacer" disabled>${icon('redo')}</button>

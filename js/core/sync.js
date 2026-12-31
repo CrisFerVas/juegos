@@ -5,11 +5,32 @@ import { db, configureDB, enableTracking, setRemoteFileFetcher, removeProjectLoc
 import { setUserOverride } from './ui.js';
 
 const SESSION_KEY = 'obraplan.session';
+const WIFI_ONLY_KEY = 'obraplan.syncWifiOnly';
 const SYNC_INTERVAL = 15000;
 const BATCH = 150;
 const BATCH_BYTES = 8 * 1024 * 1024; // el servidor admite 25 MB por envío: con anotaciones grandes, 150 podían pasarse
+const RESUMABLE_FROM = 2 * 1024 * 1024; // archivos > 2 MB se suben por bloques reanudables (y esperan Wi-Fi si está activo)
+const CHUNK_BYTES = 4 * 1024 * 1024; // de un bloque cortado se conserva lo que llegó; más pequeños gastarían el límite de peticiones
 let fullUntil = 0; // el servidor no tiene sitio para más archivos hasta entonces (nº 267)
 const REFUSED = [400, 403, 404, 409, 413]; // respuestas definitivas a una subida: repetirla no sirve
+
+/** ¿Esperar al Wi-Fi para subir fotos/planos grandes (> 2 MB) en modo equipo? */
+export function syncWifiOnly() {
+  try {
+    return localStorage.getItem(WIFI_ONLY_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+export function setSyncWifiOnly(on) {
+  try {
+    if (on) localStorage.setItem(WIFI_ONLY_KEY, '1');
+    else localStorage.removeItem(WIFI_ONLY_KEY);
+  } catch {
+    /* sin almacenamiento */
+  }
+  if (!on) syncNow();
+}
 
 export const session = {
   mode: 'local', // 'local' | 'server'
@@ -61,6 +82,7 @@ export async function api(path, { method = 'GET', body, raw, headers = {} } = {}
     const data = await res.json().catch(() => null); // null: respuesta sin JSON
     const err = new Error(data?.error || `Error ${res.status}`);
     err.status = res.status;
+    err.data = data;
     err.need = data?.need; // 'code': falta el segundo paso (nº 267)
     throw err;
   }
@@ -248,8 +270,39 @@ function startSync() {
   setRemoteFileFetcher((id) => api(`/files/${encodeURIComponent(id)}`));
   timer = setInterval(() => Date.now() >= retryAt && syncNow(), SYNC_INTERVAL);
   window.addEventListener('online', () => syncNow());
+  navigator.connection?.addEventListener?.('change', () => syncNow());
   document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && syncNow());
   syncNow();
+}
+
+/** Sube un archivo: directo si es pequeño o, si es grande, por bloques que siguen donde se quedaron tras un corte (nº 281). */
+async function uploadFile(file) {
+  const total = file.blob.size;
+  const url = `/files/${encodeURIComponent(file.id)}`;
+  const headers = { 'X-Project-Id': file.projectId, 'Content-Type': 'application/octet-stream' };
+  const whole = () => api(url, { method: 'PUT', raw: file.blob, headers });
+  if (total <= RESUMABLE_FROM) return whole();
+  headers['X-Upload-Total'] = String(total);
+  let at;
+  try {
+    at = await api(`${url}/part`, { headers });
+  } catch (err) {
+    if (err.status === 404) return whole(); // servidor anterior, sin subida por bloques
+    throw err;
+  }
+  // Solo está subido cuando el servidor dice que lo tiene entero
+  for (let moved = 0; !at.complete;) {
+    const offset = at.offset;
+    try {
+      at = await api(`${url}/part`, { method: 'PATCH', raw: file.blob.slice(offset, offset + CHUNK_BYTES), headers: { ...headers, 'X-Upload-Offset': String(offset) } });
+    } catch (err) {
+      if (err.status !== 409 || !Number.isSafeInteger(err.data?.offset)) throw err;
+      // El servidor tiene otra cantidad: se sigue desde la suya. Si se repite, se deja para luego (un 409 se daría por rechazado)
+      if (++moved > 3) throw Object.assign(new Error(err.message), { status: 503 });
+      at = { offset: err.data.offset };
+    }
+  }
+  return at;
 }
 
 export async function syncNow() {
@@ -263,7 +316,9 @@ export async function syncNow() {
   try {
     // Los proyectos, primero: el servidor rechaza lo que llega de uno que aún no conoce. Al restaurar una copia se guardan antes los
     // archivos, y todos los planos y fotos se perdían (nº 255)
-    const order = (e) => (e.store === 'projects' && e.op === 'put' ? 0 : 1);
+    // Esperando al Wi-Fi, los archivos van al final: si no, 150 fotos pendientes ocuparían cada envío y las tareas no saldrían (nº 281)
+    const deferLarge = syncWifiOnly() && navigator.connection?.type === 'cellular';
+    const order = (e) => (e.op === 'put' && e.store === 'projects' ? 0 : deferLarge && e.op === 'put' && e.store === 'files' ? 2 : 1);
     // Con el servidor sin espacio (nº 267) se envía todo lo demás; los archivos esperan aquí y se reintentan a la media hora
     const isFull = Date.now() < fullUntil;
     const queue = (await db.outboxAll()).filter((e) => !isFull || e.store !== 'files' || e.op === 'del').sort((a, b) => order(a) - order(b) || a.at - b.at).slice(0, BATCH);
@@ -293,9 +348,14 @@ export async function syncNow() {
     // Un archivo sólo sale de la bandeja cuando su contenido se ha subido.
     const uploaded = new Set();
     let busy = false;
+    let deferred = false;
     for (const { entry, file } of uploads) {
+      if (deferLarge && file.blob.size > RESUMABLE_FROM) {
+        deferred = true;
+        continue; // espera al Wi-Fi
+      }
       try {
-        await api(`/files/${encodeURIComponent(file.id)}`, { method: 'PUT', raw: file.blob, headers: { 'X-Project-Id': file.projectId, 'Content-Type': 'application/octet-stream' } });
+        await uploadFile(file);
         uploaded.add(entry.key);
       } catch (err) {
         if (!err.status) throw err; // sin conexión: se reintentará
@@ -349,7 +409,7 @@ export async function syncNow() {
     if (remote) emit('remote-change', remote);
     session.lastSync = Date.now();
     session.pending = await db.outboxCount();
-    if (session.pending > 0 && !busy && (entries.length === BATCH || bytes > BATCH_BYTES)) again = true;
+    if (session.pending > 0 && !busy && !deferred && (entries.length === BATCH || bytes > BATCH_BYTES)) again = true;
     if (res.more) again = true; // el servidor envía los cambios por páginas: quedan más (nº 209)
     if (busy) backOff();
     else {

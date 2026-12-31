@@ -44,12 +44,15 @@ const seedAll = (page) => page.evaluate(async () => {
   const s2 = { id: uid(), ...base, name: 'A-102', folder: '', fileId: img, thumbId: thumb, width: 10, height: 10, versions: [], trashedAt: 5, trashedBy: 'Yo' };
   const m3d = { id: uid(), ...base, name: 'Casa', fileId: model, thumbId: thumb, format: 'glb', layers: { a: true } };
   const item = { id: uid(), ...base, name: 'Ducto', unit: 'm', color: '#ff0000', planned: 120.5 };
-  const equip = { id: uid(), ...base, tag: 'VE-01', category: 'Ventilador', status: 'ok', photoIds: [photo], pins: [{ sheetId: s1.id, x: 0.25, y: 0.5 }], data: { Caudal: '1200 "CFM"' } };
+  const equip = { id: uid(), ...base, tag: 'VE-01', category: 'Ventilador', status: 'ok', photoIds: [photo], photoStages: { [photo]: 'after' }, pins: [{ sheetId: s1.id, x: 0.25, y: 0.5 }], data: { Caudal: '1200 "CFM"' } };
   const tpl = { id: uid(), ...base, name: 'Mi parte', kind: 'custom', description: '', sections: [{ title: 'S', fields: [{ id: 'c1', label: 'Punto', type: 'check' }] }] };
   for (const [s, r] of [['members', member], ['sheets', s1], ['sheets', s2], ['models', m3d], ['quantities', item], ['equipment', equip], ['templates', tpl], ['folders', { id: uid(), ...base, path: 'Vacía/Dentro' }]]) await db.put(s, r);
   const t = await createTask(p, { title: 'Tarea "con comillas"', assigneeId: member.id, sheetId: s1.id, x: 0.1, y: 0.2, dueDate: '2026-12-31', photoIds: [photo, video], tags: ['a'], checklist: [{ id: 'k', text: 'uno', done: true }] });
   t.comments.push({ id: uid(), by: 'Yo', at: 5, text: 'nota de voz', audioId: audio, dur: 3 });
+  t.photoStages = { [photo]: 'before' };
   await db.put('tasks', t);
+  Object.assign(p, { logoCompanyId: await file(800, 37, 'image/png', 'logo-empresa.png'), logoClientId: await file(810, 41, 'image/png', 'logo-cliente.png') });
+  await db.put('projects', p);
   const points = Array.from({ length: 20 }, (_, i) => [i / 20, 1 / (i + 3)]);
   for (const m of [
     { type: 'pen', points, color: '#00f', width: 3 }, { type: 'measure', points: [[0, 0], [1, 1]] }, { type: 'area', points: [[0, 0], [1, 0], [1, 1]] }, { type: 'text', text: 'Hola\n<mundo>', x: 0.1, y: 0.1 },

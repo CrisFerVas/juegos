@@ -28,6 +28,8 @@ import android.webkit.WebView;
 import android.widget.FrameLayout;
 import android.widget.Toast;
 
+import android.window.OnBackInvokedDispatcher;
+
 import androidx.webkit.WebViewAssetLoader;
 import androidx.webkit.WebViewClientCompat;
 
@@ -37,6 +39,9 @@ import java.io.FileOutputStream;
 import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * PlanMark como app de Android (demostración): la web va dentro de la app (assets/www) y se sirve desde
@@ -48,12 +53,29 @@ public class MainActivity extends Activity {
     private static final int REQ_FILES = 1, REQ_PERMS = 2;
 
     private WebView web;
+    private Chrome chrome;
     private WebViewAssetLoader assets;
     private ValueCallback<Uri[]> fileCallback;
     private PermissionRequest pendingPermission;
     private View fullscreenView;
     private WebChromeClient.CustomViewCallback fullscreenCallback;
     private FrameLayout root;
+    private final Map<Integer, PendingSave> pendingSaves = new ConcurrentHashMap<>();
+    private final AtomicInteger nextSaveId = new AtomicInteger(1);
+
+    private static final class PendingSave {
+        final OutputStream out;
+        final String name;
+        final Uri uri;
+        final File file;
+
+        PendingSave(OutputStream out, String name, Uri uri, File file) {
+            this.out = out;
+            this.name = name;
+            this.uri = uri;
+            this.file = file;
+        }
+    }
 
     @Override
     protected void onCreate(Bundle state) {
@@ -124,13 +146,21 @@ public class MainActivity extends Activity {
                 }
             });
         }
-        web.setWebChromeClient(new Chrome());
+        chrome = new Chrome();
+        web.setWebChromeClient(chrome);
         web.addJavascriptInterface(new Bridge(), "PlanMarkAndroid");
-        // Descargas (copias .zip, PDF, CSV): la web las crea como blob:; el puente de JS las guarda en Descargas
+        // Descargas (copias .zip, PDF, CSV): la web las crea como blob:; el puente de JS las guarda en Descargas por trozos
         web.setDownloadListener((url, ua, disposition, mime, length) -> {
             if (url.startsWith("blob:")) web.evaluateJavascript("window.__pmSaveBlob && window.__pmSaveBlob(" + quote(url) + ", null)", null);
             else if (url.startsWith("data:")) saveDataUrl(url, "archivo");
         });
+
+        if (Build.VERSION.SDK_INT >= 33) {
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                OnBackInvokedDispatcher.PRIORITY_DEFAULT,
+                this::handleBack
+            );
+        }
 
         if (state != null) web.restoreState(state);
         else web.loadUrl(START);
@@ -138,12 +168,17 @@ public class MainActivity extends Activity {
 
     /**
      * La web descarga creando un enlace <a download> con un blob: o data: y pulsándolo. En el WebView eso no guarda nada,
-     * así que se intercepta el clic, se lee el archivo y se pasa a Android con su nombre.
+     * así que se intercepta el clic, se lee el archivo por trozos de 512 KB (evitando saturar memoria en copias grandes)
+     * y se pasa a Android con su nombre.
      */
     private static final String DOWNLOAD_SHIM = "(function(){if(window.__pmSaveBlob)return;"
-        + "window.__pmSaveBlob=function(href,name){fetch(href).then(function(r){return r.blob()}).then(function(b){"
-        + "var fr=new FileReader();fr.onload=function(){var s=String(fr.result);PlanMarkAndroid.saveBase64(s.slice(s.indexOf(',')+1),name||'PlanMark',b.type||'application/octet-stream')};"
-        + "fr.readAsDataURL(b)})};"
+        + "var CHUNK=524288;"
+        + "function b64(buf){var u=new Uint8Array(buf),s='',i=0;for(;i<u.length;i+=8192)s+=String.fromCharCode.apply(null,u.subarray(i,i+8192));return btoa(s)}"
+        + "window.__pmSaveBlob=function(href,name){fetch(href).then(function(r){return r.blob()}).then(async function(b){"
+        + "var id=PlanMarkAndroid.beginSave(name||'PlanMark',b.type||'application/octet-stream');if(id<=0)return;"
+        + "try{for(var off=0;off<b.size;off+=CHUNK){var ab=await b.slice(off,off+CHUNK).arrayBuffer();"
+        + "if(!PlanMarkAndroid.writeChunk(id,b64(ab))){PlanMarkAndroid.abortSave(id);return;}}"
+        + "PlanMarkAndroid.finishSave(id)}catch(e){PlanMarkAndroid.abortSave(id)}})};"
         + "document.addEventListener('click',function(e){var a=e.target&&e.target.closest&&e.target.closest('a[download]');"
         + "if(!a)return;var h=a.href||'';if(h.indexOf('blob:')===0||h.indexOf('data:')===0){e.preventDefault();e.stopPropagation();window.__pmSaveBlob(h,a.getAttribute('download'))}},true)})();";
 
@@ -161,14 +196,20 @@ public class MainActivity extends Activity {
         web.saveState(out);
     }
 
-    @Override
-    public void onBackPressed() {
+    private void handleBack() {
         if (fullscreenView != null) {
-            new Chrome().onHideCustomView();
+            chrome.onHideCustomView();
             return;
         }
         // La web usa el historial para cerrar diálogos, cámara, visores… (igual que el botón Atrás de Chrome)
         if (web.canGoBack()) web.goBack();
+        else finish();
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public void onBackPressed() {
+        if (fullscreenView != null || web.canGoBack()) handleBack();
         else super.onBackPressed();
     }
 
@@ -277,32 +318,109 @@ public class MainActivity extends Activity {
         save(Base64.decode(dataUrl.substring(comma + 1), Base64.DEFAULT), name, mime.isEmpty() ? "application/octet-stream" : mime);
     }
 
-    private void save(byte[] bytes, String name, String mime) {
+    private PendingSave openDownload(String rawName, String rawMime) throws Exception {
+        String name = (rawName == null || rawName.isEmpty()) ? "PlanMark" : new File(rawName).getName();
+        String mime = (rawMime == null || rawMime.isEmpty()) ? "application/octet-stream" : rawMime;
+        if (Build.VERSION.SDK_INT >= 29) {
+            ContentValues v = new ContentValues();
+            v.put(MediaStore.Downloads.DISPLAY_NAME, name);
+            v.put(MediaStore.Downloads.MIME_TYPE, mime);
+            v.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
+            Uri uri = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+            if (uri == null) throw new IllegalStateException("No se pudo crear el archivo en Descargas");
+            OutputStream o = getContentResolver().openOutputStream(uri);
+            if (o == null) throw new IllegalStateException("No se pudo abrir el flujo de salida");
+            return new PendingSave(o, name, uri, null);
+        }
+        if (!granted(Manifest.permission.WRITE_EXTERNAL_STORAGE)) requestPermissions(new String[] { Manifest.permission.WRITE_EXTERNAL_STORAGE }, 3);
+        File f = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), name);
+        return new PendingSave(new FileOutputStream(f), name, null, f);
+    }
+
+    private void closeQuietly(PendingSave ps, boolean deletePartial) {
         try {
-            if (Build.VERSION.SDK_INT >= 29) {
-                ContentValues v = new ContentValues();
-                v.put(MediaStore.Downloads.DISPLAY_NAME, name);
-                v.put(MediaStore.Downloads.MIME_TYPE, mime);
-                v.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
-                Uri uri = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
-                try (OutputStream o = getContentResolver().openOutputStream(uri)) {
-                    o.write(bytes);
-                }
-            } else {
-                if (!granted(Manifest.permission.WRITE_EXTERNAL_STORAGE)) requestPermissions(new String[] { Manifest.permission.WRITE_EXTERNAL_STORAGE }, 3);
-                File f = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), name);
-                try (FileOutputStream o = new FileOutputStream(f)) {
-                    o.write(bytes);
-                }
+            ps.out.close();
+        } catch (Exception ignored) {
+        }
+        if (deletePartial) {
+            if (ps.uri != null) {
+                try { getContentResolver().delete(ps.uri, null, null); } catch (Exception ignored) {}
+            } else if (ps.file != null) {
+                ps.file.delete();
             }
-            runOnUiThread(() -> Toast.makeText(this, "Guardado en Descargas: " + name, Toast.LENGTH_LONG).show());
+        }
+    }
+
+    private void save(byte[] bytes, String name, String mime) {
+        PendingSave ps = null;
+        try {
+            ps = openDownload(name, mime);
+            ps.out.write(bytes);
+            closeQuietly(ps, false);
+            String finalName = ps.name;
+            runOnUiThread(() -> Toast.makeText(this, "Guardado en Descargas: " + finalName, Toast.LENGTH_LONG).show());
         } catch (Exception e) {
+            if (ps != null) closeQuietly(ps, true);
             runOnUiThread(() -> Toast.makeText(this, "No se pudo guardar " + name, Toast.LENGTH_LONG).show());
         }
     }
 
+    @Override
+    protected void onDestroy() {
+        for (PendingSave ps : pendingSaves.values()) closeQuietly(ps, true);
+        pendingSaves.clear();
+        super.onDestroy();
+    }
+
     /** Lo que la web puede pedir a Android. */
     public class Bridge {
+        @JavascriptInterface
+        public int beginSave(String name, String mime) {
+            try {
+                PendingSave ps = openDownload(name, mime);
+                int id = nextSaveId.getAndIncrement();
+                pendingSaves.put(id, ps);
+                return id;
+            } catch (Exception e) {
+                runOnUiThread(() -> Toast.makeText(MainActivity.this, "No se pudo guardar " + (name == null ? "archivo" : name), Toast.LENGTH_LONG).show());
+                return -1;
+            }
+        }
+
+        @JavascriptInterface
+        public boolean writeChunk(int id, String base64) {
+            PendingSave ps = pendingSaves.get(id);
+            if (ps == null) return false;
+            try {
+                if (base64 != null && !base64.isEmpty()) ps.out.write(Base64.decode(base64, Base64.DEFAULT));
+                return true;
+            } catch (Exception e) {
+                return false;
+            }
+        }
+
+        @JavascriptInterface
+        public void finishSave(int id) {
+            PendingSave ps = pendingSaves.remove(id);
+            if (ps == null) return;
+            try {
+                ps.out.flush();
+                closeQuietly(ps, false);
+                runOnUiThread(() -> Toast.makeText(MainActivity.this, "Guardado en Descargas: " + ps.name, Toast.LENGTH_LONG).show());
+            } catch (Exception e) {
+                closeQuietly(ps, true);
+                runOnUiThread(() -> Toast.makeText(MainActivity.this, "No se pudo guardar " + ps.name, Toast.LENGTH_LONG).show());
+            }
+        }
+
+        @JavascriptInterface
+        public void abortSave(int id) {
+            PendingSave ps = pendingSaves.remove(id);
+            if (ps == null) return;
+            closeQuietly(ps, true);
+            runOnUiThread(() -> Toast.makeText(MainActivity.this, "No se pudo guardar " + ps.name, Toast.LENGTH_LONG).show());
+        }
+
         @JavascriptInterface
         public void saveBase64(String base64, String name, String mime) {
             save(Base64.decode(base64, Base64.DEFAULT), name == null || name.isEmpty() ? "PlanMark" : name, mime == null || mime.isEmpty() ? "application/octet-stream" : mime);

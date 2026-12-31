@@ -153,6 +153,8 @@ export async function printForm(form, project, members = []) {
   const photoIds = (await Promise.all(form.photoIds.map(async (id) => ((await fileIsVideo(id)) ? null : id)))).filter(Boolean); // los vídeos no se imprimen
   const photos = await Promise.all(photoIds.map(fileUrl));
   const signature = form.signature?.fileId ? await fileUrl(form.signature.fileId) : '';
+  const logoCompany = project?.logoCompanyId ? await fileUrl(project.logoCompanyId).catch(() => '') : '';
+  const logoClient = project?.logoClientId ? await fileUrl(project.logoClientId).catch(() => '') : '';
   const valueHTML = (fd) => {
     const v = form.values[fd.id];
     if (fd.type === 'check') {
@@ -175,6 +177,8 @@ export async function printForm(form, project, members = []) {
   w.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${esc(form.title)} #${form.number}</title>
   <style>
     body{font:13px/1.45 system-ui,sans-serif;color:#0f172a;margin:28px}
+    .logos{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid #cbd5e1}
+    .logos img{max-height:52px;max-width:190px;object-fit:contain;display:block}
     h1{font-size:20px;margin:0 0 2px} h2{font-size:14px;margin:18px 0 6px;padding-bottom:4px;border-bottom:2px solid #0f766e;color:#0f766e;text-transform:uppercase;letter-spacing:.04em}
     .muted{color:#64748b} .meta{display:flex;flex-wrap:wrap;gap:4px 18px;color:#475569}
     .row{display:grid;grid-template-columns:38% 1fr;gap:10px;padding:5px 0;border-bottom:1px solid #e2e8f0;break-inside:avoid}
@@ -183,6 +187,7 @@ export async function printForm(form, project, members = []) {
     .sum{display:flex;gap:14px;margin-top:6px} .photos{display:flex;flex-wrap:wrap;gap:6px} .photos img{width:160px;height:120px;object-fit:cover;border-radius:4px}
     .sign img{max-width:260px;max-height:110px;border-bottom:1px solid #0f172a} @media print{body{margin:12mm}}
   </style></head><body>
+  ${logoCompany || logoClient ? `<div class="logos"><div>${logoCompany ? `<img src="${logoCompany}" alt="Logo de empresa">` : ''}</div><div>${logoClient ? `<img src="${logoClient}" alt="Logo de cliente">` : ''}</div></div>` : ''}
   <h1>${esc(form.title)} · nº ${form.number}</h1>
   <div class="meta"><span><b>Proyecto:</b> ${esc(project.name)}</span><span><b>Fecha:</b> ${esc(fmtDate(form.date))}</span>
     <span><b>Redactado por:</b> ${esc(form.author || '')}</span><span><b>Estado:</b> ${form.status === 'closed' ? 'Cerrado' : 'Borrador'}</span></div>

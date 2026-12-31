@@ -95,6 +95,7 @@ async function call(path, { method = 'GET', body, raw, base, token } = {}) {
     const err = new Error(res.status === 401 && base === undefined ? 'La sesión del servidor caducó: vuelve a conectar la copia en la nube' : data?.error || `El servidor respondió ${res.status}`);
     err.status = res.status;
     err.data = data;
+    err.need = data?.need;
     throw err;
   }
   return res.headers.get('content-type')?.includes('json') ? res.json() : res.blob();
@@ -115,7 +116,7 @@ async function retry(fn, tries = 3) {
 }
 
 /** Conecta con un servidor (modo local): comprueba que es de PlanMark e inicia sesión o crea la cuenta. */
-export async function connectCloud({ url, email, password, name = '', create = false }) {
+export async function connectCloud({ url, email, password, name = '', create = false, code = '' }) {
   const base = normalizeUrl(url);
   let health;
   try {
@@ -125,10 +126,15 @@ export async function connectCloud({ url, email, password, name = '', create = f
   }
   if (health?.app !== 'obraplan') throw new Error('Esa dirección no es un servidor de PlanMark');
   if (!health.backups) throw new Error('Ese servidor de PlanMark es de una versión antigua y no guarda copias');
-  const r = await call(create ? '/register' : '/login', { method: 'POST', base, token: '', body: create ? { name: name || email.split('@')[0], email, password } : { email, password } });
+  const body = create ? { name: name || email.split('@')[0], email, password } : { email, password, ...(code ? { code } : {}) };
+  const r = await call(create ? '/register' : '/login', { method: 'POST', base, token: '', body });
   save({ url: base, token: r.token, email: r.user?.email || email, daily: true });
   return r.user;
 }
+/** Confirma el correo de la cuenta conectada a la copia en la nube con el código de 6 cifras. */
+export const verifyCloudEmail = (code) => call('/me/verify', { method: 'POST', body: { code } });
+/** Reenvía el código de confirmación de correo de la copia en la nube. */
+export const resendCloudVerify = () => call('/me/verify/send', { method: 'POST' });
 export async function disconnectCloud() {
   const st = load();
   if (st.token) await call('/logout', { method: 'POST' }).catch(() => {});

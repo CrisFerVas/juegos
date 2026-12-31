@@ -103,6 +103,39 @@ for (const desktop of [false, true]) {
     await page.click('#report');
     await page.waitForSelector('.modal .report-format');
     assert.equal(await page.locator('.report-format input[value=docx]').isChecked(), true);
+    await page.click('.modal [data-close]');
+
+    // Logos de empresa y cliente + fotos Antes / Después en 2 columnas
+    await page.evaluate(async (projectId) => {
+      const { db, saveFile } = await import('/js/core/db.js');
+      const png = async (bg) => {
+        const c = document.createElement('canvas');
+        c.width = 240; c.height = 80;
+        const g = c.getContext('2d');
+        g.fillStyle = bg; g.fillRect(0, 0, 240, 80);
+        return new Promise((r) => c.toBlob(r, 'image/png'));
+      };
+      const proj = await db.get('projects', projectId);
+      proj.logoCompanyId = await saveFile(projectId, await png('#1d4ed8'), 'logo-empresa.png');
+      proj.logoClientId = await saveFile(projectId, await png('#0f766e'), 'logo-cliente.png');
+      await db.put('projects', proj);
+      const task = (await db.byProject('tasks', projectId)).find((t) => (t.photoIds || []).length >= 2);
+      task.photoStages = { [task.photoIds[0]]: 'before', [task.photoIds[1]]: 'after' };
+      await db.put('tasks', task);
+    }, pid);
+    await page.goto(`${web.url}#/p/${pid}/settings`);
+    await page.waitForSelector('#logo-slots .logo-preview img');
+    assert.equal(await page.locator('#logo-slots .logo-preview img').count(), 2);
+    await page.goto(`${web.url}#/p/${pid}/tasks`);
+    await page.waitForSelector('#report');
+    const pdf2 = await makeReport(page, 'pdf');
+    assert.equal((pdf2.buf.toString('latin1').match(/\/Subtype \/Image/g) || []).length, 8);
+    const docx2 = await makeReport(page, 'docx');
+    const text2 = docx2.buf.toString('utf8');
+    assert.equal((text2.match(/word\/media\/foto\d+\.jpg/g) || []).length / 2, 8);
+    assert.match(text2, /ANTES · Observación/);
+    assert.match(text2, /DESPUÉS · Levantamiento/);
+
     await expectNoErrors(page, errors);
     await context.close();
   });

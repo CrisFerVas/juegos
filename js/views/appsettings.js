@@ -2,10 +2,10 @@
 // almacenamiento, sincronización, versión y restablecer. Ruta: #/config o #/config/<sección>.
 import { db } from '../core/db.js';
 import { syncSelfMember } from '../core/profile.js';
-import { esc, toast, confirmDialog, userName, setUserName, userProfile, setUserProfile, MEMBER_COLORS, initials, fmtSize } from '../core/ui.js';
+import { esc, onGone, toast, confirmDialog, userName, setUserName, userProfile, setUserProfile, MEMBER_COLORS, initials, fmtSize } from '../core/ui.js';
 import { icon } from '../core/icons.js';
 import { appIcon } from '../core/appicons.js';
-import { session, syncNow } from '../core/sync.js';
+import { session, syncNow, syncWifiOnly, setSyncWifiOnly } from '../core/sync.js';
 import { photoQuality, setPhotoQuality } from '../media/media.js';
 import { FLASH_MODES } from '../media/camera.js';
 import { stampSettings, setStampSettings, stampText } from '../media/photostamp.js';
@@ -16,6 +16,7 @@ import { resetPrefs } from '../core/prefs.js';
 import { renderDiagnostics } from './diagnostics.js';
 import { renderFeedback } from './feedback.js';
 import { TUTORIALS, openTutorial } from '../core/tutorials.js';
+import { isInstalled, canOfferInstall, onInstallChange, triggerInstall } from '../core/install.js';
 
 /** Secciones (también son las opciones del menú ⚙ de la barra). */
 const CONFIG_SECTIONS = [
@@ -141,6 +142,8 @@ export async function renderAppSettings(view, section = '') {
           <label class="check-label stamp-opt"><input type="checkbox" id="stamp-on" ${stampSettings().on ? 'checked' : ''} />
             <span>Imprimir la fecha y la hora abajo a la izquierda de las fotos de la cámara <small class="muted">También con el botón del sello de la cámara. Las fotos de la galería no se marcan.</small></span></label>
           <div class="stamp-preview" aria-hidden="true"><span class="stamp-preview-tag" id="stamp-preview"></span></div>
+          ${server ? `<label class="check-label stamp-opt"><input type="checkbox" id="sync-wifi-only" ${syncWifiOnly() ? 'checked' : ''} />
+            <span>Subir fotos y planos grandes solo con Wi-Fi <small class="muted">Las tareas, los comentarios y los metrados se envían siempre; los archivos de más de 2 MB esperan al Wi-Fi.</small></span></label>` : ''}
           <p class="muted small">Videos adjuntos: se reducen a 720p y 30 fps para que pesen poco.</p>
           <button type="button" class="btn btn-sm" id="forget-cams">Volver a detectar las cámaras del teléfono</button>
         </section>
@@ -186,9 +189,12 @@ export async function renderAppSettings(view, section = '') {
           <dl class="kv">
             <dt>Versión</dt><dd id="app-version">…</dd>
             <dt>Modo</dt><dd>${server ? `Equipo (servidor) · ${esc(session.user?.email || '')}` : 'Local: los datos están en este dispositivo'}</dd>
-            <dt>Instalada como app</dt><dd>${matchMedia('(display-mode: standalone)').matches ? 'Sí' : 'No (en el navegador)'}</dd>
+            <dt>Instalada como app</dt><dd id="install-state">${isInstalled() ? 'Sí' : 'No (en el navegador)'}</dd>
           </dl>
-          <button type="button" class="btn btn-sm" id="check-update">Buscar actualizaciones</button>
+          <div class="actions">
+            ${!canOfferInstall() ? '' : `<button type="button" class="btn btn-primary btn-sm" id="install-app-cfg">${icon('download', 16)} Instalar app</button>`}
+            <button type="button" class="btn btn-sm" id="check-update">Buscar actualizaciones</button>
+          </div>
         </section>
 
         <section class="card config-card config-danger" id="sec-restablecer">
@@ -280,6 +286,7 @@ export async function renderAppSettings(view, section = '') {
     setStampSettings({ on: e.target.checked });
     drawStamp();
   });
+  view.querySelector('#sync-wifi-only')?.addEventListener('change', (e) => setSyncWifiOnly(e.target.checked));
   view.querySelector('#forget-cams').addEventListener('click', () => {
     try {
       localStorage.removeItem('obraplan.cameraCaps');
@@ -334,8 +341,18 @@ export async function renderAppSettings(view, section = '') {
 
   // Acerca de
   appVersion().then((v) => (view.querySelector('#app-version').textContent = v));
+  const installCfg = view.querySelector('#install-app-cfg');
+  if (installCfg) {
+    installCfg.addEventListener('click', () => triggerInstall());
+    onGone(installCfg, onInstallChange(() => {
+      if (!isInstalled()) return;
+      view.querySelector('#install-state').textContent = 'Sí';
+      installCfg.remove();
+    }));
+  }
   view.querySelector('#check-update').addEventListener('click', async (e) => {
-    e.currentTarget.disabled = true;
+    const btn = e.currentTarget;
+    btn.disabled = true;
     try {
       const reg = await navigator.serviceWorker?.getRegistration();
       await reg?.update();
@@ -343,7 +360,7 @@ export async function renderAppSettings(view, section = '') {
     } catch {
       toast('No se pudo comprobar (¿sin conexión?)', 'error', { key: 'update-check' });
     } finally {
-      e.target.disabled = false;
+      btn.disabled = false;
     }
   });
 

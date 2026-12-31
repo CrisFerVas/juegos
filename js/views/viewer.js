@@ -273,7 +273,10 @@ export async function renderViewer(view, ctx, sheetId, params) {
   const markupBar = view.querySelector('#markup-bar');
   const lastOfGroup = {};
   function closeFlyouts() {
-    view.querySelectorAll('.rail-group.open').forEach((g) => g.classList.remove('open'));
+    view.querySelectorAll('.rail-group.open').forEach((g) => {
+      g.classList.remove('open');
+      g.querySelector('[aria-expanded]')?.setAttribute('aria-expanded', 'false');
+    });
   }
   const markupBtn = view.querySelector('#markup-mode');
   const currentSheet = () => ctx.sheet(sheet.id) || sheet;
@@ -1136,6 +1139,27 @@ export async function renderViewer(view, ctx, sheetId, params) {
     closeFlyouts();
     setMode('attach');
   };
+  // Calibrar escala y medir desde la barra principal (estilo Fieldwire)
+  const scaleGroup = view.querySelector('[data-vgroup="scale"]');
+  view.querySelector('#scale-rail-btn').onclick = () => {
+    const open = !scaleGroup.classList.contains('open');
+    closeFlyouts();
+    scaleGroup.classList.toggle('open', open);
+    view.querySelector('#scale-rail-btn').setAttribute('aria-expanded', String(open));
+  };
+  view.querySelector('#scale-calibrate').onclick = () => {
+    closeFlyouts();
+    openScale();
+  };
+  view.querySelector('#menu-calibrate').onclick = () => openScale();
+  view.querySelectorAll('[data-quick-measure]').forEach((b) =>
+    b.addEventListener('click', () => {
+      closeFlyouts();
+      if (state.mode !== 'draw') setMode('draw');
+      markup.setTool(b.dataset.quickMeasure);
+      syncMarkupBar();
+    })
+  );
   view.querySelector('#filter-links').onclick = (e) => {
     state.linksVisible = !state.linksVisible;
     e.currentTarget.classList.toggle('active', state.linksVisible);

@@ -98,6 +98,27 @@ for (const desktop of [false, true]) {
       assert.match(await page.textContent('#ph-sub'), /^3 fotos en Estación 01$/);
       names = await zipNames(await get(() => page.click('#ph-all')));
       assert.ok(names.length === 4 && names.every((n) => n.startsWith('Estación 01/')));
+      await page.waitForFunction(() => !document.querySelector('.toast.progress'));
+
+      // Plegar y desplegar un plano, una carpeta y todo el listado
+      await page.locator('.ph-group-fold').first().click();
+      assert.equal(await page.locator('.ph-group.collapsed').count(), 1);
+      await page.locator('.ph-folder-head').first().click();
+      assert.equal(await page.locator('.ph-folder.collapsed').count(), 1);
+      // Se recuerda al volver a la pantalla
+      await page.evaluate(() => (location.hash = location.hash.replace('/photos', '/tasks')));
+      await page.waitForSelector('#report');
+      await page.goBack();
+      await page.waitForSelector('.ph-group', { state: 'attached' });
+      assert.equal(await page.locator('.ph-group.collapsed').count(), 1);
+      assert.equal(await page.locator('.ph-folder.collapsed').count(), 1);
+      const groupsN = await page.locator('.ph-group').count();
+      await page.click('#ph-fold-all'); // con todo plegado, despliega
+      assert.equal(await page.locator('.ph-folder.collapsed, .ph-group.collapsed').count(), 0);
+      await page.click('#ph-fold-all');
+      assert.equal(await page.locator('.ph-group.collapsed').count(), groupsN);
+      await page.click('#ph-fold-all'); // desplegar todo de nuevo
+      assert.equal(await page.locator('.ph-folder.collapsed, .ph-group.collapsed').count(), 0);
 
       // Elegir algunas: una sola baja como foto; varias, en .zip. Atrás sale de la selección
       await page.click('#ph-pick');

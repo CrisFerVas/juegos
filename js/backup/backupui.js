@@ -9,7 +9,7 @@ import { canPickFolder, savedFolder, forgetFolder, saveToDevice, restoreFromZips
 import { backupPdfParts, shareFile } from './backuppdf.js';
 import {
   cloudReady, cloudAuto, cloudState, setCloudState, cloudLabel, connectCloud, disconnectCloud, runCloudBackup,
-  listCloudBackups, deleteCloudBackup, restoreCloudBackup,
+  listCloudBackups, deleteCloudBackup, restoreCloudBackup, verifyCloudEmail, resendCloudVerify,
 } from './cloudbackup.js';
 import { session } from '../core/sync.js';
 
@@ -420,6 +420,19 @@ function renderCloud(box, refresh) {
 function connectDialog(refresh) {
   const st = cloudState();
   let create = false;
+  let dialogEl = null;
+  const finishConnected = async () => {
+    startBackupScheduler();
+    refresh();
+    // Teléfono nuevo (sin proyectos): lo normal es recuperar una copia, no subir una vacía
+    if (!(await db.all('projects')).length) {
+      toast('Conectado. Para recuperar tus proyectos: «Ver copias y restaurar».', 'ok', { important: true });
+      return;
+    }
+    toast('Copia en la nube conectada: subiendo la primera copia', 'ok', { important: true });
+    // La primera copia (completa) empieza sola; las siguientes solo llevan los cambios
+    setTimeout(() => exclusive(() => doCloudBackup()).then(refresh), 250);
+  };
   modal({
     title: 'Copia en la nube',
     submitLabel: 'Conectar',
@@ -430,31 +443,70 @@ function connectDialog(refresh) {
       <label class="field cloud-name hidden"><span>Tu nombre</span><input name="name" autocomplete="name" /></label>
       <label class="field"><span>Email</span><input name="email" type="email" autocomplete="email" value="${esc(st.email || '')}" required /></label>
       <label class="field"><span>Contraseña</span><input name="password" type="password" autocomplete="current-password" required /></label>
+      <label class="field cloud-code hidden"><span>Código de verificación (2 pasos)</span>
+        <input name="code" class="auth-code" autocomplete="one-time-code" placeholder="123456 o código de recuperación" /></label>
       <label class="check-label"><input type="checkbox" name="create" id="bk-cloud-create" /> Crear una cuenta nueva en ese servidor</label>`,
     onOpen: (el) => {
+      dialogEl = el;
       el.querySelector('#bk-cloud-create').addEventListener('change', (e) => {
         create = e.target.checked;
         el.querySelector('.cloud-name').classList.toggle('hidden', !create);
+        if (create) el.querySelector('.cloud-code').classList.add('hidden');
         el.querySelector('[name=password]').autocomplete = create ? 'new-password' : 'current-password';
       });
     },
     onSubmit: async (v) => {
+      let user;
       try {
-        await connectCloud({ url: v.url, email: v.email.trim(), password: v.password, name: (v.name || '').trim(), create });
+        user = await connectCloud({ url: v.url, email: v.email.trim(), password: v.password, name: (v.name || '').trim(), create, code: (v.code || '').trim() });
       } catch (err) {
-        toast(err.message, 'error');
+        if (err.need === 'code' && dialogEl) {
+          const wrap = dialogEl.querySelector('.cloud-code');
+          wrap.classList.remove('hidden');
+          wrap.querySelector('input').focus();
+          toast(err.message, 'info', { important: true });
+        } else {
+          toast(err.message, 'error');
+        }
         return false;
       }
-      startBackupScheduler();
-      refresh();
-      // Teléfono nuevo (sin proyectos): lo normal es recuperar una copia, no subir una vacía
-      if (!(await db.all('projects')).length) {
-        toast('Conectado. Para recuperar tus proyectos: «Ver copias y restaurar».', 'ok', { important: true });
+      if (user?.verified === false) {
+        refresh();
+        setTimeout(() => verifyCloudDialog(user.email || v.email.trim(), finishConnected)); // con esta ventana ya cerrada
         return;
       }
-      toast('Copia en la nube conectada: subiendo la primera copia', 'ok', { important: true });
-      // La primera copia (completa) empieza sola; las siguientes solo llevan los cambios
-      setTimeout(() => exclusive(() => doCloudBackup()).then(refresh), 250);
+      await finishConnected();
+    },
+  });
+}
+
+function verifyCloudDialog(email, onVerified) {
+  modal({
+    title: 'Confirmar correo',
+    submitLabel: 'Confirmar',
+    body: `
+      <p class="muted small">Hemos enviado un código de 6 cifras a <strong>${esc(email)}</strong>. Escríbelo para activar la copia en la nube.</p>
+      <label class="field"><span>Código de 6 cifras</span>
+        <input name="code" class="auth-code" inputmode="numeric" autocomplete="one-time-code" required /></label>
+      <button type="button" class="link small" id="bk-cloud-resend">Reenviar código</button>`,
+    onOpen: (el) => {
+      el.querySelector('#bk-cloud-resend').addEventListener('click', async () => {
+        try {
+          await resendCloudVerify();
+          toast('Código reenviado a tu correo', 'ok', { important: true });
+        } catch (err) {
+          toast(err.message || 'No se pudo reenviar el código', 'error');
+        }
+      });
+    },
+    onSubmit: async (v) => {
+      try {
+        await verifyCloudEmail((v.code || '').trim());
+      } catch (err) {
+        toast(err.message || 'Código no válido', 'error');
+        return false;
+      }
+      await onVerified();
     },
   });
 }

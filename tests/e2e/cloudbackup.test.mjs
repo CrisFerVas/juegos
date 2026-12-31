@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createApp } from '../../server/app.js';
+import { totpCode } from '../../server/twofactor.js';
 import { serveApp, launch, newPhone, openApp, loadDemo, expectNoErrors, until, settle, countStore } from './helpers.mjs';
 
 let web, api, apiUrl, dataDir, browser;
@@ -121,3 +122,30 @@ for (const desktop of [false, true]) {
     await b.context.close();
   });
 }
+
+const fromBase32 = (text) => {
+  const bits = [...text.replace(/[^A-Z2-7]/g, '')].map((c) => 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(c).toString(2).padStart(5, '0')).join('');
+  return Buffer.from(bits.match(/.{8}/g).map((b) => parseInt(b, 2)));
+};
+
+test('copia en la nube con una cuenta de dos pasos: pide el código y conecta (nº 281)', async () => {
+  const email = 'nube-dos@x.test';
+  const post = (p, body, token) => fetch(`${apiUrl}/api${p}`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body) }).then((r) => r.json());
+  const { token } = await post('/register', { name: 'Dos', email, password: 'contraseña-segura' });
+  const { secret } = await post('/me/two-step/setup', { password: 'contraseña-segura' }, token);
+  const step = () => Math.floor(Date.now() / 30000);
+  const on = await post('/me/two-step/enable', { code: totpCode(fromBase32(secret), step() - 1) }, token);
+  assert.ok(!on.error, on.error);
+  const a = await newPhone(browser);
+  await openApp(a.page, web.url);
+  await openBackupCard(a.page);
+  await connect(a.page, email);
+  await a.page.waitForSelector('.cloud-code:not(.hidden)');
+  await a.page.fill('.modal [name=code]', totpCode(fromBase32(secret), step()));
+  await a.page.waitForTimeout(600); // la ventana ignora dos envíos seguidos
+  await a.page.click('.modal [type=submit]');
+  await until(a.page, () => !!JSON.parse(localStorage.getItem('obraplan.cloudBackup') || '{}').token);
+  await a.page.waitForFunction(() => !document.querySelector('.modal'));
+  await expectNoErrors(a.page, a.errors);
+  await a.context.close();
+});

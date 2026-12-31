@@ -2742,3 +2742,19 @@ en el mismo commit que el cambio.
 
 280. **Descargar cada foto desde su miniatura (v286)**. En la pantalla Fotos, cada miniatura lleva arriba a la derecha un icono de descarga (26 px a la vista, 44 px al tocar) que baja esa foto o vídeo sin abrirlo. Si tiene anotaciones se elige
     «Con anotaciones» u «Original», igual que en el visor (`chooseVersion` de `media/photodownload.js`). Al seleccionar varias se oculta y deja su sitio a la marca. Prueba en `photos.test.mjs` (teléfono y PC).
+
+281. **Auditoría de los cambios hechos con Antigravity y aplicados aquí (v287)**. El usuario siguió la v285 en otro repositorio (`CrisFerVas/PLANMARK-Antigravity`, v286-v295 de allí, 34 archivos). Se
+    revisó el diff entero contra `4eb1e33` y se trajo lo bueno, corregido:
+    - **Tal cual**: logos de empresa y cliente en el informe (PDF, Word) y al imprimir partes (`project.logoCompanyId/logoClientId`), plegar carpetas y planos en Fotos, permiso del dominio de Claude más
+      estricto en la CSP, dos pasos y confirmación del correo al conectar la copia en la nube, guardado por bloques y Atrás en la app de Android, tope de 16 Mpx al unir foto y anotaciones, y botones que se quedaban
+      desactivados (`e.currentTarget` es null después de un `await`).
+    - **Subida por bloques** (`GET/PATCH /files/:id/part`, > 2 MB, bloques de 4 MB): sigue donde se cortó. Corregido: tras tres desfases el archivo se daba por rechazado y salía de la bandeja (los demás no lo
+      recibían nunca); si estaban todos los bytes pero sin cerrar, contaba como subido; dos bloques a la vez se mezclaban; lo que quedaba a medias se limpiaba con lecturas síncronas.
+    - **Solo con Wi-Fi** (⚙ › Fotos, solo con servidor): los archivos que esperan van al final del envío; antes 150 pendientes frenaban las tareas. Solo Chrome de Android dice qué red usa.
+    - **Metrados de dos personas** (`mergeRun`): se juntan los tramos pintados a la vez. Corregido: un tramo quitado por uno mismo volvía si se había cortado la respuesta.
+    - **Antes / Después** (`photoStages`, `media/photostage.js`, al editar la tarea o en la ficha del equipo; dos columnas en el informe). Corregido: el valor se pintaba sin filtrar; Word llevaba etiquetas en un
+      orden que el formato no admite. **Instalar app** (inicio y ⚙): no se ofrece dentro de la app de Android ni de la vista previa, y suelta sus escuchas. **Escala y medir** en la barra del plano: el nombre del
+      plano tapaba la última opción. Fotos: lo plegado no se recordaba (el `id` de los grupos lleva un carácter nulo que se pierde en la página). `instalar.sh`: dominios `.com.pe` como raíz.
+    - **No aplicado**: su icono de descarga en las miniaturas (se queda el del nº 280) y el tope de la capa de anotaciones al ampliar (`viewport.js`), que además relajaba una prueba. Medido con densidad 2,8 y 60
+      anotaciones y 60 pines: misma fluidez, más dibujo en el zoom normal (~258 → ~349 ms) y menos solo muy ampliado (~334 → ~286 ms).
+    - Pruebas: `resume.test.js` (servidor), `fieldtools.test.mjs`, dos en `teamsync`, una en `cloudbackup`, y casos nuevos en `photos`, `photoreport` y `roundtrip`.

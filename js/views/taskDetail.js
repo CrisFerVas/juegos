@@ -2,6 +2,7 @@ import { db, STATUSES, statusOf, createTask, saveTask, fileUrl, deleteFile, isOv
 import { esc, modal, toast, confirmDialog, fmtDateTime, fmtDate, choosePhotos, userName, trackOverlay, MEMBER_COLORS, avatar } from '../core/ui.js';
 import { savePhotos } from '../media/media.js';
 import { mountAnnotatedPhoto, deletePhotoMarkups, mediaList, mediaThumb } from '../media/photoannotate.js';
+import { photoStage, stageTag, mountStagePick } from '../media/photostage.js';
 import { openPhotoAnnotator } from '../media/photoeditor.js';
 import { canEdit, isTaskOwner, isAdmin, currentUserEmail } from '../core/sync.js';
 import { trashTask, restoreTask } from '../project/trashitems.js';
@@ -356,7 +357,7 @@ async function renderView(ctx, task) {
       ${task.photoIds.length ? `
       <section class="drawer-section">
         <h4>Fotos y vídeos <span class="muted small">${task.photoIds.length}</span></h4>
-        <div class="photos">${media.map((m, i) => `<div class="photo${m.video ? ' is-video' : ''}">${mediaThumb(m, `data-photo="${i}"`, `${m.video ? 'Vídeo' : 'Foto'} ${i + 1}`)}</div>`).join('')}</div>
+        <div class="photos">${media.map((m, i) => `<div class="photo${m.video ? ' is-video' : ''}">${mediaThumb(m, `data-photo="${i}"`, `${m.video ? 'Vídeo' : 'Foto'} ${i + 1}`)}${m.video ? '' : stageTag(task, task.photoIds[i])}</div>`).join('')}</div>
       </section>` : ''}
 
       <section class="drawer-section">
@@ -398,20 +399,27 @@ async function renderView(ctx, task) {
   bindComments(ctx, task, me, () => renderDrawer(ctx, task));
 }
 
-/** Al tocar una foto de la tarea: verla con zoom (y anotarla si se puede modificar la tarea). */
+/** Al tocar una foto de la tarea: verla con zoom (y anotarla o marcarla Antes/Después si se puede modificar la tarea). */
 function bindPhotoViewer(ctx, task, editable) {
   drawer.querySelectorAll('[data-photo]').forEach((img) =>
     img.addEventListener('click', () => {
       const fileId = task.photoIds[Number(img.dataset.photo)];
       const isVid = img.tagName === 'VIDEO';
       const show = () => {
+        const hasInfo = !isVid && (editable || photoStage(task, fileId));
         const { el, close } = modal({
           title: `${isVid ? 'Vídeo' : 'Foto'} ${Number(img.dataset.photo) + 1} · Tarea #${task.number}`,
           full: true,
           body: `<div class="pv"><div class="pv-stage"><div class="pv-photo" id="tp-photo"></div></div>
-            ${editable && !isVid ? '<div class="pv-info"><div class="pv-actions"><button type="button" class="btn btn-primary" id="tp-annotate">✎ Anotar foto</button></div></div>' : ''}</div>`,
+            ${hasInfo ? `<div class="pv-info"><div id="tp-stage"></div>${editable ? '<div class="pv-actions"><button type="button" class="btn btn-primary" id="tp-annotate">✎ Anotar foto</button></div>' : ''}</div>` : ''}</div>`,
         });
         mountAnnotatedPhoto(el.querySelector('#tp-photo'), ctx, fileId, { zoomable: true });
+        if (hasInfo) mountStagePick(el.querySelector('#tp-stage'), task, fileId, editable, async (stages, stage) => {
+          task.photoStages = stages;
+          await saveTask(task, stage === 'before' ? 'Foto marcada como Antes' : stage === 'after' ? 'Foto marcada como Después' : 'Etiqueta Antes/Después quitada', userName());
+          notify(ctx, task);
+          if (drawer?.dataset.task === task.id) renderDrawer(ctx, task);
+        });
         el.querySelector('#tp-annotate')?.addEventListener('click', async () => {
           await openPhotoAnnotator(ctx, fileId);
           close();
@@ -504,7 +512,7 @@ async function renderEdit(ctx, task) {
         <div class="photos">
           ${media.map((m, i) => `
             <div class="photo${m.video ? ' is-video' : ''}">
-              ${mediaThumb(m, `data-photo="${i}"`, `${m.video ? 'Vídeo' : 'Foto'} ${i + 1}`)}
+              ${mediaThumb(m, `data-photo="${i}"`, `${m.video ? 'Vídeo' : 'Foto'} ${i + 1}`)}${m.video ? '' : stageTag(task, task.photoIds[i])}
               <button class="photo-del write" data-delphoto="${task.photoIds[i]}" aria-label="Eliminar">✕</button>
             </div>`).join('')}
           <button class="photo-add write" data-act="photo">＋<small>Foto o vídeo</small></button>
@@ -620,6 +628,7 @@ async function renderEdit(ctx, task) {
       await deleteFile(b.dataset.delphoto);
       await deletePhotoMarkups(ctx.project.id, b.dataset.delphoto);
       task.photoIds = task.photoIds.filter((id) => id !== b.dataset.delphoto);
+      if (task.photoStages) delete task.photoStages[b.dataset.delphoto];
       await save('Foto o vídeo eliminado');
     })
   );

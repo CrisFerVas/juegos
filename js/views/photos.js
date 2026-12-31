@@ -63,6 +63,18 @@ export async function renderPhotos(view, ctx, params = new URLSearchParams()) {
     return;
   }
 
+  const foldKey = `obraplan.photoFold.${ctx.project.id}`;
+  const closedFolders = new Set();
+  const closedGroups = new Set();
+  try {
+    const savedFold = JSON.parse(sessionStorage.getItem(foldKey) || 'null');
+    for (const k of savedFold?.folders || []) closedFolders.add(k);
+    for (const k of savedFold?.groups || []) closedGroups.add(k);
+  } catch { /* sin almacenamiento */ }
+  const saveFold = () => {
+    try { sessionStorage.setItem(foldKey, JSON.stringify({ folders: [...closedFolders], groups: [...closedGroups] })); } catch { /* sin almacenamiento */ }
+  };
+
   view.innerHTML = `
     <div class="ph">
       <div class="page-head">
@@ -75,11 +87,14 @@ export async function renderPhotos(view, ctx, params = new URLSearchParams()) {
           <button type="button" class="btn btn-primary" id="ph-all">${icon('download', 18)} <span></span></button>
         </div>
       </div>
-      ${paths.size ? `<label class="field ph-filter"><span>Carpeta</span><select id="ph-folder">
-        <option value="">Todo el proyecto (${all.size})</option>
-        ${order.map((p) => `<option value="${esc(p)}">${'\u00a0\u00a0\u00a0'.repeat(depthOf(p) - 1)}${depthOf(p) > 1 ? '└ ' : ''}${esc(baseName(p))} (${paths.get(p)})</option>`).join('')}
-        ${loose ? `<option value="${NONE}">Sin carpeta (${loose})</option>` : ''}
-      </select></label>` : ''}
+      <div class="ph-tools">
+        ${paths.size ? `<label class="field ph-filter"><span>Carpeta</span><select id="ph-folder">
+          <option value="">Todo el proyecto (${all.size})</option>
+          ${order.map((p) => `<option value="${esc(p)}">${'\u00a0\u00a0\u00a0'.repeat(depthOf(p) - 1)}${depthOf(p) > 1 ? '└ ' : ''}${esc(baseName(p))} (${paths.get(p)})</option>`).join('')}
+          ${loose ? `<option value="${NONE}">Sin carpeta (${loose})</option>` : ''}
+        </select></label>` : ''}
+        <button type="button" class="btn btn-sm ph-fold-all" id="ph-fold-all">${icon('chevronDown', 16)} <span>Plegar todo</span></button>
+      </div>
       <div class="ph-list"></div>
     </div>`;
   const root = view.querySelector('.ph');
@@ -142,6 +157,20 @@ export async function renderPhotos(view, ctx, params = new URLSearchParams()) {
     mark();
   };
 
+  const syncFoldAllBtn = () => {
+    const btn = root.querySelector('#ph-fold-all');
+    if (!btn) return;
+    const shown = shownGroups();
+    const visibleFolders = [...new Set(shown.map(whereOf).filter(Boolean))];
+    const anyOpen = shown.some((g) => {
+      const w = whereOf(g);
+      return (!w || !closedFolders.has(w)) && !closedGroups.has(g.id);
+    });
+    btn.disabled = !shown.length;
+    btn.classList.toggle('collapsed', !anyOpen && (visibleFolders.length > 0 || shown.length > 0));
+    btn.querySelector('span').textContent = anyOpen ? 'Plegar todo' : 'Desplegar todo';
+  };
+
   const draw = () => {
     const shown = shownGroups();
     const list = shown.flatMap((g) => g.photos);
@@ -151,15 +180,21 @@ export async function renderPhotos(view, ctx, params = new URLSearchParams()) {
     allBtn.disabled = !list.length;
     const sel = root.querySelector('#ph-folder');
     if (sel) sel.value = folder;
-    let last = null;
-    listEl.innerHTML = shown.map((g) => {
+    // Agrupamos por carpeta/subcarpeta para poder plegar una carpeta entera o cada plano por separado
+    const buckets = [];
+    for (const g of shown) {
       const where = whereOf(g);
-      const head = where !== last && where ? `<h2 class="folder-title">${icon('folder', 16)} <span>${esc(where)}</span></h2>` : '';
-      last = where;
+      const cur = buckets.at(-1);
+      if (cur && cur.where === where) cur.items.push(g);
+      else buckets.push({ where, items: [g] });
+    }
+    const renderGroup = (g) => {
       const k = groups.indexOf(g);
-      return `${head}
-        <section class="card ph-group">
+      const closed = closedGroups.has(g.id);
+      return `
+        <section class="card ph-group${closed ? ' collapsed' : ''}" data-group="${k}">
           <header class="ph-head">
+            <button type="button" class="icon-btn ph-group-fold" data-fold-group="${k}" aria-expanded="${!closed}" title="${closed ? 'Mostrar fotos' : 'Ocultar fotos'}" aria-label="${closed ? 'Mostrar' : 'Ocultar'} las fotos de ${esc(nameOf(g))}">${icon('chevronDown', 18)}</button>
             <span class="ph-name">
               ${g.sheet ? `<a href="#/p/${ctx.project.id}/plans/${esc(g.sheet.id)}" title="Abrir el plano">${esc(nameOf(g))}</a>` : `<strong>${esc(nameOf(g))}</strong>`}
               <small class="muted">${countText(g.photos)}</small>
@@ -172,9 +207,57 @@ export async function renderPhotos(view, ctx, params = new URLSearchParams()) {
               <span class="ph-img"></span><span class="ph-src" aria-hidden="true">${icon(p.source, 14)}</span><span class="ph-check" aria-hidden="true">${icon('check', 16)}</span>
             </button><button type="button" class="ph-get" data-get="${esc(p.id)}" title="Descargar" aria-label="Descargar ${p.video ? 'el vídeo' : 'la foto'}: ${esc(p.title)}"><span>${icon('download', 16)}</span></button></div>`).join('')}</div>
         </section>`;
+    };
+    listEl.innerHTML = buckets.map((b) => {
+      const cards = b.items.map(renderGroup).join('');
+      if (!b.where) return cards;
+      const closed = closedFolders.has(b.where);
+      const photos = b.items.flatMap((g) => g.photos);
+      return `
+        <div class="ph-folder${closed ? ' collapsed' : ''}" data-folder-box="${esc(b.where)}">
+          <h2 class="folder-title ph-folder-head" role="button" tabindex="0" data-fold-folder="${esc(b.where)}" aria-expanded="${!closed}">
+            <i class="ph-chev" aria-hidden="true">${icon('chevronDown', 16)}</i>
+            ${icon('folder', 16)}
+            <span>${esc(b.where)}</span>
+            <small class="muted ph-folder-count">${countText(photos)}</small>
+          </h2>
+          <div class="ph-folder-body">${cards}</div>
+        </div>`;
     }).join('') || '<p class="muted ph-none">No hay fotos en esta carpeta.</p>';
     listEl.querySelectorAll('[data-ph]').forEach((b) => seer.observe(b));
+    syncFoldAllBtn();
     mark();
+  };
+
+  const toggleFolderFold = (where) => {
+    if (!closedFolders.delete(where)) closedFolders.add(where);
+    saveFold();
+    const box = listEl.querySelector(`[data-folder-box="${CSS.escape(where)}"]`);
+    const closed = closedFolders.has(where);
+    if (box) {
+      box.classList.toggle('collapsed', closed);
+      box.querySelector('[data-fold-folder]')?.setAttribute('aria-expanded', String(!closed));
+    }
+    syncFoldAllBtn();
+  };
+
+  /** `k`: su lugar en `groups`; el `id` lleva separadores que no se conservan al escribirlo en la página. */
+  const toggleGroupFold = (k) => {
+    const g = groups[k], gid = g.id;
+    if (!closedGroups.delete(gid)) closedGroups.add(gid);
+    saveFold();
+    const sec = listEl.querySelector(`[data-group="${k}"]`);
+    const closed = closedGroups.has(gid);
+    if (sec) {
+      sec.classList.toggle('collapsed', closed);
+      const btn = sec.querySelector('[data-fold-group]');
+      if (btn) {
+        btn.setAttribute('aria-expanded', String(!closed));
+        btn.title = closed ? 'Mostrar fotos' : 'Ocultar fotos';
+        btn.setAttribute('aria-label', `${closed ? 'Mostrar' : 'Ocultar'} las fotos de ${nameOf(g)}`);
+      }
+    }
+    syncFoldAllBtn();
   };
 
   // Mantener pulsada una foto empieza la selección con ella
@@ -194,11 +277,21 @@ export async function renderPhotos(view, ctx, params = new URLSearchParams()) {
   for (const type of ['pointerup', 'pointercancel', 'pointerleave']) listEl.addEventListener(type, () => clearTimeout(hold));
   listEl.addEventListener('contextmenu', (e) => e.target.closest('[data-ph]') && matchMedia('(pointer: coarse)').matches && e.preventDefault());
   listenWhile(root, document, 'scroll', () => clearTimeout(hold), { capture: true, passive: true });
+  listEl.addEventListener('keydown', (e) => {
+    const fh = (e.key === 'Enter' || e.key === ' ') && e.target.closest('[data-fold-folder]');
+    if (!fh) return;
+    e.preventDefault();
+    toggleFolderFold(fh.dataset.foldFolder);
+  });
   listEl.addEventListener('click', (e) => {
     if (held) {
       held = false;
       return;
     }
+    const fh = e.target.closest('[data-fold-folder]');
+    if (fh) return toggleFolderFold(fh.dataset.foldFolder);
+    const gf = e.target.closest('[data-fold-group]');
+    if (gf) return toggleGroupFold(Number(gf.dataset.foldGroup));
     const b = e.target.closest('[data-ph]');
     if (b) return picking ? toggle(b.dataset.ph) : openPhoto(ctx, shownList(), b.dataset.ph);
     const get = e.target.closest('[data-get]');
@@ -217,8 +310,33 @@ export async function renderPhotos(view, ctx, params = new URLSearchParams()) {
     const dl = e.target.closest('[data-dl-group]');
     if (dl) {
       const g = groups[Number(dl.dataset.dlGroup)];
-      save(g.photos.map((p) => all.get(p.id)), fileSafe(nameOf(g)).slice(0, 50));
+      return save(g.photos.map((p) => all.get(p.id)), fileSafe(nameOf(g)).slice(0, 50));
     }
+    // Tocar la cabecera del plano (fuera del enlace al plano y botones) también pliega/despliega sus fotos
+    const head = e.target.closest('.ph-head');
+    if (head && !e.target.closest('a, button')) {
+      const sec = head.closest('[data-group]');
+      if (sec) toggleGroupFold(Number(sec.dataset.group));
+    }
+  });
+  root.querySelector('#ph-fold-all').addEventListener('click', () => {
+    const shown = shownGroups();
+    const anyOpen = shown.some((g) => {
+      const w = whereOf(g);
+      return (!w || !closedFolders.has(w)) && !closedGroups.has(g.id);
+    });
+    for (const g of shown) {
+      const w = whereOf(g);
+      if (anyOpen) {
+        if (w) closedFolders.add(w);
+        closedGroups.add(g.id);
+      } else {
+        if (w) closedFolders.delete(w);
+        closedGroups.delete(g.id);
+      }
+    }
+    saveFold();
+    draw();
   });
   root.querySelector('#ph-pick').addEventListener('click', () => setPicking(!picking));
   root.querySelector('#ph-all').addEventListener('click', () => save(shownList(), !folder ? '' : folder === NONE ? 'sin-carpeta' : fileSafe(folder).slice(0, 50)));
@@ -271,8 +389,17 @@ export async function renderPhotos(view, ctx, params = new URLSearchParams()) {
   const see = params.get('see');
   if (see || params.has('f')) history.replaceState(history.state, '', `#/p/${ctx.project.id}/photos`);
   if (see && all.has(see)) {
+    const target = all.get(see).group;
+    const w = whereOf(target);
+    let redraw = false;
     if (!shownList().some((x) => x.photo.id === see)) {
       folder = '';
+      redraw = true;
+    }
+    if (w && closedFolders.delete(w)) redraw = true;
+    if (closedGroups.delete(target.id)) redraw = true;
+    if (redraw) {
+      saveFold();
       draw();
     }
     listEl.querySelector(`[data-ph="${CSS.escape(see)}"]`)?.scrollIntoView({ block: 'center' });

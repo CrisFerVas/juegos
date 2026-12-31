@@ -7,6 +7,7 @@ import { deleteFile, fileIsVideo } from '../core/db.js';
 import { canEdit } from '../core/sync.js';
 import { savePhotos } from '../media/media.js';
 import { mountAnnotatedPhoto, mediaList, mediaThumb, flattenAnnotatedPhoto } from '../media/photoannotate.js';
+import { stageTag, mountStagePick } from '../media/photostage.js';
 import { downloadOriginal } from '../media/photodownload.js';
 import { openPhotoAnnotator } from '../media/photoeditor.js';
 import { equipStatuses, marksOf, codeKey, equipDocs, saveEquip, scopeOf } from '../plans/equipment.js';
@@ -22,7 +23,7 @@ import { askNewCategory, catOptions, noSpaceAfterDot } from './equipdialogs.js';
  * Visor de las fotos y vídeos de un elemento (nº 178, 193): se pasa de una a otra deslizando (sin zoom), con ‹ › o con las
  * flechas del teclado; cada una se puede descargar y, si es foto, anotar.
  */
-function openEquipPhoto(ctx, item, fileId, index, editable) {
+function openEquipPhoto(ctx, item, fileId, index, editable, onStage = null) {
   const ids = () => item.doc?.photoIds || [];
   let i = Math.max(0, ids().indexOf(fileId));
   if (ids()[i] !== fileId) i = Math.min(index, Math.max(0, ids().length - 1));
@@ -55,10 +56,14 @@ function openEquipPhoto(ctx, item, fileId, index, editable) {
         ${n > 1 ? `<button type="button" class="pv-nav prev" aria-label="Foto anterior" ${i === 0 ? 'disabled' : ''}>‹</button>
           <button type="button" class="pv-nav next" aria-label="Foto siguiente" ${i === n - 1 ? 'disabled' : ''}>›</button>
           <div class="pv-dots">${list.map((_, k) => `<span class="${k === i ? 'on' : ''}"></span>`).join('')}</div>` : ''}</div>
-      <div class="pv-info"><div class="pv-actions" id="eq-pv-actions">
+      <div class="pv-info"><div id="eq-pv-stage"></div><div class="pv-actions" id="eq-pv-actions">
         <button type="button" class="btn" data-pv-dl="original">${dl} <span>Descargar</span></button>
         ${editable && !isVid ? '<button type="button" class="btn btn-primary" data-pv-annotate>✎ Anotar foto</button>' : ''}
       </div></div>`;
+    if (!isVid) mountStagePick(root.querySelector('#eq-pv-stage'), item.doc, id, editable, (stages) => {
+      item.doc.photoStages = stages;
+      onStage?.(stages);
+    });
     const actions = root.querySelector('#eq-pv-actions');
     const original = () => downloadOriginal(id, base);
     actions.querySelector('[data-pv-dl="original"]').addEventListener('click', original);
@@ -145,7 +150,7 @@ export async function openEquipDialog(ctx, item, { onChange = () => {}, onRemove
       <label>Descripción <input id="eq-name" value="${esc(doc?.name || '')}" placeholder="p. ej. UMA de oficinas, 5.000 m³/h" ${editable ? '' : 'readonly'} /></label>
       <label>Notas <textarea id="eq-notes" rows="3" placeholder="Marca, modelo, serie, observaciones…" ${editable ? '' : 'readonly'}>${esc(doc?.notes || '')}</textarea></label>
       <div class="eq-section-head"><h4>Fotos</h4>${editable ? `<button type="button" class="btn btn-sm" data-photo-add>${icon('camera', 16)} Añadir</button>` : ''}</div>
-      ${media.length ? `<div class="photos eq-photos">${media.map((m, i) => `<div class="photo${m.video ? ' is-video' : ''}">${mediaThumb(m, `data-photo="${i}"`, `Foto ${i + 1} de ${esc(item.display)}`)}
+      ${media.length ? `<div class="photos eq-photos">${media.map((m, i) => `<div class="photo${m.video ? ' is-video' : ''}">${mediaThumb(m, `data-photo="${i}"`, `Foto ${i + 1} de ${esc(item.display)}`)}${m.video ? '' : stageTag(doc, m.id)}
         ${editable ? `<button type="button" class="photo-del" data-photo-del="${esc(m.id)}" aria-label="Quitar esta foto">✕</button>` : ''}</div>`).join('')}</div>` : '<p class="muted small">Sin fotos.</p>'}
       <div class="eq-section-head"><h4>En los planos</h4>${editable ? `<button type="button" class="btn btn-sm${item.places.length ? '' : ' btn-primary'}" data-pin-add>${icon('pin', 16)} Ubicar en un plano</button>` : ''}</div>
       ${item.places.length ? `<div class="eq-places">${item.places.map((p) => `
@@ -227,10 +232,14 @@ export async function openEquipDialog(ctx, item, { onChange = () => {}, onRemove
       paint();
     });
     box.querySelectorAll('[data-photo]').forEach((img) => img.addEventListener('click', () =>
-      openEquipPhoto(ctx, item, item.doc.photoIds[Number(img.dataset.photo)], Number(img.dataset.photo), editable)));
+      openEquipPhoto(ctx, item, item.doc.photoIds[Number(img.dataset.photo)], Number(img.dataset.photo), editable, (photoStages) => {
+        save({ photoStages }).then(() => paint());
+      })));
     box.querySelectorAll('[data-photo-del]').forEach((b) => b.addEventListener('click', async () => {
       if (!(await confirmDialog('¿Quitar esta foto? Se eliminará del dispositivo.'))) return;
-      await save({ photoIds: item.doc.photoIds.filter((id) => id !== b.dataset.photoDel) });
+      const photoStages = { ...(item.doc?.photoStages || {}) };
+      delete photoStages[b.dataset.photoDel];
+      await save({ photoIds: item.doc.photoIds.filter((id) => id !== b.dataset.photoDel), photoStages });
       await queue;
       // La foto puede seguir en otro elemento (copias de la v177, nº 172)
       const others = (await equipDocs(ctx.project.id)).some((d) => d.id !== item.doc.id && (d.photoIds || []).includes(b.dataset.photoDel));

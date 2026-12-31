@@ -80,6 +80,21 @@ export async function buildReportPdf(report) {
   // ---- Cabecera ----
   newPage();
   page.drawRectangle({ x: 0, y: PH - 6, width: PW, height: 6, color: rgb([0.15, 0.39, 0.92]) });
+  if (report.logos?.company || report.logos?.client) {
+    const fitLogo = (img) => {
+      if (!img) return null;
+      const k = Math.min(160 / img.w, 42 / img.h);
+      return { img, w: img.w * k, h: img.h * k };
+    };
+    const comp = fitLogo(report.logos.company);
+    const cli = fitLogo(report.logos.client);
+    const rowH = Math.max(comp?.h || 0, cli?.h || 0);
+    if (comp) page.drawImage(await embed(comp.img), { x: M, y: PH - y - (rowH + comp.h) / 2, width: comp.w, height: comp.h });
+    if (cli) page.drawImage(await embed(cli.img), { x: PW - M - cli.w, y: PH - y - (rowH + cli.h) / 2, width: cli.w, height: cli.h });
+    y += rowH + 10;
+    rule([0.85, 0.88, 0.92]);
+    y += 12;
+  }
   text([clean(report.title)], { f: bold, size: 22 });
   text(wrap(report.subtitle, font, 13, CW), { size: 13, color: GRAY });
   y += 6;
@@ -130,8 +145,38 @@ export async function buildReportPdf(report) {
       y += 3;
       text(wrap(`Plano: ${s.plan.name}`, font, 9, CW), { size: 9, color: GRAY });
     }
-    // Fotos de dos en dos
+    // Fotos Antes / Después en 2 columnas
     const colW = (CW - GAP) / 2;
+    if (s.pairs?.length) {
+      y += 10;
+      ensure(42);
+      page.drawRectangle({ x: M, y: PH - y - 18, width: colW, height: 18, color: rgb([0.99, 0.94, 0.92]) });
+      page.drawText(clean('ANTES · Observación'), { x: M + 6, y: PH - y - 12.5, size: 8.5, font: bold, color: rgb([0.72, 0.11, 0.11]) });
+      page.drawRectangle({ x: M + colW + GAP, y: PH - y - 18, width: colW, height: 18, color: rgb([0.92, 0.98, 0.94]) });
+      page.drawText(clean('DESPUÉS · Levantamiento'), { x: M + colW + GAP + 6, y: PH - y - 12.5, size: 8.5, font: bold, color: rgb([0.08, 0.5, 0.24]) });
+      y += 22;
+      for (const pair of s.pairs) {
+        const cols = [pair.before, pair.after].map((p) => {
+          if (!p) return null;
+          const k = Math.min(colW / p.image.w, 280 / p.image.h);
+          return { ...p, w: p.image.w * k, h: p.image.h * k };
+        });
+        const rh = Math.max(40, ...cols.map((p) => p?.h || 0));
+        y += 6;
+        ensure(rh + 16);
+        for (const [j, p] of cols.entries()) {
+          const cx = M + j * (colW + GAP);
+          if (p) {
+            page.drawImage(await embed(p.image), { x: cx + (colW - p.w) / 2, y: PH - y - p.h, width: p.w, height: p.h });
+            page.drawText(clean(p.caption), { x: cx, y: PH - y - rh - 11, size: 8.5, font, color: rgb(GRAY) });
+          } else {
+            page.drawText(clean('Sin foto'), { x: cx + 6, y: PH - y - 16, size: 8.5, font, color: rgb(GRAY) });
+          }
+        }
+        y += rh + 14;
+      }
+    }
+    // Fotos de dos en dos
     for (let i = 0; i < s.photos.length; i += 2) {
       const row = s.photos.slice(i, i + 2).map((p) => {
         const k = Math.min(colW / p.image.w, 300 / p.image.h);
