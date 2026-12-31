@@ -45,6 +45,11 @@ export async function flattenPhoto(ctx, id) {
 /** Botón «Descargar» de un visor (nº 199): si la foto montada en `box` tiene anotaciones, se elige con ellas o la original. */
 export function downloadShown(box, id, base) {
   if (!(box.querySelector('svg.markups .markups-saved')?.childElementCount > 0)) return downloadOriginal(id, base);
+  return chooseVersion(id, base, () => flattenAnnotatedPhoto(box));
+}
+
+/** Foto con anotaciones: se pregunta si se quiere con ellas o la original. `flatten` da la foto con los dibujos. */
+export function chooseVersion(id, base, flatten) {
   const { el, close } = modal({
     title: 'Descargar foto',
     sheet: true,
@@ -56,7 +61,7 @@ export function downloadShown(box, id, base) {
   el.querySelector('[data-dl=original]').addEventListener('click', () => { close(); downloadOriginal(id, base); });
   el.querySelector('[data-dl=marked]').addEventListener('click', async () => {
     close();
-    const blob = await flattenAnnotatedPhoto(box).catch(logError('Fotos: foto con anotaciones'));
+    const blob = await flatten().catch(logError('Fotos: foto con anotaciones'));
     if (blob) download(`${base}_anotada.jpg`, blob);
     else downloadOriginal(id, base);
   });

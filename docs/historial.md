@@ -2739,3 +2739,6 @@ en el mismo commit que el cambio.
     Al abrir una: carpeta, plano, origen, fecha y autor, «Ver en el plano» (`?photo=<punto>` centra y resalta el punto; la ← vuelve a la foto con `?see=`) o abrir su ficha. Descarga: todas, una carpeta, un plano o las elegidas («Seleccionar» o
     mantener pulsada una). Una sola baja como foto; varias, en un .zip «Carpeta/Subcarpeta/Plano/fecha título_01.jpg», y las anotadas también con sus dibujos («_anotada.jpg»). Límite de 3,8 GB por .zip. Las miniaturas se cargan al acercarse a la
     pantalla. La descarga de fotos de todos los visores está ahora en `media/photodownload.js`. Pruebas: `photos.test.mjs` (teléfono y PC) y la pantalla en `overflow.test.mjs`.
+
+280. **Descargar cada foto desde su miniatura (v286)**. En la pantalla Fotos, cada miniatura lleva arriba a la derecha un icono de descarga (26 px a la vista, 44 px al tocar) que baja esa foto o vídeo sin abrirlo. Si tiene anotaciones se elige
+    «Con anotaciones» u «Original», igual que en el visor (`chooseVersion` de `media/photodownload.js`). Al seleccionar varias se oculta y deja su sitio a la marca. Prueba en `photos.test.mjs` (teléfono y PC).

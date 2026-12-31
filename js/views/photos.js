@@ -6,7 +6,7 @@ import { icon } from '../core/icons.js';
 import { todayISO } from '../core/db.js';
 import { blobZip } from '../core/zip.js';
 import { mountAnnotatedPhoto, mediaList, mediaThumb } from '../media/photoannotate.js';
-import { downloadShown } from '../media/photodownload.js';
+import { downloadShown, downloadOriginal, chooseVersion, flattenPhoto } from '../media/photodownload.js';
 import { projectPhotos, photoEntries, photoName } from '../project/projectphotos.js';
 import { prettyPath, isInside, normPath, baseName, depthOf, parentOf } from '../plans/folders.js';
 import { sheetLabel } from './sheetpicker.js';
@@ -168,9 +168,9 @@ export async function renderPhotos(view, ctx, params = new URLSearchParams()) {
             <button type="button" class="icon-btn ph-group-dl" data-dl-group="${k}" title="Descargar estas fotos" aria-label="Descargar las fotos de ${esc(nameOf(g))}">${icon('download', 20)}</button>
           </header>
           <div class="ph-grid">${g.photos.map((p) => `
-            <button type="button" class="ph-item" data-ph="${esc(p.id)}" title="${esc(p.title)}" aria-label="${p.video ? 'Vídeo' : 'Foto'}: ${esc(p.title)}">
+            <div class="ph-cell"><button type="button" class="ph-item" data-ph="${esc(p.id)}" title="${esc(p.title)}" aria-label="${p.video ? 'Vídeo' : 'Foto'}: ${esc(p.title)}">
               <span class="ph-img"></span><span class="ph-src" aria-hidden="true">${icon(p.source, 14)}</span><span class="ph-check" aria-hidden="true">${icon('check', 16)}</span>
-            </button>`).join('')}</div>
+            </button><button type="button" class="ph-get" data-get="${esc(p.id)}" title="Descargar" aria-label="Descargar ${p.video ? 'el vídeo' : 'la foto'}: ${esc(p.title)}"><span>${icon('download', 16)}</span></button></div>`).join('')}</div>
         </section>`;
     }).join('') || '<p class="muted ph-none">No hay fotos en esta carpeta.</p>';
     listEl.querySelectorAll('[data-ph]').forEach((b) => seer.observe(b));
@@ -201,6 +201,12 @@ export async function renderPhotos(view, ctx, params = new URLSearchParams()) {
     }
     const b = e.target.closest('[data-ph]');
     if (b) return picking ? toggle(b.dataset.ph) : openPhoto(ctx, shownList(), b.dataset.ph);
+    const get = e.target.closest('[data-get]');
+    if (get) {
+      const p = all.get(get.dataset.get).photo;
+      const base = fileSafe(photoName(p)) || 'foto';
+      return p.marked && !p.video ? chooseVersion(p.id, base, () => flattenPhoto(ctx, p.id)) : downloadOriginal(p.id, base);
+    }
     const pick = e.target.closest('[data-pick-group]');
     if (pick) {
       const ids = groups[Number(pick.dataset.pickGroup)].photos.map((p) => p.id);

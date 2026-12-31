@@ -75,6 +75,24 @@ for (const desktop of [false, true]) {
       assert.ok(names.some((n) => /^Tareas sin plano\/.*Pedir material_01\.jpg$/.test(n)), names.join('\n'));
       await page.waitForFunction(() => !document.querySelector('.toast.progress'));
 
+      // El icono de cada miniatura baja esa foto sin abrirla; si tiene anotaciones, se elige con ellas o la original (nº 280)
+      assert.equal(await page.locator('.ph-get').count(), 5);
+      const icons = page.locator('.ph-cell:has(.ph-item[title="Rejilla instalada"]) .ph-get');
+      const own = [];
+      for (const k of [0, 1]) {
+        const wait = page.waitForEvent('download');
+        await icons.nth(k).click();
+        const asked = await Promise.race([wait.then(() => false), page.waitForSelector('[data-dl=marked]').then(() => true, () => false)]);
+        if (asked) await page.click('[data-dl=marked]');
+        own.push([asked, (await wait).suggestedFilename()]);
+        await page.waitForFunction(() => !document.querySelector('.modal'));
+      }
+      own.sort((x, y) => x[0] - y[0]);
+      assert.deepEqual(own.map((x) => x[0]), [false, true]);
+      assert.match(own[0][1], /Rejilla-instalada\.jpg$/);
+      assert.match(own[1][1], /Rejilla-instalada_anotada\.jpg$/);
+      assert.equal(await page.locator('.ph-view').count(), 0);
+
       // Solo una carpeta (también desde el ⋮ de la carpeta en Planos)
       await open(`?f=${encodeURIComponent('Estación 01')}`);
       assert.match(await page.textContent('#ph-sub'), /^3 fotos en Estación 01$/);
@@ -85,6 +103,7 @@ for (const desktop of [false, true]) {
       await page.click('#ph-pick');
       await page.waitForSelector('.ph-bar');
       assert.ok(await page.locator('#ph-dl').isDisabled());
+      assert.ok(await page.locator('.ph-get').first().isHidden());
       const item = page.locator('.ph-item[title^="Tarea #"]');
       await item.click();
       assert.equal(await page.textContent('.ph-bar b'), '1 foto');

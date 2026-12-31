@@ -3067,7 +3067,8 @@ button.run-row { cursor: pointer; }
 .ph.picking .ph-group-pick { display: inline-flex; }
 .ph-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; }
 @media (min-width: 901px) { .ph-grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; } }
-.ph-item { position: relative; aspect-ratio: 1; padding: 0; border: 0; border-radius: var(--radius); overflow: hidden; background: var(--surface-2); cursor: pointer; touch-action: manipulation; user-select: none; -webkit-touch-callout: none; }
+.ph-cell { position: relative; min-width: 0; }
+.ph-item { position: relative; display: block; width: 100%; aspect-ratio: 1; padding: 0; border: 0; border-radius: var(--radius); overflow: hidden; background: var(--surface-2); cursor: pointer; touch-action: manipulation; user-select: none; -webkit-touch-callout: none; }
 .ph-img { position: absolute; inset: 0; }
 .ph-img :is(img, video) { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
 .ph-src, .ph-check { position: absolute; display: grid; place-items: center; width: 24px; height: 24px; border-radius: var(--radius-sm); }
@@ -3076,6 +3077,14 @@ button.run-row { cursor: pointer; }
 .ph.picking .ph-check { display: grid; }
 .ph-item.on .ph-check { background: var(--accent); color: var(--on-accent); }
 .ph-item.on::after { content: ''; position: absolute; inset: 0; border: 4px solid var(--accent); border-radius: inherit; }
+/* Descargar una foto desde su miniatura (nº 280): se ve pequeño, pero se toca en 44 px */
+.ph-get { position: absolute; right: 0; top: 0; display: flex; justify-content: flex-end; width: 44px; height: 44px; padding: 5px; border: 0; background: none; cursor: pointer; touch-action: manipulation; }
+.ph-get span { display: grid; place-items: center; width: 26px; height: 26px; border-radius: var(--radius-sm); background: rgba(1, 20, 60, .72); color: #fff; }
+.ph-get:active span { background: var(--accent); color: var(--on-accent); }
+@media (hover: hover) and (pointer: fine) { .ph-get:hover span { background: var(--accent); color: var(--on-accent); } }
+.ph-get:focus-visible { outline: 0; }
+.ph-get:focus-visible span { outline: 3px solid var(--accent); outline-offset: 1px; }
+.ph.picking .ph-get { display: none; }
 .ph-item:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .ph-bar { position: sticky; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 10px 10px 16px;
   border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow-lg); }
