@@ -40,10 +40,10 @@ export const TUT_CUES = {
     "cues": [
       [0, "Toca el globo con «?» de la barra"],
       [2.3, "Toca el punto de tu duda"],
-      [3.7, "Escribe la pregunta"],
-      [8.5, "Elige quién debe responder"],
-      [12.8, "Desde aquí se envía en PDF"],
-      [14.7, "Queda marcado en el plano"]
+      [3.8, "Escribe la pregunta"],
+      [8.6, "Elige quién debe responder"],
+      [13.2, "Desde aquí se envía en PDF"],
+      [15.1, "Queda marcado en el plano"]
     ]
   },
   "responder": {
@@ -51,8 +51,8 @@ export const TUT_CUES = {
     "cues": [
       [0, "Abre el menú y toca RFI"],
       [4.2, "Toca la pregunta"],
-      [7.5, "Escribe la respuesta y guárdala"],
-      [11.4, "¿Resuelta? Pulsa Cerrar RFI"]
+      [7.7, "Escribe la respuesta y guárdala"],
+      [11.8, "¿Resuelta? Pulsa Cerrar RFI"]
     ]
   },
   "informe": {

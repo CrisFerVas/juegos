@@ -72,7 +72,7 @@ const ARRAY_FIELDS = {
   projects: ['categories'],
   tasks: ['tags', 'checklist', 'photoIds', 'comments', 'activity'],
   equipment: ['photoIds'],
-  rfis: ['photoIds', 'answers', 'activity'],
+  rfis: ['photoIds', 'fileIds', 'answers', 'activity'],
 };
 const TEXT_FIELDS = { tasks: ['title', 'status', 'category', 'assigneeId', 'location', 'description', 'sheetId', 'dueDate', 'startDate'], members: ['name'], sheets: ['name', 'folder'], rfis: ['title', 'question', 'assigneeId', 'sheetId', 'dueDate'] };
 const DEFAULTS = { projects: { categories: () => [...DEFAULT_CATEGORIES] }, tasks: { status: () => 'p2', activity: () => [] } };
@@ -524,7 +524,7 @@ export async function importProject(backup) {
   }
   for (const q of backup.quantities || []) await db.put('quantities', { ...q, id: remap(q.id), projectId: pid });
   for (const r of backup.rfis || []) {
-    await db.put('rfis', { ...r, id: remap(r.id), projectId: pid, sheetId: remap(r.sheetId), assigneeId: remap(r.assigneeId), photoIds: (r.photoIds || []).map(remap),
+    await db.put('rfis', { ...r, id: remap(r.id), projectId: pid, sheetId: remap(r.sheetId), assigneeId: remap(r.assigneeId), photoIds: (r.photoIds || []).map(remap), fileIds: (r.fileIds || []).map(remap),
       answers: (r.answers || []).map((a) => ({ ...a, photoIds: (a.photoIds || []).map(remap) })) });
   }
   for (const t of backup.templates || []) await db.put('templates', { ...t, id: remap(t.id), projectId: pid });

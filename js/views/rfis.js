@@ -79,9 +79,10 @@ function cardHTML(ctx, r) {
         <span class="rfi-tags">${late ? '<span class="pill pill-danger">Vencido</span>' : ''}<span class="status-pill" style="--c:${st.color}">${st.label}</span></span></span>
       <strong class="form-card-title">${esc(r.title)}</strong>
       <span class="form-card-meta muted small">
-        <span>${icon('team', 13)} ${esc(ctx.member(r.assigneeId)?.name || 'Sin asignar')}</span>
+        ${r.status === 'approved' ? '' : `<span>${icon('team', 13)} ${esc(ctx.member(r.assigneeId)?.name || 'Sin asignar')}</span>`}
         ${r.dueDate ? `<span class="${late ? 'text-danger' : ''}">${icon('calendar', 13)} ${esc(fmtDate(r.dueDate))}</span>` : ''}
         ${sheet ? `<span>${icon('plans', 13)} ${esc(sheetLabel(sheet))}</span>` : ''}
+        ${r.fileIds?.length ? `<span>${icon('file', 13)} ${r.fileIds.length > 1 ? `${r.fileIds.length} documentos` : 'Documento'}</span>` : ''}
         ${n ? `<span>${icon('camera', 13)} ${n}</span>` : ''}
       </span>
     </button>`;

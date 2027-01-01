@@ -3245,3 +3245,11 @@ button.run-row { cursor: pointer; }
   #view-rail .rail-group { position: static; }
   #view-rail .rail-toggle { align-self: flex-end; } /* no se mueve al desplegar */
 }
+
+/* nº 288 · RFI: crear y asignar, o subir el documento ya aprobado */
+.rfi-kind button { max-width: none; min-height: 48px; }
+.rfi-kind-note { margin: 8px 0 14px; }
+.modal [data-ask][hidden] { display: none; }
+.rfi-doc-list { list-style: none; margin: 0; padding: 0; }
+.rfi-doc-list li { display: flex; align-items: center; gap: 8px; padding: 8px 10px; margin-bottom: 8px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.rfi-doc-list svg { flex: none; color: var(--muted); }

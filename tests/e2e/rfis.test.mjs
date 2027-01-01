@@ -1,6 +1,7 @@
 // RFI (nº 286): crearlos desde el plano y desde el menú del proyecto, responderlos, cerrarlos y encontrarlos en todas partes.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { serveApp, launch, newPhone, openApp, loadDemo, settle, until, expectNoErrors } from './helpers.mjs';
 
 let server, browser;
@@ -141,6 +142,74 @@ for (const desktop of [false, true]) {
     await until(page, async () => (await (await import('/js/core/db.js')).db.all('rfis')).some((r) => r.trashedAt));
     await go(page, `#/p/${pid}/trash`);
     await page.waitForFunction(() => /RFI 1 · Marca de rejillas/.test(document.querySelector('#view').textContent));
+    await expectNoErrors(page, errors);
+    await context.close();
+  });
+
+  test(`RFI: crear con documento y asignar, o subir solo el documento aprobado (${where}, nº 288)`, async () => {
+    const { page, context, errors } = await newPhone(browser, { desktop });
+    await openApp(page, server.url);
+    const pid = await loadDemo(page);
+    await go(page, `#/p/${pid}/rfis`);
+    const pdf = Buffer.from(await page.evaluate(async () => {
+      const { PDFDocument } = await (await import('/js/plans/exportplan.js')).loadPdfLib();
+      const d = await PDFDocument.create();
+      d.addPage([300, 200]);
+      d.addPage([300, 200]);
+      return [...await d.save()];
+    }));
+    const pick = async (sel, name) => {
+      const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.click(sel)]);
+      await chooser.setFiles({ name, mimeType: 'application/pdf', buffer: pdf });
+    };
+    // Crear y asignar: con el documento, la pregunta deja de ser obligatoria
+    await page.click('#new-rfi');
+    await page.waitForFunction(() => document.activeElement?.name === 'title');
+    assert.equal(await page.getAttribute('[data-kind=ask]', 'aria-pressed'), 'true');
+    await page.fill('.modal [name=title]', 'Paso en viga');
+    await pick('.modal [data-pick]', 'RFI-012.pdf');
+    await page.waitForSelector('.modal .rfi-doc-list li');
+    const member = await page.evaluate(() => {
+      const s = document.querySelector('.modal [name=assigneeId]');
+      s.value = s.options[1].value;
+      return s.value;
+    });
+    await page.click('.modal button[type=submit]');
+    await page.waitForSelector('.rfi-card');
+    let [r] = await rfis(page);
+    assert.deepEqual([r.status, r.assigneeId, r.fileIds.length], ['open', member, 1]);
+    assert.match(await page.locator('.rfi-card .rfi-doc-list').innerText(), /RFI-012\.pdf/);
+    // El PDF que se envía lleva las páginas del documento al final
+    const [sent] = await Promise.all([page.waitForEvent('download'), page.click('[data-act=pdf]')]);
+    const pages = await page.evaluate(async (b) => (await (await (await import('/js/plans/exportplan.js')).loadPdfLib()).PDFDocument.load(new Uint8Array(b))).getPages().map((p) => p.getWidth()), [...await readFile(await sent.path())]);
+    assert.deepEqual(pages.slice(-2), [300, 300]);
+    assert.ok(pages.length >= 3);
+    await page.click('.drawer [data-act=close]');
+    await page.waitForSelector('.drawer', { state: 'detached' });
+    // Subir aprobado: sin pregunta ni responsable, y el documento es obligatorio
+    await page.click('#new-rfi');
+    await page.waitForFunction(() => document.activeElement?.name === 'title');
+    await page.click('[data-kind=approved]');
+    assert.equal(await page.locator('.modal [name=assigneeId]').isVisible(), false);
+    assert.equal(await page.locator('.modal [name=question]').isVisible(), false);
+    await page.fill('.modal [name=title]', 'x');
+    await page.click('.modal button[type=submit]');
+    await page.waitForTimeout(600);
+    assert.equal((await rfis(page)).length, 1, 'sin documento no se guarda');
+    await page.fill('.modal [name=title]', '');
+    await pick('.modal [data-pick]', 'RFI-045 aprobado.pdf');
+    await page.waitForFunction(() => document.querySelector('.modal [name=title]').value === 'RFI-045 aprobado'); // el nombre del archivo
+    await page.click('.modal button[type=submit]');
+    await page.waitForSelector('.rfi-card');
+    r = (await rfis(page))[1];
+    assert.deepEqual([r.status, r.assigneeId, r.question, r.fileIds.length], ['approved', '', '', 1]);
+    assert.equal(await page.locator('.rfi-answer').count(), 0);
+    const [doc] = await Promise.all([page.waitForEvent('download'), page.click('[data-act=pdf]')]);
+    assert.equal(doc.suggestedFilename(), 'RFI-045 aprobado.pdf');
+    await page.click('.drawer [data-act=close]');
+    await page.waitForSelector('.drawer', { state: 'detached' });
+    await page.click('[data-f=approved]');
+    assert.equal(await page.locator('.rfi-item').count(), 1);
     await expectNoErrors(page, errors);
     await context.close();
   });

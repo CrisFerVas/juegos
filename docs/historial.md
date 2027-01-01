@@ -2795,3 +2795,9 @@ en el mismo commit que el cambio.
 287. **Tutoriales de RFI y vídeos al día (v293)**: dos nuevos en el grupo «Tareas, RFI y partes»: «Crear un RFI en el plano» (`rfi`) y «Responder y cerrar un RFI» (`responder`). Con ellos son 18.
     Grabados de nuevo los diez donde se ven la barra del plano o el menú del proyecto, que ahora llevan el botón y la pestaña RFI: proyecto, planos, tareas, anotar, medir, fotos, equipos, metrar, recortar y PC.
     Los campos de fecha salían en inglés en los vídeos: el navegador que graba se abre ahora en español (`LANGUAGE`).
+288. **RFI: crear y asignar, o subir el ya aprobado (v294)**: pidió dos opciones en la ventana de un RFI nuevo. Arriba se elige:
+    - **Crear y asignar**: los datos de antes más «Documento del RFI» (`fileIds`, uno o varios, de cualquier tipo). Con documento, la pregunta es opcional: puede estar dentro.
+    - **Subir aprobado**: solo título y documento (obligatorio), sin pregunta, responsable ni fecha. Estado nuevo **Aprobado** (`approved`), con su filtro y su color en el plano; su ficha no tiene respuestas.
+    - El título se rellena con el nombre del archivo. En la ficha: abrir, añadir y quitar documentos. Al enviar un RFI en PDF, las páginas de sus documentos PDF van al final (si uno está protegido, avisa); de uno
+      aprobado se envía su propio documento. Los documentos entran en las copias y se borran con el RFI. Tutorial `rfi` grabado de nuevo.
+    - Pruebas: una más en `rfis.test.mjs` (teléfono y PC) y el documento en `roundtrip`.

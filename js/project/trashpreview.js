@@ -78,6 +78,7 @@ export async function openTrashPreview(ctx, item, { onRestore, onPurge } = {}) {
     const rows = [
       ['Estado', `<span class="tp-status" style="--c:${st.color}">${esc(st.label)}</span>`],
       member ? ['Responsable', esc(member.name)] : null,
+      p.status && t.fileIds?.length ? ['Documentos', String(t.fileIds.length)] : null,
       t.category ? ['Categoría', esc(t.category)] : null,
       t.dueDate ? ['Vence', esc(new Date(t.dueDate).toLocaleDateString('es'))] : null,
       ['Plano', esc(p.sheetName)],

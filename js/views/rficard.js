@@ -1,7 +1,7 @@
 // Ficha de un RFI (nº 286) en el panel lateral, igual desde la lista que desde su pin en el plano, y su formulario.
 
-import { db, fileUrl, deleteFile } from '../core/db.js';
-import { esc, modal, toast, confirmDialog, fmtDate, fmtDateTime, choosePhotos, userName, trackOverlay, avatar, logError } from '../core/ui.js';
+import { db, fileUrl, saveFile, deleteFile } from '../core/db.js';
+import { esc, modal, toast, confirmDialog, fmtDate, fmtDateTime, choosePhotos, pickFiles, fmtSize, userName, trackOverlay, avatar, logError } from '../core/ui.js';
 import { icon } from '../core/icons.js';
 import { canEdit, session } from '../core/sync.js';
 import { savePhotos } from '../media/media.js';
@@ -31,29 +31,99 @@ function closeAnimated() {
 }
 const notify = (ctx) => (ctx.onTaskChanged ? ctx.onTaskChanged() : ctx.rerender());
 
-/** Formulario para crear un RFI (con su punto del plano en `preset`) o cambiar los datos de uno. Devuelve el RFI o null. */
+const docName = (name) => String(name || '').replace(/\.[^.]+$/, '').slice(0, 200);
+/** Guarda archivos tal cual (documentos). Si uno falla, no deja ninguno a medias. */
+async function saveDocs(ctx, files) {
+  const ids = [];
+  try {
+    for (const f of files) ids.push(await saveFile(ctx.project.id, f, f.name));
+    return ids;
+  } catch (e) {
+    for (const id of ids) await deleteFile(id);
+    logError('RFI: guardar documento')(e);
+    toast('No se pudo guardar el documento', 'error');
+    return null;
+  }
+}
+
+/**
+ * Formulario para crear un RFI (con su punto del plano en `preset`) o cambiar los datos de uno. Devuelve el RFI o null.
+ * Al crear hay dos opciones (nº 288): preguntar y asignarlo a alguien, con su documento si lo hay, o subir solo el documento ya aprobado.
+ */
 function rfiForm(ctx, preset = {}, rfi = null) {
   return new Promise((resolve) => {
     let saved = null;
+    let approved = rfi?.status === 'approved';
+    let docs = [];
     const impact = (name, label) => `<label class="field"><span>${label}</span><select name="${name}">${IMPACTS.map((i) => `<option value="${i.id}" ${i.id === (rfi?.[name] || '') ? 'selected' : ''}>${i.label}</option>`).join('')}</select></label>`;
     const { el } = modal({
       title: rfi ? `Editar el RFI ${rfi.number}` : preset.sheetId ? 'Nuevo RFI en el plano' : 'Nuevo RFI',
       submitLabel: rfi ? 'Guardar' : 'Crear RFI',
       body: `
-        <label class="field"><span>Título *</span><input name="title" required maxlength="200" autocomplete="off" value="${esc(rfi?.title || '')}" placeholder="Ej. Altura del ducto en el eje C" /></label>
-        <label class="field"><span>Pregunta *</span><textarea name="question" rows="4" required placeholder="Qué necesitas que te aclaren">${esc(rfi?.question || '')}</textarea></label>
-        <div class="row2">
+        ${rfi ? '' : `<div class="seg-choice rfi-kind" role="group" aria-label="Qué quieres hacer">
+          <button type="button" data-kind="ask">Crear y asignar</button>
+          <button type="button" data-kind="approved">Subir aprobado</button>
+        </div>
+        <p class="muted small rfi-kind-note"></p>`}
+        <label class="field"><span>Título *</span><input name="title" required maxlength="200" autocomplete="off" value="${esc(rfi?.title || '')}" /></label>
+        <label class="field" data-ask><span></span><textarea name="question" rows="4" placeholder="Qué necesitas que te aclaren">${esc(rfi?.question || '')}</textarea></label>
+        ${rfi ? '' : `<div class="field rfi-docs"><span></span><ul class="rfi-doc-list"></ul><button type="button" class="btn btn-block" data-pick></button></div>`}
+        <div class="row2" data-ask>
           <label class="field"><span>Quién debe responder</span><select name="assigneeId">${memberOptions(ctx, rfi?.assigneeId || '')}</select></label>
           <label class="field"><span>Responder antes de</span><input type="date" name="dueDate" value="${esc(rfi?.dueDate || '')}" /></label>
         </div>
-        <div class="row2">${impact('costImpact', 'Impacto en costo')}${impact('timeImpact', 'Impacto en plazo')}</div>`,
+        <div class="row2" data-ask>${impact('costImpact', 'Impacto en costo')}${impact('timeImpact', 'Impacto en plazo')}</div>`,
       onSubmit: async (v) => {
-        const data = { title: v.title.trim(), question: v.question.trim(), assigneeId: v.assigneeId, dueDate: v.dueDate, costImpact: v.costImpact, timeImpact: v.timeImpact };
-        saved = rfi ? await saveRfi(Object.assign(rfi, data), 'Datos actualizados') : await createRfi(ctx.project, { ...data, ...preset });
+        const data = approved ? { title: v.title.trim() }
+          : { title: v.title.trim(), question: v.question.trim(), assigneeId: v.assigneeId, dueDate: v.dueDate, costImpact: v.costImpact, timeImpact: v.timeImpact };
+        if (rfi) saved = await saveRfi(Object.assign(rfi, data), 'Datos actualizados');
+        else {
+          if (approved && !docs.length) {
+            toast('Elige el documento aprobado', 'error');
+            return false;
+          }
+          const fileIds = await saveDocs(ctx, docs);
+          if (!fileIds) return false;
+          saved = await createRfi(ctx.project, { ...data, ...preset, fileIds, ...(approved ? { status: 'approved' } : {}) });
+        }
         await notify(ctx);
       },
       onClose: () => setTimeout(() => resolve(saved), 0), // tras guardar: `saved` ya está puesto
     });
+    const title = el.querySelector('[name=title]');
+    const question = el.querySelector('[name=question]');
+    const draw = () => {
+      el.querySelectorAll('[data-ask]').forEach((x) => (x.hidden = approved));
+      title.placeholder = approved ? 'Ej. RFI-045 Altura del ducto' : 'Ej. Altura del ducto en el eje C';
+      // Con el documento adjunto, la pregunta puede estar ahí
+      question.required = !approved && !docs.length && !rfi?.fileIds?.length;
+      question.closest('.field').querySelector('span').textContent = question.required ? 'Pregunta *' : 'Pregunta';
+      if (rfi) return;
+      el.querySelectorAll('[data-kind]').forEach((b) => {
+        const on = (b.dataset.kind === 'approved') === approved;
+        b.classList.toggle('on', on);
+        b.setAttribute('aria-pressed', String(on));
+      });
+      el.querySelector('.rfi-kind-note').textContent = approved ? 'Guarda el documento que ya se aprobó, sin asignarlo a nadie.' : 'Escribe la pregunta, elige quién responde y adjunta el documento si lo tienes.';
+      el.querySelector('.rfi-docs > span').textContent = approved ? 'Documento aprobado *' : 'Documento del RFI';
+      el.querySelector('.rfi-doc-list').innerHTML = docs.map((f, i) => `<li>${icon('file', 20)}<span class="att-name"><strong>${esc(f.name)}</strong><small class="muted">${fmtSize(f.size)}</small></span>
+        <button type="button" class="icon-btn icon-btn-sm" data-undoc="${i}" aria-label="Quitar ${esc(f.name)}">✕</button></li>`).join('');
+      el.querySelector('[data-pick]').textContent = docs.length ? '+ Añadir otro' : '+ Elegir documento';
+      el.querySelector('[type=submit]').textContent = approved ? 'Guardar' : 'Crear RFI';
+    };
+    el.addEventListener('click', async (e) => {
+      const kind = e.target.closest('[data-kind]');
+      const undo = e.target.closest('[data-undoc]');
+      if (kind) approved = kind.dataset.kind === 'approved';
+      else if (undo) docs = docs.filter((_, i) => i !== Number(undo.dataset.undoc));
+      else if (e.target.closest('[data-pick]')) {
+        const files = await pickFiles({ multiple: true });
+        docs.push(...files);
+        if (files.length && !title.value.trim()) title.value = docName(files[0].name);
+      } else return;
+      draw();
+    });
+    draw();
     bindNewMember(ctx, el.querySelector('select[name=assigneeId]'));
   });
 }
@@ -96,7 +166,10 @@ async function render(ctx, rfi) {
   const sheet = ctx.sheet(rfi.sheetId);
   const member = ctx.member(rfi.assigneeId);
   const manage = canManageRfi(rfi);
-  const canAnswer = canEdit(ctx.project.id) && rfi.status !== 'closed';
+  const approved = rfi.status === 'approved';
+  const canAnswer = canEdit(ctx.project.id) && rfi.status !== 'closed' && !approved;
+  const fileIds = rfi.fileIds || [];
+  const docs = await Promise.all(fileIds.map(async (id) => ({ id, meta: await db.get('files', id), url: await fileUrl(id) })));
   const [media, answerMedia, thumb] = await Promise.all([mediaList(rfi.photoIds), Promise.all(rfi.answers.map((a) => mediaList(a.photoIds || []))), sheet ? fileUrl(sheet.thumbId || sheet.fileId) : '']);
   if (!box.isConnected || box.dataset.rfi !== rfi.id) return; // se cerró mientras tanto
   if (draft?.id !== rfi.id) draft = { id: rfi.id, text: '', from: null, files: [] };
@@ -115,15 +188,26 @@ async function render(ctx, rfi) {
     </header>
     <div class="drawer-body task-view rfi-card">
       <h2 class="tv-title">${esc(rfi.title)}</h2>
-      <p class="tv-text rfi-question">${esc(rfi.question)}</p>
+      ${rfi.question ? `<p class="tv-text rfi-question">${esc(rfi.question)}</p>` : ''}
       <dl class="tv-grid">
-        <div class="tv-row"><dt>Debe responder</dt><dd class="tv-person">${avatar(member)} <span>${member ? `${esc(member.name)}${member.company ? `<small>${esc(member.company)}</small>` : ''}` : 'Sin asignar'}</span></dd></div>
-        ${row('Responder antes de', rfi.dueDate ? `<span class="${isRfiOverdue(rfi) ? 'text-danger' : ''}">${esc(fmtDate(rfi.dueDate))}</span>` : 'Sin fecha')}
-        ${row('Creado', `${esc(fmtDateTime(rfi.createdAt))}${rfi.createdBy ? ` · ${esc(rfi.createdBy)}` : ''}`)}
-        ${row('Impacto en costo', impactLabel(rfi.costImpact))}
-        ${row('Impacto en plazo', impactLabel(rfi.timeImpact))}
+        ${approved ? '' : `<div class="tv-row"><dt>Debe responder</dt><dd class="tv-person">${avatar(member)} <span>${member ? `${esc(member.name)}${member.company ? `<small>${esc(member.company)}</small>` : ''}` : 'Sin asignar'}</span></dd></div>`}
+        ${approved ? '' : row('Responder antes de', rfi.dueDate ? `<span class="${isRfiOverdue(rfi) ? 'text-danger' : ''}">${esc(fmtDate(rfi.dueDate))}</span>` : 'Sin fecha')}
+        ${row(approved ? 'Subido' : 'Creado', `${esc(fmtDateTime(rfi.createdAt))}${rfi.createdBy ? ` · ${esc(rfi.createdBy)}` : ''}`)}
+        ${approved ? '' : row('Impacto en costo', impactLabel(rfi.costImpact)) + row('Impacto en plazo', impactLabel(rfi.timeImpact))}
       </dl>
-      <button type="button" class="btn btn-block" data-act="pdf">${icon('download', 16)} Enviar o descargar en PDF</button>
+      <button type="button" class="btn btn-block" data-act="pdf">${icon('download', 16)} ${approved ? 'Enviar o descargar el documento' : 'Enviar o descargar en PDF'}</button>
+
+      ${docs.length || manage ? `
+      <section class="drawer-section">
+        <h4>${approved ? 'Documento aprobado' : 'Documentos'}</h4>
+        <ul class="rfi-doc-list">${docs.map(({ id, meta, url }) => {
+          const name = meta?.name || 'documento';
+          return `<li>${icon('file', 20)}<span class="att-name"><strong>${esc(name)}</strong><small class="muted">${url ? fmtSize(meta?.size || meta?.blob?.size || 0) : 'No está en este dispositivo'}</small></span>
+            ${url ? `<a class="btn btn-sm" href="${url}" target="_blank" rel="noopener">Abrir</a>` : ''}
+            ${manage ? `<button type="button" class="icon-btn icon-btn-sm" data-deldoc="${esc(id)}" aria-label="Quitar ${esc(name)}">✕</button>` : ''}</li>`;
+        }).join('')}</ul>
+        ${manage ? '<button type="button" class="btn btn-sm" data-act="doc">+ Añadir documento</button>' : ''}
+      </section>` : ''}
 
       ${sheet ? `
       <section class="drawer-section">
@@ -147,7 +231,7 @@ async function render(ctx, rfi) {
         <div class="photos">${photosHTML(media, manage)}${manage ? '<button type="button" class="photo-add" data-act="photo">＋<small>Foto o vídeo</small></button>' : ''}</div>
       </section>` : ''}
 
-      <section class="drawer-section">
+      ${approved ? '' : `<section class="drawer-section">
         <h4>Respuestas</h4>
         <ul class="comments rfi-answers">${rfi.answers.map((a, i) => `
           <li class="${a.kind === 'ask' ? 'is-ask' : ''}"><div class="comment-head"><strong>${a.kind === 'ask' ? 'Falta aclarar · ' : ''}${esc(a.from)}</strong> <span class="muted small">${esc(fmtDateTime(a.at))}${a.by && a.by !== a.from ? ` · anotada por ${esc(a.by)}` : ''}</span></div>
@@ -167,7 +251,7 @@ async function render(ctx, rfi) {
             <button class="btn ${rfi.status === 'answered' ? '' : 'btn-primary'}">Guardar respuesta</button>
           </div>
         </form>` : ''}
-      </section>
+      </section>`}
 
       <details class="drawer-section tv-history">
         <summary><h4>Historial <span class="muted small">${rfi.activity.length}</span></h4></summary>
@@ -211,6 +295,21 @@ async function render(ctx, rfi) {
     if (ids.length < files.length) toast(`${files.length - ids.length} archivo(s) no se pudieron leer`, 'error');
     return ids;
   };
+  act('doc', async () => {
+    const files = await pickFiles({ multiple: true });
+    const ids = files.length ? await saveDocs(ctx, files) : null;
+    if (!ids) return;
+    rfi.fileIds = [...fileIds, ...ids];
+    await saveRfi(rfi, `Documento añadido: ${files.map((f) => f.name).join(', ')}`);
+    await again();
+  });
+  box.querySelectorAll('[data-deldoc]').forEach((b) => b.addEventListener('click', async () => {
+    if (!(await confirmDialog('¿Eliminar este documento?'))) return;
+    rfi.fileIds = fileIds.filter((x) => x !== b.dataset.deldoc);
+    await saveRfi(rfi, 'Documento eliminado');
+    await deleteFile(b.dataset.deldoc);
+    await again();
+  }));
   act('photo', async () => {
     const files = await choosePhotos({ title: `Fotos y vídeos del RFI ${rfi.number}`, video: true });
     const ids = files.length ? await store(files) : [];

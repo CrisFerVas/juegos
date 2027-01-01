@@ -106,7 +106,7 @@ export async function renderTrash(view, ctx) {
         await restoreRfi(r);
         toast(`RFI ${r.number} restaurado`, 'ok', { title: 'Restaurado', action: { label: 'Abrir', run: () => (location.hash = `#/p/${ctx.project.id}/rfis?rfi=${r.id}`) } });
       },
-      purgeMsg: () => `¿Eliminar definitivamente el RFI ${r.number} con sus respuestas y fotos? No se puede deshacer.`,
+      purgeMsg: () => `¿Eliminar definitivamente el RFI ${r.number} con sus documentos, respuestas y fotos? No se puede deshacer.`,
       purge: () => purgeRfi(ctx, r),
     });
   }
