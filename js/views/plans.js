@@ -146,7 +146,6 @@ export async function renderPlans(view, ctx, params = new URLSearchParams()) {
         ${ctx.sheets.length ? `<button class="btn" id="export-pdf" title="Descargar planos en PDF con anotaciones">${icon('download', 18)}<span class="btn-label">Descargar PDF</span></button>` : ''}
         ${allPaths.length ? `<button class="btn" id="toggle-all" title="${opened.size ? 'Plegar todas las carpetas' : 'Desplegar todas las carpetas'}">${icon(opened.size ? 'chevronUp' : 'chevronDown', 18)}<span class="btn-label">${opened.size ? 'Plegar todo' : 'Desplegar todo'}</span></button>` : ''}
         <a class="btn trash-btn" id="trash-btn" href="#/p/${project.id}/trash" title="Papelera" aria-label="Papelera${ctx.trashTotal() ? ` (${ctx.trashTotal()})` : ''}">${icon('trash', 18)}${ctx.trashTotal() ? `<span class="trash-count">${ctx.trashTotal()}</span>` : ''}</a>
-        <button class="btn write" id="new-folder" title="Nueva carpeta" aria-label="Nueva carpeta">${icon('folderPlus', 18)}<span class="btn-label">Carpeta</span></button>
         <button class="btn btn-primary write hide-sm" id="upload">${icon('upload', 18)} Subir planos</button>
       </div>
     </div>
@@ -169,7 +168,7 @@ export async function renderPlans(view, ctx, params = new URLSearchParams()) {
         <div class="empty-icon">${icon('plans', 40)}</div>
         <h2>Sube tus planos</h2>
         <p class="muted">PDF (multipágina) o imágenes (JPG, PNG). Puedes arrastrarlos aquí. También puedes crear carpetas por especialidad.</p>
-        <button class="btn btn-primary write" id="upload2">Seleccionar archivos</button>
+        <div class="row-gap center"><button class="btn btn-primary write" id="upload2">Seleccionar archivos</button><button class="btn write" id="add-folder">Nueva carpeta</button></div>
       </div>` : ''}`}
     <button class="fab write mobile-only" id="plans-fab" aria-label="Subir planos o crear carpeta">${icon('plus', 28)}</button>`;
 
@@ -233,7 +232,6 @@ export async function renderPlans(view, ctx, params = new URLSearchParams()) {
   view.querySelector('#upload2')?.addEventListener('click', () => pickAndUpload());
   // Carpeta vacía: botón para subir planos directamente a ella (nº 185)
   view.querySelectorAll('[data-upload-here]').forEach((b) => b.addEventListener('click', () => pickAndUpload(b.dataset.uploadHere)));
-  view.querySelector('#new-folder').addEventListener('click', () => newFolderDialog(ctx, ''));
   view.querySelector('#add-folder')?.addEventListener('click', () => newFolderDialog(ctx, ''));
   view.querySelector('#plans-fab').addEventListener('click', () =>
     fabMenu([

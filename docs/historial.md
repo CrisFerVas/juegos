@@ -2839,5 +2839,8 @@ en el mismo commit que el cambio.
     - **Azul marino** (`profundo`): encabezados `#040681` y menú `#040668`. En oscuro las dos son la misma, y Apariencia lo dice.
     - Claves nuevas a propósito: quien tenía guardada una de las anteriores (también «marino») ve la de por defecto. `css/themes.css` ya no existe. Estados, prioridades y lo vencido no cambian.
     - Con `--fill` igual que `--bar`, el asa de las ventanas, el borde de los botones de la ficha y el aviso de sincronización desaparecían: pasan a `--bar-line`.
-    - Color de la barra del sistema, manifiesto, app de Play Store y páginas legales, al nuevo azul. Los tutoriales se graban de nuevo aparte (v299).
+    - Color de la barra del sistema, manifiesto, app de Play Store y páginas legales, al nuevo azul. Los tutoriales se graban de nuevo aparte (nº 294).
     - Pruebas: la de «aspecto» mide el contraste de las dos, también sobre el vidrio (mínimo 4,5 en encabezados y botones; antes 7, que un azul vivo no da), que la muestra es la que se aplica y que las claves quitadas caen en la de por defecto. axe-core, sin fallos en 13 pantallas.
+293. **Barra de Planos sin «Nueva carpeta» (v299)**: con una captura pidió quitar ese botón de arriba por estar de más y agrandar los de al lado. Descargar, plegar y papelera pasan en el teléfono de ~31-37 px de ancho a 48×48, con el
+    icono más grande; el buscador se queda con el resto y recorta su texto con «…». Una carpeta se crea con «+», con el recuadro al final de la lista o con ⋮ de una carpeta (subcarpeta); en un proyecto vacío, con un botón junto a «Seleccionar
+    archivos» (en el PC no hay «+»). Prueba en `plansmove.test.mjs`, teléfono y PC.

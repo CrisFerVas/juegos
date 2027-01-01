@@ -87,3 +87,42 @@ for (const desktop of [false, true]) {
     await context.close();
   });
 }
+
+for (const desktop of [false, true]) {
+  test(`barra de Planos sin «Nueva carpeta» y con botones grandes (nº 293, ${desktop ? 'PC' : 'teléfono'})`, { timeout: 60000 }, async () => {
+    const { context, page, errors } = await newPhone(browser, { desktop });
+    await openApp(page, server.url);
+    // Proyecto vacío: la carpeta se crea desde el recuadro del centro
+    const pid = await page.evaluate(async () => {
+      const { db, uid } = await import('/js/core/db.js');
+      const id = uid();
+      await db.put('projects', { id, name: 'Vacío', createdAt: Date.now() });
+      return id;
+    });
+    await page.goto(`${server.url}#/p/${pid}/plans`);
+    const create = async (name) => {
+      await page.waitForSelector('.modal input');
+      await page.fill('.modal input', name);
+      await page.press('.modal input', 'Enter');
+      await page.waitForFunction((n) => [...document.querySelectorAll('.folder-list strong')].some((e) => e.textContent === n), name);
+      await page.locator('.modal').waitFor({ state: 'detached' });
+    };
+    await page.click('#drop #add-folder');
+    await create('Una');
+    await page.click('.folder-list #add-folder');
+    await create('Dos');
+    if (!desktop) {
+      await page.click('#plans-fab');
+      await page.click('.fab-menu button:has-text("Nueva carpeta")');
+      await create('Tres');
+      for (const width of [320, 384]) {
+        await page.setViewportSize({ width, height: 800 });
+        const boxes = await page.locator('.plans-head .actions > .btn:visible').evaluateAll((l) => l.map((e) => e.getBoundingClientRect()).map((r) => [r.width, r.height, r.right]));
+        assert.ok(boxes.length >= 2 && boxes.every(([w, h, right]) => w >= 47 && h >= 47 && right <= width - 10), JSON.stringify(boxes));
+      }
+    }
+    assert.equal(await page.locator('.plans-head button:has-text("Carpeta")').count(), 0);
+    await expectNoErrors(page, errors);
+    await context.close();
+  });
+}

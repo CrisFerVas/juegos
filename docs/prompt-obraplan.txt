@@ -68,7 +68,7 @@ numeradas y dime en qué orden van. Todo el texto de la interfaz y los comentari
 - Carpetas y subcarpetas sin límite de niveles (especialidad › subespecialidad), DESPLEGABLES en la misma
   pantalla, con nº de planos, miniaturas en 2 columnas y un globo con las tareas abiertas. Menú ⋮ por carpeta:
   subir planos aquí, nueva subcarpeta, descargar PDF, renombrar/mover/eliminar (al eliminar, el contenido sube
-  un nivel). Botón visible de "Nueva carpeta". Buscador global de planos y carpetas.
+  un nivel). "Nueva carpeta" en el botón "+" y al final de la lista. Buscador global de planos y carpetas.
 - Versiones de cada plano (historial) y COMPARACIÓN de versiones: superposición (rojo = eliminado, azul = nuevo,
   gris = sin cambios) y modo cortina, nítida con zoom.
 
