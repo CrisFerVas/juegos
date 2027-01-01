@@ -4,6 +4,7 @@
 
 import { db, uid, deleteFile } from '../core/db.js';
 import { userName } from '../core/ui.js';
+import { canEdit, isAdmin, isTaskOwner } from '../core/sync.js';
 import { deletePhotoMarkups } from '../media/photoannotate.js';
 
 export const stamp = () => ({ trashedAt: Date.now(), trashedBy: userName() });
@@ -20,6 +21,8 @@ export async function trashTask(task) {
 export async function restoreTask(task) {
   await db.put('tasks', unstamp(task));
 }
+/** ¿Puede este usuario borrarla del todo? Quien la creó o un administrador: el servidor rechaza a los demás. */
+export const canPurgeTask = (t) => canEdit(t.projectId) && (isTaskOwner(t) || isAdmin(t.projectId));
 /** Borrado definitivo: la tarea, sus fotos y las anotaciones de esas fotos. */
 export async function purgeTask(ctx, task) {
   for (const id of task.photoIds || []) {

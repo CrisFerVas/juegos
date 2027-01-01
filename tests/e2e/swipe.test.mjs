@@ -297,7 +297,10 @@ for (const desktop of [false, true]) {
           const shown = (el) => { const r = el.getBoundingClientRect(); return getComputedStyle(el).visibility === 'visible' && r.right > c.left && r.left < c.right; };
           const tick = () => {
             if ([...document.querySelectorAll('.equip-pin')].some((e) => e.textContent === `UMA-${i}` && shown(e))) w.seen++;
-            else if (w.seen) w.gone++;
+            else if (w.seen) {
+              w.gone++; // qué había en ese fotograma, por si falla (nº 291)
+              w.why = [w.seen, document.querySelector('#stage')?.className, document.querySelector('#stage')?.style.transform, ...[...document.querySelectorAll('.equip-pin')].map((e) => `${e.textContent} ${getComputedStyle(e).visibility} ${Math.round(e.getBoundingClientRect().left)}`)].join(' | ');
+            }
             if (document.querySelector(`[data-run="r${i}"]`) && [...document.querySelectorAll(`[data-run="r${i}"]`)].some(shown)) w.run++;
             else if (w.run) w.runGone++;
             if (w.on) requestAnimationFrame(tick);

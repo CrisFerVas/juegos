@@ -2,7 +2,7 @@
 // registro de todos en Excel.
 
 import { db, fileBlob } from '../core/db.js';
-import { toast, progressToast, download, fileSafe, logError } from '../core/ui.js';
+import { toast, progressToast, download, fileSafe, fileSafeName, logError } from '../core/ui.js';
 import { buildXlsx } from '../core/xlsx.js';
 import { shareFile } from '../backup/backuppdf.js';
 import { loadPdfLib } from '../plans/exportplan.js';
@@ -94,7 +94,7 @@ export async function sendRfiPdf(ctx, rfi) {
     const files = (await Promise.all(rfi.fileIds.map(rfiDocument))).filter(Boolean);
     if (!files.length) return toast('El documento no está en este dispositivo', 'error');
     const sent = files.length === 1 ? await shareFile(files[0], { title: rfi.title }).catch(() => null) : null;
-    if (sent == null) for (const f of files) download(f.name, f);
+    if (sent == null) for (const f of files) download(fileSafeName(f.name), f);
     return;
   }
   const job = progressToast(`RFI ${rfi.number}`, 'Creando el PDF…');

@@ -1,6 +1,6 @@
 # PlanMark · historial de funcionalidades
 
-Registro numerado de lo hecho, en orden (nº 1 a 203). Los «nº N» que aparecen en `CLAUDE.md`, en el código y en los
+Registro numerado de lo hecho, en orden (desde el nº 1). Los «nº N» que aparecen en `CLAUDE.md`, en el código y en los
 comentarios remiten a este archivo. Cada funcionalidad o decisión importante nueva se añade **al final**, con el número siguiente,
 en el mismo commit que el cambio.
 
@@ -2824,3 +2824,13 @@ en el mismo commit que el cambio.
     - Corregido: preguntar antes de que se leyera ningún documento dejaba el chat en «Buscando…» (v295). Y al terminar de leer, las respuestas que ya estaban se rehacen solas.
     - No se usó un modelo de IA de significado: descargaría más de 100 MB y tardaría minutos en preparar cada documento en su teléfono.
     - Pruebas: `specsearch.test.mjs` (el examen, sin navegador: falla si un cambio lo empeora) y la relectura en `specs.test.mjs`.
+291. **Auditoría general (v297)**: la habitual (`docs/prompt-auditoria-completa.md`), centrada en lo nuevo desde la nº 266 (v272 → v296). Informe: `docs/PlanMark-auditoria-general-2027-01.pdf`. Seis fallos, corregidos:
+    - **Alta, equipo**: al caducar o vaciar la papelera, el dispositivo de un miembro borraba las fotos y documentos de tareas, RFI y especificaciones de otras personas, y el servidor no le dejaba borrar lo demás: quedaban sin sus fotos.
+      Ahora cada uno solo borra lo que puede (`canPurge`, `canPurgeTask`), y un administrador puede eliminar una tarea ajena si ya está en la papelera (antes nadie más que su autor: se quedaba para siempre).
+    - **Media**: al importar un proyecto en .json, la fecha de cada foto pasaba a ser la del día. Ahora viaja en la copia (las .zip ya la llevaban).
+    - **Baja**: un archivo borrado desde otro dispositivo dejaba en este su miniatura, su vista, su mapa y su texto leído (`forgetFile`); y un proyecto borrado, las preguntas del chat. Nombres de descarga con tildes en RFI y especificaciones
+      (`fileSafeName`, conserva los espacios). Textos con poco contraste: «Sin logo» en oscuro (1,5), filtros de RFI, cita marcada en oscuro y «beta» activa. Las cifras del proyecto contaban tareas y modelos de la papelera.
+    - Revisado sin fallos: actualizar de la v272 a la actual con datos, memoria en las pantallas nuevas, textos peligrosos, 13 pantallas en las siete combinaciones de colores (axe-core), 200 usuarios, 200 planos + 500 tareas + 300 RFI. README al día.
+    - Se rompieron 4 puntos del servidor: 3 detectados; para el cuarto (reenviar respuestas viejas de un RFI) se añadió la prueba. Una vez de unas 20, la prueba de deslizar (nº 265) vio faltar la etiqueta de un equipo un fotograma, con el
+      contenedor cargado; no se pudo repetir: ahora la prueba anota qué había en pantalla.
+    - Pruebas nuevas: una en `roles.test.js`, una en `teamsync`, y ampliadas `roundtrip`, `specs` y `rfis`.

@@ -1,7 +1,7 @@
 // Chat de Especificaciones (nº 289): cada pregunta se contesta con los párrafos de los documentos que la responden, palabra por palabra, y el
 // sitio donde están. Las preguntas se recuerdan en este dispositivo.
 
-import { db } from '../core/db.js';
+import { db, chatKey } from '../core/db.js';
 import { esc, logError } from '../core/ui.js';
 import { icon } from '../core/icons.js';
 import { specKind, specText, readingNow } from '../project/spectext.js';
@@ -10,7 +10,6 @@ import { openSpec } from './specreader.js';
 
 const KEEP = 20; // preguntas que se recuerdan
 const SHOWN = 3; // citas a la vista; las demás, con «Ver más»
-const keyOf = (ctx) => `specchat:${ctx.project.id}`;
 let cache = { stamp: null, index: null }; // el índice se rehace solo si cambian los documentos
 
 async function indexOf(specs) {
@@ -103,7 +102,7 @@ export function mountSpecChat(box, ctx) {
     await put(q, previous);
     clearBtn();
     toLast();
-    await db.metaSet(keyOf(ctx), questions);
+    await db.metaSet(chatKey(ctx.project.id), questions);
   };
   form.addEventListener('submit', (e) => {
     e.preventDefault();
@@ -126,13 +125,13 @@ export function mountSpecChat(box, ctx) {
       more.remove();
     } else if (e.target.closest('.spec-clear')) {
       questions = [];
-      db.metaDel(keyOf(ctx)).catch(() => {});
+      db.metaDel(chatKey(ctx.project.id)).catch(() => {});
       intro().catch(logError('Especificaciones: chat'));
     }
   });
 
   const start = async () => {
-    questions = (await db.metaGet(keyOf(ctx)).catch(() => null)) || [];
+    questions = (await db.metaGet(chatKey(ctx.project.id)).catch(() => null)) || [];
     if (!questions.length) return intro();
     for (const [i, q] of questions.entries()) await put(q, questions[i - 1] || '');
     clearBtn();

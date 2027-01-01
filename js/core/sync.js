@@ -1,7 +1,7 @@
 // Cuentas y sincronización con el servidor de PlanMark.
 // Si la app se sirve sin servidor (hosting estático, archivo local), todo funciona en modo local.
 
-import { db, configureDB, enableTracking, setRemoteFileFetcher, removeProjectLocal, forgetFileUrl } from './db.js';
+import { db, configureDB, enableTracking, setRemoteFileFetcher, removeProjectLocal, forgetFile } from './db.js';
 import { setUserOverride } from './ui.js';
 
 const SESSION_KEY = 'obraplan.session';
@@ -381,7 +381,7 @@ export async function syncNow() {
       const key = `${c.store}:${c.id}`;
       if (stillPending.has(key)) continue; // hay una edición local más reciente
       if (c.deleted) {
-        if (c.store === 'files') forgetFileUrl(c.id);
+        if (c.store === 'files') forgetFile(c.id);
         const had = await db.get(c.store, c.id);
         if (had) {
           await db.removeRemote(c.store, c.id);

@@ -2,7 +2,7 @@
 // zoom; de Word, Excel y texto se muestra el texto leído. Lo que no se puede leer se descarga para abrirlo con otra app.
 
 import { fileBlob, fileUrl } from '../core/db.js';
-import { esc, modal, toast, download, fileSafe, logError, listenWhile } from '../core/ui.js';
+import { esc, modal, toast, download, fileSafeName, logError, listenWhile } from '../core/ui.js';
 import { icon } from '../core/icons.js';
 import { withDoc } from '../plans/hires.js';
 import { zoomStage } from '../media/photoannotate.js';
@@ -14,10 +14,8 @@ const BLOCK = 200; // párrafos a la vez en la vista de texto
 export async function downloadSpec(spec) {
   const blob = await fileBlob(spec.fileId);
   if (!blob) return toast('El documento no está en este dispositivo: conéctate para descargarlo', 'error');
-  const ext = spec.name.match(/\.[a-z0-9]+$/i)?.[0] || '';
-  download(`${fileSafe(ext ? spec.name.slice(0, -ext.length) : spec.name) || 'documento'}${ext}`, blob);
+  download(fileSafeName(spec.name), blob);
 }
-
 
 /** `hit`: lo que se citó ({ k, x, marks } de `ask`). */
 export async function openSpec(spec, hit = null) {

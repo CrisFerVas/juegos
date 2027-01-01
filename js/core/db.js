@@ -229,6 +229,8 @@ const thumbKey = (id) => `thumb:v1:${id}`;
 export const viewKey = (id) => `view:v1:${id}`;
 /** Texto leído de un documento de Especificaciones (nº 289), en `meta`: cada dispositivo lo lee de su archivo. */
 export const specKey = (id) => `spectext:v1:${id}`;
+/** Preguntas hechas a las Especificaciones de un proyecto, solo en este dispositivo. */
+export const chatKey = (projectId) => `specchat:${projectId}`;
 /** Qué trazos hay en cada parte de un plano PDF (nº 268, sharpworker.js): se calcula una vez por dispositivo. */
 export const mapKey = (id, page = '') => `map:v1:${id}:${page}`;
 /** Guarda el mapa hecho al subir el plano (si no cabe, se hará al abrirlo). */
@@ -280,7 +282,7 @@ export async function thumbUrl(id) {
   return url;
 }
 
-export function forgetFileUrl(id) {
+function forgetFileUrl(id) {
   if (thumbUrls.has(id)) {
     URL.revokeObjectURL(thumbUrls.get(id));
     thumbUrls.delete(id);
@@ -291,29 +293,26 @@ export function forgetFileUrl(id) {
   }
 }
 
-export async function deleteFile(id) {
+/** Olvida todo lo que este dispositivo guardó de un archivo borrado: su miniatura, su vista, su mapa y su texto leído. */
+export function forgetFile(id) {
   forgetFileUrl(id);
+  return Promise.all([db.metaDel(thumbKey(id)), db.metaDel(viewKey(id)), db.metaDelAll(mapKey(id)), db.metaDel(specKey(id))]).catch(() => {});
+}
+
+export async function deleteFile(id) {
   await db.del('files', id);
-  db.metaDel(thumbKey(id)).catch(() => {});
-  db.metaDel(viewKey(id)).catch(() => {});
-  db.metaDelAll(mapKey(id)).catch(() => {});
-  db.metaDel(specKey(id)).catch(() => {});
+  forgetFile(id);
 }
 
 /** Borra del dispositivo todos los datos de un proyecto sin generar cambios pendientes. */
 export async function removeProjectLocal(projectId) {
   for (const store of STORES.filter((s) => s !== 'projects')) {
     for (const it of await db.byProject(store, projectId)) {
-      if (store === 'files') {
-        forgetFileUrl(it.id);
-        await db.metaDel(thumbKey(it.id)).catch(() => {});
-        await db.metaDel(viewKey(it.id)).catch(() => {});
-        await db.metaDelAll(mapKey(it.id)).catch(() => {});
-        await db.metaDel(specKey(it.id)).catch(() => {});
-      }
+      if (store === 'files') await forgetFile(it.id);
       await db.removeRemote(store, it.id);
     }
   }
+  await db.metaDel(chatKey(projectId)).catch(() => {});
   await db.removeRemote('projects', projectId);
 }
 
@@ -352,6 +351,7 @@ export async function deleteProject(projectId) {
       else await db.del(store, it.id);
     }
   }
+  await db.metaDel(chatKey(projectId)).catch(() => {});
   await db.del('projects', projectId);
 }
 
@@ -478,7 +478,7 @@ export async function exportProject(projectId) {
       f.blob = (await db.get('files', f.id))?.blob;
       if (!f.blob) continue;
     }
-    out.files.push({ id: f.id, name: f.name, type: f.type, data: await blobToDataURL(f.blob) });
+    out.files.push({ id: f.id, name: f.name, type: f.type, createdAt: f.createdAt, data: await blobToDataURL(f.blob) });
   }
   return out;
 }
@@ -507,7 +507,7 @@ export async function importProject(backup) {
   await db.put('projects', project);
   for (const f of backup.files || []) {
     const blob = await (await fetch(f.data)).blob();
-    await db.put('files', { id: remap(f.id), projectId: pid, blob, type: f.type, name: f.name, size: blob.size, createdAt: Date.now() });
+    await db.put('files', { id: remap(f.id), projectId: pid, blob, type: f.type, name: f.name, size: blob.size, createdAt: f.createdAt || Date.now() }); // la fecha de cada foto (nº 291)
   }
   for (const m of backup.members || []) await db.put('members', { ...m, id: remap(m.id), projectId: pid });
   for (const s of backup.sheets || []) {

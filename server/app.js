@@ -878,7 +878,8 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = 
           echo.add(key);
           continue;
         }
-        if (ch.op === 'del' && ch.store === 'tasks' && existing && !existing.deleted && taskOwnedByOther(JSON.parse(existing.data), user.id)) {
+        // Una tarea de otra persona no se borra; el administrador sí puede vaciar la papelera (ahí solo la pudo poner su autor, nº 291)
+        if (ch.op === 'del' && ch.store === 'tasks' && existing && !existing.deleted && !(role === 'admin' && JSON.parse(existing.data).trashedAt) && taskOwnedByOther(JSON.parse(existing.data), user.id)) {
           rejected.push({ store: ch.store, id: ch.id, reason: 'solo quien creó la tarea puede eliminarla' });
           echo.add(key);
           continue;

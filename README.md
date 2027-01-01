@@ -41,15 +41,14 @@ Funciona en el navegador (escritorio, tablet y móvil) de dos maneras:
 | **Interfaz** | En el móvil, menú lateral **☰** con las secciones y accesos a tareas abiertas, vencidas, «mis tareas» y todas (con su número); botón flotante **+**. Planos en **carpetas desplegables** con miniaturas y menú ⋮ por carpeta. Visor con barra superior (plano, capas 👁, menú ⋮), **barra vertical de herramientas** a la derecha (tarea, foto, anotar, deshacer/rehacer; se puede plegar) y la versión del plano abajo a la izquierda (tócala para comparar). Al anotar, las herramientas se agrupan y despliegan a la izquierda (dibujo, formas, medición, color y grosor). |
 | **PDF de varias páginas** | Al subir un PDF con varios planos, la app avisa y pregunta qué hacer con ese archivo: **separarlo** en planos individuales o **mantenerlo como un solo documento** (un elemento en la lista; en el visor se pasa de página con ‹ ›). Un documento se puede separar después desde su menú ⋮. |
 | **Enlaces y adjuntos** | Botón 🔗 del visor: **enlace a otro plano** (un punto con el nombre del plano; al tocarlo se abre) y **adjuntar videos o archivos** en un punto del plano (grabar con la cámara o elegir videos, PDF, documentos...). Los videos se reducen a **720p y 30 fps** antes de guardarlos para que pesen poco. Mantén pulsado un enlace o adjunto para moverlo, cambiarlo o eliminarlo. |
-| **Aspecto** | Colores del icono (azul con línea amarilla o celeste), sobrio y sin transparencias. ⚙ › Apariencia: Claro u Oscuro (hasta elegir, el del dispositivo) y dos combinaciones de colores a prueba. |
+| **Aspecto** | Colores del icono (azul con línea amarilla o celeste), sobrio, con barras y ventanas de vidrio. ⚙ › Apariencia: Claro u Oscuro (hasta elegir, el del dispositivo) y siete combinaciones de colores a prueba. |
 | **Copia de seguridad** | ⚙ › Copia de seguridad, con dos opciones. **En este dispositivo**: «Guardar copia» (todo en un solo .zip en Descargas), «Compartir copia» (WhatsApp, correo…: va dentro de un PDF, en partes si pesa más de 50 MB) y «Restaurar copia» (.zip, PDF o varias juntas); con la casilla marcada guarda sola cada día lo que cambió. **En el servidor**: en proceso, hasta publicar el servidor. |
 | **Configuración de la app** | Botón ⚙ arriba a la derecha: perfil, fotos y cámara, avisos, copia de seguridad, almacenamiento, versión y **Restablecer la app** (deja la configuración como recién instalada sin borrar proyectos). Con cuenta en el servidor, tus preferencias se aplican solas en cualquier dispositivo; sin servidor, viajan en la copia de seguridad. |
-| **Papelera** | Al eliminar un plano o documento, la tarjeta se dobla como un papel y va a la **Papelera** (menú ☰ o botón 🗑 en Planos), con «Deshacer» al momento. Desde la Papelera se restaura o se elimina definitivamente; lo que lleva más de 30 días se borra solo. |
+| **Papelera** | Al eliminar un plano o documento, la tarjeta se dobla como un papel y va a la **Papelera** (menú ☰ o botón 🗑 en Planos), con «Deshacer» al momento. Desde la Papelera se restaura o se elimina definitivamente; lo que lleva más de 30 días se borra solo. También van ahí las tareas, los RFI, las especificaciones, las fotos, los adjuntos, los enlaces y los modelos, con vista previa. En un equipo, lo que creó otra persona solo lo eliminan ella o un administrador. |
 | **PWA** | Instalable en el móvil como app y utilizable sin conexión. |
 | **Equipos y tableros** | Elementos agregados a mano en el plano («+ Agregar»), con categorías propias, estados configurables que se marcan por separado, ficha con notas y fotos, lista por carpeta, aviso de los que faltan ubicar, exportación a Excel y descarga de fotos en carpetas. Los tableros van en su propia sección. |
 | **Buscar texto y OCR** | Búsqueda del texto escrito dentro de los PDF y reconocimiento (OCR) del texto dibujado como líneas, automático al subir planos que lo necesiten; citas a otros planos («VER A-501») que se abren al tocarlas. |
 | **Modelos 3D** | Visor de FBX, IFC, GLB y OBJ (también comprimidos) con capas, cortes, vistas guardadas, propiedades IFC, mediciones al estilo Navisworks y un modelo de ejemplo generado en el teléfono. |
-| **Papelera** | Planos, tareas, fotos, adjuntos, enlaces y modelos eliminados se guardan 30 días con vista previa, para restaurarlos o eliminarlos para siempre. |
 
 ## Cómo ejecutarla
 
@@ -185,5 +184,5 @@ Los PDF se procesan con [pdf.js](https://mozilla.github.io/pdf.js/) 6.5.438, que
 
 Siguientes fases previstas:
 
-1. **Notificaciones** de asignación y vencimiento (email / push) y recuperación de contraseña.
-2. **RFI, presupuestos y horas** por tarea; diagrama de Gantt.
+1. **Notificaciones** de asignación y vencimiento con la app cerrada (push).
+2. **Presupuestos y horas** por tarea; diagrama de Gantt.

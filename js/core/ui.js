@@ -7,6 +7,11 @@ export const fmtSize = (n = 0) => (n < 1048576 ? `${Math.max(1, Math.round(n / 1
 
 /** Nombre de archivo en ASCII (sin tildes ni símbolos): Chrome descarta los nombres de descarga con tildes o rayas largas. */
 export const fileSafe = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w-]+/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '');
+/** Nombre de descarga de un archivo del usuario: el suyo, sin tildes ni símbolos que Chrome rechace. */
+export const fileSafeName = (name, other = 'documento') => {
+  const ascii = String(name || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w .()-]+/g, '-').trim();
+  return /^[-\s.]*(\.\w+)?$/.test(ascii) ? `${other}${ascii.match(/\.\w+$/)?.[0] || ''}` : ascii;
+};
 
 export function esc(v) {
   return String(v ?? '')

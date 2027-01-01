@@ -220,7 +220,7 @@ test('exportar e importar un proyecto (.json): copia nueva con todas sus referen
   const a = await newPhone(browser);
   await openApp(a.page, server.url);
   const pid = await seedAll(a.page);
-  const clean = (d) => ({ ...d, files: d.files.map((x) => { const f = JSON.parse(x); return [f.id, f.projectId, f.name, f.type, f.size, f.sha].join('|'); }).sort(), projects: d.projects.map((x) => JSON.stringify({ ...JSON.parse(x), updatedAt: 0 })) });
+  const clean = (d) => ({ ...d, files: d.files.map((x) => { const f = JSON.parse(x); return [f.id, f.projectId, f.name, f.type, f.size, f.createdAt, f.sha].join('|'); }).sort(), projects: d.projects.map((x) => JSON.stringify({ ...JSON.parse(x), updatedAt: 0 })) });
   const want = clean(await dump(a.page, true));
   await a.page.evaluate(async (id) => {
     const { exportProject, importProject, removeProjectLocal } = await import('/js/core/db.js');

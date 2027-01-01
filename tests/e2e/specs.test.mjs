@@ -142,6 +142,17 @@ for (const desktop of [false, true]) {
     await page.waitForFunction(() => !document.querySelector('[data-restore]'));
     assert.equal(await page.evaluate(async () => (await (await import('/js/core/db.js')).db.all('specs')).filter((s) => !s.trashedAt).length), 4);
     assert.equal(await countStore(page, 'specs'), 4);
+    // Al eliminar el proyecto no quedan en el dispositivo ni las preguntas ni el texto leído (nº 291)
+    assert.deepEqual(await page.evaluate(async (p) => {
+      const { db, deleteProject } = await import('/js/core/db.js');
+      const keys = async () => (await Promise.all(['specchat:', 'spectext:'].map((k) => db.metaKeys(k)))).map((l) => l.length > 0);
+      const before = await keys();
+      location.hash = '#/config';
+      await new Promise((r) => setTimeout(r, 400));
+      await deleteProject(p);
+      await new Promise((r) => setTimeout(r, 200));
+      return [before, await keys()];
+    }, pid), [[true, true], [false, false]]);
     await settle(page);
     await expectNoErrors(page, errors);
     await context.close();

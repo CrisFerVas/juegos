@@ -16,7 +16,7 @@ async function projectStats(pid, project = null) {
   // Las imágenes de los planos, miniaturas y logos no cuentan como fotos
   const nonPhotos = new Set(sheets.flatMap((s) => [s, ...(s.versions || [])].flatMap((v) => [v.fileId, v.thumbId, v.pdfFileId])).concat(models.map((m) => m.thumbId), [project?.logoCompanyId, project?.logoClientId].filter(Boolean)));
   return {
-    sheets: sheets.filter((s) => !s.trashedAt).length, tasks: tasks.length, forms: forms.length, models: models.length,
+    sheets: sheets.filter((s) => !s.trashedAt).length, tasks: tasks.filter((t) => !t.trashedAt).length, forms: forms.length, models: models.filter((m) => !m.trashedAt).length,
     photos: files.filter((f) => /^(image|video)\//.test(f.type || '') && !nonPhotos.has(f.id)).length,
     bytes: files.reduce((a, f) => a + (f.size || f.blob?.size || 0), 0),
   };

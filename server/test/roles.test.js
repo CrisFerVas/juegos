@@ -133,12 +133,34 @@ test('RFI: los responde quien edita; solo su autor o un administrador los cambia
   await sync(ana, put('rfis', 'r1', 'rp', { ...base, title: 'Nivel del ducto', status: 'answered', answers: [answer('a2', 9)] }));
   r = await seen(beto, 'rfis', 'r1');
   assert.deepEqual([r.title, r.answers.map((a) => a.id)], ['Nivel del ducto', ['a1', 'a2']]);
+  // Reabierto por su autora: un miembro que reenvía lo ya respondido no lo cambia ni lo da por respondido, y no puede pedir la aclaración (nº 291)
+  await sync(ana, put('rfis', 'r1', 'rp', { ...base, title: 'Nivel del ducto', status: 'open', answers: r.answers }));
+  await sync(beto, put('rfis', 'r1', 'rp', { ...base, answers: [{ ...answer('a2', 9), text: 'Cambiada' }, { ...answer('a4', 11), kind: 'ask' }] }));
+  r = await seen(ana, 'rfis', 'r1');
+  assert.deepEqual([r.status, r.answers.map((a) => a.text)], ['open', ['a1', 'a2']]);
   // El seguidor no responde, y un miembro no elimina el de otra persona; la administradora sí el de un miembro
   assert.ok((await sync(caro, put('rfis', 'r1', 'rp', { ...base, answers: [answer('a3', 10)] }))).rejected.length);
   assert.ok((await sync(beto, del('rfis', 'r1', 'rp'))).rejected.length);
   assert.ok(await seen(ana, 'rfis', 'r1'));
   await sync(ana, del('rfis', 'r2', 'rp'));
   assert.ok(!(await seen(beto, 'rfis', 'r2')));
+});
+
+// Papelera (nº 291): un miembro no borra lo de otros; el administrador puede vaciarla, pero no borrar una tarea que su autor no eliminó
+test('borrado definitivo de una tarea: su autor, o un administrador si ya está en la papelera', async () => {
+  const [ana, beto, caro] = [await reg('pap-ana'), await reg('pap-beto'), await reg('pap-caro')];
+  await sync(ana, put('projects', 'pp', undefined, { name: 'Obra papelera' }));
+  for (const who of [beto, caro]) {
+    const inv = await call('POST', '/projects/pp/access', ana.token, { email: who.user.email, role: 'miembro' });
+    await call('POST', `/invite/${inv.body.token}/accept`, who.token, {});
+  }
+  const task = { number: 1, title: 'De Beto', status: 'open' };
+  await sync(beto, put('tasks', 'pt', 'pp', task));
+  assert.ok((await sync(ana, del('tasks', 'pt', 'pp'))).rejected.length, 'viva: ni el administrador');
+  await sync(beto, put('tasks', 'pt', 'pp', { ...task, trashedAt: 5 }));
+  assert.ok((await sync(caro, del('tasks', 'pt', 'pp'))).rejected.length, 'en la papelera: otro miembro, no');
+  assert.ok(!(await sync(ana, del('tasks', 'pt', 'pp'))).rejected.length);
+  assert.ok(!(await seen(beto, 'tasks', 'pt')));
 });
 
 test('recuperar el servidor desde la copia diaria: cuentas, permisos y datos siguen', async () => {

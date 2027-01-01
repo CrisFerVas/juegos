@@ -257,7 +257,7 @@ numeradas y dime en qué orden van. Todo el texto de la interfaz y los comentari
 4. Lista de pruebas manuales en un Android real (planos A0, sin señal, cámara/flash, copia de seguridad,
    dos usuarios con tareas ajenas).
 5. Limitaciones conocidas y qué harías después (p. ej. Web Push desde el servidor, correo para recuperar la
-   contraseña, RFI, presupuestos, horas por tarea, diagrama de Gantt).
+   contraseña, presupuestos, horas por tarea, diagrama de Gantt).
 
 Prioriza, si tienes que elegir: (1) visor de planos nítido con tareas y anotaciones, (2) funcionamiento sin
 conexión en el móvil, (3) fotos y cámara, (4) carpetas y PDF multipágina, (5) copias de seguridad,

@@ -408,3 +408,51 @@ test('«solo con Wi-Fi»: con datos móviles lo grande espera sin frenar las tar
   await a.page.waitForSelector('#sync-wifi-only:checked');
   await a.context.close();
 });
+
+test('papelera en equipo (nº 291): lo caducado de otra persona no pierde sus fotos, y el administrador sí la vacía', async () => {
+  const ana = await device('pana'), beto = await device('pbeto'), caro = await device('pcaro');
+  const { p } = await seed(ana);
+  await sync(ana);
+  await join(ana, beto, p, 'miembro');
+  await join(ana, caro, p, 'seguidor');
+  // Ana deja en la papelera, hace 40 días, una tarea, un RFI y un documento con sus archivos
+  const ids = await ana.page.evaluate(async (pid) => {
+    const { db, createTask, saveFile, thumbUrl } = await import('/js/core/db.js');
+    const { createRfi } = await import('/js/project/rfis.js');
+    const { addSpec } = await import('/js/project/specs.js');
+    const project = await db.get('projects', pid);
+    const img = await (await fetch('/icons/icon-64.png')).blob();
+    const [f1, f2] = [await saveFile(pid, img, 'foto.png'), await saveFile(pid, img, 'rfi.png')];
+    const task = await createTask(project, { title: 'Con foto', photoIds: [f1] });
+    const rfi = await createRfi(project, { title: 'Con foto', question: '¿?', photoIds: [f2], fileIds: [] });
+    await addSpec(project, new File(['texto de prueba'], 'Norma.txt'), '');
+    const [spec] = await db.byProject('specs', pid);
+    const at = { trashedAt: Date.now() - 40 * 86400000, trashedBy: 'Ana' };
+    for (const [s, d] of [['tasks', task], ['rfis', rfi], ['specs', spec]]) await db.put(s, { ...(await db.get(s, d.id)), ...at });
+    return { files: [f1, f2, spec.fileId], docs: [['tasks', task.id], ['rfis', rfi.id], ['specs', spec.id]] };
+  }, p);
+  await sync(ana);
+  const left = (d) => d.page.evaluate(async (i) => {
+    const { db } = await import('/js/core/db.js');
+    return [...(await Promise.all(i.docs.map(([s, id]) => db.get(s, id)))), ...(await Promise.all(i.files.map((id) => db.get('files', id))))].filter(Boolean).length;
+  }, ids);
+  for (const d of [beto, caro]) {
+    await sync(d);
+    await openApp(d.page, url, `#/p/${p}/trash`);
+    await d.page.waitForSelector('.trash-item');
+    assert.equal(await d.page.locator('.trash-item').count(), 3);
+    assert.equal(await d.page.locator('[data-purge], [data-restore], #empty-trash').count(), 0);
+    await sync(d);
+    assert.equal(await left(d), 6);
+  }
+  await beto.page.evaluate(async (id) => (await import('/js/core/db.js')).thumbUrl(id), ids.files[0]);
+  const thumb = () => beto.page.evaluate(async (id) => !!(await (await import('/js/core/db.js')).db.metaGet(`thumb:v1:${id}`)), ids.files[0]);
+  assert.ok(await thumb());
+  // Ana administra y es la autora: al abrir el proyecto se borran de verdad para todos, también la miniatura guardada en los demás
+  await openApp(ana.page, url, `#/p/${p}/trash`);
+  await ana.page.waitForSelector('.trash-empty');
+  await sync(ana);
+  await sync(beto);
+  assert.deepEqual([await left(ana), await left(beto), await thumb()], [0, 0, false]);
+  for (const d of [ana, beto, caro]) await d.context.close();
+});

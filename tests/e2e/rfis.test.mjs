@@ -197,15 +197,15 @@ for (const desktop of [false, true]) {
     await page.waitForTimeout(600);
     assert.equal((await rfis(page)).length, 1, 'sin documento no se guarda');
     await page.fill('.modal [name=title]', '');
-    await pick('.modal [data-pick]', 'RFI-045 aprobado.pdf');
-    await page.waitForFunction(() => document.querySelector('.modal [name=title]').value === 'RFI-045 aprobado'); // el nombre del archivo
+    await pick('.modal [data-pick]', 'RFI-045 revisión.pdf');
+    await page.waitForFunction(() => document.querySelector('.modal [name=title]').value === 'RFI-045 revisión'); // el nombre del archivo
     await page.click('.modal button[type=submit]');
     await page.waitForSelector('.rfi-card');
     r = (await rfis(page))[1];
     assert.deepEqual([r.status, r.assigneeId, r.question, r.fileIds.length], ['approved', '', '', 1]);
     assert.equal(await page.locator('.rfi-answer').count(), 0);
     const [doc] = await Promise.all([page.waitForEvent('download'), page.click('[data-act=pdf]')]);
-    assert.equal(doc.suggestedFilename(), 'RFI-045 aprobado.pdf');
+    assert.equal(doc.suggestedFilename(), 'RFI-045 revision.pdf'); // Chrome descarta los nombres con tildes (nº 291)
     await page.click('.drawer [data-act=close]');
     await page.waitForSelector('.drawer', { state: 'detached' });
     await page.click('[data-f=approved]');

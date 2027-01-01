@@ -3326,3 +3326,9 @@ button.run-row { cursor: pointer; }
 .spec-text p { white-space: pre-line; overflow-wrap: anywhere; margin: 0 0 12px; }
 .spec-text h3 { margin: 20px 0 8px; font-size: var(--fs-body); overflow-wrap: anywhere; }
 .spec-target { padding: 10px 12px; border-left: 3px solid var(--accent); background: var(--accent-soft); border-radius: var(--radius-sm); }
+
+/* ---------- nº 291: textos que costaba leer (contraste) ---------- */
+:is(.rfi-filters, .home-filters) .chip { opacity: 1; }
+.logo-preview .muted { color: #475569; } /* el hueco del logo es blanco también con el tema oscuro */
+:root[data-theme="dark"] :is(.spec-quote, .spec-text, .tr-snip) mark { background: color-mix(in srgb, #facc15 38%, transparent); }
+.sidebar .nav-item.active .beta-tag { color: inherit; }
