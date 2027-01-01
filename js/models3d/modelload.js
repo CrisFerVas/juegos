@@ -1,6 +1,8 @@
 // Carga de modelos 3D (separado del visor, nº 109): formatos, archivos comprimidos (.gz/.zip/.ifczip), three.js y el
 // lector de IFC (web-ifc) bajo demanda, y la conversión de cada formato a mallas de three.js. El visor está en model3d.js.
 
+import { zipEntries, zipEntryBlob } from '../core/zip.js';
+
 // web-ifc 0.0.77 (script y wasm) va con la app en vendor/web-ifc (nº 94 y 110)
 const IFC_BASE = new URL('../../vendor/web-ifc/', import.meta.url).href;
 export const MODEL_EXT = ['glb', 'gltf', 'fbx', 'obj', 'ifc'];
@@ -18,45 +20,16 @@ export const packOf = (name = '') => (/\.gz$/i.test(name) ? 'gz' : /\.(zip|ifczi
 // ---------- Archivos comprimidos (nº 89) ----------
 // Se guardan comprimidos (ocupan mucho menos en el teléfono y en las copias) y se descomprimen al abrirlos con
 // DecompressionStream del navegador (gzip y «deflate-raw», el método de los .zip). Sin zip64 (máx. 4 GB).
-/** Entradas de un .zip leyendo su directorio central: [{ name, method, csize, usize, off }]. */
-async function zipEntries(blob) {
-  const tail = new DataView(await blob.slice(Math.max(0, blob.size - 65557)).arrayBuffer());
-  let eocd = -1;
-  for (let i = tail.byteLength - 22; i >= 0; i--) if (tail.getUint32(i, true) === 0x06054b50) {
-    eocd = i;
-    break;
-  }
-  if (eocd < 0) throw new Error('El archivo .zip no es válido');
-  const n = tail.getUint16(eocd + 10, true), cdSize = tail.getUint32(eocd + 12, true), cdOff = tail.getUint32(eocd + 16, true);
-  const cd = new DataView(await blob.slice(cdOff, cdOff + cdSize).arrayBuffer());
-  const out = [];
-  let p = 0;
-  for (let k = 0; k < n && p + 46 <= cd.byteLength && cd.getUint32(p, true) === 0x02014b50; k++) {
-    const nl = cd.getUint16(p + 28, true), xl = cd.getUint16(p + 30, true), cl = cd.getUint16(p + 32, true);
-    out.push({
-      name: new TextDecoder().decode(new Uint8Array(cd.buffer, cd.byteOffset + p + 46, nl)), method: cd.getUint16(p + 10, true),
-      csize: cd.getUint32(p + 20, true), usize: cd.getUint32(p + 24, true), off: cd.getUint32(p + 42, true),
-    });
-    p += 46 + nl + xl + cl;
-  }
-  return out;
-}
 /** Primer modelo 3D dentro de un .zip (o null). */
 export const zipModel = async (blob) => (await zipEntries(blob)).find((e) => !e.name.endsWith('/') && modelFormat(e.name) && !packOf(e.name)) || null;
 /** Devuelve el archivo del modelo listo para leer (descomprimido si hace falta). */
 export async function unpackModel(blob, pack) {
   if (!pack) return blob;
   if (typeof DecompressionStream === 'undefined') throw new Error('Este navegador no puede descomprimir el archivo: descomprímelo antes de subirlo');
-  const inflate = (b, fmt) => new Response(b.stream().pipeThrough(new DecompressionStream(fmt))).blob();
-  if (pack === 'gz') return inflate(blob, 'gzip');
+  if (pack === 'gz') return new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).blob();
   const e = await zipModel(blob);
   if (!e) throw new Error('El .zip no contiene ningún modelo 3D (IFC, FBX, GLB u OBJ)');
-  const head = new DataView(await blob.slice(e.off, e.off + 30).arrayBuffer());
-  const start = e.off + 30 + head.getUint16(26, true) + head.getUint16(28, true);
-  const data = blob.slice(start, start + e.csize);
-  if (e.method === 0) return data;
-  if (e.method === 8) return inflate(data, 'deflate-raw');
-  throw new Error('El .zip usa una compresión que no se puede leer (guárdalo con «deflate»)');
+  return zipEntryBlob(blob, e);
 }
 
 // ---------- Librerías (bajo demanda) ----------

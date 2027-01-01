@@ -38,43 +38,64 @@ function ocrThreads() {
 const LANG_FILE = `${BASE}lang/spa-traineddata-gz.wasm`;
 const LANG_PATH = `${LANG_FILE}#`;
 
+let enginePromise = null;
+const loadTesseract = () => {
+  enginePromise ||= (async () => {
+    try {
+      // El idioma se comprueba antes: si la librería no lo consigue descargar, lanza el error por su cuenta (fuera de esta
+      // promesa) y saldría «Algo ha fallado». La segunda descarga sale de la caché del service worker.
+      const lang = await fetch(LANG_FILE);
+      if (!lang.ok) throw new Error(`Idioma del OCR: ${lang.status}`);
+      const head = new Uint8Array(await lang.arrayBuffer(), 0, 2);
+      if (head[0] !== 0x1f || head[1] !== 0x8b) throw new Error('Idioma del OCR: el archivo recibido no es el idioma'); // p. ej. una página de error
+      return (await import(`${BASE}tesseract.esm.min.js`)).default;
+    } catch (err) {
+      // Sin conexión la primera vez, o un alojamiento que no sirve el idioma:
+      // no es un fallo de la app, se explica y no se apunta en el registro de errores.
+      const preview = /claudeusercontent|claude\.ai/.test(location.hostname);
+      throw Object.assign(new Error(preview
+        ? 'El lector de texto no está disponible en la vista previa de Claude. Ábrelo desde la app (GitHub Pages).'
+        : 'No se pudo cargar el lector de texto. La primera vez necesita conexión para guardarlo en el teléfono.'), { ocrLoad: true, preview, cause: err });
+    }
+  })();
+  enginePromise.catch(() => (enginePromise = null));
+  return enginePromise;
+};
+/** Un lector. `mode` 11 = texto disperso (rótulos sueltos entre las líneas de un plano); 3 = página normal, con párrafos y columnas. */
+async function makeReader(mode) {
+  const Tesseract = await loadTesseract();
+  const w = await Tesseract.createWorker('spa', 1, {
+    workerPath: `${BASE}worker.min.js`, corePath: `${BASE}core`, langPath: LANG_PATH,
+    gzip: false, cacheMethod: 'none', workerBlobURL: false,
+  });
+  await w.setParameters({ tessedit_pageseg_mode: mode, preserve_interword_spaces: '1' });
+  return w;
+}
+
+/** Lector de páginas de texto escaneadas (nº 289): `read(lienzo)` da sus líneas { t, x0, y0, x1, y1 } en píxeles; `close()` lo libera. */
+export async function openPageReader() {
+  const w = await makeReader('3');
+  return {
+    async read(canvas) {
+      const { data } = await w.recognize(canvas, {}, { blocks: true });
+      return lineList(data).filter((l) => l.confidence >= 45 && /[\p{L}\d]{2}/u.test(l.text)).map((l) => ({ t: l.text.replace(/\s+/g, ' ').trim(), ...l.bbox }));
+    },
+    close: () => w.terminate().catch(() => {}),
+  };
+}
+
 let poolPromise = null;
 /** { scheduler, size }: varios lectores repartiéndose los trozos. */
 function getPool() {
   if (!poolPromise) {
     poolPromise = (async () => {
-      let Tesseract;
-      try {
-        // El idioma se comprueba antes: si la librería no lo consigue descargar, lanza el error por su cuenta (fuera de esta
-        // promesa) y saldría «Algo ha fallado». La segunda descarga sale de la caché del service worker.
-        const lang = await fetch(LANG_FILE);
-        if (!lang.ok) throw new Error(`Idioma del OCR: ${lang.status}`);
-        const head = new Uint8Array(await lang.arrayBuffer(), 0, 2);
-        if (head[0] !== 0x1f || head[1] !== 0x8b) throw new Error('Idioma del OCR: el archivo recibido no es el idioma'); // p. ej. una página de error
-        ({ default: Tesseract } = await import(`${BASE}tesseract.esm.min.js`));
-      } catch (err) {
-        // Sin conexión la primera vez, o un alojamiento que no sirve el idioma:
-        // no es un fallo de la app, se explica y no se apunta en el registro de errores.
-        const preview = /claudeusercontent|claude\.ai/.test(location.hostname);
-        throw Object.assign(new Error(preview
-          ? 'El lector de texto no está disponible en la vista previa de Claude. Ábrelo desde la app (GitHub Pages).'
-          : 'No se pudo cargar el lector de texto. La primera vez necesita conexión para guardarlo en el teléfono.'), { ocrLoad: true, preview, cause: err });
-      }
-      const make = async () => {
-        const w = await Tesseract.createWorker('spa', 1, {
-          workerPath: `${BASE}worker.min.js`, corePath: `${BASE}core`, langPath: LANG_PATH,
-          gzip: false, cacheMethod: 'none', workerBlobURL: false,
-        });
-        // Texto disperso: rótulos sueltos entre las líneas del dibujo, sin párrafos
-        await w.setParameters({ tessedit_pageseg_mode: '11', preserve_interword_spaces: '1' });
-        return w;
-      };
-      const scheduler = Tesseract.createScheduler();
+      const first = await makeReader('11');
+      const scheduler = (await loadTesseract()).createScheduler();
       const size = ocrThreads();
       // El primero se espera (si falla, falla todo); los demás se suman según van estando listos y los que fallen
       // (p. ej. por memoria) simplemente no se usan
-      scheduler.addWorker(await make());
-      await Promise.all(Array.from({ length: size - 1 }, () => make().then((w) => scheduler.addWorker(w)).catch(() => {})));
+      scheduler.addWorker(first);
+      await Promise.all(Array.from({ length: size - 1 }, () => makeReader('11').then((w) => scheduler.addWorker(w)).catch(() => {})));
       return { scheduler, size: scheduler.getNumWorkers() };
     })();
     poolPromise.catch(() => (poolPromise = null));

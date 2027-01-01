@@ -22,6 +22,8 @@ import { renderEquipment } from './views/equipment.js';
 import { renderRfis } from './views/rfis.js';
 import { closeRfiCard, refreshRfiCard, openRfiCard } from './views/rficard.js';
 import { isRfiOverdue } from './project/rfis.js';
+import { renderSpecs } from './views/specs.js';
+import { readSpecs } from './project/spectext.js';
 import { renderMetrados } from './views/metrados.js';
 import { renderPhotos } from './views/photos.js';
 import { renderAppSettings, appMenuHTML } from './views/appsettings.js';
@@ -55,6 +57,7 @@ const NAV_GROUPS = [
   ] },
   { id: 'manage', label: 'Gestión del proyecto', items: [
     { id: 'dashboard', label: 'Panel', icon: 'dashboard' },
+    { id: 'specs', label: 'Especificaciones del proyecto', icon: 'specs' },
     { id: 'team', label: 'Personas', icon: 'team' }, // no «Equipo»: se confundía con «Equipos»
     { id: 'settings', label: 'Ajustes', icon: 'settings' },
     { id: 'trash', label: 'Papelera', icon: 'trash' },
@@ -198,7 +201,7 @@ function navigate(hash) {
 async function loadContext(projectId) {
   const project = await db.get('projects', projectId);
   if (!project) return null;
-  const [members, allSheets, allTasks, folders, markups, allModels, allRfis] = await Promise.all([
+  const [members, allSheets, allTasks, folders, markups, allModels, allRfis, allSpecs] = await Promise.all([
     db.byProject('members', projectId),
     db.byProject('sheets', projectId),
     db.byProject('tasks', projectId),
@@ -206,6 +209,7 @@ async function loadContext(projectId) {
     db.byProject('markups', projectId),
     db.byProject('models', projectId),
     db.byProject('rfis', projectId),
+    db.byProject('specs', projectId),
   ]);
   // Tareas, fotos, adjuntos y enlaces en la papelera (nº 81): solo se ven en la Papelera
   const tasks = allTasks.filter((t) => !t.trashedAt);
@@ -227,10 +231,12 @@ async function loadContext(projectId) {
     models: allModels.filter((m) => !m.trashedAt && !isOldSampleHouse(m)),
     oldSamples: allModels.filter(isOldSampleHouse), // la casa de ejemplo de v91–v96: se quita al abrir el proyecto
     trashModels: allModels.filter((m) => m.trashedAt).sort((a, b) => b.trashedAt - a.trashedAt),
-    trashTotal() { return this.trash.length + this.trashTasks.length + this.trashPins.length + this.trashModels.length + this.trashRfis.length; },
+    trashTotal() { return this.trash.length + this.trashTasks.length + this.trashPins.length + this.trashModels.length + this.trashRfis.length + this.trashSpecs.length; },
     tasks,
     rfis: allRfis.filter((r) => !r.trashedAt).sort((a, b) => (b.number || 0) - (a.number || 0)),
     trashRfis: allRfis.filter((r) => r.trashedAt).sort((a, b) => b.trashedAt - a.trashedAt),
+    specs: allSpecs.filter((s) => !s.trashedAt).sort((a, b) => a.name.localeCompare(b.name, 'es', { numeric: true })),
+    trashSpecs: allSpecs.filter((s) => s.trashedAt).sort((a, b) => b.trashedAt - a.trashedAt),
     folders,
     member: (id) => members.find((m) => m.id === id),
     sheet: (id) => sheets.find((s) => s.id === id),
@@ -383,7 +389,8 @@ async function route() {
   current = { ctx };
   // Lo que lleva más de 30 días en la papelera se borra definitivamente (en segundo plano)
   if (ctx.oldSamples.length) Promise.all(ctx.oldSamples.map((m) => purgeModel(m))).then(() => (ctx.oldSamples = [])).catch(logError('Modelos 3D: quitar casa de ejemplo'));
-  if ([...ctx.trash, ...ctx.trashTasks, ...ctx.trashPins, ...ctx.trashModels, ...ctx.trashRfis].some((t) => t.trashedAt < Date.now() - 30 * 86400000)) import('./views/trash.js').then((m) => m.purgeExpired(ctx)).catch(logError('Papelera: borrar caducados'));
+  if ([...ctx.trash, ...ctx.trashTasks, ...ctx.trashPins, ...ctx.trashModels, ...ctx.trashRfis, ...ctx.trashSpecs].some((t) => t.trashedAt < Date.now() - 30 * 86400000)) import('./views/trash.js').then((m) => m.purgeExpired(ctx)).catch(logError('Papelera: borrar caducados'));
+  if (!reuse && ctx.specs.length) setTimeout(() => readSpecs(ctx.specs), 4000); // que se pueda preguntar aunque luego no haya cobertura
   const readonly = !canEdit(projectId);
   document.body.classList.toggle('readonly', readonly);
   const fullBleed = section === 'plans' && rest[0];
@@ -446,6 +453,7 @@ async function route() {
       const id = new URLSearchParams(query).get('rfi'); // enlace directo a un RFI
       if (id && ctx.rfis.some((r) => r.id === id)) return openRfiCard(ctx, id);
     },
+    specs: () => renderSpecs(view, ctx),
     photos: () => renderPhotos(view, ctx, new URLSearchParams(query)),
   };
   const render = Object.hasOwn(renderers, section) ? renderers[section] : renderers.plans; // «#/p/…/constructor» no es una pantalla

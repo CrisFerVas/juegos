@@ -43,6 +43,8 @@ for (const desktop of [false, true]) {
         const p = await db.get('projects', pid);
         await db.put('projects', { ...p, name: p.name + long });
         const { createRfi } = await import('/js/project/rfis.js');
+        const { addSpec } = await import('/js/project/specs.js');
+        await addSpec(p, new File([`5.3 Aislamiento${long}\nEl espesor${long} será de 25 mm.`], `EDI${long}.txt`), `Memorias${long}`);
         const [sheet] = await db.byProject('sheets', pid);
         await createRfi(p, { title: 'Altura' + long, question: 'Nivel' + long, dueDate: '2020-01-01', sheetId: sheet.id, x: 0.5, y: 0.5, assigneeId: (await db.byProject('members', pid))[0].id });
         for (const [store, keys] of [['sheets', ['name']], ['tasks', ['title']], ['members', ['name', 'company', 'email']]]) {
@@ -62,7 +64,7 @@ for (const desktop of [false, true]) {
       const bad = [];
       const look = async (where) => bad.push(...(await page.evaluate(spills)).map((x) => `${where}: ${x}`));
       const config = ['perfil', 'apariencia', 'fotos', 'avisos', 'copia', 'tutoriales', 'comentarios', 'almacenamiento', 'diagnostico', 'acerca', 'restablecer'];
-      const sections = ['dashboard', 'plans', 'tasks', 'rfis', 'photos', 'equipment', 'boards', 'metrados', 'models', 'forms', 'team', 'settings', 'trash'];
+      const sections = ['dashboard', 'plans', 'tasks', 'rfis', 'specs', 'photos', 'equipment', 'boards', 'metrados', 'models', 'forms', 'team', 'settings', 'trash'];
       for (const hash of ['#/', '#/tareas/abiertas', '#/fotos', ...config.map((s) => `#/config/${s}`), ...sections.map((s) => `#/p/${id}/${s}`)]) {
         await go(hash);
         await look(hash);
@@ -76,6 +78,15 @@ for (const desktop of [false, true]) {
       await page.click('.rfi-item');
       await page.waitForSelector('.rfi-card');
       await look('ficha de un RFI');
+      await go(`#/p/${id}/specs`);
+      if (!desktop) await page.click('[data-tab=chat]');
+      await page.fill('.spec-form input', `espesor ANDEN_ESTACION_CENTRAL_SECTOR_NORTE_REVISION-04`);
+      await page.click('.spec-form button');
+      await page.waitForSelector('.spec-hit');
+      await look('respuesta del chat');
+      await page.click('.spec-hit');
+      await page.waitForSelector('.spec-target');
+      await look('documento citado');
       assert.deepEqual(bad, []);
       await expectNoErrors(page, errors);
     } finally {

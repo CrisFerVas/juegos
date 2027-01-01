@@ -867,6 +867,12 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = 
           continue;
         }
 
+        // Documentos de Especificaciones (nº 289): los sube quien edita; solo los cambia o elimina quien los subió o un administrador
+        if (ch.store === 'specs' && role !== 'admin' && existing && !existing.deleted && taskOwnedByOther(JSON.parse(existing.data), user.id)) {
+          rejected.push({ store: ch.store, id: ch.id, reason: 'solo quien subió el documento o un administrador puede cambiarlo' });
+          echo.add(key);
+          continue;
+        }
         if (ch.op === 'del' && ch.store === 'rfis' && role !== 'admin' && existing && !existing.deleted && taskOwnedByOther(JSON.parse(existing.data), user.id)) {
           rejected.push({ store: ch.store, id: ch.id, reason: 'solo quien creó el RFI o un administrador puede eliminarlo' });
           echo.add(key);
@@ -954,6 +960,8 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = 
               rev = existing.rev;
             }
             echo.add(key);
+          } else if (ch.store === 'specs' && rev >= existing.rev) {
+            data.createdById = current.createdById; // la autoría no cambia
           } else if (rev < existing.rev) {
             echo.add(key); // la versión del servidor es más reciente
             continue;
@@ -963,6 +971,8 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = 
             data.number = current.number;
             echo.add(key);
           }
+        } else if (ch.store === 'specs') {
+          data.createdById = user.id;
         } else if (NUMBERED.has(ch.store)) {
           if (ch.store !== 'forms') data.createdById = user.id; // la autoría la pone el servidor
           // Evita números duplicados cuando varias personas crean tareas, partes o RFI sin conexión.

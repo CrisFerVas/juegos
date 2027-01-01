@@ -91,6 +91,26 @@ test('papeles × acciones: cada uno puede lo suyo y nada más', async () => {
   assert.equal(await seen(people.admin, 'sheets', 'plano'), undefined);
 });
 
+test('Especificaciones (nº 289): las sube quien edita; solo su autor o un administrador las cambia o elimina', async () => {
+  const [ana, beto, caro] = [await reg('esp-ana'), await reg('esp-beto'), await reg('esp-caro')];
+  await sync(ana, put('projects', 'ep', undefined, { name: 'Obra EDI' }));
+  for (const [who, role] of [[beto, 'miembro'], [caro, 'seguidor']]) {
+    const inv = await call('POST', '/projects/ep/access', ana.token, { email: who.user.email, role });
+    assert.equal((await call('POST', `/invite/${inv.body.token}/accept`, who.token, {})).status, 200);
+  }
+  await sync(ana, put('specs', 's1', 'ep', { name: 'EDI.pdf', folder: 'EDI', fileId: 'f1' }));
+  await sync(beto, put('specs', 's2', 'ep', { name: 'Norma.pdf', folder: '', fileId: 'f2', createdById: ana.user.id }));
+  assert.equal((await seen(caro, 'specs', 's1')).name, 'EDI.pdf');
+  assert.equal((await seen(ana, 'specs', 's2')).createdById, beto.user.id);
+  for (const change of [put('specs', 's1', 'ep', { name: 'Otro.pdf', fileId: 'f1' }), del('specs', 's1', 'ep')]) assert.ok((await sync(beto, change)).rejected.length);
+  assert.ok((await sync(caro, put('specs', 's3', 'ep', { name: 'x.pdf', fileId: 'f3' }))).rejected.length);
+  assert.equal((await seen(ana, 'specs', 's1')).name, 'EDI.pdf');
+  await sync(ana, put('specs', 's2', 'ep', { name: 'Norma 2.pdf', fileId: 'f2' }));
+  assert.deepEqual([(await seen(beto, 'specs', 's2')).name, (await seen(beto, 'specs', 's2')).createdById], ['Norma 2.pdf', beto.user.id]);
+  await sync(ana, del('specs', 's2', 'ep'));
+  assert.ok(!(await seen(beto, 'specs', 's2')));
+});
+
 // RFI (nº 286): numeración, quién puede cambiarlos y respuestas dadas a la vez
 test('RFI: los responde quien edita; solo su autor o un administrador los cambia, cierra o elimina', async () => {
   const [ana, beto, caro] = [await reg('rfi-ana'), await reg('rfi-beto'), await reg('rfi-caro')];

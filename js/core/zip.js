@@ -140,3 +140,37 @@ export async function blobZip(entries, onProgress = () => {}) {
   onProgress(entries.length, entries.length, 1);
   return new Blob([...parts, ...central, end.buffer], { type: 'application/zip' });
 }
+
+// ---------- Leer un .zip (modelos 3D, .docx y .xlsx) ----------
+/** Entradas de un .zip leyendo su directorio central: [{ name, method, csize, usize, off }]. */
+export async function zipEntries(blob) {
+  const tail = new DataView(await blob.slice(Math.max(0, blob.size - 65557)).arrayBuffer());
+  let eocd = -1;
+  for (let i = tail.byteLength - 22; i >= 0; i--) if (tail.getUint32(i, true) === 0x06054b50) {
+    eocd = i;
+    break;
+  }
+  if (eocd < 0) throw new Error('El archivo .zip no es válido');
+  const n = tail.getUint16(eocd + 10, true), cdSize = tail.getUint32(eocd + 12, true), cdOff = tail.getUint32(eocd + 16, true);
+  const cd = new DataView(await blob.slice(cdOff, cdOff + cdSize).arrayBuffer());
+  const out = [];
+  let p = 0;
+  for (let k = 0; k < n && p + 46 <= cd.byteLength && cd.getUint32(p, true) === 0x02014b50; k++) {
+    const nl = cd.getUint16(p + 28, true), xl = cd.getUint16(p + 30, true), cl = cd.getUint16(p + 32, true);
+    out.push({
+      name: new TextDecoder().decode(new Uint8Array(cd.buffer, cd.byteOffset + p + 46, nl)), method: cd.getUint16(p + 10, true),
+      csize: cd.getUint32(p + 20, true), usize: cd.getUint32(p + 24, true), off: cd.getUint32(p + 42, true),
+    });
+    p += 46 + nl + xl + cl;
+  }
+  return out;
+}
+/** Contenido de una entrada de `zipEntries`, descomprimido. */
+export async function zipEntryBlob(blob, e) {
+  const head = new DataView(await blob.slice(e.off, e.off + 30).arrayBuffer());
+  const start = e.off + 30 + head.getUint16(26, true) + head.getUint16(28, true);
+  const data = blob.slice(start, start + e.csize);
+  if (e.method === 0) return data;
+  if (e.method === 8) return new Response(data.stream().pipeThrough(new DecompressionStream('deflate-raw'))).blob();
+  throw new Error('El .zip usa una compresión que no se puede leer (guárdalo con «deflate»)');
+}

@@ -51,10 +51,22 @@ export async function mountAnnotatedPhoto(container, ctx, fileId, { zoomable = f
   stage.appendChild(img);
   container.appendChild(stage);
 
+  let view = null;
+  const layer = createMarkupLayer({ ctx, sheet: { id: photoKey(fileId), width: W, height: H }, stage, getScale: () => view?.scale ?? 1, store: 'obraplan.photoMarkup' });
+  view = zoomStage(container, stage, W, H, { zoomable, onSwipe, onApply: () => layer.refreshSelection() });
+  view.layer = layer;
+  await layer.load();
+  return view;
+}
+
+/**
+ * Ajusta `stage` (de W × H) a su contenedor y permite ampliarlo y moverlo: lo usan las fotos y las páginas de los documentos
+ * de Especificaciones (nº 289). Mismas opciones y misma respuesta que `mountAnnotatedPhoto`, sin `layer`.
+ */
+export function zoomStage(container, stage, W, H, { zoomable = false, onSwipe = null, onApply = () => {} } = {}) {
   // Escala total = escala de ajuste × zoom. (lx, ly) = esquina superior izquierda de la foto en el contenedor.
   let base = 1, zoom = 1, lx = 0, ly = 0, cw = 0, ch = 0;
   let scale = 1;
-  const layer = createMarkupLayer({ ctx, sheet: { id: photoKey(fileId), width: W, height: H }, stage, getScale: () => scale, store: 'obraplan.photoMarkup' });
   let onZoom = () => {};
   const clamp = () => {
     const sw = W * scale, sh = H * scale;
@@ -64,7 +76,7 @@ export async function mountAnnotatedPhoto(container, ctx, fileId, { zoomable = f
   const apply = () => {
     clamp();
     stage.style.transform = `translate(${lx}px, ${ly}px) scale(${scale})`;
-    layer.refreshSelection();
+    onApply();
     onZoom(zoom);
   };
   const fit = () => {
@@ -82,11 +94,9 @@ export async function mountAnnotatedPhoto(container, ctx, fileId, { zoomable = f
     apply();
   };
   fit();
-  await layer.load();
   const ro = new ResizeObserver(fit);
   ro.observe(container);
   const api = {
-    layer,
     toPhoto(clientX, clientY) {
       const r = stage.getBoundingClientRect();
       return { x: (clientX - r.left) / r.width, y: (clientY - r.top) / r.height };

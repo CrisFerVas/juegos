@@ -2801,3 +2801,14 @@ en el mismo commit que el cambio.
     - El título se rellena con el nombre del archivo. En la ficha: abrir, añadir y quitar documentos. Al enviar un RFI en PDF, las páginas de sus documentos PDF van al final (si uno está protegido, avisa); de uno
       aprobado se envía su propio documento. Los documentos entran en las copias y se borran con el RFI. Tutorial `rfi` grabado de nuevo.
     - Pruebas: una más en `rfis.test.mjs` (teléfono y PC) y el documento en `roundtrip`.
+289. **Especificaciones del proyecto y chat que busca y cita (v295)**: pidió una pestaña solo en el menú del proyecto para el EDI y otros documentos, con un chat sin conexión que los lea. Se le explicaron las opciones y eligió «buscar y
+    citar»: enseña el párrafo original, no redacta ni resume (una IA que redacte necesitaría internet, o un modelo de varios GB que su teléfono no mueve bien).
+    - **Datos**: almacén `specs` (IndexedDB versión 10, sincronizado, en copias y papelera): nombre, carpeta y archivo. Lo sube quien puede editar; lo cambia o elimina su autor o un administrador (también en el servidor).
+    - **Lectura** (`project/spectext.js`): cada documento se parte en párrafos con su página, apartado y sitio. PDF con pdf.js, sin índice ni encabezados repetidos; Word y Excel abriendo su .zip (`zipEntries`), las tablas por filas con su
+      cabecera; imágenes y páginas escaneadas con el OCR, una a una en segundo plano. El texto queda en `meta` (`spectext:v1:<fileId>`), solo en el dispositivo: no se copia ni se sincroniza, se rehace del archivo.
+    - **Búsqueda** (`project/specsearch.js`): palabras sin plural, familia («aislante» y «aislamiento»), sinónimos de obra en español e inglés (lista `SYNONYMS`, ampliable), erratas de una letra, BM25 y peso de las palabras que se
+      cubren. «¿Y los soportes?» sigue con la pregunta anterior. Si solo encuentra parte, lo avisa; si no, lo dice. De una tabla enseña la cabecera y la fila. El índice se hace por tandas: 1500 páginas, ~0,4 s (1,7 s con la CPU a la cuarta parte) sin
+      parar la pantalla; cada pregunta, centésimas.
+    - **Pantalla** (`views/specs.js`, `specchat.js`, `specreader.js`): en el teléfono, pestañas Documentos y Preguntar; en PC, juntos. La cita abre su página con el párrafo marcado. Las 20 últimas preguntas se recuerdan.
+    - Común que se reutiliza: `zoomStage` (ampliar y mover, sacado de `photoannotate.js`) y `openPageReader` (`ocr.js`).
+    - Pruebas: `specs.test.mjs` (teléfono y PC, con PDF, página escaneada, Word y Excel reales), permisos en `roles.test.js`, y en `overflow`, `roundtrip` y `security`.

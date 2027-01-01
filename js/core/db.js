@@ -5,8 +5,8 @@
 import { currentUserId } from './sync.js'; // solo se usa al crear tareas (importación circular segura)
 
 let dbName = 'obraplan';
-const VERSION = 9;
-export const STORES = ['projects', 'members', 'sheets', 'tasks', 'files', 'markups', 'forms', 'templates', 'folders', 'models', 'equipment', 'quantities', 'rfis'];
+const VERSION = 10;
+export const STORES = ['projects', 'members', 'sheets', 'tasks', 'files', 'markups', 'forms', 'templates', 'folders', 'models', 'equipment', 'quantities', 'rfis', 'specs'];
 
 let dbPromise;
 
@@ -74,7 +74,7 @@ const ARRAY_FIELDS = {
   equipment: ['photoIds'],
   rfis: ['photoIds', 'fileIds', 'answers', 'activity'],
 };
-const TEXT_FIELDS = { tasks: ['title', 'status', 'category', 'assigneeId', 'location', 'description', 'sheetId', 'dueDate', 'startDate'], members: ['name'], sheets: ['name', 'folder'], rfis: ['title', 'question', 'assigneeId', 'sheetId', 'dueDate'] };
+const TEXT_FIELDS = { tasks: ['title', 'status', 'category', 'assigneeId', 'location', 'description', 'sheetId', 'dueDate', 'startDate'], members: ['name'], sheets: ['name', 'folder'], specs: ['name', 'folder'], rfis: ['title', 'question', 'assigneeId', 'sheetId', 'dueDate'] };
 const DEFAULTS = { projects: { categories: () => [...DEFAULT_CATEGORIES] }, tasks: { status: () => 'p2', activity: () => [] } };
 function normalize(store, obj) {
   if (!obj || typeof obj !== 'object') return obj;
@@ -227,6 +227,8 @@ const THUMB_PX = 360;
 const thumbKey = (id) => `thumb:v1:${id}`;
 /** Vistas de un plano a tamaño de pantalla (nº 256, sheetpreview.js). */
 export const viewKey = (id) => `view:v1:${id}`;
+/** Texto leído de un documento de Especificaciones (nº 289), en `meta`: cada dispositivo lo lee de su archivo. */
+export const specKey = (id) => `spectext:v1:${id}`;
 /** Qué trazos hay en cada parte de un plano PDF (nº 268, sharpworker.js): se calcula una vez por dispositivo. */
 export const mapKey = (id, page = '') => `map:v1:${id}:${page}`;
 /** Guarda el mapa hecho al subir el plano (si no cabe, se hará al abrirlo). */
@@ -295,6 +297,7 @@ export async function deleteFile(id) {
   db.metaDel(thumbKey(id)).catch(() => {});
   db.metaDel(viewKey(id)).catch(() => {});
   db.metaDelAll(mapKey(id)).catch(() => {});
+  db.metaDel(specKey(id)).catch(() => {});
 }
 
 /** Borra del dispositivo todos los datos de un proyecto sin generar cambios pendientes. */
@@ -306,6 +309,7 @@ export async function removeProjectLocal(projectId) {
         await db.metaDel(thumbKey(it.id)).catch(() => {});
         await db.metaDel(viewKey(it.id)).catch(() => {});
         await db.metaDelAll(mapKey(it.id)).catch(() => {});
+        await db.metaDel(specKey(it.id)).catch(() => {});
       }
       await db.removeRemote(store, it.id);
     }
@@ -464,7 +468,7 @@ function blobToDataURL(blob) {
 export async function exportProject(projectId) {
   const out = { format: 'obraplan-backup', version: 1, exportedAt: new Date().toISOString() };
   out.project = await db.get('projects', projectId);
-  for (const store of ['members', 'sheets', 'tasks', 'markups', 'forms', 'templates', 'folders', 'models', 'equipment', 'quantities', 'rfis']) out[store] = await db.byProject(store, projectId);
+  for (const store of ['members', 'sheets', 'tasks', 'markups', 'forms', 'templates', 'folders', 'models', 'equipment', 'quantities', 'rfis', 'specs']) out[store] = await db.byProject(store, projectId);
   const files = await db.byProject('files', projectId);
   out.files = [];
   for (const f of files) {
@@ -523,6 +527,7 @@ export async function importProject(backup) {
     await db.put('equipment', { ...e, id: remap(e.id), projectId: pid, photoIds: (e.photoIds || []).map(remap), ...(photoStages ? { photoStages } : {}), ...(e.pins ? { pins: e.pins.map((x) => ({ ...x, sheetId: remap(x.sheetId) })) } : {}) });
   }
   for (const q of backup.quantities || []) await db.put('quantities', { ...q, id: remap(q.id), projectId: pid });
+  for (const s of backup.specs || []) await db.put('specs', { ...s, id: remap(s.id), projectId: pid, fileId: remap(s.fileId) });
   for (const r of backup.rfis || []) {
     await db.put('rfis', { ...r, id: remap(r.id), projectId: pid, sheetId: remap(r.sheetId), assigneeId: remap(r.assigneeId), photoIds: (r.photoIds || []).map(remap), fileIds: (r.fileIds || []).map(remap),
       answers: (r.answers || []).map((a) => ({ ...a, photoIds: (a.photoIds || []).map(remap) })) });

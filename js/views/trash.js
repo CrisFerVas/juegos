@@ -8,6 +8,7 @@ import { prettyPath, normPath } from '../plans/folders.js';
 import { purgeSheet, restoreSheet } from './plans.js';
 import { restoreTask, purgeTask, restorePin, purgePin } from '../project/trashitems.js';
 import { restoreRfi, purgeRfi, rfiStatus } from '../project/rfis.js';
+import { restoreSpec, purgeSpec } from '../project/specs.js';
 import { restoreModel, purgeModel } from './models.js';
 import { openTrashPreview } from '../project/trashpreview.js';
 
@@ -29,11 +30,14 @@ export async function purgeExpired(ctx) {
   const oldRfis = (ctx.trashRfis || []).filter((r) => r.trashedAt < limit);
   for (const r of oldRfis) await purgeRfi(ctx, r);
   if (oldRfis.length) ctx.trashRfis = ctx.trashRfis.filter((r) => !oldRfis.includes(r));
+  const oldSpecs = (ctx.trashSpecs || []).filter((s) => s.trashedAt < limit);
+  for (const s of oldSpecs) await purgeSpec(s);
+  if (oldSpecs.length) ctx.trashSpecs = ctx.trashSpecs.filter((s) => !oldSpecs.includes(s));
   if (oldTasks.length || oldPins.length) {
     ctx.trashTasks = ctx.trashTasks.filter((t) => !oldTasks.includes(t));
     ctx.trashPins = ctx.trashPins.filter((m) => !oldPins.includes(m));
   }
-  return old.length + oldTasks.length + oldPins.length + oldModels.length + oldRfis.length;
+  return old.length + oldTasks.length + oldPins.length + oldModels.length + oldRfis.length + oldSpecs.length;
 }
 
 /** Agrupa las páginas de un mismo documento en un solo elemento. */
@@ -110,6 +114,19 @@ export async function renderTrash(view, ctx) {
       purge: () => purgeRfi(ctx, r),
     });
   }
+  for (const s of ctx.trashSpecs || []) {
+    entries.push({
+      section: 'Especificaciones', key: `spec:${s.id}`, name: s.name, sub: s.folder || 'Sin carpeta', at: s.trashedAt, by: s.trashedBy, left: daysLeft(s),
+      thumb: () => null, icon: 'file',
+      preview: { kind: 'files', fileIds: [s.fileId] },
+      restore: async () => {
+        await restoreSpec(s);
+        toast(`«${s.name}» vuelve a Especificaciones`, 'ok', { title: 'Restaurado', action: { label: 'Abrir', run: () => (location.hash = `#/p/${ctx.project.id}/specs`) } });
+      },
+      purgeMsg: () => `¿Eliminar definitivamente el documento «${s.name}»? No se puede deshacer.`,
+      purge: () => purgeSpec(s),
+    });
+  }
   for (const m of ctx.trashPins || []) {
     const n = (m.photoIds || m.fileIds || []).length;
     entries.push({
@@ -145,7 +162,7 @@ export async function renderTrash(view, ctx) {
     });
   }
   const thumbs = Object.fromEntries(await Promise.all(entries.map(async (e) => [e.key, await Promise.resolve(e.thumb()).catch(() => null)])));
-  const sections = ['Planos', 'Tareas', 'RFI', 'Fotos y adjuntos', 'Modelos 3D'].map((title) => ({ title, list: entries.filter((e) => e.section === title) })).filter((x) => x.list.length);
+  const sections = ['Planos', 'Tareas', 'RFI', 'Especificaciones', 'Fotos y adjuntos', 'Modelos 3D'].map((title) => ({ title, list: entries.filter((e) => e.section === title) })).filter((x) => x.list.length);
 
   const item = (e) => `
           <article class="trash-item" data-key="${esc(e.key)}">
@@ -169,7 +186,7 @@ export async function renderTrash(view, ctx) {
     <div class="page-head">
       <div>
         <h1 class="sec-title">Papelera</h1>
-        <p class="muted">Los planos, tareas, RFI, fotos, adjuntos y modelos 3D eliminados se guardan aquí ${TRASH_DAYS} días. Después se borran solos.</p>
+        <p class="muted">Los planos, tareas, RFI, documentos, fotos, adjuntos y modelos 3D eliminados se guardan aquí ${TRASH_DAYS} días. Después se borran solos.</p>
       </div>
       ${entries.length && editable ? `<div class="actions"><button class="btn btn-danger" id="empty-trash">${icon('trash', 18)} Vaciar papelera</button></div>` : ''}
     </div>
