@@ -2844,3 +2844,5 @@ en el mismo commit que el cambio.
 293. **Barra de Planos sin «Nueva carpeta» (v299)**: con una captura pidió quitar ese botón de arriba por estar de más y agrandar los de al lado. Descargar, plegar y papelera pasan en el teléfono de ~31-37 px de ancho a 48×48, con el
     icono más grande; el buscador se queda con el resto y recorta su texto con «…». Una carpeta se crea con «+», con el recuadro al final de la lista o con ⋮ de una carpeta (subcarpeta); en un proyecto vacío, con un botón junto a «Seleccionar
     archivos» (en el PC no hay «+»). Prueba en `plansmove.test.mjs`, teléfono y PC.
+294. **Tutoriales con los colores nuevos (v300)**: los 19 vídeos y sus portadas, grabados de nuevo con Azul vivo y la barra de Planos del nº 293. Sin cambios en los guiones. Grabarlos todos tarda ~25 min; no lanzar las pruebas a la vez, o los
+    movimientos salen a saltos.
