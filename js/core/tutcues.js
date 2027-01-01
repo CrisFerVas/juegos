@@ -1,12 +1,12 @@
 // Generado por scripts/tutoriales.mjs: duración de cada vídeo y sus textos con el segundo en que salen. No editar a mano.
 export const TUT_CUES = {
   "proyecto": {
-    "secs": 15,
+    "secs": 14,
     "cues": [
       [0, "Toca + para crear un proyecto"],
       [2.3, "Ponle nombre y créalo"],
-      [6.5, "Elige los planos en PDF o imagen"],
-      [10.3, "Listo: tócalo para abrirlo"]
+      [6.3, "Elige los planos en PDF o imagen"],
+      [10, "Listo: tócalo para abrirlo"]
     ]
   },
   "planos": {
@@ -14,16 +14,16 @@ export const TUT_CUES = {
     "cues": [
       [0, "Abre la carpeta y toca un plano"],
       [4.9, "Separa dos dedos para acercarte"],
-      [11.7, "Desliza para ver el siguiente plano"]
+      [11.6, "Desliza para ver el siguiente plano"]
     ]
   },
   "tareas": {
-    "secs": 13,
+    "secs": 12,
     "cues": [
       [0, "Toca el pin de la barra"],
       [2.3, "Toca el punto del problema"],
       [3.7, "Escribe qué pasa y guarda"],
-      [10.1, "Queda como un pin en el plano"]
+      [9.9, "Queda como un pin en el plano"]
     ]
   },
   "seguimiento": {
@@ -33,6 +33,26 @@ export const TUT_CUES = {
       [3.4, "Escribe un comentario"],
       [7.5, "Al acabar: Editar › Completada"],
       [12.1, "Quien la revisa la verifica"]
+    ]
+  },
+  "rfi": {
+    "secs": 18,
+    "cues": [
+      [0, "Toca el globo con «?» de la barra"],
+      [2.3, "Toca el punto de tu duda"],
+      [3.7, "Escribe la pregunta"],
+      [8.5, "Elige quién debe responder"],
+      [12.8, "Desde aquí se envía en PDF"],
+      [14.7, "Queda marcado en el plano"]
+    ]
+  },
+  "responder": {
+    "secs": 15,
+    "cues": [
+      [0, "Abre el menú y toca RFI"],
+      [4.2, "Toca la pregunta"],
+      [7.5, "Escribe la respuesta y guárdala"],
+      [11.4, "¿Resuelta? Pulsa Cerrar RFI"]
     ]
   },
   "informe": {
@@ -50,7 +70,7 @@ export const TUT_CUES = {
       [0, "Toca el lápiz para dibujar"],
       [2.3, "Dibuja con un dedo"],
       [4.9, "Cambia el color o la herramienta"],
-      [12.5, "Toca ✓ para terminar"]
+      [12.2, "Toca ✓ para terminar"]
     ]
   },
   "medir": {
@@ -58,7 +78,7 @@ export const TUT_CUES = {
     "cues": [
       [0, "Toca la regla de la barra"],
       [2.5, "Elige Medir distancia"],
-      [4.1, "Arrastra de un punto a otro"],
+      [4, "Arrastra de un punto a otro"],
       [8.9, "La medida sale en metros"]
     ]
   },
@@ -67,8 +87,8 @@ export const TUT_CUES = {
     "cues": [
       [0, "Toca la cámara de la barra"],
       [2.2, "Toca dónde estás en el plano"],
-      [6.4, "Haz la foto y pulsa Listo"],
-      [10.5, "Toca el icono para verla"]
+      [6.3, "Haz la foto y pulsa Listo"],
+      [10.4, "Toca el icono para verla"]
     ]
   },
   "editarfoto": {
@@ -93,8 +113,8 @@ export const TUT_CUES = {
     "secs": 15,
     "cues": [
       [0, "Toca + y elige qué agregar"],
-      [3.8, "Toca su sitio y escribe el nombre"],
-      [9.3, "Tócalo para cambiar su estado"]
+      [3.7, "Toca su sitio y escribe el nombre"],
+      [9.2, "Tócalo para cambiar su estado"]
     ]
   },
   "partes": {
@@ -118,18 +138,18 @@ export const TUT_CUES = {
     "secs": 22,
     "cues": [
       [0, "Toca la wincha y crea una partida"],
-      [7.5, "Traza el recorrido con el dedo"],
-      [14.9, "Elige Pintar avance"],
-      [18, "Repasa lo que ya está instalado"]
+      [7.3, "Traza el recorrido con el dedo"],
+      [14.6, "Elige Pintar avance"],
+      [17.7, "Repasa lo que ya está instalado"]
     ]
   },
   "recortar": {
     "secs": 14,
     "cues": [
       [0, "Con un resaltado ya hecho…"],
-      [5.4, "Elige Recortar resaltado"],
-      [8.7, "Pon el recuadro sobre lo que sobra"],
-      [11.2, "Pulsa Borrar dentro"]
+      [5.2, "Elige Recortar resaltado"],
+      [8.5, "Pon el recuadro sobre lo que sobra"],
+      [10.9, "Pulsa Borrar dentro"]
     ]
   },
   "copias": {
@@ -148,7 +168,7 @@ export const TUT_CUES = {
       [0, "A la izquierda, el menú de todas tus obras"],
       [1.8, "Las cifras abren la lista de tareas"],
       [4.3, "Pulsa una tarea para ver su ficha"],
-      [8.3, "Este es el menú del proyecto"],
+      [8.2, "Este es el menú del proyecto"],
       [10.3, "Con la casa vuelves al inicio"]
     ]
   }

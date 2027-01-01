@@ -2792,3 +2792,6 @@ en el mismo commit que el cambio.
     - **Permisos**: responde cualquiera que pueda editar; cambiarlo, moverlo, cerrarlo o eliminarlo, su autor o un administrador. El servidor lo comprueba (`answerOnly`), numera y junta dos respuestas dadas a la vez.
     - **Barra en horizontal**: con un botón más, la columna no cabía en 384 px de alto: en el teléfono en horizontal son dos columnas; el botón de plegar sigue en su sitio.
     - Pruebas: `rfis.test.mjs` (teléfono y PC), una en `roles.test.js`, y los RFI en `overflow`, `roundtrip` y `security`.
+287. **Tutoriales de RFI y vídeos al día (v293)**: dos nuevos en el grupo «Tareas, RFI y partes»: «Crear un RFI en el plano» (`rfi`) y «Responder y cerrar un RFI» (`responder`). Con ellos son 18.
+    Grabados de nuevo los diez donde se ven la barra del plano o el menú del proyecto, que ahora llevan el botón y la pestaña RFI: proyecto, planos, tareas, anotar, medir, fotos, equipos, metrar, recortar y PC.
+    Los campos de fecha salían en inglés en los vídeos: el navegador que graba se abre ahora en español (`LANGUAGE`).

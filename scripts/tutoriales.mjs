@@ -136,6 +136,84 @@ const SCENES = {
       await sleep(2300);
     },
   },
+  rfi: {
+    cover: 0.93,
+    before: (t) => t.sheet(3, true),
+    async play(t) {
+      t.say('Toca el globo con «?» de la barra');
+      await sleep(900);
+      await t.tap('#rfi-mode');
+      await sleep(800);
+      t.say('Toca el punto de tu duda');
+      await t.press(150, 400, 260);
+      await t.page.waitForSelector('.modal [name=title]');
+      await sleep(700);
+      t.say('Escribe la pregunta');
+      await t.type('.modal [name=title]', 'Nivel del ducto');
+      await sleep(250);
+      await t.type('.modal [name=question]', '¿Va a 2,40 o a 2,60 m?');
+      await sleep(500);
+      t.say('Elige quién debe responder');
+      await t.tap('.modal [name=assigneeId]');
+      await t.page.waitForSelector('.sel-item:has-text("Carlos")');
+      await sleep(600);
+      await t.tap('.sel-item:has-text("Carlos")');
+      await sleep(600);
+      await t.tap('.modal [type=submit]');
+      await t.page.waitForSelector('.rfi-card');
+      await sleep(900);
+      t.say('Desde aquí se envía en PDF');
+      await sleep(1900);
+      t.say('Queda marcado en el plano');
+      await t.tap('.drawer [data-act=close]');
+      await sleep(2300);
+    },
+  },
+  responder: {
+    cover: 0.69,
+    async before(t) {
+      await t.page.evaluate(async (pid) => {
+        const { db } = await import('/js/core/db.js');
+        const { createRfi, answerRfi, closeRfi } = await import('/js/project/rfis.js');
+        const project = await db.get('projects', pid);
+        const members = await db.byProject('members', pid);
+        const sheet = (await db.byProject('sheets', pid)).sort((a, b) => a.name.localeCompare(b.name))[3];
+        const who = (name) => members.find((m) => m.name.startsWith(name))?.id || members[0].id;
+        const day = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+        const old = await createRfi(project, { title: 'Color de las rejillas', question: '¿Blanco o gris?', assigneeId: who('Laura') });
+        await answerRfi(old, { text: 'Blanco', from: 'Laura Gómez' });
+        await closeRfi(old);
+        await createRfi(project, { title: 'Paso de tubería en la viga', question: '¿Se puede perforar la viga del eje 3?', assigneeId: who('Laura'), dueDate: day(6) });
+        await createRfi(project, { title: 'Nivel del ducto', question: '¿Va a 2,40 o a 2,60 m?', assigneeId: who('Carlos'), dueDate: day(3), sheetId: sheet.id, x: 0.45, y: 0.5 });
+      }, t.id);
+      await t.go(`#/p/${t.id}/plans`);
+    },
+    async play(t) {
+      t.say('Abre el menú y toca RFI');
+      await sleep(900);
+      await t.tap('[data-drawer]');
+      await sleep(900);
+      await t.tap('.sidebar .nav-group .nav-item:has-text("RFI")');
+      await t.page.waitForSelector('.rfi-item');
+      await sleep(1100);
+      t.say('Toca la pregunta');
+      await t.tap('.rfi-item:has-text("Nivel del ducto")');
+      await t.page.waitForSelector('.rfi-answer');
+      await sleep(1100);
+      await t.drag([[180, 600], [180, 140]], 420);
+      await sleep(700);
+      t.say('Escribe la respuesta y guárdala');
+      await t.type('.rfi-answer [name=text]', 'A 2,60 m');
+      await sleep(500);
+      await t.tap('.rfi-answer button:not([type])');
+      await t.page.waitForSelector('.drawer [data-act=finish]');
+      await sleep(1200);
+      t.say('¿Resuelta? Pulsa Cerrar RFI');
+      await sleep(500);
+      await t.tap('.drawer [data-act=finish]');
+      await sleep(2400);
+    },
+  },
   informe: {
     cover: 0.45,
     photos: true,
@@ -740,7 +818,7 @@ if (ids.some((id) => id === 'fotos' || SCENES[id].photos)) {
   shots = cam.shots;
   args.push(`--use-file-for-fake-video-capture=${cam.video}`);
 }
-const browser = await chromium.launch({ args });
+const browser = await chromium.launch({ args, env: { ...process.env, LANGUAGE: 'es', LANG: 'es_ES.UTF-8' } }); // fechas en español en los campos
 try {
   // De dos en dos: con más a la vez, los movimientos salen a saltos
   const queue = [...ids];
