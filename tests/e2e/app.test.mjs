@@ -168,12 +168,12 @@ for (const desktop of [false, true]) test(`aspecto: Claro y Oscuro (los del disp
   await openApp(page, server.url);
   const css = (v) => page.evaluate((name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim(), v);
   const theme = () => page.evaluate(() => document.documentElement.dataset.theme);
-  assert.equal(await css('--bg'), '#081226', 'sigue al dispositivo aunque un tema antiguo estuviera fijo en claro');
+  assert.equal(await css('--bg'), '#05062e', 'sigue al dispositivo aunque un tema antiguo estuviera fijo en claro');
   assert.equal(await page.evaluate(() => ['obraplan.theme', 'obraplan.themeConfig', 'obraplan.themeVars'].filter((k) => localStorage.getItem(k) != null).length), 0);
   await page.emulateMedia({ colorScheme: 'light' });
   await until(page, () => document.documentElement.dataset.theme === 'light'); // sin elegir nada, cambia con el dispositivo
-  assert.equal(await css('--bg'), '#e6eef8');
-  assert.equal(await page.getAttribute('meta[name=theme-color]', 'content'), '#012357');
+  assert.equal(await css('--bg'), '#f4f7ff');
+  assert.equal(await page.getAttribute('meta[name=theme-color]', 'content'), '#0152f0');
 
   // ⚙ › Apariencia: solo Claro y Oscuro; lo elegido manda sobre el dispositivo y se recuerda
   await page.goto(`${server.url}#/config/apariencia`);
@@ -181,31 +181,37 @@ for (const desktop of [false, true]) test(`aspecto: Claro y Oscuro (los del disp
   assert.deepEqual((await page.locator('[aria-label=Tema] .theme-opt').allInnerTexts()).map((x) => x.trim()), ['Claro', 'Oscuro']);
   assert.ok(await page.locator('.theme-opt input[value=light]').isChecked());
   await page.click('.theme-opt:has([value=dark])');
-  assert.equal(await css('--bg'), '#081226');
+  assert.equal(await css('--bg'), '#05062e');
   await page.reload({ waitUntil: 'domcontentloaded' });
   assert.equal(await theme(), 'dark', 'oscuro desde el primer momento, con el dispositivo en claro');
   await page.waitForSelector('.theme-opt input[value=dark]:checked');
   await page.click('.theme-opt:has([value=light])');
   await page.emulateMedia({ colorScheme: 'dark' });
-  assert.equal(await css('--bg'), '#e6eef8');
-  // Siete combinaciones de colores a prueba (nº 228 y 285): cada muestra es la que se aplica
-  assert.equal(await page.locator('[name=colors]').count(), 7);
-  for (const [id, { bar, fab }] of Object.entries(await page.evaluate(() => import('/js/core/theme.js').then((m) => m.COLORS)))) {
+  assert.equal(await css('--bg'), '#f4f7ff');
+  // Dos combinaciones de colores (nº 292), iguales en oscuro: cada muestra es la que se aplica, al momento, y se recuerda
+  assert.deepEqual((await page.locator('[aria-label=Colores] .theme-opt').allInnerTexts()).map((x) => x.trim()), ['Azul vivo', 'Azul marino']);
+  assert.ok(await page.locator('[name=colors][value=vivo]').isChecked());
+  const colorsNow = async () => [await css('--bar'), await css('--side'), await page.getAttribute('meta[name=theme-color]', 'content')];
+  await page.click('.theme-opt:has([value=light])');
+  for (const [id, { bar, side }] of Object.entries(await page.evaluate(() => import('/js/core/theme.js').then((m) => m.COLORS)))) {
     await page.click(`.theme-opt:has([value=${id}])`);
-    assert.deepEqual([await css('--bar'), await css('--fab')], [bar, fab], id);
+    assert.deepEqual(await colorsNow(), [bar, side, bar], id);
   }
-  await page.click('.theme-opt:has([value=marino])');
-  // Se cambian al momento y se recuerdan
-  assert.ok(await page.locator('[name=colors][value=marino]').isChecked());
-  await page.click('.theme-opt:has([value=azul])');
-  assert.equal(await css('--bar'), '#023e96');
-  assert.equal(await page.getAttribute('meta[name=theme-color]', 'content'), '#023e96');
   await page.reload({ waitUntil: 'domcontentloaded' });
-  assert.equal(await css('--bar'), '#023e96');
-  await page.waitForSelector('[name=colors][value=azul]:checked');
+  assert.equal(await css('--bar'), '#040681');
+  await page.waitForSelector('[name=colors][value=profundo]:checked');
+  await page.click('.theme-opt:has([value=dark])');
+  const night = await colorsNow();
+  assert.deepEqual(night, ['#040681', '#070838', '#040681']);
+  await page.click('.theme-opt:has([value=vivo])');
+  assert.deepEqual(await colorsNow(), night);
+  // Quien tenía una de las combinaciones que se quitaron ve la de por defecto
+  await page.evaluate(() => { localStorage.setItem('obraplan.colores', 'marino'); localStorage.setItem('obraplan.apariencia', 'light'); });
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('[name=colors][value=vivo]:checked');
+  assert.deepEqual(await colorsNow(), ['#0152f0', '#ffffff', '#0152f0']);
   await page.evaluate(() => import('/js/core/prefs.js').then((m) => m.resetPrefs()));
-  assert.equal(await css('--bg'), '#081226', 'al restablecer vuelve a seguir al dispositivo');
-  assert.equal(await css('--bar'), '#012357');
+  assert.equal(await css('--bg'), '#05062e', 'al restablecer vuelve a seguir al dispositivo');
 
   const lum = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255)
     .map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((a, v, i) => a + v * [0.2126, 0.7152, 0.0722][i], 0);
@@ -215,9 +221,9 @@ for (const desktop of [false, true]) test(`aspecto: Claro y Oscuro (los del disp
   for (const colorScheme of ['light', 'dark']) {
     await page.emulateMedia({ colorScheme });
     await until(page, (t) => document.documentElement.dataset.theme === t, colorScheme);
-    for (const [a, b, min] of [['--text', '--bg', 7], ['--muted', '--bg', 4.5], ['--muted', '--surface-2', 4.5], ['--on-accent', '--accent', 7],
-      ['--side-text', '--side', 7], ['--side-on-text', '--side-on', 7], ['--bar-text', '--bar', 7], ['--on-fab', '--fab', 4], ['--danger-text', '--surface', 4.5], ['--on-danger', '--danger', 4.5], ['--danger-text', '--danger-soft', 4.5]]) {
-      for (const colors of ['azul', 'grafito', 'bosque', 'petroleo', 'acero', 'cobre', 'marino']) {
+    for (const [a, b, min] of [['--text', '--bg', 7], ['--muted', '--bg', 4.5], ['--muted', '--surface-2', 4.5], ['--on-accent', '--accent', 4.5],
+      ['--side-text', '--side', 7], ['--side-on-text', '--side-on', 4.5], ['--side-muted', '--side', 4.5], ['--bar-text', '--bar', 4.5], ['--on-fab', '--fab', 4], ['--danger-text', '--surface', 4.5], ['--on-danger', '--danger', 4.5], ['--danger-text', '--danger-soft', 4.5]]) {
+      for (const colors of ['profundo', 'vivo']) {
         await page.evaluate((c) => { document.documentElement.dataset.colors = c; }, colors);
         const r = ratio(await css(a), await css(b));
         assert.ok(r >= min, `${colorScheme}, ${colors}: ${a} sobre ${b} = ${r.toFixed(2)}`);
@@ -248,7 +254,7 @@ for (const desktop of [false, true]) test(`aspecto: Claro y Oscuro (los del disp
         const [x, y] = [lum(v(n)), lum(bg)].sort((m, k) => k - m);
         return [colors, n, bg.map(Math.round).join(), +((x + 0.05) / (y + 0.05)).toFixed(2)];
       }).filter(([, , , r]) => r < 4.5);
-    }), { dark: colorScheme === 'dark', all: ['azul', 'grafito', 'bosque', 'petroleo', 'acero', 'cobre', 'marino'] });
+    }), { dark: colorScheme === 'dark', all: ['profundo', 'vivo'] });
     assert.deepEqual(poor, [], colorScheme);
     for (const hash of ['#/', `#/p/${pid}/dashboard`, `#/p/${pid}/plans`, `#/p/${pid}/tasks`]) {
       await page.goto(server.url + hash);
@@ -279,22 +285,22 @@ for (const desktop of [false, true]) test(`aspecto: Claro y Oscuro (los del disp
   }
   // Las ventanas y la ficha de tarea llevan el mismo encabezado, en claro y en oscuro
   const head = (sel) => page.locator(sel).evaluate((e) => [getComputedStyle(e).backgroundColor, getComputedStyle(e).color, getComputedStyle(e).borderBottomWidth]);
-  const blue = ['color(srgb 0.00392157 0.137255 0.341176 / 0.88)', 'rgb(255, 255, 255)', '0px']; // azul marino, sin raya debajo (nº 232)
+  const blue = (dark) => [`color(srgb ${dark ? '0.0156863 0.0235294 0.505882' : '0.00392157 0.321569 0.941177'} / 0.88)`, 'rgb(255, 255, 255)', '0px']; // sin raya debajo (nº 232)
   assert.equal(await page.locator('.page-head .btn-primary').evaluate((e) => getComputedStyle(e).boxShadow), 'none');
   await page.click('.page-head .btn-primary');
   await page.waitForSelector('.modal-head h2');
   for (const colorScheme of ['light', 'dark']) {
     await page.emulateMedia({ colorScheme });
     await until(page, (t) => document.documentElement.dataset.theme === t, colorScheme);
-    assert.deepEqual(await head('.modal-head'), blue, `ventana, ${colorScheme}`);
-    const btn = colorScheme === 'dark' ? 'rgb(26, 97, 194)' : 'rgb(1, 79, 174)';
+    assert.deepEqual(await head('.modal-head'), blue(colorScheme === 'dark'), `ventana, ${colorScheme}`);
+    const btn = 'rgb(1, 82, 240)';
     await until(page, (c) => getComputedStyle(document.querySelector('.modal-foot .btn-primary')).backgroundColor === c, btn); // azul en los dos temas
   }
   await page.keyboard.press('Escape');
   await page.locator('.modal').waitFor({ state: 'detached' });
   await page.locator('.table tbody tr td:nth-child(3)').first().click();
   await page.waitForSelector('.drawer-head');
-  assert.deepEqual(await head('.drawer-head'), blue);
+  assert.deepEqual(await head('.drawer-head'), blue(true));
   await expectNoErrors(page, errors);
   await context.close();
 });

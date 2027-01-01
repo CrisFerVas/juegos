@@ -1,21 +1,17 @@
-// Aspecto de la app (nº 227-228): claro u oscuro y, a prueba, siete combinaciones de colores (nº 285). Manda lo elegido en
-// ⚙ › Apariencia; hasta que se elige, el dispositivo. Los colores están en css/styles.css (:root, [data-theme] y «azul») y css/themes.css (las demás);
-// index.html pone los dos atributos antes de pintar (las mismas reglas que aquí; un nombre que no exista se ve como «marino») para que no haya destellos.
+// Aspecto de la app (nº 227): claro u oscuro y dos combinaciones de colores (nº 292). Manda lo elegido en ⚙ › Apariencia; hasta que se elige,
+// el tema del dispositivo y el azul vivo. Los colores están al principio de css/styles.css (:root, [data-colors] y [data-theme]) y de css/glass.css.
+// index.html pone los dos atributos antes de pintar (un nombre que ya no exista se ve como «vivo») para que no haya destellos.
 
 const KEY = 'obraplan.apariencia';
 const COLORS_KEY = 'obraplan.colores';
-/** Combinaciones de colores: `bar` es la de los encabezados (`--bar`) y de la barra del sistema; `fab`, la del botón «+». */
+/** Combinaciones de colores (nº 292): `bar` es la de los encabezados (`--bar`) y de la barra del sistema; `side`, la del menú. La primera, por defecto. */
 export const COLORS = {
-  marino: { label: 'Marino', bar: '#012357', fab: '#eec14f' },
-  azul: { label: 'Azul', bar: '#023e96', fab: '#d9480f' },
-  grafito: { label: 'Grafito', bar: '#24282d', fab: '#ee8a3c' },
-  bosque: { label: 'Bosque', bar: '#15382e', fab: '#dcb457' },
-  petroleo: { label: 'Petróleo', bar: '#0e3a45', fab: '#e39257' },
-  acero: { label: 'Acero', bar: '#33475b', fab: '#a9d6ee' },
-  cobre: { label: 'Cobre', bar: '#3b2a25', fab: '#e2a35c' },
+  vivo: { label: 'Azul vivo', bar: '#0152f0', side: '#ffffff' },
+  profundo: { label: 'Azul marino', bar: '#040681', side: '#040668' },
 };
+const DARK_BAR = '#040681'; // en oscuro, la misma en las dos
 /** Fondo de cada tema. */
-const BACKGROUND = { light: '#ffffff', dark: '#080d17' };
+const BACKGROUND = { light: '#ffffff', dark: '#05062e' };
 /** Claves de los temas de versiones anteriores (modo, tema elegido y su hoja de variables). */
 const OLD_KEYS = ['obraplan.theme', 'obraplan.themeConfig', 'obraplan.themeVars'];
 
@@ -33,13 +29,13 @@ export function currentTheme() {
   return chosen === 'light' || chosen === 'dark' ? chosen : device.matches ? 'dark' : 'light';
 }
 
-/** Combinación de colores: una clave de COLORS ('marino' por defecto). */
+/** Combinación de colores: una clave de COLORS ('vivo' por defecto, también si guardaba una de las que se quitaron). */
 export function currentColors() {
   try {
     const chosen = localStorage.getItem(COLORS_KEY);
-    return Object.hasOwn(COLORS, chosen) ? chosen : 'marino';
+    return Object.hasOwn(COLORS, chosen) ? chosen : 'vivo';
   } catch {
-    return 'marino';
+    return 'vivo';
   }
 }
 
@@ -61,13 +57,14 @@ export function applyTheme() {
   const colors = currentColors();
   document.documentElement.dataset.theme = theme;
   document.documentElement.dataset.colors = colors;
-  document.querySelector('meta[name=theme-color]')?.setAttribute('content', COLORS[colors].bar);
+  const bar = theme === 'dark' ? DARK_BAR : COLORS[colors].bar;
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', bar);
   try {
     OLD_KEYS.forEach((k) => localStorage.removeItem(k));
   } catch {
     /* sin almacenamiento */
   }
-  saveForManifest({ theme_color: COLORS[colors].bar, background_color: BACKGROUND[theme] });
+  saveForManifest({ theme_color: bar, background_color: BACKGROUND[theme] });
   if (!listening) device.addEventListener?.('change', applyTheme);
   listening = true;
 }

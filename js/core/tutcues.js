@@ -104,7 +104,7 @@ export const TUT_CUES = {
     "secs": 17,
     "cues": [
       [0, "Fotos reúne las de todo el proyecto"],
-      [4.2, "Toca una para ver dónde se hizo"],
+      [4.1, "Toca una para ver dónde se hizo"],
       [8.6, "Con la flecha descargas esa foto"],
       [10.9, "O elige varias y descárgalas juntas"]
     ]

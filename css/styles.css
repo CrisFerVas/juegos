@@ -1,33 +1,33 @@
-/* Colores del icono de PlanMark (nº 228): encabezados azules con una línea de color, en claro y en oscuro. Dos combinaciones a
-   prueba, que se eligen en Apariencia: la de :root («marino»: línea y «+» amarillos) y [data-colors="azul"] (línea celeste y «+»
-   naranja). Superficies planas y opacas, sin degradados ni brillos; los estados y lo vencido conservan sus colores. Hay cinco más en themes.css (nº 285).
+/* Colores (nº 292): dos combinaciones, que se eligen en ⚙ › Apariencia. «vivo» es :root, la de siempre al abrir: encabezados en azul vivo y menú
+   blanco. «profundo», al final de este bloque: encabezados y menú en azul marino. En oscuro son la misma. Superficies planas, sin degradados ni
+   brillos; los estados, las prioridades y lo vencido tienen sus propios colores. El fondo y el vidrio, en glass.css.
    `data-theme` y `data-colors` los pone siempre index.html antes de pintar. */
 :root {
-  --bg: #e6eef8;
+  --bg: #f4f7ff;
   --surface: #ffffff;
-  --surface-2: #eef6fb;
-  --border: #cddcea;
-  --text: #06203f;
-  --muted: #42546c;
-  --accent: #014fae;
+  --surface-2: #eef3ff;
+  --border: #d3e0fb;
+  --text: #080a4a;
+  --muted: #454b73;
+  --accent: #0152f0;
   --on-accent: #ffffff;
-  --accent-soft: #dcf3fd;
-  --accent-hover: #023e96;
-  --bar: #012357;
+  --accent-soft: #e3ebfe;
+  --accent-hover: #0140c4;
+  --bar: #0152f0;
   --bar-text: #ffffff;
-  --bar-hover: #0d3a80;
-  --bar-line: #eec14f;
-  --fab: #eec14f;
-  --on-fab: #012357;
-  --fill: #e0ac2b;
-  --side: #0a2347;
-  --side-text: #dfe8f5;
-  --side-muted: #a3b7d3;
-  --side-line: #21406f;
-  --side-hover: #15366a;
-  --side-on: #0a54b2;
-  --side-on-text: #ffffff;
-  --side-on-icon: #eec14f;
+  --bar-hover: #0140c4;
+  --bar-line: #a4c3fc;
+  --fab: #0152f0;
+  --on-fab: #ffffff;
+  --fill: #0152f0;
+  --side: #ffffff;
+  --side-text: #1b1e63;
+  --side-muted: #454b73;
+  --side-line: #dbe5fc;
+  --side-hover: #eef3ff;
+  --side-on: #e3ebfe;
+  --side-on-text: #0140c4;
+  --side-on-icon: #0152f0;
   --danger: #a93226;
   --danger-soft: #f6e4e1;
   --danger-text: #a93226;
@@ -39,44 +39,51 @@
   --sidebar: 248px;
   color-scheme: light;
 }
+:root[data-colors="profundo"] {
+  --bar: #040681;
+  --bar-hover: #1d22a0;
+  --side: #040668;
+  --side-text: #e6ecff;
+  --side-muted: #b3c2f5;
+  --side-line: #262a92;
+  --side-hover: #161a80;
+  --side-on: #0152f0;
+  --side-on-text: #ffffff;
+  --side-on-icon: #ffffff;
+}
 :root[data-theme="dark"] {
-  --bg: #081226;
-  --surface: #13213b;
-  --surface-2: #1d2f4f;
-  --border: #30466b;
-  --text: #eef4fb;
-  --muted: #b4c3d8;
-  --accent: #c5efff;
-  --on-accent: #012357;
-  --accent-soft: #1b3557;
-  --accent-hover: #e2f7ff;
-  --fill: #eec14f;
-  --side: #0b1930;
-  --side-line: #223857;
-  --side-hover: #172c4d;
+  --bg: #05062e;
+  --surface: #10124d;
+  --surface-2: #1a1d63;
+  --border: #30358a;
+  --text: #f2f5ff;
+  --muted: #b9c5f2;
+  --accent: #a4c3fc;
+  --on-accent: #05062e;
+  --accent-soft: #20257a;
+  --accent-hover: #cfdfff;
+  --bar: #040681;
+  --bar-hover: #1d22a0;
+  --fill: #5c93ff;
+  --side: #070838;
+  --side-text: #e6ecff;
+  --side-muted: #b3c2f5;
+  --side-line: #20247a;
+  --side-hover: #14174f;
+  --side-on: #0152f0;
+  --side-on-text: #ffffff;
+  --side-on-icon: #ffffff;
   --danger: #e0776c;
   --danger-soft: #3d2623;
   --danger-text: #f7a59c;
   --on-danger: #161616;
   --warn: #d0a050;
-  --btn: #1a61c2;
-  --btn-hover: #2470d6;
+  --btn: #0152f0;
+  --btn-hover: #2a6ffc;
   --shadow-sm: 0 1px 4px rgba(0, 0, 0, .4);
   --shadow-lg: 0 8px 24px rgba(0, 0, 0, .5);
   color-scheme: dark;
 }
-:root[data-colors="azul"] {
-  --bar: #023e96;
-  --bar-hover: #1a57b3;
-  --bar-line: #c5efff;
-  --fab: #d9480f;
-  --on-fab: #ffffff;
-  --fill: #5fb2d8;
-  --side-on: #c5efff;
-  --side-on-text: #012357;
-  --side-on-icon: #014fae;
-}
-:root[data-colors="azul"][data-theme="dark"] { --fill: #97cde4; }
 
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; }
@@ -1462,7 +1469,7 @@ html[data-nav="sheet"] #view > *, #view.entered > *, #view.entered .folder-body 
 /* =========================================================================
    Estructura (nº 225): menú lateral, lista del visor y ficha de tarea pegados al borde, planos y opacos.
    ========================================================================= */
-/* Menú del proyecto (nº 270): azul marino en los dos temas, por grupos que se pliegan */
+/* Menú del proyecto (nº 270): con sus colores propios (`--side*`), por grupos que se pliegan */
 .sidebar { background: var(--side); color: var(--side-text); }
 .project-switch {
   display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; min-height: 44px; padding: 0 8px; border: 0; border-radius: var(--radius);
@@ -1495,7 +1502,7 @@ html[data-nav="sheet"] #view > *, #view.entered > *, #view.entered .folder-body 
 .nav-role { color: var(--side-muted); }
 .sidebar .sync-badge { background: transparent; border-color: var(--side-line); color: var(--side-text); }
 .sidebar .beta-tag { color: var(--side-muted); border-color: currentColor; }
-.sidebar :focus-visible { outline-color: var(--bar-line); }
+.sidebar :focus-visible { outline-color: var(--side-on-icon); }
 @media (hover: hover) and (pointer: fine) {
   .sidebar .nav-item:hover:not(.active), .sidebar .nav-title:hover { background: var(--side-hover); }
   .project-switch:hover { background: var(--bar-hover); }
@@ -2690,11 +2697,11 @@ html.sel-menus label:has(> select:not([multiple]):not([size]):not([data-native])
 .viewer-toolbar.show-filters #filters-toggle, .viewer-toolbar.show-menu #viewer-more, .viewer-toolbar .focus-btn[aria-pressed="true"],
 .viewer-toolbar .sheet-switch:is(:hover, :focus-visible, [aria-expanded="true"]), .stc-nav:hover:not(:disabled), .stc-edit:hover { background: var(--bar-hover); }
 :is(.topbar, .appbar, .viewer-toolbar, .sidebar-head, .m3d-bar, .modal-head, .drawer-head) :focus-visible { outline-color: var(--bar-line); }
-:is(.topbar, .appbar) .sync-badge { background: transparent; border-color: var(--fill); color: var(--bar-text); }
+:is(.topbar, .appbar) .sync-badge { background: transparent; border-color: var(--bar-line); color: var(--bar-text); }
 .modal-head { padding: 12px 12px 10px 20px; border-radius: 0; }
 .modal-full .modal-head { border-radius: 0; }
 .modal-body { padding-top: 14px; }
-.drawer-head .btn { background: transparent; border-color: var(--fill); }
+.drawer-head .btn { background: transparent; border-color: var(--bar-line); }
 .drawer-head .btn:hover { background: var(--bar-hover); }
 .sheet-title-chip { background: var(--bar); color: var(--bar-text); }
 /* Menú ⚙: su título también es un encabezado */
@@ -2703,7 +2710,7 @@ html.sel-menus label:has(> select:not([multiple]):not([size]):not([data-native])
 @media (max-width: 900px) {
   /* Hojas inferiores: el tirador, dentro del encabezado azul */
   .modal-sheet { position: relative; }
-  .modal-sheet::before { position: absolute; z-index: 1; top: 7px; left: 50%; margin: 0 0 0 -20px; height: 4px; background: var(--fill); opacity: 1; }
+  .modal-sheet::before { position: absolute; z-index: 1; top: 7px; left: 50%; margin: 0 0 0 -20px; height: 4px; background: var(--bar-line); opacity: 1; }
   .modal-sheet .modal-head { padding-top: 18px; }
 }
 /* Acentos */
@@ -2721,13 +2728,15 @@ html.sel-menus label:has(> select:not([multiple]):not([size]):not([data-native])
 .theme-opt input { accent-color: var(--accent); margin: 0 8px 0 0; vertical-align: -1px; }
 .theme-demo { position: relative; display: grid; align-content: start; gap: 9px; height: 110px; overflow: hidden; border: 1px solid #7f93ab; border-radius: var(--radius-sm); background: #ffffff; }
 .theme-demo::before { content: ''; height: 24px; background: var(--bar); }
-.theme-demo i { height: 20px; margin: 0 10px; border: 1px solid #cddcea; border-radius: 3px; background: #eef6fb; }
-.theme-demo-dark { background: #080d17; }
-.theme-demo-dark i { background: #101a2c; border-color: #2d3f5f; }
+.theme-demo i { height: 20px; margin: 0 10px; border: 1px solid #d3e0fb; border-radius: 3px; background: #eef3ff; }
+.theme-demo-dark { background: #05062e; }
+.theme-demo-dark::before { background: #040681; }
+.theme-demo-dark i { background: #10124d; border-color: #30358a; }
 .colors-demo { height: 84px; }
 .colors-demo::before { background: var(--d-bar); }
-.colors-demo::after { content: ''; position: absolute; right: 8px; bottom: 8px; width: 24px; height: 24px; border-radius: var(--radius-sm); background: var(--d-fab); }
-.colors-demo i { width: 46%; }
+.colors-demo::after { content: ''; position: absolute; right: 8px; bottom: 8px; width: 24px; height: 24px; border-radius: var(--radius-sm); background: #0152f0; }
+.colors-demo { gap: 0; }
+.colors-demo i { width: 34%; height: 48px; margin: 0; border-width: 0 1px 0 0; border-radius: 0; background: var(--d-side); } /* el menú */
 
 /* Al pasar el ratón, el color principal. Solo con ratón: en táctil el efecto se queda pegado tras el toque */
 @media (hover: hover) and (pointer: fine) {
@@ -3215,7 +3224,7 @@ button.run-row { cursor: pointer; }
 /* Nº 283: «Desde / Hasta» del informe solo con las fechas elegidas a mano (la rejilla ganaba a `hidden`) */
 .report-dates[hidden] { display: none; }
 
-/* Nº 285 · Siete combinaciones de colores en ⚙ › Apariencia */
+/* Combinaciones de colores en ⚙ › Apariencia (nº 292) */
 .colors-pick { grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); max-width: 620px; }
 .colors-pick .colors-demo { height: 72px; }
 

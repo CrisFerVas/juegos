@@ -2834,3 +2834,10 @@ en el mismo commit que el cambio.
     - Se rompieron 4 puntos del servidor: 3 detectados; para el cuarto (reenviar respuestas viejas de un RFI) se añadió la prueba. Una vez de unas 20, la prueba de deslizar (nº 265) vio faltar la etiqueta de un equipo un fotograma, con el
       contenedor cargado; no se pudo repetir: ahora la prueba anota qué había en pantalla.
     - Pruebas nuevas: una en `roles.test.js`, una en `teamsync`, y ampliadas `roundtrip`, `specs` y `rfis`.
+292. **Colores como los de Buk, solo dos combinaciones (v298)**: mandó una captura de un anuncio de esa app de RR. HH. y pidió ver sus colores antes de aplicarlos. De dos propuestas con pantallas reales pidió las dos y quitar las siete que estaban a prueba (nº 228 y 285):
+    - **Azul vivo** (`vivo`, por defecto, en `:root`): encabezados, «+» y botones `#0152f0` (un punto más oscuro que el de Buk, `#015aff`, para que el blanco se lea al sol), menú blanco y fondo azul muy suave.
+    - **Azul marino** (`profundo`): encabezados `#040681` y menú `#040668`. En oscuro las dos son la misma, y Apariencia lo dice.
+    - Claves nuevas a propósito: quien tenía guardada una de las anteriores (también «marino») ve la de por defecto. `css/themes.css` ya no existe. Estados, prioridades y lo vencido no cambian.
+    - Con `--fill` igual que `--bar`, el asa de las ventanas, el borde de los botones de la ficha y el aviso de sincronización desaparecían: pasan a `--bar-line`.
+    - Color de la barra del sistema, manifiesto, app de Play Store y páginas legales, al nuevo azul. Los tutoriales se graban de nuevo aparte (v299).
+    - Pruebas: la de «aspecto» mide el contraste de las dos, también sobre el vidrio (mínimo 4,5 en encabezados y botones; antes 7, que un azul vivo no da), que la muestra es la que se aplica y que las claves quitadas caen en la de por defecto. axe-core, sin fallos en 13 pantallas.

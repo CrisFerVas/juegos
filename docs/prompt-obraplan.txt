@@ -219,10 +219,10 @@ numeradas y dime en qué orden van. Todo el texto de la interfaz y los comentari
 
 11. APARIENCIA Y DISEÑO
 -----------------------
-- Aspecto sobrio con los colores del icono, superficies lisas y opacas, sin transparencias ni degradados: encabezados de
-  pantallas, menús y ventanas siempre azul marino (#012357) con una línea amarilla (#eec14f), botón «+» amarillo y botones
-  principales azules (#014fae); fondo blanco (Claro) o casi negro (Oscuro), a elegir en Configuración › Apariencia (sin
-  elegir, el del dispositivo). Iconos de Configuración en recuadros lisos de color. Estados con sus propios colores.
+- Aspecto sobrio en azules, tarjetas claras sobre un fondo azul muy suave: encabezados de pantallas, menús y ventanas en
+  azul vivo (#0152f0), como el botón «+» y los principales, y menú lateral blanco; segunda combinación con encabezados y
+  menú azul marino (#040681). Claro u Oscuro (azul casi negro) a elegir en Configuración › Apariencia (sin elegir, el del
+  dispositivo). Iconos de Configuración en recuadros lisos de color. Estados con sus propios colores.
 - Tipografía del sistema, iconos de línea (sin emojis), transiciones cortas. Respetar "reducir movimiento".
 - NOTIFICACIONES internas como tarjetas (icono de color por tipo: éxito, error, aviso, en curso), apiladas,
   descartables tocando o deslizando, y tarjetas con barra de progreso para tareas largas.

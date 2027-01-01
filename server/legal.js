@@ -5,7 +5,7 @@
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const UPDATED = '28 de diciembre de 2026'; // cambiarla al tocar los textos
 
-const STYLE = `:root{color-scheme:light dark;--bg:#f4f6f9;--card:#fff;--text:#1b2733;--muted:#5b6876;--bar:#012357;--link:#0b57b0;--border:#d9dfe7}
+const STYLE = `:root{color-scheme:light dark;--bg:#f4f6f9;--card:#fff;--text:#1b2733;--muted:#5b6876;--bar:#0152f0;--link:#0b57b0;--border:#d9dfe7}
 @media (prefers-color-scheme:dark){:root{--bg:#10161e;--card:#18212c;--text:#e6ebf1;--muted:#a3b0be;--link:#8fc1ff;--border:#2b3745}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-wrap:anywhere}
 header{background:var(--bar);color:#fff;padding:14px 20px;display:flex;gap:10px;align-items:center;font-weight:600}header img{width:28px;height:28px}

@@ -118,12 +118,13 @@ export async function renderAppSettings(view, section = '') {
               <span><input type="radio" name="theme" value="${id}" ${currentTheme() === id ? 'checked' : ''} />${label}</span></label>`).join('')}
           </div>
           <p class="muted small" style="margin-top:12px">Hasta que elijas uno, la app usa el de tu dispositivo.</p>
-          <p class="pop-title" style="margin-top:16px">Colores (a prueba)</p>
+          <p class="pop-title" style="margin-top:16px">Colores</p>
           <div class="theme-pick colors-pick" role="radiogroup" aria-label="Colores">
-            ${Object.entries(COLORS).map(([id, { label, bar, fab }]) => `<label class="theme-opt">
-              <span class="theme-demo colors-demo" style="--d-bar:${bar};--d-fab:${fab}" aria-hidden="true"><i></i></span>
+            ${Object.entries(COLORS).map(([id, { label, bar, side }]) => `<label class="theme-opt">
+              <span class="theme-demo colors-demo" style="--d-bar:${bar};--d-side:${side}" aria-hidden="true"><i></i></span>
               <span><input type="radio" name="colors" value="${id}" ${currentColors() === id ? 'checked' : ''} />${label}</span></label>`).join('')}
           </div>
+          <p class="muted small" style="margin-top:12px">En el tema oscuro, las dos se ven igual.</p>
         </section>
 
         <section class="card config-card" id="sec-fotos">

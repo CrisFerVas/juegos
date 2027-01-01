@@ -8,7 +8,7 @@
    VIDRIO: cuatro capas, de abajo arriba.
      0 · fondo: azul muy suave (`body::before`); sin color detrás, el vidrio no se vería.
      1 · tarjetas: `--card`, translúcidas SIN desenfoque (debajo solo hay fondo liso: desenfocarlo no se nota y cuesta).
-     2 · barra superior y menú lateral del teléfono: azul marino translúcido CON desenfoque (el contenido pasa por debajo).
+     2 · barra superior y menú lateral del teléfono: su color, translúcido CON desenfoque (el contenido pasa por debajo).
      3 · ventanas, menú ⚙ y ficha de tarea: `--glass`, CON desenfoque y sombra grande.
    Sobre el plano y el modelo 3D, nada de esto: barras casi opacas y sin desenfoque, o se frena el zoom.
    Con `data-perf` 1 y 2 (js/core/perf.js), ningún desenfoque y superficies casi opacas.
@@ -21,24 +21,24 @@
   --fs-title: 1.25rem;
   --fs-display: 1.75rem;
 
-  --wash-1: #a9cdf0;
-  --wash-2: #c3e6fa;
-  --card: rgba(255, 255, 255, .7);
-  --card-line: rgba(1, 35, 87, .1);
-  --glass: rgba(249, 252, 255, .84);
+  --wash-1: #a4c3fc;
+  --wash-2: #cfdfff;
+  --card: rgba(255, 255, 255, .78);
+  --card-line: rgba(4, 6, 129, .1);
+  --glass: rgba(250, 252, 255, .86);
   --edge: rgba(255, 255, 255, .9);        /* luz en el canto de arriba */
-  --lift: 0 1px 2px rgba(1, 35, 87, .05), 0 6px 18px rgba(1, 35, 87, .07);
-  --float: 0 18px 48px rgba(1, 20, 60, .3);
+  --lift: 0 1px 2px rgba(4, 6, 129, .05), 0 6px 18px rgba(4, 6, 129, .08);
+  --float: 0 18px 48px rgba(4, 6, 80, .3);
   --bar-glass: color-mix(in srgb, var(--bar) 88%, transparent);
   --side-glass: color-mix(in srgb, var(--side) 92%, transparent);
   --blur: blur(20px) saturate(1.5);
 }
 :root[data-theme="dark"] {
-  --wash-1: #12356e;
-  --wash-2: #0c2850;
-  --card: rgba(44, 74, 124, .4);
-  --card-line: rgba(190, 215, 255, .14);
-  --glass: rgba(17, 33, 63, .86);
+  --wash-1: #12188a;
+  --wash-2: #0b0f63;
+  --card: rgba(52, 60, 160, .34);
+  --card-line: rgba(164, 195, 252, .18);
+  --glass: rgba(14, 16, 72, .9);
   --edge: rgba(255, 255, 255, .14);
   --lift: 0 6px 18px rgba(0, 0, 0, .25);
   --float: 0 18px 48px rgba(0, 0, 0, .55);
