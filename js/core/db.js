@@ -5,8 +5,8 @@
 import { currentUserId } from './sync.js'; // solo se usa al crear tareas (importación circular segura)
 
 let dbName = 'obraplan';
-const VERSION = 8;
-export const STORES = ['projects', 'members', 'sheets', 'tasks', 'files', 'markups', 'forms', 'templates', 'folders', 'models', 'equipment', 'quantities'];
+const VERSION = 9;
+export const STORES = ['projects', 'members', 'sheets', 'tasks', 'files', 'markups', 'forms', 'templates', 'folders', 'models', 'equipment', 'quantities', 'rfis'];
 
 let dbPromise;
 
@@ -72,8 +72,9 @@ const ARRAY_FIELDS = {
   projects: ['categories'],
   tasks: ['tags', 'checklist', 'photoIds', 'comments', 'activity'],
   equipment: ['photoIds'],
+  rfis: ['photoIds', 'answers', 'activity'],
 };
-const TEXT_FIELDS = { tasks: ['title', 'status', 'category', 'assigneeId', 'location', 'description', 'sheetId', 'dueDate', 'startDate'], members: ['name'], sheets: ['name', 'folder'] };
+const TEXT_FIELDS = { tasks: ['title', 'status', 'category', 'assigneeId', 'location', 'description', 'sheetId', 'dueDate', 'startDate'], members: ['name'], sheets: ['name', 'folder'], rfis: ['title', 'question', 'assigneeId', 'sheetId', 'dueDate'] };
 const DEFAULTS = { projects: { categories: () => [...DEFAULT_CATEGORIES] }, tasks: { status: () => 'p2', activity: () => [] } };
 function normalize(store, obj) {
   if (!obj || typeof obj !== 'object') return obj;
@@ -463,7 +464,7 @@ function blobToDataURL(blob) {
 export async function exportProject(projectId) {
   const out = { format: 'obraplan-backup', version: 1, exportedAt: new Date().toISOString() };
   out.project = await db.get('projects', projectId);
-  for (const store of ['members', 'sheets', 'tasks', 'markups', 'forms', 'templates', 'folders', 'models', 'equipment', 'quantities']) out[store] = await db.byProject(store, projectId);
+  for (const store of ['members', 'sheets', 'tasks', 'markups', 'forms', 'templates', 'folders', 'models', 'equipment', 'quantities', 'rfis']) out[store] = await db.byProject(store, projectId);
   const files = await db.byProject('files', projectId);
   out.files = [];
   for (const f of files) {
@@ -522,6 +523,10 @@ export async function importProject(backup) {
     await db.put('equipment', { ...e, id: remap(e.id), projectId: pid, photoIds: (e.photoIds || []).map(remap), ...(photoStages ? { photoStages } : {}), ...(e.pins ? { pins: e.pins.map((x) => ({ ...x, sheetId: remap(x.sheetId) })) } : {}) });
   }
   for (const q of backup.quantities || []) await db.put('quantities', { ...q, id: remap(q.id), projectId: pid });
+  for (const r of backup.rfis || []) {
+    await db.put('rfis', { ...r, id: remap(r.id), projectId: pid, sheetId: remap(r.sheetId), assigneeId: remap(r.assigneeId), photoIds: (r.photoIds || []).map(remap),
+      answers: (r.answers || []).map((a) => ({ ...a, photoIds: (a.photoIds || []).map(remap) })) });
+  }
   for (const t of backup.templates || []) await db.put('templates', { ...t, id: remap(t.id), projectId: pid });
   for (const fm of backup.forms || []) {
     // Las plantillas incluidas ('tpl-...') conservan su identificador

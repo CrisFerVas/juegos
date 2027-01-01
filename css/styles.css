@@ -3218,3 +3218,30 @@ button.run-row { cursor: pointer; }
 /* Nº 285 · Siete combinaciones de colores en ⚙ › Apariencia */
 .colors-pick { grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); max-width: 620px; }
 .colors-pick .colors-demo { height: 72px; }
+
+/* ---------- RFI (nº 286) ---------- */
+/* Etiqueta con punta, distinta de los pines redondos de las tareas: la punta marca el sitio */
+.pin.rfi-pin { min-width: 0; height: 26px; padding: 0 8px; border-radius: 6px; white-space: nowrap; transform: translate(-50%, calc(-100% - 7px)) scale(var(--inv, 1)); transform-origin: 50% calc(100% + 7px); }
+.pin.rfi-pin::after { content: ''; position: absolute; left: 50%; top: 100%; width: 12px; height: 8px; margin-left: -6px; background: var(--c); clip-path: polygon(0 0, 100% 0, 50% 100%); }
+.pin.rfi-pin.pin-static { height: 20px; transform: translate(-50%, calc(-100% - 5px)) scale(.8); }
+.rfi-item { font: inherit; color: inherit; text-align: left; cursor: pointer; min-width: 0; }
+.rfi-item .form-card-title, .rfi-item .form-card-meta > span { overflow-wrap: anywhere; min-width: 0; }
+.rfi-tags { display: inline-flex; align-items: center; gap: 8px; }
+.rfi-filters { margin-bottom: 16px; }
+.rfi-question { margin-bottom: 14px; overflow-wrap: anywhere; }
+.rfi-card .tv-grid { margin-bottom: 14px; }
+.rfi-card .btn-block { margin-bottom: 14px; }
+.rfi-answers li { overflow-wrap: anywhere; }
+.rfi-answers li.is-ask { border: 1px solid var(--border); background: none; }
+.rfi-answers .photos { margin-top: 8px; }
+.rfi-decide, .rfi-answer-foot { display: flex; flex-wrap: wrap; gap: 8px; }
+.rfi-decide .btn, .rfi-answer-foot .btn { flex: 1 1 auto; justify-content: center; min-height: 44px; }
+.rfi-answer { margin-top: 14px; }
+/* Con el botón de RFI la columna ya no cabe en un teléfono en horizontal: dos columnas; los desplegables se abren a la izquierda de las dos */
+@media (orientation: landscape) and (max-height: 540px) {
+  #view-rail .rail-tools { display: grid; grid-template-columns: auto auto; }
+  #view-rail.collapsed .rail-tools { display: none; }
+  #view-rail .rail-tools > .rail-sep { display: none; }
+  #view-rail .rail-group { position: static; }
+  #view-rail .rail-toggle { align-self: flex-end; } /* no se mueve al desplegar */
+}

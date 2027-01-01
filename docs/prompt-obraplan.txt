@@ -49,7 +49,7 @@ numeradas y dime en qué orden van. Todo el texto de la interfaz y los comentari
   CONFIGURACIÓN DE LA APP (ver sección 12).
 - Al abrir un proyecto se entra directamente en PLANOS.
 - En el móvil no hay barra inferior: barra superior con ☰ (sección + nombre del proyecto) que abre un menú
-  lateral deslizante con: Panel, Planos, Tareas, Partes e inspecciones, Equipo, Ajustes del proyecto; un bloque
+  lateral deslizante con: Panel, Planos, Tareas, RFI, Partes e inspecciones, Equipo, Ajustes del proyecto; un bloque
   "Tareas" con accesos y su número (Mis tareas, Abiertas, Vencidas, Todas); "Configuración de la app" y "Todos
   los proyectos". En escritorio ese menú queda fijo a la izquierda.
 - El botón/gesto ATRÁS del móvil cierra la capa de arriba (diálogo, visor de fotos, editor, cámara, ficha de
@@ -150,6 +150,10 @@ numeradas y dime en qué orden van. Todo el texto de la interfaz y los comentari
   el horario laboral, media = 2/día, baja = ninguno; cualquier tarea pasa a urgente si vence en ≤ 1 día o está
   vencida. Lunes a viernes (fines de semana opcionales), horario configurable. Tocar el aviso abre la tarea.
 
+
+7b. RFI (SOLICITUDES DE INFORMACIÓN)
+- Pregunta numerada con destinatario, fecha límite, impacto en costo y plazo, punto en el plano, fotos y respuestas.
+  Abierto → Respondido → Cerrado (o de vuelta a Abierto si falta aclarar). PDF de cada uno y registro en Excel.
 
 8. PARTES E INSPECCIONES
 ------------------------

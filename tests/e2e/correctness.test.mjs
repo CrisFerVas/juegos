@@ -172,7 +172,7 @@ test('descargar un plano cuyo PDF está protegido: sale el dibujo, no una hoja e
     const p = await createProject({ name: 'Protegido' });
     const { pdf, sheets: [s] } = await fileToSheets(new File([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], 'e.pdf', { type: 'application/pdf' }), () => {});
     const sheet = { id: 's1', projectId: p.id, name: 'Plano', fileId: await saveFile(p.id, s.blob, 'a'), pdfFileId: await saveFile(p.id, pdf, 'b'), pdfPage: 1, width: s.width, height: s.height };
-    const u = new Uint8Array(await (await buildSheetsPdf({ project: p, tasks: [] }, [sheet])).arrayBuffer());
+    const u = new Uint8Array(await (await buildSheetsPdf({ project: p, tasks: [], rfis: [] }, [sheet])).arrayBuffer());
     let r = '';
     for (let i = 0; i < u.length; i += 8192) r += String.fromCharCode(...u.subarray(i, i + 8192));
     return btoa(r);

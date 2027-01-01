@@ -36,9 +36,9 @@ const savePref = (p) => {
   }
 };
 
-const fmtStamp = (ts) =>
+export const fmtStamp = (ts) =>
   ts ? new Date(ts).toLocaleString('es', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
-const fmtDay = (ts) => new Date(ts).toLocaleDateString('es', { day: '2-digit', month: '2-digit', year: 'numeric' });
+export const fmtDay = (ts) => new Date(ts).toLocaleDateString('es', { day: '2-digit', month: '2-digit', year: 'numeric' });
 const isoDay = (ts) => {
   const d = new Date(ts);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -67,7 +67,7 @@ async function toJpeg(source, max = REPORT_PX) {
 }
 
 /** Foto con sus anotaciones dibujadas (si las tiene), ya reducida. null si no está en este dispositivo. */
-async function photoImage(ctx, id, annotated) {
+export async function photoImage(ctx, id, annotated) {
   if (annotated.has(id)) {
     const flat = await flattenPhoto(ctx, id).catch(logError('Informe: foto anotada'));
     if (flat) return toJpeg(flat);
@@ -77,7 +77,7 @@ async function photoImage(ctx, id, annotated) {
 }
 
 /** Recorte del plano alrededor de (x, y) (0-1) con una marca: el número de la tarea o un punto de foto. */
-async function planCrop(sheet, x, y, { label = '', color = '#2563eb' } = {}) {
+export async function planCrop(sheet, x, y, { label = '', color = '#2563eb' } = {}) {
   const blob = await fileBlob(sheet.fileId).catch(() => null);
   if (!blob) return null;
   const bmp = await createImageBitmap(blob);
@@ -166,7 +166,7 @@ async function collectReport(ctx, { tasks = [], pins = true, sheetId = '', from 
 }
 
 /** Logo del proyecto (empresa o cliente), reducido para la cabecera del informe. */
-async function loadLogo(id) {
+export async function loadLogo(id) {
   if (!id) return null;
   const blob = await fileBlob(id).catch(() => null);
   return blob ? toJpeg(blob, 600).catch(() => null) : null;

@@ -63,7 +63,7 @@ test('librerías dentro de la app: descargar planos en PDF (pdf-lib) y leerlo (p
   const r = await page.evaluate(async (p) => {
     const { db } = await import('/js/core/db.js');
     const sheets = await db.byProject('sheets', p);
-    const ctx = { project: await db.get('projects', p), sheets, tasks: await db.byProject('tasks', p), markups: await db.byProject('markups', p), members: await db.byProject('members', p) };
+    const ctx = { project: await db.get('projects', p), sheets, tasks: await db.byProject('tasks', p), markups: await db.byProject('markups', p), members: await db.byProject('members', p), rfis: [] };
     const blob = await (await import('/js/plans/exportplan.js')).buildSheetsPdf(ctx, sheets);
     const pdfjs = await (await import('/js/media/media.js')).loadPdfJs();
     const doc = await pdfjs.getDocument({ data: new Uint8Array(await blob.arrayBuffer()), isEvalSupported: false }).promise;

@@ -7,6 +7,7 @@ import { canEdit } from '../core/sync.js';
 import { prettyPath, normPath } from '../plans/folders.js';
 import { purgeSheet, restoreSheet } from './plans.js';
 import { restoreTask, purgeTask, restorePin, purgePin } from '../project/trashitems.js';
+import { restoreRfi, purgeRfi, rfiStatus } from '../project/rfis.js';
 import { restoreModel, purgeModel } from './models.js';
 import { openTrashPreview } from '../project/trashpreview.js';
 
@@ -25,11 +26,14 @@ export async function purgeExpired(ctx) {
   const oldModels = (ctx.trashModels || []).filter((m) => m.trashedAt < limit);
   for (const m of oldModels) await purgeModel(m);
   if (oldModels.length) ctx.trashModels = ctx.trashModels.filter((m) => !oldModels.includes(m));
+  const oldRfis = (ctx.trashRfis || []).filter((r) => r.trashedAt < limit);
+  for (const r of oldRfis) await purgeRfi(ctx, r);
+  if (oldRfis.length) ctx.trashRfis = ctx.trashRfis.filter((r) => !oldRfis.includes(r));
   if (oldTasks.length || oldPins.length) {
     ctx.trashTasks = ctx.trashTasks.filter((t) => !oldTasks.includes(t));
     ctx.trashPins = ctx.trashPins.filter((m) => !oldPins.includes(m));
   }
-  return old.length + oldTasks.length + oldPins.length + oldModels.length;
+  return old.length + oldTasks.length + oldPins.length + oldModels.length + oldRfis.length;
 }
 
 /** Agrupa las páginas de un mismo documento en un solo elemento. */
@@ -92,6 +96,20 @@ export async function renderTrash(view, ctx) {
       purge: () => purgeTask(ctx, t),
     });
   }
+  for (const r of ctx.trashRfis || []) {
+    entries.push({
+      section: 'RFI', key: `rfi:${r.id}`, name: `RFI ${r.number} · ${r.title}`, sub: r.sheetId ? sheetName(r.sheetId) : 'Sin plano', at: r.trashedAt, by: r.trashedBy, left: daysLeft(r),
+      thumb: () => (r.photoIds[0] ? thumbUrl(r.photoIds[0]) : null), icon: 'rfi',
+      // La misma vista previa que una tarea: estado, responsable, texto y fotos
+      preview: { kind: 'task', task: { ...r, description: r.question, comments: r.answers, photoIds: [...r.photoIds, ...r.answers.flatMap((a) => a.photoIds || [])] }, status: rfiStatus(r.status), sheetName: r.sheetId ? sheetName(r.sheetId) : 'Sin plano' },
+      restore: async () => {
+        await restoreRfi(r);
+        toast(`RFI ${r.number} restaurado`, 'ok', { title: 'Restaurado', action: { label: 'Abrir', run: () => (location.hash = `#/p/${ctx.project.id}/rfis?rfi=${r.id}`) } });
+      },
+      purgeMsg: () => `¿Eliminar definitivamente el RFI ${r.number} con sus respuestas y fotos? No se puede deshacer.`,
+      purge: () => purgeRfi(ctx, r),
+    });
+  }
   for (const m of ctx.trashPins || []) {
     const n = (m.photoIds || m.fileIds || []).length;
     entries.push({
@@ -127,7 +145,7 @@ export async function renderTrash(view, ctx) {
     });
   }
   const thumbs = Object.fromEntries(await Promise.all(entries.map(async (e) => [e.key, await Promise.resolve(e.thumb()).catch(() => null)])));
-  const sections = ['Planos', 'Tareas', 'Fotos y adjuntos', 'Modelos 3D'].map((title) => ({ title, list: entries.filter((e) => e.section === title) })).filter((x) => x.list.length);
+  const sections = ['Planos', 'Tareas', 'RFI', 'Fotos y adjuntos', 'Modelos 3D'].map((title) => ({ title, list: entries.filter((e) => e.section === title) })).filter((x) => x.list.length);
 
   const item = (e) => `
           <article class="trash-item" data-key="${esc(e.key)}">
@@ -151,7 +169,7 @@ export async function renderTrash(view, ctx) {
     <div class="page-head">
       <div>
         <h1 class="sec-title">Papelera</h1>
-        <p class="muted">Los planos, tareas, fotos, adjuntos y modelos 3D eliminados se guardan aquí ${TRASH_DAYS} días. Después se borran solos.</p>
+        <p class="muted">Los planos, tareas, RFI, fotos, adjuntos y modelos 3D eliminados se guardan aquí ${TRASH_DAYS} días. Después se borran solos.</p>
       </div>
       ${entries.length && editable ? `<div class="actions"><button class="btn btn-danger" id="empty-trash">${icon('trash', 18)} Vaciar papelera</button></div>` : ''}
     </div>

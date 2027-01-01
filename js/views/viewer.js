@@ -9,7 +9,9 @@ import { bindViewerRail, bindViewerFocus } from '../plans/viewerfocus.js';
 import { createPdfLayer, pdfPageWidthMm } from '../plans/hires.js';
 import { createSheetSwipe } from '../plans/sheetnav.js';
 import { bindViewerCompare } from '../plans/viewercompare.js';
-import { photoOfTask, taskPosition, pinsHTML } from '../plans/sheetpins.js';
+import { openRfiCard, newRfi } from './rficard.js';
+import { canManageRfi, saveRfi } from '../project/rfis.js';
+import { photoOfTask, taskPosition, pinsHTML, rfisOfSheet } from '../plans/sheetpins.js';
 import { mountSheetName, swapViewer } from '../plans/sheetname.js';
 import { fitBox, mountArrival } from '../plans/sheetpreview.js';
 import { loadPhotoPins, addPhotoPin, openPhotoViewer, photoPinMenu, deletePhotoPin } from '../plans/photopins.js';
@@ -60,13 +62,15 @@ export async function renderViewer(view, ctx, sheetId, params) {
 
   const state = {
     scale: 1, tx: 0, ty: 0,
-    mode: params.get('place') ? 'place' : params.get('placeEquip') ? 'placeequip' : 'view',
+    mode: params.get('place') ? 'place' : params.get('placeEquip') ? 'placeequip' : params.get('placeRfi') ? 'placerfi' : 'view',
     placeTaskId: params.get('place') || null,
     // Equipo que se va a ubicar en el plano (nº 161, desde su ficha)
     // o elemento nuevo de una categoría (nº 181, menú «+ Agregar»: { cat })
     placeEquip: params.get('placeEquip') ? { id: params.get('placeEquip'), name: params.get('equipName') || params.get('placeEquip') } : null,
     hidden: new Set(),
     photosVisible: true,
+    rfisVisible: true,
+    placeRfiId: params.get('placeRfi') || null,
     linksVisible: true,
     moveLinkId: null,
     listOpen: window.innerWidth > 900,
@@ -97,6 +101,8 @@ export async function renderViewer(view, ctx, sheetId, params) {
   const hint = view.querySelector('#hint');
   const addBtn = view.querySelector('#add-mode');
   const photoBtn = view.querySelector('#photo-mode');
+  const rfiBtn = view.querySelector('#rfi-mode');
+  const rfiChip = view.querySelector('#filter-rfi');
 
   const sheetTasks = () => ctx.tasks.filter((t) => t.sheetId === sheet.id && t.x != null);
   let photoPins = [];
@@ -158,7 +164,11 @@ export async function renderViewer(view, ctx, sheetId, params) {
       ctx, sheet, tasks, photoPins, placingId: state.placeTaskId,
       photos: state.photosVisible || state.movePhotoId ? photoPins : null,
       links: state.linksVisible || state.moveLinkId ? linkPins : null,
+      rfis: state.rfisVisible ? rfisOfSheet(ctx, sheet) : [],
     });
+    const nRfi = rfisOfSheet(ctx, sheet).length;
+    rfiChip.textContent = `RFI (${nRfi})`;
+    rfiChip.classList.toggle('hidden', !nRfi);
     if (state.moveLinkId) pinsEl.querySelector(`[data-link-pin="${CSS.escape(state.moveLinkId)}"], [data-attach-pin="${CSS.escape(state.moveLinkId)}"]`)?.classList.add('pin-moving');
     if (state.movePhotoId) pinsEl.querySelector(`[data-photo-pin="${CSS.escape(state.movePhotoId)}"]`)?.classList.add('pin-moving');
     const all = sheetTasks();
@@ -206,6 +216,10 @@ export async function renderViewer(view, ctx, sheetId, params) {
       state.moveEquip = null;
       view.querySelector('.equip-pin.pin-moving')?.classList.remove('pin-moving');
     }
+    if (mode !== 'placerfi' && state.placeRfiId) {
+      state.placeRfiId = null;
+      history.replaceState(history.state, '', `#/p/${ctx.project.id}/plans/${sheet.id}`);
+    }
     if (mode !== 'movephoto' && state.movePhotoId) {
       state.movePhotoId = null;
       pinsEl.querySelector('.pin-moving')?.classList.remove('pin-moving');
@@ -213,7 +227,8 @@ export async function renderViewer(view, ctx, sheetId, params) {
     state.mode = mode;
     runsRef?.onMode(mode);
     if (mode !== 'draw') markupRef?.clipCancel();
-    canvas.classList.toggle('mode-add', ['add', 'place', 'placeequip', 'moveequip', 'photo', 'movephoto', 'link', 'attach', 'movelink'].includes(mode));
+    canvas.classList.toggle('mode-add', ['add', 'place', 'placeequip', 'moveequip', 'photo', 'movephoto', 'link', 'attach', 'movelink', 'rfi', 'placerfi'].includes(mode));
+    rfiBtn.classList.toggle('btn-active', mode === 'rfi');
     view.querySelector('#links-btn').classList.toggle('btn-active', mode === 'link' || mode === 'attach');
     view.querySelector('#equip-btn').classList.toggle('btn-active', mode === 'placeequip');
     photoBtn.classList.toggle('btn-active', mode === 'photo');
@@ -234,6 +249,8 @@ export async function renderViewer(view, ctx, sheetId, params) {
     closeFlyouts();
     if (mode === 'add') showHint('Toca el plano donde quieres crear la tarea');
     else if (mode === 'photo') showHint('Toca el punto del plano donde tomas la foto');
+    else if (mode === 'rfi') showHint('Toca el punto del plano de tu pregunta', 'Cancelar');
+    else if (mode === 'placerfi') showHint(`Toca dónde va el RFI ${ctx.rfis.find((r) => r.id === state.placeRfiId)?.number ?? ''}`, 'Cancelar');
     else if (mode === 'link') showHint('Toca el punto del plano donde va el enlace', 'Cancelar');
     else if (mode === 'attach') showHint('Toca el punto del plano donde adjuntas el video o archivo', 'Cancelar');
     else if (mode === 'movelink') showHint('Toca el nuevo punto', 'Cancelar');
@@ -676,8 +693,8 @@ export async function renderViewer(view, ctx, sheetId, params) {
     }
     if (pointers.size === 2 && gesture?.type === 'draw') markup.cancel();
     if (pointers.size === 1) {
-      const pin = e.target.closest('[data-pin], [data-photo-pin]');
-      gesture = { type: 'pan', startX: e.clientX, startY: e.clientY, lastX: e.clientX, lastY: e.clientY, moved: false, pinId: pin?.dataset.pin, photoId: pin?.dataset.photoPin, pinEl: pin, touch: e.pointerType === 'touch',
+      const pin = e.target.closest('[data-pin], [data-photo-pin], [data-rfi-pin]');
+      gesture = { type: 'pan', startX: e.clientX, startY: e.clientY, lastX: e.clientX, lastY: e.clientY, moved: false, pinId: pin?.dataset.pin, photoId: pin?.dataset.photoPin, rfiId: pin?.dataset.rfiPin, pinEl: pin, touch: e.pointerType === 'touch',
         linkId: e.target.closest('[data-link-pin]')?.dataset.linkPin, attachId: e.target.closest('[data-attach-pin]')?.dataset.attachPin };
     } else if (pointers.size === 2) {
       const [a, b] = [...pointers.values()];
@@ -718,7 +735,7 @@ export async function renderViewer(view, ctx, sheetId, params) {
         gesture.moved = true;
         // Deslizar en horizontal con un dedo y el plano sin ampliar: carrusel de planos de la carpeta (nº 160, 165)
         const dx = e.clientX - gesture.startX, dy = e.clientY - gesture.startY;
-        if (gesture.touch && pointers.size === 1 && state.mode === 'view' && !gesture.pinId && swipe.available &&
+        if (gesture.touch && pointers.size === 1 && state.mode === 'view' && !gesture.pinId && !gesture.rfiId && swipe.available &&
           state.scale <= fitScale() * 1.08 && Math.abs(dx) > Math.abs(dy)) {
           clearTimeout(longPress);
           gesture = { type: 'swipe' };
@@ -728,7 +745,8 @@ export async function renderViewer(view, ctx, sheetId, params) {
       if (!gesture.moved) return;
       // Pines de tareas: se arrastran directamente. Fotos: solo la que se está moviendo (desde su menú)
       // Un pin de tarea solo lo puede mover quien creó la tarea
-      const draggable = (gesture.pinId && state.mode === 'view' && canModifyTask(ctx, ctx.tasks.find((t) => t.id === gesture.pinId))) || (gesture.photoId && state.mode === 'movephoto' && gesture.photoId === state.movePhotoId);
+      const draggable = (gesture.pinId && state.mode === 'view' && canModifyTask(ctx, ctx.tasks.find((t) => t.id === gesture.pinId))) || (gesture.photoId && state.mode === 'movephoto' && gesture.photoId === state.movePhotoId) ||
+        (gesture.rfiId && state.mode === 'view' && canManageRfi(ctx.rfis.find((r) => r.id === gesture.rfiId)));
       if (draggable && canEdit(ctx.project.id)) {
         // Arrastrar un pin para reubicar la tarea
         const p = toPlan(e.clientX, e.clientY);
@@ -863,6 +881,7 @@ export async function renderViewer(view, ctx, sheetId, params) {
 
     if (g.handled) return; // la pulsación larga ya abrió el menú
     if (g.dragging && g.photoId) return movePhotoTo(g.photoId, toPlan(e.clientX, e.clientY));
+    if (g.dragging && g.rfiId) return moveRfi(g.rfiId, toPlan(e.clientX, e.clientY));
     if (g.dragging) {
       const task = ctx.tasks.find((t) => t.id === g.pinId);
       const p = toPlan(e.clientX, e.clientY);
@@ -905,6 +924,15 @@ export async function renderViewer(view, ctx, sheetId, params) {
         drawPins();
       }
       return;
+    }
+    if (state.mode === 'rfi' || state.mode === 'placerfi') {
+      if (!inside(p)) return toast('Toca dentro del plano', 'error');
+      const id = state.mode === 'placerfi' ? state.placeRfiId : null;
+      setMode('view');
+      showRfis(true);
+      if (!id) return void newRfi(ctx, { sheetId: sheet.id, x: p.x, y: p.y }).catch(logError('RFI: crear'));
+      await moveRfi(id, p);
+      return openRfiCard(ctx, id);
     }
     if (state.mode === 'moveequip' && state.moveEquip) {
       if (!inside(p)) return toast('Toca dentro del plano', 'error');
@@ -951,6 +979,7 @@ export async function renderViewer(view, ctx, sheetId, params) {
       if (doc) openLinkTarget(ctx, doc);
       return;
     }
+    if (state.mode === 'view' && g.rfiId) return openRfiCard(ctx, g.rfiId);
     const free = state.mode === 'view' && !g.pinId && !g.photoId && !g.linkId && !g.attachId;
     // Doble toque (o doble clic) en el plano: vuelve a verse entero, listo para deslizar a otro plano (nº 189)
     if (free) {
@@ -1027,7 +1056,7 @@ export async function renderViewer(view, ctx, sheetId, params) {
   // PC: el cursor cambia a «mano» al pasar por una cita a otro plano (nº 132)
   canvas.addEventListener('pointermove', (e) => {
     if (e.pointerType !== 'mouse' || pointers.size) return;
-    const over = state.mode === 'view' && !e.target.closest('[data-pin], [data-photo-pin], [data-link-pin], [data-attach-pin]') && (() => {
+    const over = state.mode === 'view' && !e.target.closest('[data-pin], [data-rfi-pin], [data-photo-pin], [data-link-pin], [data-attach-pin]') && (() => {
       const q = toPlan(e.clientX, e.clientY);
       return autoLinkAt(q) || equipAt(q) || runsRef.at(q);
     })();
@@ -1091,6 +1120,13 @@ export async function renderViewer(view, ctx, sheetId, params) {
     drawPins();
   };
   addBtn.onclick = () => setMode(state.mode === 'add' ? 'view' : 'add');
+  rfiBtn.onclick = () => setMode(state.mode === 'rfi' ? 'view' : 'rfi');
+  const showRfis = (on) => {
+    state.rfisVisible = on;
+    rfiChip.classList.toggle('active', on);
+    drawPins();
+  };
+  rfiChip.onclick = () => showRfis(!state.rfisVisible);
   photoBtn.onclick = () => setMode(state.mode === 'photo' ? 'view' : 'photo');
   // Enlaces y adjuntos: el botón despliega las dos opciones a la izquierda
   const linksGroup = view.querySelector('[data-vgroup="links"]');
@@ -1195,6 +1231,19 @@ export async function renderViewer(view, ctx, sheetId, params) {
   const recordPhoto = (id, before, after) => hist.recordPhoto(id, before, after);
   const undoHist = () => hist.undo();
   const redoHist = () => hist.redo();
+  /** Coloca un RFI en un punto de este plano (arrastrado, o ubicado desde su ficha). */
+  async function moveRfi(id, p) {
+    const rfi = await db.get('rfis', id);
+    if (!rfi || !canManageRfi(rfi)) return;
+    const put = async (pos, text) => {
+      await saveRfi(Object.assign(rfi, pos), text);
+      await ctx.onTaskChanged();
+    };
+    const from = { sheetId: rfi.sheetId, x: rfi.x, y: rfi.y };
+    const clamp = (v) => Math.min(1, Math.max(0, v));
+    await put({ sheetId: sheet.id, x: clamp(p.x), y: clamp(p.y) }, `Ubicado en el plano ${sheet.name}`);
+    toast(`RFI ${rfi.number} ubicado`, 'ok', { action: { label: 'Deshacer', run: () => put(from, 'Ubicación deshecha') } });
+  }
   async function movePhotoTo(id, p) {
     const doc = photoPins.find((x) => x.id === id);
     setMode('view');
@@ -1410,6 +1459,13 @@ export async function renderViewer(view, ctx, sheetId, params) {
     const el = pinsEl.querySelector(`[data-photo-pin="${CSS.escape(photoPin.id)}"]`);
     el?.classList.add('flash');
     setTimeout(() => el?.classList.remove('flash'), 2400);
+  }
+  // Abierto desde la ficha de un RFI o desde Fotos (nº 286)
+  const rfi = params.get('rfi') && rfisOfSheet(ctx, sheet).find((r) => r.id === params.get('rfi'));
+  if (rfi) {
+    centerOn(rfi.x, rfi.y, fitScale() * 2.5);
+    pinsEl.querySelector(`[data-rfi-pin="${CSS.escape(rfi.id)}"]`)?.classList.add('pin-flash');
+    openRfiCard(ctx, rfi.id);
   }
   const focusId = params.get('task');
   const focus = focusId && ctx.tasks.find((t) => t.id === focusId && t.sheetId === sheet.id && t.x != null);

@@ -73,7 +73,7 @@ export async function openTrashPreview(ctx, item, { onRestore, onPurge } = {}) {
     pager(host, p.images);
   } else if (p.kind === 'task') {
     const t = p.task;
-    const st = statusOf(t.status);
+    const st = p.status || statusOf(t.status);
     const member = ctx.members?.find((m) => m.id === t.assigneeId);
     const rows = [
       ['Estado', `<span class="tp-status" style="--c:${st.color}">${esc(st.label)}</span>`],
@@ -81,13 +81,13 @@ export async function openTrashPreview(ctx, item, { onRestore, onPurge } = {}) {
       t.category ? ['Categoría', esc(t.category)] : null,
       t.dueDate ? ['Vence', esc(new Date(t.dueDate).toLocaleDateString('es'))] : null,
       ['Plano', esc(p.sheetName)],
-      t.createdBy ? ['Creada por', esc(t.createdBy)] : null,
+      t.createdBy ? [p.status ? 'Creado por' : 'Creada por', esc(t.createdBy)] : null,
     ].filter(Boolean);
     body.innerHTML = `
       <dl class="tp-dl">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>
       ${t.description ? `<p class="tp-desc">${esc(t.description)}</p>` : ''}
       ${t.checklist?.length ? `<ul class="tp-check">${t.checklist.map((c) => `<li class="${c.done ? 'done' : ''}">${c.done ? '☑' : '☐'} ${esc(c.text || '')}</li>`).join('')}</ul>` : ''}
-      ${t.comments?.length ? `<p class="muted small">${t.comments.length} comentario(s)</p>` : ''}
+      ${t.comments?.length ? `<p class="muted small">${t.comments.length} ${p.status ? 'respuesta(s)' : 'comentario(s)'}</p>` : ''}
       <div class="tp-task-photos"></div>`;
     if (t.photoIds?.length) pager(body.querySelector('.tp-task-photos'), t.photoIds.map((id, k) => ({ id, label: `Foto ${k + 1}` })));
   } else if (p.kind === 'files') {

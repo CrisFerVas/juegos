@@ -4,6 +4,8 @@
 // - Plano de imagen: se incrusta la imagen original sin recomprimir y se dibuja encima.
 // Usa pdf-lib (vendor/pdf-lib, va con la app; el service worker lo precarga).
 
+import { rfiStatus } from '../project/rfis.js';
+import { rfisOfSheet } from './sheetpins.js';
 import { db, fileBlob, statusOf } from '../core/db.js';
 import { withDoc, pdfPageWidthMm } from './hires.js';
 import { calibrationOf } from './planscale.js';
@@ -305,6 +307,15 @@ function paintMarkup(p, m, W, H, metersPerPx) {
 }
 
 /** Pin numerado de una tarea (círculo del color de su estado). */
+/** RFI (nº 286): etiqueta «RFI n» cuya punta marca el sitio. */
+function paintRfi(p, r, W, H) {
+  const u = Math.max(W, H) * 0.007;
+  const x = r.x * W, y = r.y * H, w = u * (1.5 + String(r.number).length * 0.35), h = u * 0.85;
+  const top = y - u * 0.6 - h * 2;
+  p.path([['M', x - w, top], ['L', x + w, top], ['L', x + w, top + h * 2], ['L', x + u * 0.5, top + h * 2], ['L', x, y], ['L', x - u * 0.5, top + h * 2], ['L', x - w, top + h * 2], ['Z']], { fill: rfiStatus(r.status).color, stroke: '#ffffff', width: u * 0.2 });
+  p.text(`RFI ${r.number}`, x, top + h * 1.36, u, '#ffffff', { align: 'center' });
+}
+
 function paintTask(p, t, W, H) {
   const r = Math.max(W, H) * 0.007;
   const x = t.x * W, y = t.y * H;
@@ -413,6 +424,7 @@ export async function buildSheetsPdf(ctx, sheets, opts = { markups: true, tasks:
         .filter((t) => t.sheetId === s.id && t.x != null)
         .sort((a, b) => a.number - b.number)
         .forEach((t) => paintTask(painter, t, W, H));
+      rfisOfSheet(ctx, s).forEach((r) => paintRfi(painter, r, W, H));
     }
     painter.flush();
   }
@@ -438,7 +450,7 @@ export function openExportDialog(ctx, sheets, { choose = false } = {}) {
       <fieldset class="export-opts">
         <legend>Incluir</legend>
         <label class="check-label"><input type="checkbox" name="markups" checked /> Anotaciones y mediciones</label>
-        <label class="check-label"><input type="checkbox" name="tasks" checked /> Tareas (pines numerados)</label>
+        <label class="check-label"><input type="checkbox" name="tasks" checked /> Tareas y RFI (pines numerados)</label>
       </fieldset>
       ${many ? `
       <fieldset class="export-opts export-sheets">

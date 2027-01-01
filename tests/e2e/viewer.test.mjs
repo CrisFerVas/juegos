@@ -268,7 +268,7 @@ test('visor en horizontal (teléfono): la barra se despliega hacia arriba pegada
   for (const id of ['#add-mode', '#markup-mode']) {
     const b = await page.locator(id).boundingBox();
     assert.ok(b.y + b.height <= btn.y + 1, `${id} encima del botón`);
-    assert.ok(Math.abs(b.x - btn.x) < 4, `${id} en la misma columna`);
+    assert.ok(b.x > btn.x - b.width - 10 && b.x < btn.x + 4, `${id} en una de las dos columnas (nº 286)`);
     assert.ok(b.y >= 0, `${id} dentro de la pantalla`);
   }
   // Desplegable de enlaces: se ve entero, a la izquierda de la barra

@@ -34,7 +34,7 @@ function notify(ctx, task) {
 }
 
 const NEW_MEMBER = '__nueva_persona';
-const memberOptions = (ctx, selected) =>
+export const memberOptions = (ctx, selected) =>
   `<option value="">Sin asignar</option>` +
   ctx.members.map((m) => `<option value="${m.id}" ${m.id === selected ? 'selected' : ''}>${esc(m.name)}${m.company ? ` (${esc(m.company)})` : ''}</option>`).join('') +
   (canEdit(ctx.project.id) ? `<option value="${NEW_MEMBER}">＋ Añadir persona...</option>` : '');
@@ -90,7 +90,7 @@ function quickAddMember(ctx) {
 }
 
 /** El desplegable de responsable abre el alta rápida al elegir «Añadir persona». */
-function bindNewMember(ctx, select, onPicked) {
+export function bindNewMember(ctx, select, onPicked) {
   let prev = select.value;
   select.addEventListener('change', async (e) => {
     if (select.value !== NEW_MEMBER) {

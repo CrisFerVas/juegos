@@ -91,6 +91,36 @@ test('papeles × acciones: cada uno puede lo suyo y nada más', async () => {
   assert.equal(await seen(people.admin, 'sheets', 'plano'), undefined);
 });
 
+// RFI (nº 286): numeración, quién puede cambiarlos y respuestas dadas a la vez
+test('RFI: los responde quien edita; solo su autor o un administrador los cambia, cierra o elimina', async () => {
+  const [ana, beto, caro] = [await reg('rfi-ana'), await reg('rfi-beto'), await reg('rfi-caro')];
+  await sync(ana, put('projects', 'rp', undefined, { name: 'Obra RFI' }));
+  for (const [who, role] of [[beto, 'miembro'], [caro, 'seguidor']]) {
+    const inv = await call('POST', '/projects/rp/access', ana.token, { email: who.user.email, role });
+    assert.equal((await call('POST', `/invite/${inv.body.token}/accept`, who.token, {})).status, 200);
+  }
+  const base = { number: 1, title: 'Nivel', question: '¿?', status: 'open', answers: [], activity: [] };
+  const answer = (id, at) => ({ id, at, kind: 'answer', by: id, from: id, text: id });
+  await sync(ana, put('rfis', 'r1', 'rp', base));
+  await sync(beto, put('rfis', 'r2', 'rp', { ...base, title: 'Otro' })); // mismo número sin conexión
+  assert.equal((await seen(ana, 'rfis', 'r1')).createdById, ana.user.id);
+  assert.equal((await seen(ana, 'rfis', 'r2')).number, 2);
+  // Un miembro responde el de otra persona: entra la respuesta, no los demás cambios
+  await sync(beto, put('rfis', 'r1', 'rp', { ...base, title: 'Cambiado', status: 'closed', answers: [answer('a1', 5)] }));
+  let r = await seen(ana, 'rfis', 'r1');
+  assert.deepEqual([r.title, r.status, r.answers.map((a) => a.id)], ['Nivel', 'answered', ['a1']]);
+  // La autora añade la suya sin haber visto la otra: se conservan las dos
+  await sync(ana, put('rfis', 'r1', 'rp', { ...base, title: 'Nivel del ducto', status: 'answered', answers: [answer('a2', 9)] }));
+  r = await seen(beto, 'rfis', 'r1');
+  assert.deepEqual([r.title, r.answers.map((a) => a.id)], ['Nivel del ducto', ['a1', 'a2']]);
+  // El seguidor no responde, y un miembro no elimina el de otra persona; la administradora sí el de un miembro
+  assert.ok((await sync(caro, put('rfis', 'r1', 'rp', { ...base, answers: [answer('a3', 10)] }))).rejected.length);
+  assert.ok((await sync(beto, del('rfis', 'r1', 'rp'))).rejected.length);
+  assert.ok(await seen(ana, 'rfis', 'r1'));
+  await sync(ana, del('rfis', 'r2', 'rp'));
+  assert.ok(!(await seen(beto, 'rfis', 'r2')));
+});
+
 test('recuperar el servidor desde la copia diaria: cuentas, permisos y datos siguen', async () => {
   const u = await reg('nadia');
   await sync(u, put('projects', 'np', undefined, { name: 'Obra de Nadia' }), put('sheets', 'ns', 'np', { name: 'S-1' }));

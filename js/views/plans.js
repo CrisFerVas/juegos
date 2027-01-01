@@ -700,6 +700,10 @@ export async function purgeSheet(ctx, sheet) {
     t.x = t.y = null;
     await db.put('tasks', t);
   }
+  for (const r of [...ctx.rfis, ...ctx.trashRfis].filter((x) => x.sheetId === sheet.id)) {
+    Object.assign(r, { sheetId: '', x: null, y: null });
+    await db.put('rfis', r);
+  }
   for (const v of [pickVersion(sheet), ...(sheet.versions || [])]) await deleteVersionFiles(ctx, v, sheet.id);
   for (const m of await db.byProject('markups', ctx.project.id)) {
     if (m.sheetId !== sheet.id) continue;

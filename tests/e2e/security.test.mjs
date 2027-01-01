@@ -31,7 +31,7 @@ for (const desktop of [false, true]) {
         return v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([a, b]) => [a, spoil(b, a)])) : v;
       };
       const evil = { ...copy, project: spoil(copy.project, 'project') };
-      for (const s of ['members', 'tasks', 'markups', 'forms', 'folders', 'equipment', 'quantities', 'templates']) evil[s] = spoil(copy[s] || [], s);
+      for (const s of ['members', 'tasks', 'markups', 'forms', 'folders', 'equipment', 'quantities', 'rfis', 'templates']) evil[s] = spoil(copy[s] || [], s);
       evil.sheets = copy.sheets.map((s) => ({ ...s, name: s.name + BAD, version: `2${BAD}` }));
       evil.tasks.forEach((t, i) => { t.id = copy.tasks[i].id; });
       evil.quantities.push({ id: 'q1', name: `Ducto${BAD}`, color: `red${BAD}`, unit: 'm' });
@@ -39,7 +39,7 @@ for (const desktop of [false, true]) {
       return (await importProject(evil)).id;
     }, demo);
     const sheet = await page.evaluate(async (p) => (await (await import('/js/core/db.js')).db.byProject('sheets', p))[0].id, pid);
-    for (const s of ['plans', 'dashboard', 'tasks', 'forms', 'equipment', 'metrados', 'team', 'settings', 'trash', `plans/${sheet}`]) {
+    for (const s of ['plans', 'dashboard', 'tasks', 'forms', 'rfis', 'equipment', 'metrados', 'team', 'settings', 'trash', `plans/${sheet}`]) {
       await page.evaluate((h) => { location.hash = h; }, `#/p/${pid}/${s}`);
       await settle(page);
       await page.waitForTimeout(250);

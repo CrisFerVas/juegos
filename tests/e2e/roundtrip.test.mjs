@@ -51,6 +51,8 @@ const seedAll = (page) => page.evaluate(async () => {
   t.comments.push({ id: uid(), by: 'Yo', at: 5, text: 'nota de voz', audioId: audio, dur: 3 });
   t.photoStages = { [photo]: 'before' };
   await db.put('tasks', t);
+  const { createRfi, answerRfi } = await import('/js/project/rfis.js');
+  await answerRfi(await createRfi(p, { title: 'Nivel «ducto»', question: '¿+2,40?', assigneeId: member.id, sheetId: s1.id, x: 0.4, y: 0.6, dueDate: '2026-12-31', photoIds: [photo] }), { text: 'Sí', from: 'Rosa', photoIds: [photo2] });
   Object.assign(p, { logoCompanyId: await file(800, 37, 'image/png', 'logo-empresa.png'), logoClientId: await file(810, 41, 'image/png', 'logo-cliente.png') });
   await db.put('projects', p);
   const points = Array.from({ length: 20 }, (_, i) => [i / 20, 1 / (i + 3)]);

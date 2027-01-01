@@ -78,7 +78,7 @@ for (const desktop of [false, true]) {
       const { purgeSheet } = await import('/js/views/plans.js');
       const all = (await db.byProject('sheets', p)).filter((s) => !s.trashedAt);
       const copy = all.find((s) => s.id === id);
-      await purgeSheet({ project: { id: p }, sheets: all, trash: [], tasks: [] }, copy);
+      await purgeSheet({ project: { id: p }, sheets: all, trash: [], tasks: [], rfis: [], trashRfis: [] }, copy);
       const orig = await db.get('sheets', copy.copiedFrom);
       return !!(await db.get('files', orig.fileId)) && !!(await db.get('files', orig.thumbId));
     }, { p: pid, id: copy.id });

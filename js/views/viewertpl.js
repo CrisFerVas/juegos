@@ -38,6 +38,7 @@ export function viewerHTML({ ctx, sheet, src, W, H, versions, docSiblings, pageI
           <p class="pop-title">Capas</p>
           <div class="pop-chips">
             <button class="chip active" id="filter-photos" style="--c:var(--muted)" title="Mostrar u ocultar las fotos">Fotos</button>
+            <button class="chip active hidden" id="filter-rfi" style="--c:var(--muted)" title="Mostrar u ocultar los RFI">RFI</button>
             <button class="chip active" id="filter-links" style="--c:var(--muted)" title="Mostrar u ocultar los enlaces y adjuntos">Enlaces y adjuntos</button>
             <button class="chip active hidden" id="filter-equip" style="--c:var(--muted)" title="Equipos y otros elementos agregados en el plano: tócalos para ver su ficha">Equipos</button>
             <button class="chip active hidden" id="filter-board" style="--c:var(--muted)" title="Tableros agregados en el plano: tócalos para ver su ficha">Tableros</button>
@@ -89,6 +90,7 @@ export function viewerHTML({ ctx, sheet, src, W, H, versions, docSiblings, pageI
           <div class="tool-rail" id="view-rail" role="toolbar" aria-label="Herramientas del plano">
             <div class="rail-tools">
               <button class="rail-btn write" id="add-mode" title="Crear una tarea en el plano" aria-label="Nueva tarea">${icon('pin')}</button>
+              <button class="rail-btn write" id="rfi-mode" title="RFI: pedir información sobre un punto del plano" aria-label="Nuevo RFI">${icon('rfi')}</button>
               <div class="rail-group write" data-vgroup="equip">
                 <button class="rail-btn" id="equip-btn" title="Agregar: equipo, tablero…" aria-label="Agregar equipo, tablero u otro elemento" aria-expanded="false">${icon('plus')}</button>
                 <div class="flyout flyout-labeled equip-menu" id="equip-menu" role="menu" aria-label="Agregar"></div>

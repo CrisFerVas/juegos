@@ -2,7 +2,7 @@
 import { DatabaseSync } from 'node:sqlite';
 import crypto from 'node:crypto';
 
-export const SYNCED_STORES = ['projects', 'members', 'sheets', 'tasks', 'files', 'markups', 'forms', 'templates', 'folders', 'models', 'equipment', 'quantities'];
+export const SYNCED_STORES = ['projects', 'members', 'sheets', 'tasks', 'files', 'markups', 'forms', 'templates', 'folders', 'models', 'equipment', 'quantities', 'rfis'];
 export const ROLES = ['admin', 'miembro', 'seguidor'];
 
 const SCHEMA = `

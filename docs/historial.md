@@ -2783,3 +2783,12 @@ en el mismo commit que el cambio.
     y latón), **Petróleo** (azul verdoso y cobre), **Acero** (azul grisáceo y celeste) y **Cobre** (café y cobre), cada una en claro y oscuro. Variables en `css/themes.css` (se carga antes de `glass.css`) y lista en `COLORS` de
     `js/core/theme.js`, de donde salen las muestras y el color de la barra del sistema. `index.html` ya no conoce los nombres. Los botones principales en oscuro usan `--btn`. Los estados, las prioridades y lo vencido no
     cambian. La prueba «aspecto» mide el contraste de las siete, también sobre el vidrio. **Cuando elija**: borrar los bloques de las demás, sus líneas de `COLORS` y, si queda una, el selector.
+286. **RFI, solicitudes de información (v292)**: el usuario los pidió como en Fieldwire, con un botón más en la barra desplegable del plano y su pestaña en el menú del proyecto.
+    - **Datos**: almacén `rfis` (IndexedDB versión 9, sincronizado, en las copias y en la papelera): número, título, pregunta, quién debe responder, fecha límite, impacto en costo y en plazo, punto en el plano, fotos,
+      respuestas e historial. Lógica en `project/rfis.js`. Tres estados: Abierto → Respondido (solo, al guardar una respuesta) → Cerrado; «Falta aclarar» lo reabre. Vencido = abierto y con la fecha pasada.
+    - **En el plano**: botón RFI junto al de tareas; se toca el punto, se escribe la pregunta y queda una etiqueta «RFI n» con punta (las tareas son redondas). Se arrastra, se oculta en Capas y sale en el plano exportado.
+    - **En el proyecto**: `#/p/:id/rfis` (`views/rfis.js`), con búsqueda, filtros con su número, Excel y los abiertos contados en el menú. Ficha única en `views/rficard.js`, también desde el pin. «Quién responde» se escribe
+      aparte: en local la respuesta suele llegar por correo o en una reunión. PDF para enviarlo (`project/rfireport.js`, con el recorte del plano y las fotos). Sus fotos salen en Fotos.
+    - **Permisos**: responde cualquiera que pueda editar; cambiarlo, moverlo, cerrarlo o eliminarlo, su autor o un administrador. El servidor lo comprueba (`answerOnly`), numera y junta dos respuestas dadas a la vez.
+    - **Barra en horizontal**: con un botón más, la columna no cabía en 384 px de alto: en el teléfono en horizontal son dos columnas; el botón de plegar sigue en su sitio.
+    - Pruebas: `rfis.test.mjs` (teléfono y PC), una en `roles.test.js`, y los RFI en `overflow`, `roundtrip` y `security`.

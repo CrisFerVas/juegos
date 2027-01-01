@@ -1,4 +1,4 @@
-// Todas las fotos y vídeos de un proyecto (nº 279): de dónde sale cada una (punto del plano, tarea, equipo, tablero, parte o
+// Todas las fotos y vídeos de un proyecto (nº 279): de dónde sale cada una (punto del plano, tarea, RFI, equipo, tablero, parte o
 // adjunto), en qué carpeta y plano está, y los archivos para descargarlas en carpetas.
 
 import { db, dayISO } from '../core/db.js';
@@ -55,6 +55,13 @@ export async function projectPhotos(ctx) {
     add((t.photoIds || []).filter((id) => !copyOf(id)), {
       sheet, group: sheet ? '' : 'Tareas sin plano', source: 'tasks', title: `Tarea #${t.number} · ${t.title}`, by: t.createdBy || '',
       href: placed ? `${base}/plans/${sheet.id}?task=${encodeURIComponent(t.id)}` : `${base}/tasks?task=${encodeURIComponent(t.id)}`, go: placed ? 'Ver en el plano' : 'Abrir la tarea',
+    });
+  }
+  for (const r of [...ctx.rfis].sort((a, b) => a.number - b.number)) {
+    const sheet = sheets.get(r.sheetId) || null;
+    add([...r.photoIds, ...r.answers.flatMap((a) => a.photoIds || [])], {
+      sheet, group: sheet ? '' : 'RFI sin plano', source: 'rfi', title: `RFI ${r.number} · ${r.title}`, by: r.createdBy || '',
+      href: sheet ? `${base}/plans/${sheet.id}?rfi=${encodeURIComponent(r.id)}` : `${base}/rfis?rfi=${encodeURIComponent(r.id)}`, go: sheet ? 'Ver en el plano' : 'Abrir el RFI',
     });
   }
   for (const it of equips) {

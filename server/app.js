@@ -145,6 +145,8 @@ export function describeAgent(ua = '') {
 // ---------- Autoría de las tareas ----------
 // Solo quien creó una tarea puede modificarla o borrarla; los demás solo pueden comentar.
 // Tareas antiguas (sin autor, o creadas sin servidor: 'local') las puede modificar cualquiera con permiso de escritura.
+/** Almacenes con número correlativo por proyecto: lo fija el servidor. */
+const NUMBERED = new Set(['tasks', 'forms', 'rfis']);
 const taskOwnedByOther = (task, userId) => !!task?.createdById && task.createdById !== 'local' && task.createdById !== userId;
 /** ¿Es `user` el responsable de la tarea? (la persona asignada del equipo tiene su mismo email) */
 function isAssignee(q, task, user) {
@@ -169,6 +171,22 @@ function mergeTask(winner, other) {
   const activity = new Map();
   for (const a of [...rows(other.activity), ...rows(winner.activity)]) activity.set(`${a.at}|${a.text}`, a);
   out.activity = [...activity.values()].sort((a, b) => a.at - b.at);
+  return out;
+}
+
+// ---------- RFI (nº 286) ----------
+/** Como `mergeTask`: dos respuestas dadas a la vez sin conexión se conservan las dos. */
+function mergeRfi(winner, other) {
+  const answers = new Map();
+  for (const a of [...rows(other.answers), ...rows(winner.answers)]) answers.set(a.id || `${a.at}|${a.text}`, a);
+  return { ...mergeTask(winner, other), comments: undefined, answers: [...answers.values()].sort((a, b) => a.at - b.at) };
+}
+/** Lo que llega de quien no creó el RFI ni es administrador: solo responder (el resto se queda como estaba). */
+function answerOnly(current, data) {
+  const known = new Set(rows(current.answers).map((a) => a.id));
+  const fresh = rows(data.answers).filter((a) => a.id && !known.has(a.id) && a.kind !== 'ask');
+  const out = mergeRfi(current, { answers: fresh, activity: rows(data.activity).filter((a) => /^Respuesta/.test(a.text || '')) });
+  if (fresh.length && current.status === 'open') Object.assign(out, { status: 'answered', answeredAt: fresh.at(-1).at });
   return out;
 }
 
@@ -849,6 +867,11 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = 
           continue;
         }
 
+        if (ch.op === 'del' && ch.store === 'rfis' && role !== 'admin' && existing && !existing.deleted && taskOwnedByOther(JSON.parse(existing.data), user.id)) {
+          rejected.push({ store: ch.store, id: ch.id, reason: 'solo quien creó el RFI o un administrador puede eliminarlo' });
+          echo.add(key);
+          continue;
+        }
         if (ch.op === 'del' && ch.store === 'tasks' && existing && !existing.deleted && taskOwnedByOther(JSON.parse(existing.data), user.id)) {
           rejected.push({ store: ch.store, id: ch.id, reason: 'solo quien creó la tarea puede eliminarla' });
           echo.add(key);
@@ -910,6 +933,19 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = 
               rev = existing.rev;
             }
             echo.add(key);
+          } else if (ch.store === 'rfis') {
+            if (role !== 'admin' && taskOwnedByOther(current, user.id)) {
+              data = answerOnly(current, data);
+              rev = existing.rev;
+            } else {
+              data.createdById = current.createdById && current.createdById !== 'local' ? current.createdById : data.createdById;
+              if (rev >= existing.rev) data = mergeRfi(data, current);
+              else {
+                data = mergeRfi(current, data);
+                rev = existing.rev;
+              }
+            }
+            echo.add(key);
           } else if (ch.store === 'markups' && data.type === 'run' && current.type === 'run' && existing.seq > (Number(cursors[projectId]) || 0)) {
             const own = existing.updated_by === user.id ? user.name : '';
             if (rev >= existing.rev) data = mergeRun(data, current, own);
@@ -923,13 +959,13 @@ export function createApp({ dataDir, log = () => {}, ipLimit = 30, trustProxy = 
             continue;
           }
           // El número lo fija el servidor: si se cortó la respuesta con el nuevo, el reintento traía el antiguo y quedaba repetido (nº 255)
-          if ((ch.store === 'tasks' || ch.store === 'forms') && Number.isInteger(current.number) && data.number !== current.number) {
+          if (NUMBERED.has(ch.store) && Number.isInteger(current.number) && data.number !== current.number) {
             data.number = current.number;
             echo.add(key);
           }
-        } else if (ch.store === 'tasks' || ch.store === 'forms') {
-          if (ch.store === 'tasks') data.createdById = user.id; // la autoría la pone el servidor
-          // Evita números duplicados cuando varias personas crean tareas o partes sin conexión.
+        } else if (NUMBERED.has(ch.store)) {
+          if (ch.store !== 'forms') data.createdById = user.id; // la autoría la pone el servidor
+          // Evita números duplicados cuando varias personas crean tareas, partes o RFI sin conexión.
           if (!Number.isInteger(data.number) || q.numberTaken.get(ch.store, projectId, ch.id, data.number)) {
             data.number = q.maxNumber.get(ch.store, projectId).n + 1;
             echo.add(key);

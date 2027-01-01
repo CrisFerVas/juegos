@@ -1,6 +1,7 @@
-// Pines de un plano: tareas, fotos, enlaces y adjuntos. Los pinta el visor y también el carrusel, en los planos vecinos (nº 243).
+// Pines de un plano: tareas, RFI, fotos, enlaces y adjuntos. Los pinta el visor y también el carrusel, en los planos vecinos (nº 243).
 import { statusOf, isOverdue } from '../core/db.js';
 import { esc } from '../core/ui.js';
+import { rfiStatus, isRfiOverdue } from '../project/rfis.js';
 import { photoPinsHTML } from './photopins.js';
 import { linkPinsHTML } from './linkpins.js';
 
@@ -22,8 +23,13 @@ export function taskPosition(t, photoPins) {
   return ph ? { x: ph.points[0][0], y: ph.points[0][1] } : { x: t.x, y: t.y };
 }
 
+/** RFI colocados en un plano. */
+export const rfisOfSheet = (ctx, sheet) => ctx.rfis.filter((r) => r.sheetId === sheet.id && r.x != null);
+const rfiPinsHTML = (rfis, W, H) => rfis.map((r) => `<button class="pin rfi-pin ${isRfiOverdue(r) ? 'pin-overdue' : ''}" data-rfi-pin="${esc(r.id)}"
+          style="left:${r.x * W}px;top:${r.y * H}px;--c:${rfiStatus(r.status).color}" title="RFI ${r.number} ${esc(r.title)}">RFI ${r.number}</button>`).join('');
+
 /** HTML de la capa de pines. `photos` = null oculta las fotos (pero no despega sus tareas); `links` = null oculta los enlaces. */
-export function pinsHTML({ ctx, sheet, tasks, photoPins, photos = photoPins, links, placingId = null }) {
+export function pinsHTML({ ctx, sheet, tasks, photoPins, photos = photoPins, links, rfis = rfisOfSheet(ctx, sheet), placingId = null }) {
   const W = sheet.width, H = sheet.height;
   const onPhoto = new Map(); // punto de fotos → nº de tareas ya pegadas (se ponen en fila)
   return [...tasks]
@@ -37,5 +43,5 @@ export function pinsHTML({ ctx, sheet, tasks, photoPins, photos = photoPins, lin
           ${ph ? `data-on-photo="${esc(ph.id)}"` : ''} style="left:${x * W}px;top:${y * H}px;--c:${statusOf(t.status).color}${ph ? `;--k:${k}` : ''}"
           title="#${t.number} ${esc(t.title)}${ph ? ' · en la foto' : ''}">${t.number}</button>`;
     })
-    .join('') + (photos ? photoPinsHTML(photos, W, H) : '') + (links ? linkPinsHTML(links, ctx, W, H) : '');
+    .join('') + (photos ? photoPinsHTML(photos, W, H) : '') + (links ? linkPinsHTML(links, ctx, W, H) : '') + rfiPinsHTML(rfis, W, H);
 }

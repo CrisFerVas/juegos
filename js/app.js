@@ -19,6 +19,9 @@ import { renderSettings } from './views/settings.js';
 import { renderTrash } from './views/trash.js';
 import { renderModels, isOldSampleHouse, purgeModel } from './views/models.js';
 import { renderEquipment } from './views/equipment.js';
+import { renderRfis } from './views/rfis.js';
+import { closeRfiCard, refreshRfiCard, openRfiCard } from './views/rficard.js';
+import { isRfiOverdue } from './project/rfis.js';
 import { renderMetrados } from './views/metrados.js';
 import { renderPhotos } from './views/photos.js';
 import { renderAppSettings, appMenuHTML } from './views/appsettings.js';
@@ -40,6 +43,7 @@ const NAV_GROUPS = [
   { id: 'field', label: 'Trabajo en obra', items: [
     { id: 'plans', label: 'Planos', icon: 'plans' },
     { id: 'tasks', label: 'Tareas', icon: 'tasks' },
+    { id: 'rfis', label: 'RFI', icon: 'rfi' },
     { id: 'photos', label: 'Fotos', icon: 'camera' },
     { id: 'forms', label: 'Partes e inspecciones', icon: 'forms' },
     { id: 'models', label: 'Modelos 3D', icon: 'cube' },
@@ -86,7 +90,8 @@ function sidebarHTML(ctx, section, query) {
             <a href="${href}" class="nav-item ${active ? 'active' : ''}" ${active ? 'aria-current="page"' : ''}>
               <span class="nav-icon">${icon(item.icon)}</span><span>${item.label}</span>${extra}
             </a>`;
-  const extraOf = (n) => (n.beta ? '<span class="beta-tag">Beta</span>' : n.id === 'trash' && ctx.trashTotal() ? `<span class="nav-count">${ctx.trashTotal()}</span>` : '');
+  const rfis = ctx.rfis.filter((r) => r.status === 'open');
+  const extraOf = (n) => (n.id === 'rfis' ? (rfis.length ? `<span class="nav-count ${rfis.some(isRfiOverdue) ? 'late' : ''}" title="RFI sin responder">${rfis.length}</span>` : '') : n.beta ? '<span class="beta-tag">Beta</span>' : n.id === 'trash' && ctx.trashTotal() ? `<span class="nav-count">${ctx.trashTotal()}</span>` : '');
   const groups = [
     ...NAV_GROUPS.map((g) => ({ ...g, html: g.items.map((n) => link(`${base}/${n.id}`, section === n.id && !(n.id === 'tasks' && query), n, extraOf(n))).join('') })),
     { id: 'tasks', label: 'Tareas', html: taskShortcuts(ctx).map((t) => link(`${base}/tasks?${t.q}`, section === 'tasks' && query === t.q, t,
@@ -193,13 +198,14 @@ function navigate(hash) {
 async function loadContext(projectId) {
   const project = await db.get('projects', projectId);
   if (!project) return null;
-  const [members, allSheets, allTasks, folders, markups, allModels] = await Promise.all([
+  const [members, allSheets, allTasks, folders, markups, allModels, allRfis] = await Promise.all([
     db.byProject('members', projectId),
     db.byProject('sheets', projectId),
     db.byProject('tasks', projectId),
     db.byProject('folders', projectId),
     db.byProject('markups', projectId),
     db.byProject('models', projectId),
+    db.byProject('rfis', projectId),
   ]);
   // Tareas, fotos, adjuntos y enlaces en la papelera (nº 81): solo se ven en la Papelera
   const tasks = allTasks.filter((t) => !t.trashedAt);
@@ -221,8 +227,10 @@ async function loadContext(projectId) {
     models: allModels.filter((m) => !m.trashedAt && !isOldSampleHouse(m)),
     oldSamples: allModels.filter(isOldSampleHouse), // la casa de ejemplo de v91–v96: se quita al abrir el proyecto
     trashModels: allModels.filter((m) => m.trashedAt).sort((a, b) => b.trashedAt - a.trashedAt),
-    trashTotal() { return this.trash.length + this.trashTasks.length + this.trashPins.length + this.trashModels.length; },
+    trashTotal() { return this.trash.length + this.trashTasks.length + this.trashPins.length + this.trashModels.length + this.trashRfis.length; },
     tasks,
+    rfis: allRfis.filter((r) => !r.trashedAt).sort((a, b) => (b.number || 0) - (a.number || 0)),
+    trashRfis: allRfis.filter((r) => r.trashedAt).sort((a, b) => b.trashedAt - a.trashedAt),
     folders,
     member: (id) => members.find((m) => m.id === id),
     sheet: (id) => sheets.find((s) => s.id === id),
@@ -285,7 +293,7 @@ function refreshFromRemote() {
   if (current?.projects) route();
   else if (current?.ctx) {
     const ctx = current.ctx;
-    (ctx.onTaskChanged ? ctx.onTaskChanged() : ctx.rerender()).then?.(() => refreshTaskDrawer(ctx));
+    (ctx.onTaskChanged ? ctx.onTaskChanged() : ctx.rerender()).then?.(() => Promise.all([refreshTaskDrawer(ctx), refreshRfiCard(ctx)]));
   }
 }
 
@@ -314,6 +322,7 @@ async function route() {
   const [path, query = ''] = location.hash.split('?');
   const parts = path.replace(/^#\/?/, '').split('/').filter(Boolean);
   closeTaskDrawer();
+  closeRfiCard();
   document.getElementById('modal-root').innerHTML = ''; // los diálogos no sobreviven a un cambio de pantalla
   window.dispatchEvent(new Event('obraplan:route')); // ya se cerraron: quien quiera abrir una ventana tras navegar puede hacerlo
 
@@ -374,7 +383,7 @@ async function route() {
   current = { ctx };
   // Lo que lleva más de 30 días en la papelera se borra definitivamente (en segundo plano)
   if (ctx.oldSamples.length) Promise.all(ctx.oldSamples.map((m) => purgeModel(m))).then(() => (ctx.oldSamples = [])).catch(logError('Modelos 3D: quitar casa de ejemplo'));
-  if ([...ctx.trash, ...ctx.trashTasks, ...ctx.trashPins, ...ctx.trashModels].some((t) => t.trashedAt < Date.now() - 30 * 86400000)) import('./views/trash.js').then((m) => m.purgeExpired(ctx)).catch(logError('Papelera: borrar caducados'));
+  if ([...ctx.trash, ...ctx.trashTasks, ...ctx.trashPins, ...ctx.trashModels, ...ctx.trashRfis].some((t) => t.trashedAt < Date.now() - 30 * 86400000)) import('./views/trash.js').then((m) => m.purgeExpired(ctx)).catch(logError('Papelera: borrar caducados'));
   const readonly = !canEdit(projectId);
   document.body.classList.toggle('readonly', readonly);
   const fullBleed = section === 'plans' && rest[0];
@@ -432,6 +441,11 @@ async function route() {
     equipment: () => renderEquipment(view, ctx, new URLSearchParams(query)),
     boards: () => renderEquipment(view, ctx, new URLSearchParams(query), 'board'),
     metrados: () => renderMetrados(view, ctx),
+    rfis: () => {
+      renderRfis(view, ctx);
+      const id = new URLSearchParams(query).get('rfi'); // enlace directo a un RFI
+      if (id && ctx.rfis.some((r) => r.id === id)) return openRfiCard(ctx, id);
+    },
     photos: () => renderPhotos(view, ctx, new URLSearchParams(query)),
   };
   const render = Object.hasOwn(renderers, section) ? renderers[section] : renderers.plans; // «#/p/…/constructor» no es una pantalla
@@ -603,6 +617,7 @@ function afterRecovery() {
 
 function showLogin(message, invite = null, verify = false) {
   closeTaskDrawer();
+  closeRfiCard();
   document.title = 'PlanMark · Iniciar sesión';
   renderAuth(app, {
     message,
