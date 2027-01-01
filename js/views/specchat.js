@@ -5,13 +5,13 @@ import { db } from '../core/db.js';
 import { esc, logError } from '../core/ui.js';
 import { icon } from '../core/icons.js';
 import { specKind, specText, readingNow } from '../project/spectext.js';
-import { buildIndex, ask, highlight, excerpt } from '../project/specsearch.js';
+import { buildIndex, ask, excerpt } from '../project/specsearch.js';
 import { openSpec } from './specreader.js';
 
 const KEEP = 20; // preguntas que se recuerdan
 const SHOWN = 3; // citas a la vista; las demás, con «Ver más»
 const keyOf = (ctx) => `specchat:${ctx.project.id}`;
-let cache = { stamp: '', index: null }; // el índice se rehace solo si cambian los documentos
+let cache = { stamp: null, index: null }; // el índice se rehace solo si cambian los documentos
 
 async function indexOf(specs) {
   const docs = (await Promise.all(specs.map(async (spec) => ({ spec, data: await specText(spec) })))).filter((d) => d.data?.passages.length);
@@ -20,7 +20,10 @@ async function indexOf(specs) {
   return cache.index;
 }
 
-const marked = (text, marks) => highlight(text, marks).map((p) => (p.on ? `<mark>${esc(p.t)}</mark>` : esc(p.t))).join('');
+const marked = (parts) => parts.map((p) => {
+  const t = p.on ? `<mark>${esc(p.t)}</mark>` : esc(p.t);
+  return p.key ? `<b>${t}</b>` : t; // la frase que responde
+}).join('');
 const placeOf = (h) => [h.x.p && specKind(h.spec.name) === 'pdf' ? `pág. ${h.x.p}` : '', h.x.h].filter(Boolean).join(' · ');
 
 function answerHTML(res, waiting) {
@@ -28,10 +31,10 @@ function answerHTML(res, waiting) {
   const missing = res.missing.length && res.hits.length ? `<p class="muted small">${res.missing.map((w) => `«${esc(w)}»`).join(', ')} no aparece en los documentos.</p>` : '';
   const later = waiting ? ' Aún quedan documentos por leer.' : '';
   if (!res.hits.length) return `<p>No lo encontré en los documentos.${later} Prueba con otras palabras, como estarían escritas en ellos.</p>`;
-  return `<p>${res.sure ? 'Esto dicen los documentos:' : `No encontré una respuesta directa.${later} Lo más parecido:`}</p>${missing}
+  return `<p>${res.sure ? 'Esto dicen los documentos:' : `No estoy seguro de que esto lo responda.${later} Es lo más parecido:`}</p>${missing}
     ${res.hits.map((h, i) => `<button type="button" class="spec-hit" data-hit="${i}" ${i < SHOWN ? '' : 'hidden'}>
       <span class="spec-src">${icon('file', 16)}<span><strong>${esc(h.spec.name.replace(/\.[^.]+$/, ''))}</strong>${placeOf(h) ? ` · ${esc(placeOf(h))}` : ''}</span></span>
-      <span class="spec-quote">${marked(excerpt(h.x.t, h.marks, i ? 260 : 460), h.marks)}</span></button>`).join('')}
+      <span class="spec-quote">${marked(excerpt(h.x.t, h.marks, i ? 260 : 460))}</span></button>`).join('')}
     ${res.hits.length > SHOWN ? `<button type="button" class="btn btn-sm" data-moreh>Ver ${res.hits.length - SHOWN} más</button>` : ''}`;
 }
 
@@ -70,8 +73,20 @@ export function mountSpecChat(box, ctx) {
     const wait = log.lastElementChild;
     const res = ask(await indexOf(specs), q, previous);
     const html = answerHTML(res, await waiting());
-    answers.push(res);
+    answers.push(Object.assign(res, { q, previous, stamp: cache.stamp }));
     wait.outerHTML = `<div class="spec-a" data-a="${answers.length - 1}">${html}</div>`;
+  };
+  /** Se ha leído algo más: las respuestas que ya estaban se contestan otra vez, sin moverse de su sitio. */
+  const again = async () => {
+    const index = await indexOf(specs);
+    const later = await waiting();
+    for (const [i, a] of answers.entries()) {
+      const el = a.stamp !== cache.stamp && log.querySelector(`[data-a="${i}"]`);
+      if (!el) continue;
+      answers[i] = Object.assign(ask(index, a.q, a.previous), { q: a.q, previous: a.previous, stamp: cache.stamp });
+      const html = answerHTML(answers[i], later);
+      if (el.innerHTML !== html) el.innerHTML = html;
+    }
   };
   const toLast = () => {
     const el = [...log.querySelectorAll('.spec-q')].at(-1);
@@ -133,6 +148,7 @@ export function mountSpecChat(box, ctx) {
       stateEl.hidden = !on || !busy;
       if (!stateEl.hidden) stateEl.textContent = busy.page ? 'Leyendo páginas escaneadas. Ya puedes preguntar por lo demás.' : 'Leyendo los documentos…';
       if (!questions.length) await intro();
+      else if (!readingNow() || busy?.page) await again();
     },
   };
 }

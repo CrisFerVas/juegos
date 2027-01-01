@@ -96,10 +96,25 @@ for (const desktop of [false, true]) {
     await page.waitForSelector('.spec-reader', { state: 'detached' });
     await context.setOffline(false);
 
+    // Lo leído con una versión anterior se vuelve a leer solo, sin reconocer otra vez las páginas escaneadas (nº 290)
+    await page.evaluate(async () => {
+      const { db } = await import('/js/core/db.js');
+      for (const k of await db.metaKeys('spectext:')) {
+        const { v, ...old } = await db.metaGet(k);
+        await db.metaSet(k, { ...old, passages: old.passages.map((x) => (x.p === 5 ? { ...x, t: `${x.t} (ya reconocida)` } : x)) });
+      }
+    });
     // Las preguntas se recuerdan al volver, y se pueden borrar
     await page.reload();
     await page.waitForSelector('.spec-row', { state: 'attached' });
     await page.waitForFunction(() => document.querySelectorAll('.spec-a').length === 11);
+    await until(page, async () => {
+      const { db } = await import('/js/core/db.js');
+      const all = await Promise.all((await db.metaKeys('spectext:')).map((k) => db.metaGet(k)));
+      return all.every((d) => d.v === 2 && !d.pending.length) && all.flatMap((d) => d.passages).some((x) => x.t.includes('(ya reconocida)'));
+    });
+    // Y las respuestas recordadas se rehacen con lo nuevo
+    await page.waitForFunction(() => /ya reconocida/.test(document.querySelectorAll('.spec-a')[3]?.textContent));
     if (!desktop) await page.click('[data-tab=chat]');
     await page.evaluate(() => document.querySelector('.spec-clear').click());
     await page.waitForSelector('.spec-intro');

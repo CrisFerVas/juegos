@@ -1,7 +1,7 @@
 // Leer el texto de los documentos de Especificaciones (nº 289), en el propio dispositivo y sin conexión: PDF, Word (.docx), Excel (.xlsx),
 // texto e imágenes. Las páginas escaneadas se reconocen con el mismo lector que los planos (OCR), de una en una y en segundo plano.
 // Resultado, en `meta` (no se sincroniza: cada dispositivo lee su archivo): { kind, pages, pending: [páginas por reconocer], error,
-// passages: [{ p: página, h: título del apartado, t: texto, b: [x0, y0, x1, y1] en 0-1 de la página }] }.
+// passages: [{ p: página, h: título del apartado, c: títulos de los que lo contienen, t: texto, b: [x0, y0, x1, y1] en 0-1 de la página }] }.
 
 import { db, fileBlob, specKey } from '../core/db.js';
 import { logError } from '../core/errors.js';
@@ -10,10 +10,11 @@ import { zipEntries, zipEntryBlob } from '../core/zip.js';
 import { loadPdfJs } from '../media/media.js';
 import { withDoc } from '../plans/hires.js';
 import { openPageReader } from '../plans/ocr.js';
-import { fold } from '../plans/plantext.js';
+import { fold } from './specwords.js';
 
 const MAX = 620; // letras por párrafo citado
 const MIN = 200;
+const READER = 2; // versión de la lectura: lo leído con otra se vuelve a leer (nº 290)
 const SCAN_MIN = 25; // con menos letras, la página es una imagen
 
 /** Tipo de documento por su extensión; null = se guarda, pero no se puede leer. */
@@ -25,7 +26,21 @@ export function specKind(name = '') {
 // ---------- De líneas a párrafos ----------
 const NUMBERED = /^(?:\d{1,2}(?:\.\d{1,3}){1,5}[.)]?|\d{1,2}[.)])\s+(?=[A-ZÁÉÍÓÚÑ¿])/;
 const NAMED = /^(CAP[IÍ]TULO|ANEXO|AP[EÉ]NDICE|SECCI[OÓ]N|T[IÍ]TULO|ART[IÍ]CULO)\b/i;
-const isHeading = (t) => t.length <= 110 && !/[.;,]$/.test(t) && (NUMBERED.test(t) || (NAMED.test(t) && t.length < 80));
+const SINGLE = /^\d{1,2}[.)]\s/; // «3. Concreto»: un apartado o un punto de una lista
+/** ¿Es un título? `next`: la línea siguiente. `big`: letra mayor que la del texto (solo se sabe en los PDF). */
+function isHeading(t, next = '', big = false) {
+  if (t.length > 110 || /[.;,:]$/.test(t) || !/\p{L}{3}/u.test(t)) return false;
+  if ((big && /^["«¿¡(]?[A-ZÁÉÍÓÚÑ\d]/.test(t)) || (NAMED.test(t) && t.length < 80)) return true;
+  if (!NUMBERED.test(t)) return false;
+  return !SINGLE.test(t) || t === t.toUpperCase() || (t.length <= 60 && !SINGLE.test(next) && /^["«¿(]?[A-ZÁÉÍÓÚÑ\d]/.test(next));
+}
+/** Entra en un apartado: `state.h`, su título; `state.c`, los de los apartados que lo contienen («5 Ductos» de «5.3 Aislamiento»). */
+function enter(state, t, level = (t.match(/^\d{1,2}(?:\.\d{1,3})*/)?.[0].split('.').length || 1)) {
+  state.path = (state.path || []).filter((x) => x.level < level);
+  state.c = state.path.map((x) => x.t).join(' · ');
+  state.path.push({ level, t });
+  state.h = t;
+}
 const TOC = /(\.{4,}|(?:\. ){4,}|…{2,}|_{4,})\s*\d+$/; // línea del índice: «5.3 Ductos ........ 34»
 
 /** Junta líneas { t, x0, y0, x1, y1 } (en 0-1 de la página `p`) en párrafos. `state.h`: apartado en el que se está. */
@@ -38,20 +53,34 @@ function toPassages(lines, p, state) {
     cur = null;
   };
   let last = null;
-  for (const l of lines) {
+  // La letra del texto: la altura con más letras de la página
+  const heights = new Map();
+  for (const l of lines) if (l.h) heights.set(Math.round(l.h * 2), (heights.get(Math.round(l.h * 2)) || 0) + l.t.length);
+  const normal = [...heights].sort((a, b) => b[1] - a[1])[0]?.[0] / 2 || 0;
+  state.normal = Math.max(state.normal || 0, normal && lines.length > 12 ? normal : 0) || normal;
+  let wasBig = false;
+  for (const [i, l] of lines.entries()) {
     const t = l.t.trim();
     if (!t || TOC.test(t)) continue;
+    const big = !!l.h && l.h > state.normal * 1.15;
     const high = Math.max(0.006, l.y1 - l.y0);
     const gap = last ? l.y0 - last.y1 : 0;
     last = l;
-    if (isHeading(t)) {
+    if (isHeading(t, lines[i + 1]?.t.trim(), big)) {
+      if (wasBig && big && cur && !cur.t && !NUMBERED.test(t) && gap < high && `${cur.h} ${t}`.length < 140) {
+        state.h = cur.h = state.path.at(-1).t = `${cur.h} ${t}`; // un título en dos líneas
+        cur.b = [Math.min(cur.b[0], l.x0), cur.b[1], Math.max(cur.b[2], l.x1), l.y1];
+        continue;
+      }
       flush();
-      state.h = t;
-      cur = { p, h: t, t: '', b: [l.x0, l.y0, l.x1, l.y1] };
+      enter(state, t);
+      wasBig = big;
+      cur = { p, h: t, c: state.c, t: '', b: [l.x0, l.y0, l.x1, l.y1] };
       continue;
     }
+    wasBig = false;
     if (cur && (cur.t.length > MAX || (cur.t.length > MIN && (gap > high * 0.9 || gap < -0.05)))) flush();
-    cur ||= { p, h: state.h, t: '', b: null };
+    cur ||= { p, h: state.h, c: state.c, t: '', b: null };
     cur.t = /[a-záéíóúñ]-$/.test(cur.t) && /^[a-záéíóúñ]/.test(t) ? cur.t.slice(0, -1) + t : cur.t ? `${cur.t}\n${t}` : t;
     cur.b = cur.b ? [Math.min(cur.b[0], l.x0), Math.min(cur.b[1], l.y0), Math.max(cur.b[2], l.x1), Math.max(cur.b[3], l.y1)] : [l.x0, l.y0, l.x1, l.y1];
   }
@@ -91,7 +120,7 @@ function pdfLines(items, vp, Util) {
   }
   if (cur) out.push(cur);
   const W = vp.width, H = vp.height;
-  return out.map((l) => ({ t: l.t.replace(/\s+/g, ' '), x0: l.x0 / W, x1: l.x1 / W, y0: (l.y - l.h) / H, y1: (l.y + l.h * 0.25) / H }));
+  return out.map((l) => ({ t: l.t.replace(/\s+/g, ' '), h: l.h, x0: l.x0 / W, x1: l.x1 / W, y0: (l.y - l.h) / H, y1: (l.y + l.h * 0.25) / H }));
 }
 
 const readPdf = (fileId) => withDoc(fileId, async (doc) => {
@@ -120,19 +149,19 @@ const tags = (node, name) => [...(node?.getElementsByTagNameNS('*', name) || [])
 const attr = (node, name) => [...(node?.attributes || [])].find((a) => a.localName === name)?.value || '';
 
 /** Filas de una tabla en párrafos que repiten la cabecera: así «espesor» y su valor quedan juntos. */
-function tablePassages(rows, p, h) {
+function tablePassages(rows, p, h, c) {
   const list = rows.map((r) => Array.from(r, (c) => (c || '').trim())).filter((r) => r.some(Boolean)).map((r) => r.slice(0, r.findLastIndex(Boolean) + 1).map((c) => c || '—').join(' · '));
   const out = [];
   const head = list.length > 2 && list[0].length < 300 ? list.shift() : '';
   let t = head;
   for (const row of list) {
     if (t.length > head.length && t.length + row.length > MAX) {
-      out.push({ p, h, t });
+      out.push({ p, h, c, t });
       t = head;
     }
     t += (t ? '\n' : '') + row;
   }
-  if (t) out.push({ p, h, t });
+  if (t) out.push({ p, h, c, t });
   return out;
 }
 
@@ -141,26 +170,28 @@ async function readDocx(blob) {
   if (!body) throw new Error('no es un documento de Word');
   const textOf = (node) => tags(node, '*').map((n) => (n.localName === 't' ? n.textContent : n.localName === 'tab' ? ' ' : n.localName === 'br' ? '\n' : '')).join('');
   const passages = [];
-  let h = '', t = '';
+  const state = { h: '' };
+  let t = '';
   const flush = () => {
-    if (t) passages.push({ p: 0, h, t });
+    if (t) passages.push({ p: 0, h: state.h, c: state.c, t });
     t = '';
   };
   const walk = (node) => {
     for (const el of node.children) {
       if (el.localName === 'tbl') {
         flush();
-        passages.push(...tablePassages(tags(el, 'tr').map((r) => [...r.children].filter((c) => c.localName === 'tc').map(textOf)), 0, h));
+        passages.push(...tablePassages(tags(el, 'tr').map((r) => [...r.children].filter((c) => c.localName === 'tc').map(textOf)), 0, state.h, state.c));
       } else if (el.localName === 'p') {
         const s = textOf(el).trim();
         if (!s) continue;
         const style = attr(tags(el, 'pStyle')[0], 'val');
         if (/^TOC|^TDC|^Tabladecontenido/i.test(style) || TOC.test(s)) continue;
-        if ((/^(heading|t[ií]?tulo|ttulo)\s*\d/i.test(style) && s.length < 200) || isHeading(s)) {
-          const bare = !t && passages.at(-1)?.h !== h && h;
+        const level = s.length < 200 && +style.match(/^(?:heading|t[ií]?tulo|ttulo)\s*(\d)/i)?.[1];
+        if (level || isHeading(s)) {
+          const bare = !t && passages.at(-1)?.h !== state.h && state.h;
           flush();
-          if (bare) passages.push({ p: 0, h: '', t: h });
-          h = s;
+          if (bare) passages.push({ p: 0, h: '', t: bare });
+          enter(state, s, level || undefined);
           continue;
         }
         if (t.length > MIN && t.length + s.length > MAX) flush();
@@ -227,7 +258,7 @@ const memo = new Map(); // fileId → índice leído
 export async function specText(spec) {
   if (!memo.has(spec.fileId)) {
     const saved = await db.metaGet(specKey(spec.fileId)).catch(() => null);
-    if (!saved) return null;
+    if (!saved || saved.v !== READER) return null;
     memo.set(spec.fileId, saved);
   }
   return memo.get(spec.fileId);
@@ -284,7 +315,14 @@ async function readOne(spec) {
   } catch (e) {
     data = { pages: 0, pending: [], passages: [], error: e?.name === 'PasswordException' ? 'Está protegido con contraseña' : 'El archivo está dañado o no se puede leer' };
   }
-  await store(spec, { kind, at: Date.now(), ...data });
+  // Las páginas escaneadas que ya se reconocieron con la versión anterior no se reconocen otra vez: tardan minutos
+  const old = await db.metaGet(specKey(spec.fileId)).catch(() => null);
+  const done = old && old.v !== READER ? data.pending.filter((n) => !old.pending.includes(n)) : [];
+  if (done.length) {
+    data.pending = data.pending.filter((n) => !done.includes(n));
+    data.passages = [...data.passages, ...old.passages.filter((x) => done.includes(x.p))].sort((a, b) => a.p - b.p);
+  }
+  await store(spec, { kind, v: READER, at: Date.now(), ...data, ...(old?.stopped && data.pending.length ? { stopped: true } : {}) });
   return memo.get(spec.fileId);
 }
 
@@ -334,7 +372,7 @@ async function readScans(spec) {
       canvas.width = canvas.height = 0;
       data = await specText(spec); // «Detener» pudo cambiarlo
       const before = data.passages.filter((x) => x.p < n);
-      const fresh = toPassages(lines, n, { h: before.at(-1)?.h || '' });
+      const fresh = toPassages(lines, n, { h: before.at(-1)?.h || '', c: before.at(-1)?.c || '' });
       data = { ...data, at: Date.now(), pending: data.pending.filter((x) => x !== n), passages: [...before, ...fresh, ...data.passages.filter((x) => x.p > n)] };
       if (!(await db.get('files', spec.fileId))) return;
       await store(spec, data);

@@ -3298,6 +3298,7 @@ button.run-row { cursor: pointer; }
 .spec-src > span { min-width: 0; }
 .spec-src strong { color: var(--accent); }
 .spec-quote { display: block; margin-top: 6px; line-height: 1.5; overflow-wrap: anywhere; white-space: pre-line; }
+.spec-quote b { font-weight: 600; }
 :is(.spec-quote, .spec-text) mark { background: color-mix(in srgb, #facc15 50%, transparent); color: inherit; border-radius: 3px; padding: 0 1px; }
 @media (hover: hover) and (pointer: fine) { .spec-hit:hover { border-color: var(--accent); } .spec-open:hover { background: var(--surface-2); } }
 

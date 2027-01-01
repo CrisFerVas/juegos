@@ -2812,3 +2812,15 @@ en el mismo commit que el cambio.
     - **Pantalla** (`views/specs.js`, `specchat.js`, `specreader.js`): en el teléfono, pestañas Documentos y Preguntar; en PC, juntos. La cita abre su página con el párrafo marcado. Las 20 últimas preguntas se recuerdan.
     - Común que se reutiliza: `zoomStage` (ampliar y mover, sacado de `photoannotate.js`) y `openPageReader` (`ocr.js`).
     - Pruebas: `specs.test.mjs` (teléfono y PC, con PDF, página escaneada, Word y Excel reales), permisos en `roles.test.js`, y en `overflow`, `roundtrip` y `security`.
+290. **Buscador de Especificaciones más preciso (v296)**: pidió un algoritmo mejor, también sin conexión. Primero se hizo un examen (`tests/fixtures/specexam.mjs`): cuatro documentos inventados, 153 preguntas con respuesta y 20 sin ella, escritas
+    como se preguntaría en obra. Resultado, antes → después: párrafo correcto el primero 130 → 146 de 153; entre los tres primeros 138 → 152; primero y presentado como respuesta segura 85 → 137; sin respuesta, dicho así, 18 → 19 de 20.
+    En las últimas 25 preguntas, escritas con el buscador ya ajustado: 21 → 23 el primero.
+    - **Qué medida se pregunta** (`expects` y `measures` en `project/specwords.js`): «¿qué voltaje…?» busca voltios aunque el párrafo no diga «voltaje»; «¿cada cuánto…?», una frecuencia o metros; «¿cuántas copias?», «tres copias».
+    - **Frase a frase**: los 80 mejores párrafos se releen por frases; gana el que junta los conceptos en una y trae el dato. Esa frase sale en negrita y el dato, señalado. Si el dato está en la frase siguiente, también entra.
+    - **Palabras**: familias con verbos irregulares («sueldan» y «soldadura»), unos 150 grupos de sinónimos, expresiones («pozo a tierra», «as built»), siglas que define el propio documento («UMA: …»), dos erratas en palabras largas.
+    - **Seguridad**: si falta lo principal de la pregunta o el párrafo no trae la medida, avisa de que no está seguro («color de las puertas» no lo contesta el color de las rejillas).
+    - **Lectura** (`spectext.js`, `READER` 2): en los PDF los títulos se reconocen por el tamaño de letra y cada párrafo sabe en qué apartados está; los puntos de una lista ya no se toman por títulos. Los documentos ya subidos se releen solos,
+      sin repetir el reconocimiento de las páginas escaneadas. Al cambiar la lectura, subir `READER`.
+    - Corregido: preguntar antes de que se leyera ningún documento dejaba el chat en «Buscando…» (v295). Y al terminar de leer, las respuestas que ya estaban se rehacen solas.
+    - No se usó un modelo de IA de significado: descargaría más de 100 MB y tardaría minutos en preparar cada documento en su teléfono.
+    - Pruebas: `specsearch.test.mjs` (el examen, sin navegador: falla si un cambio lo empeora) y la relectura en `specs.test.mjs`.
