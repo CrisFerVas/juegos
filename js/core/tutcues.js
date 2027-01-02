@@ -65,12 +65,13 @@ export const TUT_CUES = {
     ]
   },
   "anotar": {
-    "secs": 15,
+    "secs": 22,
     "cues": [
       [0, "Toca el lápiz para dibujar"],
       [2.3, "Dibuja con un dedo"],
       [4.9, "Cambia el color o la herramienta"],
-      [12.7, "Toca ✓ para terminar"]
+      [11.7, "Desliza para el grosor y la atenuación"],
+      [19.4, "Toca ✓ para terminar"]
     ]
   },
   "medir": {

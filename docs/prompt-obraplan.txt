@@ -90,7 +90,8 @@ numeradas y dime en qué orden van. Todo el texto de la interfaz y los comentari
   la tarea). Tocar un pin abre la ficha de la tarea (sección 7).
 - Deshacer/rehacer común para anotaciones, fotos del plano y pines movidos.
 - ANOTACIONES (coordenadas normalizadas 0-1, en SVG): lápiz, rotulador fluorescente, línea, flecha, rectángulo,
-  elipse, nube de revisión, texto y borrador; 10 colores y 3 grosores. En la barra vertical, las herramientas se
+  elipse, nube de revisión, texto y borrador; 10 colores y deslizadores de
+  grosor, tamaño de letra y atenuación del resaltado, también para lo ya dibujado. En la barra vertical, las herramientas se
   agrupan y despliegan hacia la izquierda (dibujo, formas, medición, color/grosor). Lupa junto al dedo al
   dibujar en táctil. Pulsación larga sobre una anotación: seleccionar, mover, redimensionar, cambiar color,
   borrar y COPIAR (la copia aparece desplazada y seleccionada para arrastrarla). Herramienta "recortar resaltado"

@@ -4,7 +4,7 @@
 import { STATUSES } from '../core/db.js';
 import { esc } from '../core/ui.js';
 import { icon } from '../core/icons.js';
-import { MARKUP_TOOLS, MARKUP_COLORS, MARKUP_WIDTHS } from '../plans/markup.js';
+import { MARKUP_TOOLS, MARKUP_COLORS } from '../plans/markup.js';
 import { normPath } from '../plans/folders.js';
 import { ICON_LINK, ICON_ATTACH } from '../plans/linkpins.js';
 import { sheetLabel } from './sheetpicker.js';
@@ -153,6 +153,7 @@ export function viewerHTML({ ctx, sheet, src, W, H, versions, docSiblings, pageI
           </div>` : ''}
           <div class="markup-bar hidden" id="sel-bar" role="toolbar" aria-label="Anotación seleccionada">
             <div class="markup-group sel-head"><span class="sel-label">Seleccionada</span><div class="sel-info" id="sel-info" aria-live="polite"></div></div>
+            <div class="style-sliders" id="sel-sliders"></div>
             <div class="markup-group">
               ${MARKUP_COLORS.map((c) => `<button class="markup-color" data-sel-color="${c.c}" style="--mc:${c.c}" title="${c.n}" aria-label="Cambiar a ${c.n}"></button>`).join('')}
             </div>
@@ -171,10 +172,10 @@ export function viewerHTML({ ctx, sheet, src, W, H, versions, docSiblings, pageI
                 ${railTool('text')}
                 ${railGroup('measure', 'Medir y calibrar', ['measure', 'path', 'area', 'calibrate'])}
                 <div class="rail-group" data-group="style">
-                  <button class="rail-btn rail-color" data-group-btn="style" title="Color y grosor" aria-label="Color y grosor"><span class="color-dot"></span></button>
+                  <button class="rail-btn rail-color" data-group-btn="style" title="Color, grosor y letra" aria-label="Color, grosor y letra"><span class="color-dot"></span></button>
                   <div class="flyout flyout-style">
                     <div class="flyout-colors">${MARKUP_COLORS.map((c) => `<button class="markup-color" data-color="${c.c}" style="--mc:${c.c}" title="${c.n}" aria-label="Color ${c.n}"></button>`).join('')}</div>
-                    <div class="flyout-widths">${MARKUP_WIDTHS.map((w) => `<button class="markup-width" data-width="${w.w}" title="${w.n}" aria-label="Grosor ${w.n}"><span style="height:${w.w + 1}px"></span></button>`).join('')}</div>
+                    <div class="style-sliders" data-sliders></div>
                   </div>
                 </div>
                 <span class="rail-sep"></span>

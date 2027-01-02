@@ -172,6 +172,8 @@ test('descargar un plano cuyo PDF está protegido: sale el dibujo, no una hoja e
     const p = await createProject({ name: 'Protegido' });
     const { pdf, sheets: [s] } = await fileToSheets(new File([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], 'e.pdf', { type: 'application/pdf' }), () => {});
     const sheet = { id: 's1', projectId: p.id, name: 'Plano', fileId: await saveFile(p.id, s.blob, 'a'), pdfFileId: await saveFile(p.id, pdf, 'b'), pdfPage: 1, width: s.width, height: s.height };
+    const { db } = await import('/js/core/db.js');
+    await db.put('markups', { id: 'z1', projectId: p.id, sheetId: 's1', type: 'zone', color: '#db2777', opacity: 0.11, width: 0.004, createdAt: 1, points: [[0.3, 0.3], [0.5, 0.3], [0.5, 0.5]] });
     const u = new Uint8Array(await (await buildSheetsPdf({ project: p, tasks: [], rfis: [] }, [sheet])).arrayBuffer());
     let r = '';
     for (let i = 0; i < u.length; i += 8192) r += String.fromCharCode(...u.subarray(i, i + 8192));
@@ -181,6 +183,9 @@ test('descargar un plano cuyo PDF está protegido: sale el dibujo, no una hoja e
   const doc = await PDFDocument.load(Buffer.from(out, 'base64'));
   const images = doc.getPage(0).node.Resources().lookup(PDFName.of('XObject'))?.keys().length || 0;
   assert.equal(images, 1, 'la hoja debe llevar la imagen del plano');
+  const states = doc.getPage(0).node.Resources().lookup(PDFName.of('ExtGState'));
+  const alphas = states.keys().map((k) => states.lookup(k).lookup(PDFName.of('ca'))?.asNumber());
+  assert.ok(alphas.some((a) => Math.abs(a - 0.11) < 0.001), `la atenuación elegida sale en el PDF (nº 297): ${alphas}`);
   await expectNoErrors(page, errors);
   await context.close();
 });

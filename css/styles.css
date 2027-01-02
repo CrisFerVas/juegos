@@ -582,10 +582,7 @@ fieldset.plain:disabled input, fieldset.plain:disabled select, fieldset.plain:di
 .markup-tool:disabled { opacity: .35; cursor: default; }
 .markup-color { width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--border); background: var(--mc); cursor: pointer; margin: 0 2px; flex: none; }
 .markup-color.active { outline: 3px solid var(--accent); outline-offset: 2px; }
-.markup-width { width: 34px; height: 34px; display: grid; place-items: center; border: 0; border-radius: var(--radius); background: transparent; cursor: pointer; }
-.markup-width span { display: block; width: 20px; border-radius: var(--radius-sm); background: var(--text); }
-.markup-width.active { background: var(--accent-soft); }
-.markup-tool:focus-visible, .markup-color:focus-visible, .markup-width:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.markup-tool:focus-visible, .markup-color:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (max-width: 900px) {
   .markup-bar { left: 8px; right: 8px; transform: none; max-width: none; bottom: 8px; }
 }
@@ -1051,10 +1048,6 @@ a.folder-card.folder-row { display: flex; }
 .flyout-style { flex-direction: column; align-items: stretch; gap: 8px; padding: 10px; }
 .flyout-colors { display: grid; grid-template-columns: repeat(5, 32px); gap: 8px; }
 .flyout-colors .markup-color { width: 32px; height: 32px; margin: 0; border-color: rgba(255, 255, 255, .3); }
-.flyout-widths { display: flex; justify-content: space-between; }
-.flyout-widths .markup-width { width: 52px; height: 36px; }
-.flyout-widths .markup-width span { width: 26px; }
-.flyout-widths .markup-width.active { background: var(--surface-2); }
 .markup-layer { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
 .markup-layer > * { pointer-events: auto; }
 .markup-ctx {
@@ -1726,7 +1719,6 @@ html[data-nav="sheet"] #view > *, #view.entered > *, #view.entered .folder-body 
   .flyout-style { padding: 8px; gap: 6px; }
   .flyout-colors { grid-template-columns: repeat(5, 28px); gap: 6px; }
   .flyout-colors .markup-color { width: 28px; height: 28px; }
-  .flyout-widths .markup-width { height: 30px; }
   .rail-group.open > .flyout { animation: fly-up .15s var(--ease-spring); }
   @keyframes fly-up { from { opacity: 0; transform: translateY(8px) scale(.94); } to { transform: none; } }
   .flyout-style { max-height: calc(100vh - 150px); overflow: auto; }
@@ -1837,9 +1829,7 @@ html[data-nav="sheet"] #view > *, #view.entered > *, #view.entered .folder-body 
 .config-card label.check { display: flex; align-items: center; gap: 8px; font-size: var(--fs-small); } .config-card label.check input { width: auto; margin: 0; }
 /* Desplegables de cristal (nº 76): el texto y los iconos siguen al cristal (tema), no a la barra (nº 85) */
 .flyout, .flyout .markup-tool, .flyout-item { color: var(--text); }
-.flyout-widths .markup-width span { background: var(--text); }
 .flyout .markup-tool:hover, .flyout-item:hover { background: color-mix(in srgb, var(--text) 10%, transparent); }
-.flyout-widths .markup-width.active { background: color-mix(in srgb, var(--text) 14%, transparent); }
 .flyout .markup-tool.active, .flyout-item.active { color: var(--on-accent); }
 .flyout-colors .markup-color { border-color: color-mix(in srgb, var(--text) 25%, transparent); }
 /* Contraste en los temas claros (nº 85): inspección automática de textos e iconos en los 4 temas, móvil y PC */
@@ -3476,3 +3466,19 @@ button.run-row { cursor: pointer; }
 .logo-preview .muted { color: #475569; } /* el hueco del logo es blanco también con el tema oscuro */
 :root[data-theme="dark"] :is(.spec-quote, .spec-text, .tr-snip) mark { background: color-mix(in srgb, #facc15 32%, transparent); }
 .sidebar .nav-item.active .beta-tag { color: inherit; }
+
+/* nº 297 · Deslizadores de grosor, letra y atenuación: en la barra de la selección y en «Color, grosor y letra» */
+.style-sliders { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.style-slider { display: grid; grid-template-columns: auto 44px; align-items: center; margin: 0; font-size: var(--fs-label); color: var(--text); }
+.style-slider output { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+.style-slider input { grid-column: 1 / -1; grid-row: 2; }
+.style-slider input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 32px; margin: 0; padding: 0; border: 0; background: transparent; cursor: pointer; touch-action: none; }
+.style-slider input::-webkit-slider-runnable-track { height: 6px; border-radius: var(--radius-sm); background: color-mix(in srgb, var(--text) 22%, transparent); }
+.style-slider input::-moz-range-track { height: 6px; border-radius: var(--radius-sm); background: color-mix(in srgb, var(--text) 22%, transparent); }
+.style-slider input::-webkit-slider-thumb { -webkit-appearance: none; width: 24px; height: 24px; margin-top: -9px; border: 3px solid var(--surface); border-radius: 50%; background: var(--accent); box-shadow: var(--shadow-sm); }
+.style-slider input::-moz-range-thumb { width: 18px; height: 18px; border: 3px solid var(--surface); border-radius: 50%; background: var(--accent); box-shadow: var(--shadow-sm); }
+.style-slider input:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: var(--radius); }
+#sel-sliders { flex: 1 1 100%; padding: 2px 10px; }
+#sel-sliders .style-slider { grid-template-columns: 112px 1fr 44px; gap: 10px; }
+#sel-sliders .style-slider input { grid-column: 2; grid-row: 1; }
+@media (orientation: landscape) and (max-height: 540px) { #sel-sliders { flex-direction: row; gap: 20px; } #sel-sliders .style-slider { flex: 1; grid-template-columns: auto minmax(80px, 1fr) 44px; } }

@@ -15,7 +15,7 @@ after(async () => {
 
 const marks = (page) => page.evaluate(async () => {
   const { db } = await import('/js/core/db.js');
-  return (await db.byProject('markups', window.__pid)).filter((m) => m.sheetId === `photo:${window.__file}`).map(({ type, text, color, points, width }) => ({ type, text, color, points, width }));
+  return (await db.byProject('markups', window.__pid)).filter((m) => m.sheetId === `photo:${window.__file}`).map(({ type, text, color, points, width, fontSize }) => ({ type, text, color, points, width, fontSize }));
 });
 async function openEditor(page) {
   await page.evaluate(async (pid) => {
@@ -101,6 +101,14 @@ for (const desktop of [false, true]) {
     await page.click('[data-group-btn=style]');
     await page.click('.pe-rail [data-color="#16a34a"]');
     await until(page, async () => (await (await import('/js/core/db.js')).db.byProject('markups', window.__pid)).some((x) => x.type === 'dim' && x.color === '#16a34a'));
+
+    // Con la medida elegida, los deslizadores cambian su grosor y su letra (nº 297)
+    [m] = await marks(page);
+    await page.click('[data-group-btn=style]');
+    assert.deepEqual(await page.locator('.pe-rail [data-style]').evaluateAll((l) => l.map((i) => i.dataset.style)), ['width', 'letter']);
+    for (const key of ['width', 'letter']) await page.locator(`.pe-rail [data-style=${key}]`).fill('190');
+    await until(page, async ([w, fs]) => (await (await import('/js/core/db.js')).db.byProject('markups', window.__pid)).some((x) => x.type === 'dim' && x.width > w * 1.5 && x.fontSize > fs * 1.5), [m.width, m.fontSize]);
+    await page.click('[data-group-btn=style]');
 
     // Papelera con algo elegido lo borra; deshacer lo devuelve; sin nada elegido, borra lo que se toque
     await page.click('#pe-del');

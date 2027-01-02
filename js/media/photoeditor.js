@@ -5,7 +5,8 @@ import { db, fileBlob } from '../core/db.js';
 import { toast, trackOverlay, listenWhile, fmtDateTime, esc, fileSafe, download } from '../core/ui.js';
 import { icon } from '../core/icons.js';
 import { logError } from '../core/errors.js';
-import { MARKUP_TOOLS, MARKUP_COLORS, MARKUP_WIDTHS } from '../plans/markup.js';
+import { MARKUP_TOOLS, MARKUP_COLORS } from '../plans/markup.js';
+import { createStyleSliders } from '../plans/stylesliders.js';
 import { createLoupe } from '../plans/loupe.js';
 import { shareFile } from '../backup/backuppdf.js';
 import { mountAnnotatedPhoto, flattenAnnotatedPhoto, onTap, photoWheel, MAX_ZOOM } from './photoannotate.js';
@@ -62,10 +63,10 @@ export function openPhotoAnnotator(ctx, fileId) {
             ${railTool('dim')}
             ${railTool('text')}
             <div class="rail-group" data-group="style">
-              <button type="button" class="rail-btn" data-group-btn="style" title="Color y grosor" aria-label="Color y grosor"><span class="color-dot"></span></button>
+              <button type="button" class="rail-btn" data-group-btn="style" title="Color, grosor y letra" aria-label="Color, grosor y letra"><span class="color-dot"></span></button>
               <div class="flyout flyout-style">
                 <div class="flyout-colors">${MARKUP_COLORS.map((c) => `<button type="button" class="markup-color" data-color="${c.c}" style="--mc:${c.c}" title="${c.n}" aria-label="Color ${c.n}"></button>`).join('')}</div>
-                <div class="flyout-widths">${MARKUP_WIDTHS.map((w) => `<button type="button" class="markup-width" data-width="${w.w}" title="${w.n}" aria-label="Grosor ${w.n}"><span style="height:${w.w + 1}px"></span></button>`).join('')}</div>
+                <div class="style-sliders" data-sliders></div>
               </div>
             </div>
             ${railTool('hand')}
@@ -97,6 +98,7 @@ export function openPhotoAnnotator(ctx, fileId) {
     const closeFlyouts = () => rail.querySelectorAll('.rail-group.open').forEach((g) => g.classList.remove('open'));
     /** Con la barra plegada no hay herramienta (nº 275): los dedos solo mueven y amplían la foto. */
     const viewing = () => rail.classList.contains('collapsed');
+    const sliders = createStyleSliders(rail.querySelector('[data-sliders]'), layer);
     const sync = () => {
       const s = layer.settings;
       const sel = layer.selected();
@@ -110,7 +112,7 @@ export function openPhotoAnnotator(ctx, fileId) {
       rail.querySelector('.color-dot').style.background = color;
       rail.querySelectorAll('[data-tool]').forEach((b) => b.classList.toggle('active', b.dataset.tool === s.tool));
       rail.querySelectorAll('[data-color]').forEach((b) => b.classList.toggle('active', b.dataset.color === color));
-      rail.querySelectorAll('[data-width]').forEach((b) => b.classList.toggle('active', Number(b.dataset.width) === s.width));
+      sliders.sync();
       $('#pe-del').classList.toggle('active', s.tool === 'eraser');
       $('#pe-undo').disabled = !layer.canUndo();
       $('#pe-redo').disabled = !layer.canRedo();
@@ -127,6 +129,7 @@ export function openPhotoAnnotator(ctx, fileId) {
       sync();
     };
     layer.onSelectionChange(sync);
+    layer.onSelectionZoom(() => sliders.sync());
     rail.querySelectorAll('[data-tool]').forEach((b) => onTap(b, () => { closeFlyouts(); pick(b.dataset.tool); }));
     rail.querySelectorAll('[data-group-btn]').forEach((b) => onTap(b, () => {
       const g = b.dataset.groupBtn;
@@ -140,12 +143,6 @@ export function openPhotoAnnotator(ctx, fileId) {
       closeFlyouts();
       layer.setColor(b.dataset.color);
       await layer.recolorSelected(b.dataset.color);
-      sync();
-    }));
-    rail.querySelectorAll('[data-width]').forEach((b) => onTap(b, async () => {
-      closeFlyouts();
-      layer.setWidth(Number(b.dataset.width));
-      await layer.rewidthSelected(Number(b.dataset.width));
       sync();
     }));
     let before = 'pen'; // herramienta a la que se vuelve al soltar la papelera

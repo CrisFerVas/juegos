@@ -257,6 +257,18 @@ const SCENES = {
       await sleep(600);
       await t.tap('.flyout [data-tool="marker"]');
       await sleep(500);
+      await t.tap('[data-group-btn="style"]');
+      await sleep(600);
+      t.say('Desliza para el grosor y la atenuación');
+      for (const [key, to] of [['width', 0.8], ['fade', 0.3]]) {
+        const b = await t.page.locator(`#markup-bar [data-style="${key}"]`).boundingBox();
+        const from = Number(await t.page.locator(`#markup-bar [data-style="${key}"]`).inputValue()) / 200;
+        const at = (f) => [b.x + 12 + (b.width - 24) * f, b.y + b.height / 2];
+        await t.drag([at(from), at(to)], 900);
+        await sleep(600);
+      }
+      await t.tap('[data-group-btn="style"]');
+      await sleep(400);
       await t.drag([[50, 500], [250, 500]], 900);
       await sleep(800);
       t.say('Toca ✓ para terminar');

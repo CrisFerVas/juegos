@@ -2859,3 +2859,10 @@ en el mismo commit que el cambio.
     y melocotón muy suave, botones naranja) y **Aurora** (`aurora-claro`: encabezados `#3b1f63`, el mismo degradado en pastel, botones ámbar).
     - Sus identificadores son distintos de los oscuros porque `data-colors` no mira el tema. Los botones naranja y ámbar llevan texto oscuro (`--on-btn`), como en oscuro; los textos de acento son más oscuros que los botones para que se lean.
     - Pruebas: «aspecto» recorre los siete en teléfono y PC y mide también el acento sobre su fondo suave; axe-core sin fallos de contraste.
+297. **Deslizadores de grosor, letra y atenuación (v303)**: con una captura de la barra «Seleccionada» pidió cambiar deslizando el grosor de una línea ya hecha, el tamaño de un texto y el grosor y la atenuación de un resaltado.
+    - En la barra de la selección y en «Color, grosor y letra» (donde sustituyen a los tres grosores fijos), en los planos y en las fotos: líneas y formas, **Grosor**; texto, **Tamaño de letra**; rotulador y zona, **Grosor** y **Atenuación**
+      (0-95 %, más = más tenue); medidas ya hechas, grosor y letra. `js/plans/stylesliders.js` los pinta y `styles()` de `markup.js` dice cuáles tocan.
+    - Se ve al instante mientras se desliza (solo se redibuja esa anotación) y se guarda **una vez al soltar**: un solo paso de deshacer. El recorrido de los tamaños es proporcional y va en píxeles de pantalla, como al dibujar; se recoloca al
+      ampliar, y se alarga si la línea se hizo con otro zoom.
+    - Dato nuevo `opacity` en rotulador y zona (`inkOpacity`; sin él, la de siempre), también en el PDF exportado y en `CODE_KEY`. El rotulador, la letra y el lápiz recuerdan cada uno su tamaño.
+    - Pruebas: arrastre real con dedo y ratón en `viewer.test.mjs` (línea, zona, texto y lo siguiente que se dibuja), `photoeditor` y la atenuación en el PDF (`correctness`). Tutorial «Dibujar y resaltar» grabado de nuevo.

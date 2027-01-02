@@ -1149,3 +1149,125 @@ test('visor: el PDF a la vista sigue nítido aunque se lean otros PDF en segundo
   await expectNoErrors(page, errors);
   await context.close();
 });
+
+for (const desktop of [false, true]) {
+  test(`deslizadores de grosor, letra y atenuación (nº 297): selección y lo siguiente que se dibuje (${desktop ? 'PC' : 'teléfono'})`, async () => {
+    const { page, context, errors } = await newPhone(browser, { desktop });
+    const shot = async (n) => process.env.SHOTS && page.screenshot({ path: `${process.env.SHOTS}/${n}-${desktop ? 'pc' : 'tel'}.png` });
+    await openApp(page, server.url);
+    const pid = await loadDemo(page);
+    const sid = await page.evaluate(async (p) => {
+      const { db } = await import('/js/core/db.js');
+      const s = (await db.byProject('sheets', p))[0];
+      const base = { projectId: p, sheetId: s.id, color: '#db2777', createdAt: Date.now() };
+      await db.put('markups', { ...base, id: 'd-rect', type: 'rect', points: [[0.2, 0.2], [0.45, 0.35]], width: 0.004 });
+      await db.put('markups', { ...base, id: 'd-zone', type: 'zone', points: [[0.55, 0.2], [0.8, 0.2], [0.8, 0.35], [0.55, 0.35]], width: 0.004 });
+      await db.put('markups', { ...base, id: 'd-text', type: 'text', text: 'Ducto', points: [[0.3, 0.5]], width: 0, fontSize: 0.05 });
+      await db.put('markups', { ...base, id: 'd-xss', type: 'marker', points: [[0.1, 0.1], [0.12, 0.1]], width: 0.004, opacity: '"/><img src=x onerror=alert(1)>' });
+      return s.id;
+    }, pid);
+    const doc = (id) => page.evaluate((i) => import('/js/core/db.js').then((m) => m.db.get('markups', i)), id);
+    const saved = (id, key, was) => until(page, ([i, k, w]) => import('/js/core/db.js').then((m) => m.db.get('markups', i)).then((d) => d && d[k] !== undefined && d[k] !== w), [id, key, was]);
+    await page.goto(`${server.url}#/p/${pid}/plans/${sid}`);
+    await page.waitForSelector('#stage img', { timeout: 15000 });
+    await settle(page);
+    await page.waitForFunction(() => document.querySelectorAll('.markups-saved > *').length === 4);
+    await page.waitForTimeout(400);
+    assert.equal(await page.locator('.markups-saved img').count(), 0, 'una opacidad manipulada no entra en la página');
+    const img = await page.locator('#stage img').boundingBox();
+    const pick = async (x, y) => {
+      if (await page.locator('#sel-bar:not(.hidden)').count()) await page.click('#sel-done');
+      await page.mouse.move(img.x + img.width * x, img.y + img.height * y);
+      await page.mouse.down();
+      await page.waitForTimeout(700);
+      await page.mouse.up();
+      await page.waitForSelector('#sel-bar:not(.hidden)');
+    };
+    const keys = (host) => page.locator(`${host} [data-style]`).evaluateAll((l) => l.map((i) => i.dataset.style));
+    /** Arrastra de verdad el mando hasta `to` (0-1); con el dedo en el teléfono. */
+    const slide = async (sel, to, mid = () => {}) => {
+      const l = page.locator(sel);
+      const b = await l.boundingBox();
+      const pos = Number(await l.inputValue()) / 200;
+      const x = (f) => b.x + 12 + (b.width - 24) * f, y = b.y + b.height / 2;
+      if (desktop) {
+        await page.mouse.move(x(pos), y);
+        await page.mouse.down();
+        await page.mouse.move(x(to), y, { steps: 8 });
+        await mid();
+        await page.mouse.up();
+      } else {
+        const cdp = await context.newCDPSession(page);
+        const touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([px, py]) => ({ x: px, y: py })) });
+        await touch('touchStart', [[x(pos), y]]);
+        for (let i = 1; i <= 8; i++) await touch('touchMove', [[x(pos + ((to - pos) * i) / 8), y + i]]);
+        await mid();
+        await touch('touchEnd', []);
+      }
+      await page.waitForTimeout(80);
+    };
+    const view = () => page.locator('#stage').evaluate((el) => el.style.transform);
+
+    // Línea: se ve cambiar mientras se desliza, se guarda una vez al soltar y se deshace de una vez
+    await pick(0.2, 0.28);
+    assert.deepEqual(await keys('#sel-sliders'), ['width']);
+    const still = await view();
+    const drawn = () => page.locator('[data-markup="d-rect"] rect').getAttribute('stroke-width').then(Number);
+    const thin = await drawn();
+    await slide('#sel-sliders [data-style="width"]', 0.95, async () => {
+      assert.ok(await drawn() > thin * 3, 'se ve al instante');
+      assert.equal((await doc('d-rect')).width, 0.004, 'no se guarda a cada paso');
+    });
+    await saved('d-rect', 'width', 0.004);
+    const thick = (await doc('d-rect')).width;
+    assert.ok(thick > 0.012, String(thick));
+    assert.equal(await view(), still, 'el plano no se mueve al deslizar');
+    await shot('linea');
+    await page.keyboard.press('Control+z');
+    await until(page, () => import('/js/core/db.js').then((m) => m.db.get('markups', 'd-rect')).then((d) => d.width === 0.004));
+    await page.keyboard.press('Control+y');
+    await saved('d-rect', 'width', 0.004);
+
+    // Resaltado: grosor y atenuación
+    await pick(0.67, 0.28);
+    assert.deepEqual(await keys('#sel-sliders'), ['width', 'fade']);
+    await slide('#sel-sliders [data-style="fade"]', 0.9);
+    await saved('d-zone', 'opacity');
+    const faded = (await doc('d-zone')).opacity;
+    assert.ok(faded > 0.08 && faded < 0.25, String(faded));
+    assert.equal(Number(await page.locator('[data-markup="d-zone"] path').getAttribute('fill-opacity')), faded);
+    await shot('zona');
+
+    // Texto: solo el tamaño de la letra
+    await pick(0.33, 0.495);
+    assert.deepEqual(await keys('#sel-sliders'), ['letter']);
+    await slide('#sel-sliders [data-style="letter"]', 0.1);
+    await saved('d-text', 'fontSize', 0.05);
+    assert.ok((await doc('d-text')).fontSize < 0.03);
+    // Todo cabe en pantalla
+    const bar = await page.locator('#sel-bar').boundingBox(), vp = page.viewportSize();
+    assert.ok(bar.x >= 0 && bar.x + bar.width <= vp.width && bar.y + bar.height <= vp.height);
+    await page.click('#sel-done');
+
+    // Lo siguiente que se dibuje: el rotulador sale con lo elegido, que no cambia el grosor del lápiz
+    await page.click('#markup-mode');
+    await page.click('[data-group-btn="draw"]');
+    await page.click('.flyout [data-tool="marker"]');
+    await page.click('[data-group-btn="style"]');
+    assert.deepEqual(await keys('#markup-bar'), ['width', 'fade']);
+    await slide('#markup-bar [data-style="fade"]', 0.2);
+    await slide('#markup-bar [data-style="width"]', 0.8);
+    assert.ok(await page.locator('.rail-group.open .flyout-style').count(), 'el menú sigue abierto al deslizar');
+    await shot('menu');
+    const set = await page.evaluate(() => JSON.parse(localStorage.getItem('obraplan.markup')));
+    assert.ok(set.marker > 40 && set.width === 4 && set.fade < 0.3, JSON.stringify(set));
+    await page.click('[data-group-btn="style"]');
+    await page.mouse.move(img.x + img.width * 0.2, img.y + img.height * 0.7);
+    await page.mouse.down();
+    await page.mouse.move(img.x + img.width * 0.5, img.y + img.height * 0.7, { steps: 6 });
+    await page.mouse.up();
+    await until(page, () => import('/js/core/db.js').then((m) => m.db.all('markups')).then((l) => l.some((x) => x.type === 'marker' && x.opacity > 0.7)));
+    await expectNoErrors(page, errors);
+    await context.close();
+  });
+}

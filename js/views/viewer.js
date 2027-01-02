@@ -16,6 +16,7 @@ import { mountSheetName, swapViewer } from '../plans/sheetname.js';
 import { fitBox, mountArrival } from '../plans/sheetpreview.js';
 import { loadPhotoPins, addPhotoPin, openPhotoViewer, photoPinMenu, deletePhotoPin } from '../plans/photopins.js';
 import { createMarkupLayer, MARKUP_COLORS } from '../plans/markup.js';
+import { createStyleSliders } from '../plans/stylesliders.js';
 import { openExportDialog } from '../plans/exportplan.js';
 import { createFindBar } from '../plans/findtext.js';
 import { mountAutoLinks } from '../plans/autolinks.js';
@@ -369,12 +370,16 @@ export async function renderViewer(view, ctx, sheetId, params) {
   const selBar = view.querySelector('#sel-bar');
   const selInfo = view.querySelector('#sel-info');
   selBar.addEventListener('pointerdown', (e) => e.stopPropagation());
+  const selSliders = createStyleSliders(view.querySelector('#sel-sliders'), markup);
+  const toolSliders = createStyleSliders(markupBar.querySelector('[data-sliders]'), markup);
+  markup.onSelectionZoom(() => selSliders.sync());
   markup.onSelectionChange((m) => {
     selBar.classList.toggle('hidden', !m);
     markupBar.classList.toggle('hidden', !!m || state.mode !== 'draw');
     if (m) {
       selBar.querySelectorAll('[data-sel-color]').forEach((b) => b.classList.toggle('active', b.dataset.selColor === m.color));
       selInfo.innerHTML = markupInfoHTML(m);
+      selSliders.sync();
       showHint('Arrastra para mover · usa los círculos para cambiar el tamaño');
     } else if (state.mode === 'draw') syncMarkupBar();
     else showHint('');
@@ -406,7 +411,7 @@ export async function renderViewer(view, ctx, sheetId, params) {
     const s = markup.settings;
     markupBar.querySelectorAll('[data-tool]').forEach((b) => b.classList.toggle('active', b.dataset.tool === s.tool));
     markupBar.querySelectorAll('[data-color]').forEach((b) => b.classList.toggle('active', b.dataset.color === s.color));
-    markupBar.querySelectorAll('[data-width]').forEach((b) => b.classList.toggle('active', Number(b.dataset.width) === s.width));
+    toolSliders.sync();
     // Grupos de la barra: muestran la herramienta elegida (o la última usada del grupo)
     for (const [g, tools] of Object.entries(RAIL_GROUPS)) {
       // El recorte (experimental) no queda como herramienta por defecto del grupo: solo se activa eligiéndolo (nº 186)
@@ -471,7 +476,7 @@ export async function renderViewer(view, ctx, sheetId, params) {
     }
     if (!wasOpen) wrap.classList.add('open');
   }));
-  markupBar.querySelectorAll('[data-color], [data-width]').forEach((b) => b.addEventListener('click', closeFlyouts));
+  markupBar.querySelectorAll('[data-color]').forEach((b) => b.addEventListener('click', closeFlyouts));
   view.querySelector('#markup-finish').onclick = async () => { await markup.finishMulti({ fromButton: true }); syncMarkupBar(); };
   /** Recuadro de recorte inicial: en el centro de la zona visible del plano. */
   function startClipWindow() {
@@ -546,7 +551,6 @@ export async function renderViewer(view, ctx, sheetId, params) {
     if (mm && canvas.isConnected) scaleChanged();
   }).catch(logError('Visor: escala del plano'));
   markupBar.querySelectorAll('[data-color]').forEach((b) => (b.onclick = () => { markup.setColor(b.dataset.color); syncMarkupBar(); }));
-  markupBar.querySelectorAll('[data-width]').forEach((b) => (b.onclick = () => { markup.setWidth(Number(b.dataset.width)); syncMarkupBar(); }));
   // Con un recorrido o una línea múltiple a medias, ↶ quita su último punto
   view.querySelector('#markup-undo').onclick = () => (markup.popVertex() ? syncMarkupBar() : undoHist());
   view.querySelector('#markup-redo').onclick = () => redoHist();

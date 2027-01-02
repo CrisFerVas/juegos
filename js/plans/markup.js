@@ -12,7 +12,13 @@ export const MARKUP_COLORS = [
   { c: '#16a34a', n: 'Verde' }, { c: '#06b6d4', n: 'Turquesa' }, { c: '#2563eb', n: 'Azul' },
   { c: '#7c3aed', n: 'Violeta' }, { c: '#db2777', n: 'Rosa' }, { c: '#111827', n: 'Negro' }, { c: '#ffffff', n: 'Blanco' },
 ];
-export const MARKUP_WIDTHS = [{ w: 2, n: 'Fino' }, { w: 4, n: 'Medio' }, { w: 8, n: 'Grueso' }]; // px de pantalla
+/** Opacidad de un resaltado (rotulador o zona): la que eligió el usuario con «Atenuación» o la de siempre (nº 297). */
+export function inkOpacity(m) {
+  const v = Number(m.opacity);
+  return v > 0 && v <= 1 ? v : m.type === 'zone' ? 0.35 : 0.38;
+}
+/** Opacidad del borde de una zona resaltada: algo más marcado que su interior. */
+export const zoneEdge = (m) => Math.min(1, Math.round((inkOpacity(m) + 0.2) * 1e3) / 1e3);
 
 const ic = (d) => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 export const MARKUP_TOOLS = [
@@ -95,7 +101,7 @@ export function createMarkupLayer({ ctx, sheet, stage, getScale, getCalibration 
     redoStack.length = 0;
     onRecord(); // p. ej. el visor lleva un historial común con sus propias acciones
   };
-  const settings = { tool: 'pen', color: MARKUP_COLORS[0].c, width: MARKUP_WIDTHS[1].w };
+  const settings = { tool: 'pen', color: MARKUP_COLORS[0].c, width: 4 }; // grosor en px de pantalla; `marker`, `letter` y `fade`: rotulador, letra y atenuación (nº 297)
   try {
     Object.assign(settings, JSON.parse(localStorage.getItem(store) || '{}'));
   } catch {
@@ -222,7 +228,7 @@ export function createMarkupLayer({ ctx, sheet, stage, getScale, getCalibration 
         inner = `<path d="${smoothPath(pts)}" ${common}/>`;
         break;
       case 'marker':
-        inner = `<path d="${smoothPath(pts)}" stroke="${color}" stroke-width="${sw}" stroke-opacity="0.38" fill="none" stroke-linecap="square" stroke-linejoin="round"/>`;
+        inner = `<path d="${smoothPath(pts)}" stroke="${color}" stroke-width="${sw}" stroke-opacity="${inkOpacity(m)}" fill="none" stroke-linecap="square" stroke-linejoin="round"/>`;
         break;
       case 'line':
         inner = `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" ${common}/>`;
@@ -231,12 +237,12 @@ export function createMarkupLayer({ ctx, sheet, stage, getScale, getCalibration 
         // Resaltar zona (nº 72): el interior del contorno cerrado, como el rotulador fluorescente
         const d = pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x} ${y}`).join(' ');
         if (!m.draft) {
-          inner = `<path d="${d} Z" fill="${color}" fill-opacity="0.35" stroke="${color}" stroke-opacity="0.55" stroke-width="${sw * 0.5}" stroke-linejoin="round"/>`;
+          inner = `<path d="${d} Z" fill="${color}" fill-opacity="${inkOpacity(m)}" stroke="${color}" stroke-opacity="${zoneEdge(m)}" stroke-width="${sw * 0.5}" stroke-linejoin="round"/>`;
           break;
         }
         // A medias: contorno, vértices y el primer punto grande (ahí se cierra); cerca de él, vista previa del relleno
         const r0 = 11 / getScale();
-        inner = (m.snap ? `<path d="${d} Z" fill="${color}" fill-opacity="0.25"/>` : '')
+        inner = (m.snap ? `<path d="${d} Z" fill="${color}" fill-opacity="${inkOpacity(m) * 0.7}"/>` : '')
           + `<path d="${d}" ${common}/>`
           + pts.slice(1, -1).map(([x, y]) => `<circle cx="${x}" cy="${y}" r="${Math.max(sw * 0.9, 2)}" fill="#fff" stroke="${color}" stroke-width="${Math.max(sw * 0.4, 1)}"/>`).join('')
           + `<circle cx="${pts[0][0]}" cy="${pts[0][1]}" r="${m.snap ? r0 * 1.35 : r0}" fill="${m.snap ? color : '#fff'}" fill-opacity="${m.snap ? 0.9 : 0.85}" stroke="${color}" stroke-width="${r0 * 0.28}"/>`;
@@ -369,7 +375,7 @@ export function createMarkupLayer({ ctx, sheet, stage, getScale, getCalibration 
 
   /** `docs`: las anotaciones del proyecto si ya se leyeron (leerlas todas cuesta con muchas, nº 243). */
   async function load(docs = null) {
-    if (edit) return; // no interrumpir una edición en curso
+    if (edit || styling) return; // no interrumpir una edición en curso
     items = (docs || (await db.byProject('markups', ctx.project.id))).filter((m) => m.sheetId === sheet.id && !['photo', 'link', 'attach', 'run'].includes(m.type)).sort((a, b) => a.createdAt - b.createdAt);
     if (sel) {
       sel = items.find((m) => m.id === sel.id) || null;
@@ -406,10 +412,12 @@ export function createMarkupLayer({ ctx, sheet, stage, getScale, getCalibration 
   }
 
   // ---------- Dibujo ----------
-  const strokeWidth = () => {
-    const base = settings.width / getScale();
-    return (settings.tool === 'marker' ? base * 4 : base) / W;
-  };
+  // Lo que no se ha tocado con su deslizador sigue saliendo del grosor general, como siempre
+  const markerSize = () => settings.marker || settings.width * 4;
+  const letterSize = () => settings.letter || settings.width * 4 + 6;
+  const strokeWidth = () => (settings.tool === 'marker' ? markerSize() : settings.width) / getScale() / W;
+  /** Opacidad elegida para lo siguiente que se resalte. */
+  const ink = (t) => (settings.fade != null && ['marker', 'zone'].includes(t) ? { opacity: round(1 - settings.fade) } : {});
 
   // Línea múltiple y zona resaltada: se dibujan en tramos encadenados
   const CHAIN = ['polyline', 'zone'];
@@ -428,12 +436,12 @@ export function createMarkupLayer({ ctx, sheet, stage, getScale, getCalibration 
     if (CHAIN.includes(t)) {
       // Cada trazo nuevo sale del final del anterior: se añade un vértice que sigue al dedo
       if (draft?.type === t) draft.points.push([p.x, p.y]);
-      else draft = { type: t, color: settings.color, width: strokeWidth(), points: [[p.x, p.y], [p.x, p.y]], draft: true };
+      else draft = { type: t, color: settings.color, width: strokeWidth(), ...ink(t), points: [[p.x, p.y], [p.x, p.y]], draft: true };
       draftG.innerHTML = shapeSVG(draft);
       return true;
     }
     if (!['pen', 'marker', 'line', 'arrow', 'rect', 'ellipse', 'cloud', 'measure', 'calibrate', 'dim'].includes(t)) return false;
-    draft = { type: t, color: settings.color, width: strokeWidth(), points: [[p.x, p.y], [p.x, p.y]] };
+    draft = { type: t, color: settings.color, width: strokeWidth(), ...ink(t), points: [[p.x, p.y], [p.x, p.y]] };
     if (t === 'measure' || t === 'dim') draft.fontSize = labelSize();
     if (t === 'calibrate') draft.color = '#0f766e';
     if (t === 'pen' || t === 'marker') draft.points = [[p.x, p.y]];
@@ -493,7 +501,7 @@ export function createMarkupLayer({ ctx, sheet, stage, getScale, getCalibration 
   }
 
   // Recorridos y áreas: se construyen punto a punto con toques
-  const labelSize = () => (settings.width * 2.5 + 11) / getScale() / W;
+  const labelSize = () => (Math.min(settings.width, 8) * 2.5 + 11) / getScale() / W;
   function addVertex(p) {
     p = clampP(p);
     const t = settings.tool;
@@ -560,7 +568,7 @@ export function createMarkupLayer({ ctx, sheet, stage, getScale, getCalibration 
   }
 
   function addText(p) {
-    const fontSize = (settings.width * 4 + 6) / getScale() / W;
+    const fontSize = letterSize() / getScale() / W;
     modal({
       title: 'Añadir texto',
       body: `<label class="field"><span>Texto</span><textarea id="markup-text" name="text" rows="3" required placeholder="Escribe la anotación"></textarea></label>`,
@@ -693,6 +701,7 @@ export function createMarkupLayer({ ctx, sheet, stage, getScale, getCalibration 
       Object.assign(item, structuredClone(entry.before));
       await db.put('markups', item);
       render();
+      if (sel === item) onSelect(sel);
       return { op: 'edit', before: after };
     }
     if (entry.op === 'add') {
@@ -813,12 +822,14 @@ export function createMarkupLayer({ ctx, sheet, stage, getScale, getCalibration 
   }
 
   function select(m) {
+    commitStyle();
     sel = m;
     renderSelection();
     onSelect(sel);
   }
   function deselect() {
     if (!sel) return;
+    commitStyle();
     sel = null;
     edit = null;
     renderSelection();
@@ -912,6 +923,7 @@ export function createMarkupLayer({ ctx, sheet, stage, getScale, getCalibration 
   }
 
   async function recolorSelected(color) {
+    commitStyle();
     if (!sel || sel.color === color) return;
     const before = structuredClone(sel);
     sel.color = color;
@@ -922,21 +934,50 @@ export function createMarkupLayer({ ctx, sheet, stage, getScale, getCalibration 
     await db.put('markups', sel);
   }
 
-  /** Cambia el grosor (y el tamaño del texto) de la anotación seleccionada, igual que si se dibujara ahora. */
-  async function rewidthSelected(w) {
-    if (!sel) return;
-    const before = structuredClone(sel);
-    const k = 1 / getScale() / W;
-    if (sel.type === 'text') sel.fontSize = round((w * 4 + 6) * k);
-    else {
-      sel.width = (sel.type === 'marker' ? w * 4 : w) * k;
-      if (sel.fontSize) sel.fontSize = round((w * 2.5 + 11) * k);
+  // ---------- Grosor, letra y atenuación (nº 297; deslizadores en stylesliders.js) ----------
+  let styling = null; // cómo era la anotación antes de empezar a deslizar
+  let seenScale = 0;
+  let onZoomed = () => {};
+  const LIMITS = { line: [1, 40], marker: [4, 120], letter: [6, 120], fade: [0, 0.95] };
+  /** Qué se puede cambiar, y cuánto vale ahora, en la anotación seleccionada o en lo siguiente que se dibuje. Tamaños en px de pantalla. */
+  function styles() {
+    const type = sel?.type || settings.tool;
+    const k = getScale() * W;
+    const row = (key, n, v, [min, max]) => ({ key, n, v, min, max });
+    const letter = () => row('letter', 'Tamaño de letra', sel ? sel.fontSize * k : letterSize(), LIMITS.letter);
+    if (type === 'text') return [letter()];
+    const marker = type === 'marker';
+    const out = [row('width', 'Grosor', sel ? sel.width * k : marker ? markerSize() : settings.width, marker ? LIMITS.marker : LIMITS.line)];
+    if (marker || type === 'zone') out.push(row('fade', 'Atenuación', sel ? 1 - inkOpacity(sel) : settings.fade ?? 1 - inkOpacity({ type }), LIMITS.fade));
+    if (sel?.fontSize && (type !== 'dim' || sel.text)) out.push(letter());
+    return out;
+  }
+  /** Zoom con el que se muestran los tamaños de la selección (lo que se va a dibujar no depende de él). */
+  const styleScale = () => (sel ? getScale() : 0);
+  /** Mientras se desliza: se ve al instante; se guarda una sola vez al soltar (`commitStyle`). */
+  function setStyle(key, v) {
+    if (!sel) {
+      if (key === 'width' && settings.tool === 'marker') settings.marker = v;
+      else settings[key] = v;
+      return;
     }
-    stampEdit(sel);
-    render();
+    styling ||= structuredClone(sel);
+    const k = getScale() * W;
+    if (key === 'fade') sel.opacity = round(1 - v);
+    else sel[key === 'letter' ? 'fontSize' : 'width'] = Math.max(1e-5, round(v / k));
+    const el = savedG.querySelector(`[data-markup="${CSS.escape(sel.id)}"]`);
+    if (el) el.outerHTML = shapeSVG(sel); // solo la que cambia, no todas
+    renderSelection();
+  }
+  async function commitStyle() {
+    if (!sel) return saveSettings();
+    if (!styling) return;
+    const before = styling, doc = sel;
+    styling = null;
+    stampEdit(doc);
     record({ op: 'edit', before });
-    onSelect(sel);
-    await db.put('markups', sel);
+    onSelect(doc);
+    await db.put('markups', doc);
   }
 
   async function deleteSelected() {
@@ -1086,15 +1127,22 @@ export function createMarkupLayer({ ctx, sheet, stage, getScale, getCalibration 
     clipEnd: () => (winEdit = null),
     clipApply,
     refreshClipWin: renderClipWin,
-    hitTest, select, deselect, pickSelection, beginEdit, editTo, endEdit, recolorSelected, rewidthSelected, editText, deleteSelected, duplicateSelected,
+    hitTest, select, deselect, pickSelection, beginEdit, editTo, endEdit, recolorSelected, styles, styleScale, setStyle, commitStyle, editText, deleteSelected, duplicateSelected,
     selected: () => sel,
     isEditing: () => !!edit,
-    refreshSelection: renderSelection,
+    /** Tras mover o ampliar: los tiradores, y los deslizadores, que van en píxeles de pantalla. */
+    refreshSelection() {
+      renderSelection();
+      if (sel && getScale() !== seenScale) {
+        seenScale = getScale();
+        onZoomed();
+      }
+    },
+    onSelectionZoom: (fn) => (onZoomed = fn),
     onSelectionChange: (fn) => (onSelect = fn),
     settings,
     setTool: (t) => { settings.tool = t; saveSettings(); },
     setColor: (c) => { settings.color = c; saveSettings(); },
-    setWidth: (w) => { settings.width = w; saveSettings(); },
     setVisible: (v) => svg.classList.toggle('hidden', !v),
     /** Oculta las anotaciones de estos colores (lista de colores en hex). */
     setHiddenColors(list) {

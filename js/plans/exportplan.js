@@ -9,7 +9,7 @@ import { rfisOfSheet } from './sheetpins.js';
 import { db, fileBlob, statusOf } from '../core/db.js';
 import { withDoc, pdfPageWidthMm } from './hires.js';
 import { calibrationOf } from './planscale.js';
-import { formatLength, formatArea } from './markup.js';
+import { formatLength, formatArea, inkOpacity, zoneEdge } from './markup.js';
 import { esc, modal, toast, download } from '../core/ui.js';
 
 const PDFLIB_URL = new URL('../../vendor/pdf-lib/pdf-lib.min.js', import.meta.url).href;
@@ -228,13 +228,13 @@ function paintMarkup(p, m, W, H, metersPerPx) {
       p.path(smoothCmds(pts), style);
       break;
     case 'marker':
-      p.path(smoothCmds(pts), { ...style, strokeOpacity: 0.38, cap: 'square' });
+      p.path(smoothCmds(pts), { ...style, strokeOpacity: inkOpacity(m), cap: 'square' });
       break;
     case 'line':
       p.path([['M', ...a], ['L', ...b]], style);
       break;
     case 'zone':
-      p.path([...pts.map(([x, y], i) => [i ? 'L' : 'M', x, y]), ['Z']], { stroke: color, width: sw * 0.5, strokeOpacity: 0.55, fill: color, fillOpacity: 0.35 });
+      p.path([...pts.map(([x, y], i) => [i ? 'L' : 'M', x, y]), ['Z']], { stroke: color, width: sw * 0.5, strokeOpacity: zoneEdge(m), fill: color, fillOpacity: inkOpacity(m) });
       break;
     case 'polyline':
       p.path(pts.map(([x, y], i) => [i ? 'L' : 'M', x, y]), style);
