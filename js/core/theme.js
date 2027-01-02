@@ -1,17 +1,26 @@
-// Aspecto de la app (nº 227): claro u oscuro y dos combinaciones de colores (nº 292). Manda lo elegido en ⚙ › Apariencia; hasta que se elige,
-// el tema del dispositivo y el azul vivo. Los colores están al principio de css/styles.css (:root, [data-colors] y [data-theme]) y de css/glass.css.
-// index.html pone los dos atributos antes de pintar (un nombre que ya no exista se ve como «vivo») para que no haya destellos.
+// Aspecto de la app (nº 227): claro u oscuro y las combinaciones de colores de cada uno (nº 292 y 295). Manda lo elegido en ⚙ › Apariencia; hasta que se elige,
+// el tema del dispositivo y su primera combinación. Los colores están al principio de css/styles.css (:root, [data-colors] y [data-theme]) y de css/glass.css.
+// index.html pone los dos atributos antes de pintar (un nombre que ya no exista se ve como la primera) para que no haya destellos.
 
 const KEY = 'obraplan.apariencia';
-const COLORS_KEY = 'obraplan.colores';
-/** Combinaciones de colores (nº 292): `bar` es la de los encabezados (`--bar`) y de la barra del sistema; `side`, la del menú. La primera, por defecto. */
+const COLORS_KEY = { light: 'obraplan.colores', dark: 'obraplan.coloresOscuro' };
+/**
+ * Combinaciones de colores de cada tema (nº 292 y 295); la primera, por defecto. `bar` es la de los encabezados (`--bar`) y de la barra
+ * del sistema; `side`, `bg` y `dot` (menú, fondo y botones) pintan la muestra de Apariencia.
+ */
 export const COLORS = {
-  vivo: { label: 'Azul vivo', bar: '#0152f0', side: '#ffffff' },
-  profundo: { label: 'Azul marino', bar: '#040681', side: '#040668' },
+  light: {
+    vivo: { label: 'Azul vivo', bar: '#0152f0', side: '#ffffff', bg: '#ffffff', dot: '#0152f0' },
+    profundo: { label: 'Azul marino', bar: '#040681', side: '#040668', bg: '#ffffff', dot: '#0152f0' },
+  },
+  dark: {
+    noche: { label: 'Azul noche', bar: '#040681', side: '#070838', bg: '#05062e', dot: '#0152f0' },
+    ciruela: { label: 'Ciruela', bar: '#2d2639', side: '#211b2d', bg: '#15111f', dot: '#f27a4b' },
+    aurora: { label: 'Aurora', bar: '#1a1733', side: '#15122b', bg: '#6a1f4c', dot: '#ffb52e' },
+  },
 };
-const DARK_BAR = '#040681'; // en oscuro, la misma en las dos
-/** Fondo de cada tema. */
-const BACKGROUND = { light: '#ffffff', dark: '#05062e' };
+/** Fondo de la pantalla de arranque de la app instalada. */
+const BACKGROUND = { vivo: '#ffffff', profundo: '#ffffff', noche: '#05062e', ciruela: '#15111f', aurora: '#1a0d33' };
 /** Claves de los temas de versiones anteriores (modo, tema elegido y su hoja de variables). */
 const OLD_KEYS = ['obraplan.theme', 'obraplan.themeConfig', 'obraplan.themeVars'];
 
@@ -29,19 +38,20 @@ export function currentTheme() {
   return chosen === 'light' || chosen === 'dark' ? chosen : device.matches ? 'dark' : 'light';
 }
 
-/** Combinación de colores: una clave de COLORS ('vivo' por defecto, también si guardaba una de las que se quitaron). */
-export function currentColors() {
+/** Combinación de colores elegida para un tema (el que se ve): una clave de COLORS[theme]; la primera si no hay o es una de las que se quitaron. */
+export function currentColors(theme = currentTheme()) {
+  let chosen = null;
   try {
-    const chosen = localStorage.getItem(COLORS_KEY);
-    return Object.hasOwn(COLORS, chosen) ? chosen : 'vivo';
+    chosen = localStorage.getItem(COLORS_KEY[theme]);
   } catch {
-    return 'vivo';
+    /* sin almacenamiento */
   }
+  return Object.hasOwn(COLORS[theme], chosen) ? chosen : Object.keys(COLORS[theme])[0];
 }
 
-/** Elige el tema ('light' o 'dark') o los colores (una clave de COLORS) y lo aplica al momento. */
+/** Elige el tema ('light' o 'dark') o los colores de uno de ellos y lo aplica al momento. */
 export const setTheme = (theme) => choose(KEY, theme);
-export const setColors = (colors) => choose(COLORS_KEY, colors);
+export const setColors = (colors) => choose(COLORS_KEY[Object.hasOwn(COLORS.dark, colors) ? 'dark' : 'light'], colors);
 
 function choose(key, value) {
   try {
@@ -57,14 +67,14 @@ export function applyTheme() {
   const colors = currentColors();
   document.documentElement.dataset.theme = theme;
   document.documentElement.dataset.colors = colors;
-  const bar = theme === 'dark' ? DARK_BAR : COLORS[colors].bar;
+  const { bar } = COLORS[theme][colors];
   document.querySelector('meta[name=theme-color]')?.setAttribute('content', bar);
   try {
     OLD_KEYS.forEach((k) => localStorage.removeItem(k));
   } catch {
     /* sin almacenamiento */
   }
-  saveForManifest({ theme_color: bar, background_color: BACKGROUND[theme] });
+  saveForManifest({ theme_color: bar, background_color: BACKGROUND[colors] });
   if (!listening) device.addEventListener?.('change', applyTheme);
   listening = true;
 }

@@ -13,6 +13,7 @@ import { logError } from './errors.js';
 const SYNCED = {
   theme: 'obraplan.apariencia',
   colors: 'obraplan.colores',
+  darkColors: 'obraplan.coloresOscuro',
   photoQuality: 'obraplan.photoQuality',
   photoStamp: 'obraplan.photoStamp',
   syncWifiOnly: 'obraplan.syncWifiOnly',

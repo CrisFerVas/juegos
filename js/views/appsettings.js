@@ -118,13 +118,14 @@ export async function renderAppSettings(view, section = '') {
               <span><input type="radio" name="theme" value="${id}" ${currentTheme() === id ? 'checked' : ''} />${label}</span></label>`).join('')}
           </div>
           <p class="muted small" style="margin-top:12px">Hasta que elijas uno, la app usa el de tu dispositivo.</p>
-          <p class="pop-title" style="margin-top:16px">Colores</p>
-          <div class="theme-pick colors-pick" role="radiogroup" aria-label="Colores">
-            ${Object.entries(COLORS).map(([id, { label, bar, side }]) => `<label class="theme-opt">
-              <span class="theme-demo colors-demo" style="--d-bar:${bar};--d-side:${side}" aria-hidden="true"><i></i></span>
-              <span><input type="radio" name="colors" value="${id}" ${currentColors() === id ? 'checked' : ''} />${label}</span></label>`).join('')}
-          </div>
-          <p class="muted small" style="margin-top:12px">En el tema oscuro, las dos se ven igual.</p>
+          ${[['light', 'Colores del tema claro'], ['dark', 'Colores del tema oscuro']].map(([theme, title]) => `<div class="colors-${theme}">
+            <p class="pop-title" style="margin-top:16px">${title}</p>
+            <div class="theme-pick colors-pick" role="radiogroup" aria-label="${title}">
+              ${Object.entries(COLORS[theme]).map(([id, { label, bar, side, bg, dot }]) => `<label class="theme-opt">
+                <span class="theme-demo colors-demo" style="--d-bar:${bar};--d-side:${side};--d-bg:${bg};--d-dot:${dot}" aria-hidden="true"><i></i></span>
+                <span><input type="radio" name="colors-${theme}" value="${id}" ${currentColors(theme) === id ? 'checked' : ''} />${label}</span></label>`).join('')}
+            </div>
+          </div>`).join('')}
         </section>
 
         <section class="card config-card" id="sec-fotos">
@@ -277,7 +278,7 @@ export async function renderAppSettings(view, section = '') {
     syncFlash();
   }));
   view.querySelectorAll('input[name=theme]').forEach((r) => r.addEventListener('change', () => setTheme(r.value)));
-  view.querySelectorAll('input[name=colors]').forEach((r) => r.addEventListener('change', () => setColors(r.value)));
+  view.querySelectorAll('.colors-pick input').forEach((r) => r.addEventListener('change', () => setColors(r.value)));
   // Fecha y hora en las fotos (nº 136): ejemplo de cómo sale
   const drawStamp = () => {
     const box = view.querySelector('#stamp-preview');

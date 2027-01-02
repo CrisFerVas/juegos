@@ -145,7 +145,7 @@ test('memoria: al recorrer planos PDF no se acumulan los visores ya cerrados', a
   const { pid, sheets } = await page.evaluate(async () => {
     const { createDemoProject } = await import('/js/project/modeldemo.js');
     const p = await createDemoProject();
-    return { pid: p.id, sheets: (await (await import('/js/core/db.js')).db.byProject('sheets', p.id)).map((s) => s.id) };
+    return { pid: p.id, sheets: (await (await import('/js/core/db.js')).db.byProject('sheets', p.id)).sort((a, b) => (a.name < b.name ? -1 : 1)).map((s) => s.id) };
   });
   const cdp = await context.newCDPSession(page);
   await cdp.send('Performance.enable');
@@ -153,22 +153,39 @@ test('memoria: al recorrer planos PDF no se acumulan los visores ya cerrados', a
     await cdp.send('HeapProfiler.collectGarbage');
     return (await cdp.send('Performance.getMetrics')).metrics.find((m) => m.name === 'Nodes').value;
   };
-  const visit = async (n) => {
+  const visit = async (n, limit = 900) => { // el inicio son unos 450; cada visor, unos 930 más
     for (let i = 0; i < n; i++) {
       await page.evaluate((h) => (location.hash = h), `#/p/${pid}/plans/${sheets[i % sheets.length]}`);
       await page.locator('#stage img').waitFor({ state: 'attached' });
       await page.waitForTimeout(500);
     }
     await page.evaluate(() => (location.hash = '#/'));
-    let min = Infinity; // lo del último plano se suelta a los pocos segundos
-    for (let i = 0; i < 16 && min > 1500; i++) {
+    let min = Infinity; // lo del último plano se suelta a los pocos segundos, o más con la máquina cargada; lo retenido de verdad no se suelta nunca
+    for (let i = 0; i < 60 && min > limit; i++) {
       await page.waitForTimeout(500);
       min = Math.min(min, await nodes());
     }
     return min;
   };
   const n = await visit(12); // antes: más de 9000
-  assert.ok(n < 1500, `elementos vivos en el inicio tras 12 planos: ${n}`);
+  assert.ok(n <= 900, `elementos vivos en el inicio tras 12 planos: ${n}`);
+  // Abrir un plano y salir enseguida: las vistas de sus vecinos llegan con el visor ya cerrado, como en un teléfono cargado (nº 295)
+  await page.reload();
+  await page.waitForFunction(() => window.__obraplanBooted);
+  await page.evaluate(() => {
+    const real = window.createImageBitmap.bind(window);
+    window.createImageBitmap = async (...a) => {
+      const bitmap = await real(...a);
+      await new Promise((r) => setTimeout(r, 1200));
+      return bitmap;
+    };
+  });
+  await page.evaluate((h) => (location.hash = h), `#/p/${pid}/plans/${sheets[4]}`);
+  await page.waitForFunction(() => document.querySelectorAll('.sheet-peek').length === 2);
+  await page.evaluate(() => (location.hash = '#/'));
+  await page.waitForTimeout(2500);
+  const m = await visit(0);
+  assert.ok(m <= 900, `elementos vivos tras abrir un plano y salir enseguida: ${m}`);
   await expectNoErrors(page, errors);
   await context.close();
 });

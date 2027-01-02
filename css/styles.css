@@ -1,6 +1,6 @@
-/* Colores (nº 292): dos combinaciones, que se eligen en ⚙ › Apariencia. «vivo» es :root, la de siempre al abrir: encabezados en azul vivo y menú
-   blanco. «profundo», al final de este bloque: encabezados y menú en azul marino. En oscuro son la misma. Superficies planas, sin degradados ni
-   brillos; los estados, las prioridades y lo vencido tienen sus propios colores. El fondo y el vidrio, en glass.css.
+/* Colores (nº 292 y 295): dos combinaciones para el tema claro y tres para el oscuro, que se eligen en ⚙ › Apariencia. Claro: «vivo» es :root, encabezados
+   en azul vivo y menú blanco, y «profundo», encabezados y menú en azul marino. Oscuro: «noche» es [data-theme="dark"], y «ciruela» y «aurora» cambian
+   solo lo suyo. Los estados, las prioridades y lo vencido tienen sus propios colores. El fondo y el vidrio, en glass.css.
    `data-theme` y `data-colors` los pone siempre index.html antes de pintar. */
 :root {
   --bg: #f4f7ff;
@@ -80,9 +80,76 @@
   --warn: #d0a050;
   --btn: #0152f0;
   --btn-hover: #2a6ffc;
+  --on-btn: #ffffff;
   --shadow-sm: 0 1px 4px rgba(0, 0, 0, .4);
   --shadow-lg: 0 8px 24px rgba(0, 0, 0, .5);
   color-scheme: dark;
+}
+:root[data-colors="ciruela"] {
+  --bg: #15111f;
+  --surface: #3a3146;
+  --surface-2: #463c52;
+  --border: #5a4f68;
+  --text: #f4f0f8;
+  --muted: #c3b9cf;
+  --accent: #f79a73;
+  --on-accent: #1c1524;
+  --accent-soft: #4f3a45;
+  --accent-hover: #ffb697;
+  --bar: #2d2639;
+  --bar-text: #f4f0f8;
+  --bar-hover: #463c52;
+  --bar-line: #f27a4b;
+  --fab: #f27a4b;
+  --on-fab: #1c1524;
+  --fill: #f27a4b;
+  --btn: #f27a4b;
+  --btn-hover: #ff9166;
+  --on-btn: #1c1524;
+  --side: #211b2d;
+  --side-text: #f0ebf5;
+  --side-muted: #b6abc4;
+  --side-line: #3a3147;
+  --side-hover: #322a3f;
+  --side-on: #463c52;
+  --side-on-icon: #f79a73;
+  --danger: #ff7a8b;
+  --danger-soft: #54303f;
+  --danger-text: #ff9dab;
+  --on-danger: #1c1524;
+}
+:root[data-colors="aurora"] {
+  --bg: #1a0d33;
+  --surface: #241d42;
+  --surface-2: #312855;
+  --border: #4b4173;
+  --text: #f6f3fb;
+  --muted: #c6bfdb;
+  --accent: #ffc457;
+  --on-accent: #1d1405;
+  --accent-soft: #45365a;
+  --accent-hover: #ffd78a;
+  --bar: #1a1733;
+  --bar-text: #f6f3fb;
+  --bar-hover: #332c55;
+  --bar-line: #ffb52e;
+  --fab: #ffb52e;
+  --on-fab: #1d1405;
+  --fill: #ffb52e;
+  --btn: #ffb52e;
+  --btn-hover: #ffc457;
+  --on-btn: #1d1405;
+  --side: #15122b;
+  --side-text: #f1edf9;
+  --side-muted: #b9b1d1;
+  --side-line: #352e57;
+  --side-hover: #2a2448;
+  --side-on: #3a3163;
+  --side-on-icon: #ffb52e;
+  --danger: #ff6b80;
+  --danger-soft: #57284a;
+  --danger-text: #ffa3b0;
+  --on-danger: #1d0a12;
 }
 
 * { box-sizing: border-box; }
@@ -2737,8 +2804,9 @@ html.sel-menus label:has(> select:not([multiple]):not([size]):not([data-native])
 .theme-demo-dark i { background: #10124d; border-color: #30358a; }
 .colors-demo { height: 84px; }
 .colors-demo::before { background: var(--d-bar); }
-.colors-demo::after { content: ''; position: absolute; right: 8px; bottom: 8px; width: 24px; height: 24px; border-radius: var(--radius-sm); background: #0152f0; }
-.colors-demo { gap: 0; }
+.colors-demo::after { content: ''; position: absolute; right: 8px; bottom: 8px; width: 24px; height: 24px; border-radius: var(--radius-sm); background: var(--d-dot); }
+.colors-demo { gap: 0; background: var(--d-bg); }
+:root[data-theme="dark"] .colors-light, :root[data-theme="light"] .colors-dark { display: none; } /* solo los del tema que se ve */
 .colors-demo i { width: 34%; height: 48px; margin: 0; border-width: 0 1px 0 0; border-radius: 0; background: var(--d-side); } /* el menú */
 
 /* Al pasar el ratón, el color principal. Solo con ratón: en táctil el efecto se queda pegado tras el toque */
@@ -2762,7 +2830,7 @@ html.sel-menus label:has(> select:not([multiple]):not([size]):not([data-native])
 }
 
 /* Nº 232 · En oscuro, los botones principales también en azul (el acento claro queda para textos, iconos y selección) */
-:where(:root[data-theme="dark"]) .btn-primary { background: var(--btn); border-color: var(--btn); color: #ffffff; }
+:where(:root[data-theme="dark"]) .btn-primary { background: var(--btn); border-color: var(--btn); color: var(--on-btn); }
 :where(:root[data-theme="dark"]) .btn-primary:hover { background: var(--btn-hover); border-color: var(--btn-hover); }
 
 /* Nº 233 · Escala general de los planos (Ajustes del proyecto) */
@@ -3342,5 +3410,5 @@ button.run-row { cursor: pointer; }
 /* ---------- nº 291: textos que costaba leer (contraste) ---------- */
 :is(.rfi-filters, .home-filters) .chip { opacity: 1; }
 .logo-preview .muted { color: #475569; } /* el hueco del logo es blanco también con el tema oscuro */
-:root[data-theme="dark"] :is(.spec-quote, .spec-text, .tr-snip) mark { background: color-mix(in srgb, #facc15 38%, transparent); }
+:root[data-theme="dark"] :is(.spec-quote, .spec-text, .tr-snip) mark { background: color-mix(in srgb, #facc15 32%, transparent); }
 .sidebar .nav-item.active .beta-tag { color: inherit; }

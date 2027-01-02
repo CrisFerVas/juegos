@@ -2846,3 +2846,12 @@ en el mismo commit que el cambio.
     archivos» (en el PC no hay «+»). Prueba en `plansmove.test.mjs`, teléfono y PC.
 294. **Tutoriales con los colores nuevos (v300)**: los 19 vídeos y sus portadas, grabados de nuevo con Azul vivo y la barra de Planos del nº 293. Sin cambios en los guiones. Grabarlos todos tarda ~25 min; no lanzar las pruebas a la vez, o los
     movimientos salen a saltos.
+295. **Dos colores más para el tema oscuro: Ciruela y Aurora (v301)**: los pidió con dos capturas de referencia y los vio antes con pantallas reales. Se suman a los que había:
+    - Cada tema tiene sus colores y recuerda el elegido: Claro, Azul vivo y Azul marino (`obraplan.colores`); Oscuro, **Azul noche** (el de antes, por defecto), **Ciruela** (ciruela casi negro, tarjetas malva, naranja) y **Aurora** (fondo del
+      verde azulado al morado y al magenta, tarjetas oscuras translúcidas, ámbar), en `obraplan.coloresOscuro`. Apariencia solo enseña los del tema que se ve. `COLORS` de `theme.js` va ahora por tema.
+    - Variables en `styles.css` y `glass.css`, detrás de las de `[data-theme="dark"]`. El texto de los botones principales en oscuro es `--on-btn` (oscuro sobre naranja o ámbar: el blanco no se lee). Lo vencido pasa a rosa rojizo para que no
+      se confunda con el acento. El degradado de Aurora es el fondo fijo de la app (autorizado: «nada de degradados, salvo el fondo»); el visor de planos sigue liso.
+    - Pruebas: «aspecto» recorre los cinco, también sobre el vidrio, y comprueba que cada tema recuerda el suyo. axe-core encontró tres textos justos (vencido en Ciruela, resaltado de Especificaciones y menú de Aurora), corregidos.
+    - **Visores retenidos en memoria (fallo antiguo, ya en la v297)**: al pasar las pruebas con la máquina cargada falló la de memoria. Al salir de un plano antes de que llegara la vista ligera de un vecino, `sheetnav.js` la colocaba en el visor ya
+      cerrado; como la caché conserva ese lienzo, retenía el visor entero (1-3 a la vez). Ahora no se coloca si el visor ya no está. La prueba abre un plano, retrasa las vistas y sale enseguida: falla siempre sin el arreglo; su límite baja de
+      1500 a 900 elementos, porque con 1500 cabía un visor entero.

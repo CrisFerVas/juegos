@@ -43,6 +43,21 @@
   --lift: 0 6px 18px rgba(0, 0, 0, .25);
   --float: 0 18px 48px rgba(0, 0, 0, .55);
 }
+:root[data-colors="ciruela"] {
+  --wash-1: #3b3148;
+  --wash-2: #0e0b18;
+  --card: rgba(74, 64, 88, .72);
+  --card-line: rgba(255, 255, 255, .07);
+  --glass: rgba(45, 38, 57, .94);
+}
+:root[data-colors="aurora"] {
+  --wash-1: #8a2552;
+  --wash-2: #21506a;
+  --card: rgba(10, 8, 26, .44);
+  --card-line: rgba(255, 255, 255, .08);
+  --glass: rgba(32, 24, 60, .94);
+}
+@media (min-width: 901px) { :root[data-colors="aurora"] { --side-glass: rgba(12, 9, 28, .7); } } /* el menú fijo deja ver el fondo */
 :root:is([data-perf="1"], [data-perf="2"]) { --blur: none; --glass: rgba(249, 252, 255, .98); --bar-glass: var(--bar); --side-glass: var(--side); }
 :root[data-theme="dark"]:is([data-perf="1"], [data-perf="2"]) { --glass: var(--surface); }
 @media (prefers-reduced-transparency: reduce) {
@@ -64,6 +79,12 @@ body::before {
   background:
     radial-gradient(90vmax 60vmax at 100% 0, var(--wash-1), transparent 72%),
     radial-gradient(80vmax 70vmax at 0 100%, var(--wash-2), transparent 70%), var(--bg);
+}
+:root[data-colors="aurora"] body::before { /* del verde azulado al morado y al magenta (nº 295) */
+  background:
+    radial-gradient(75vmax 65vmax at 0 0, var(--wash-2), transparent 72%),
+    radial-gradient(70vmax 60vmax at 92% 62%, var(--wash-1), transparent 70%),
+    radial-gradient(60vmax 50vmax at 100% 100%, #1d4054, transparent 65%), #1f0a3c;
 }
 
 /* ---------- 1 · Tarjetas ---------- */

@@ -15,9 +15,11 @@
   <script>
     (() => {
       let t = null, c = null;
-      try { t = localStorage.getItem('obraplan.apariencia'); c = localStorage.getItem('obraplan.colores'); } catch { /* sin almacenamiento */ }
-      document.documentElement.dataset.theme = t === 'light' || t === 'dark' ? t : matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-      document.documentElement.dataset.colors = c || 'vivo';
+      try { t = localStorage.getItem('obraplan.apariencia'); } catch { /* sin almacenamiento */ }
+      const dark = t === 'dark' || (t !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+      try { c = localStorage.getItem(dark ? 'obraplan.coloresOscuro' : 'obraplan.colores'); } catch { /* sin almacenamiento */ }
+      document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+      document.documentElement.dataset.colors = c || (dark ? 'noche' : 'vivo');
       // Política de seguridad (nº 237): solo se ejecutan los scripts de la app, nunca uno metido en un texto, una
       // foto o un proyecto recibido. Se pone desde aquí para no aplicarla en la vista previa de Claude, que añade los suyos.
       // El «sha256» es el del importmap de más abajo: si cambia, `npm run check` dice cuál poner.

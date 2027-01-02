@@ -76,7 +76,8 @@ export function createSheetSwipe({ ctx, sheet, canvas, stage, overlay, onEdge, o
   };
   const paint = (k, slide) => {
     const p = sheetPreview(list[k], cw, ch);
-    const show = () => p.canvas && slides.get(k) === slide && slide.paper.after(p.canvas);
+    // Si llega con el visor ya cerrado no se coloca: el lienzo sigue en la caché y retendría el visor entero (nº 295)
+    const show = () => p.canvas && canvas.isConnected && slides.get(k) === slide && slide.paper.after(p.canvas);
     if (p.canvas) show();
     else p.promise.then(show);
   };
