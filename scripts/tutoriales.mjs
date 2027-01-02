@@ -144,7 +144,7 @@ const SCENES = {
       await sleep(900);
       await t.tap('#rfi-mode');
       await sleep(800);
-      t.say('Toca el punto de tu duda');
+      t.say('Toca el plano donde va');
       await t.press(150, 400, 260);
       await t.page.waitForSelector('.modal [name=title]');
       await sleep(700);

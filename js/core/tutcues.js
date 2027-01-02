@@ -39,7 +39,7 @@ export const TUT_CUES = {
     "secs": 18,
     "cues": [
       [0, "Toca el globo con «?» de la barra"],
-      [2.3, "Toca el punto de tu duda"],
+      [2.3, "Toca el plano donde va"],
       [3.8, "Escribe la pregunta"],
       [8.7, "Elige quién debe responder"],
       [13.4, "Desde aquí se envía en PDF"],

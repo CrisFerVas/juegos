@@ -2866,3 +2866,4 @@ en el mismo commit que el cambio.
       ampliar, y se alarga si la línea se hizo con otro zoom.
     - Dato nuevo `opacity` en rotulador y zona (`inkOpacity`; sin él, la de siempre), también en el PDF exportado y en `CODE_KEY`. El rotulador, la letra y el lápiz recuerdan cada uno su tamaño.
     - Pruebas: arrastre real con dedo y ratón en `viewer.test.mjs` (línea, zona, texto y lo siguiente que se dibuja), `photoeditor` y la atenuación en el PDF (`correctness`). Tutorial «Dibujar y resaltar» grabado de nuevo.
+298. **Aviso al añadir un RFI (v304)**: con una captura pidió que «Toca el punto del plano de tu pregunta» hablara de RFI: ahora «Toca el plano para añadir un RFI», como el de las tareas. Tutorial «rfi» grabado de nuevo.

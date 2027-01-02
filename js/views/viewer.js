@@ -250,7 +250,7 @@ export async function renderViewer(view, ctx, sheetId, params) {
     closeFlyouts();
     if (mode === 'add') showHint('Toca el plano donde quieres crear la tarea');
     else if (mode === 'photo') showHint('Toca el punto del plano donde tomas la foto');
-    else if (mode === 'rfi') showHint('Toca el punto del plano de tu pregunta', 'Cancelar');
+    else if (mode === 'rfi') showHint('Toca el plano para añadir un RFI', 'Cancelar');
     else if (mode === 'placerfi') showHint(`Toca dónde va el RFI ${ctx.rfis.find((r) => r.id === state.placeRfiId)?.number ?? ''}`, 'Cancelar');
     else if (mode === 'link') showHint('Toca el punto del plano donde va el enlace', 'Cancelar');
     else if (mode === 'attach') showHint('Toca el punto del plano donde adjuntas el video o archivo', 'Cancelar');

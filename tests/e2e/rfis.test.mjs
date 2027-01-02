@@ -30,6 +30,7 @@ for (const desktop of [false, true]) {
     await go(page, `#/p/${pid}/plans/${await first(page, pid)}`);
     await page.waitForSelector('#rfi-mode');
     await page.click('#rfi-mode');
+    assert.match(await page.locator('#hint').innerText(), /^Toca el plano para añadir un RFI/);
     const box = await page.locator('#stage').boundingBox();
     const tap = (x, y) => (desktop ? page.mouse.click(x, y) : page.touchscreen.tap(x, y));
     await tap(box.x + box.width * 0.3, box.y + box.height * 0.6);
