@@ -1,5 +1,5 @@
-/* Colores (nº 292 y 295): dos combinaciones para el tema claro y tres para el oscuro, que se eligen en ⚙ › Apariencia. Claro: «vivo» es :root, encabezados
-   en azul vivo y menú blanco, y «profundo», encabezados y menú en azul marino. Oscuro: «noche» es [data-theme="dark"], y «ciruela» y «aurora» cambian
+/* Colores (nº 292, 295 y 296): cuatro combinaciones para el tema claro y tres para el oscuro, que se eligen en ⚙ › Apariencia. Claro: «vivo» es :root, encabezados
+   en azul vivo y menú blanco; «profundo», encabezados y menú en azul marino, y «ciruela-claro» y «aurora-claro» (nº 296). Oscuro: «noche» es [data-theme="dark"], y «ciruela» y «aurora» cambian
    solo lo suyo. Los estados, las prioridades y lo vencido tienen sus propios colores. El fondo y el vidrio, en glass.css.
    `data-theme` y `data-colors` los pone siempre index.html antes de pintar. */
 :root {
@@ -50,6 +50,70 @@
   --side-on: #0152f0;
   --side-on-text: #ffffff;
   --side-on-icon: #ffffff;
+}
+:root[data-colors="ciruela-claro"] {
+  --bg: #f8f5fa;
+  --surface: #ffffff;
+  --surface-2: #f2ecf6;
+  --border: #ddd2e6;
+  --text: #2a2136;
+  --muted: #5d516b;
+  --accent: #b3420f;
+  --on-accent: #ffffff;
+  --accent-soft: #fce6db;
+  --accent-hover: #8f3309;
+  --bar: #453a54;
+  --bar-hover: #5d4f70;
+  --bar-line: #f79a73;
+  --fab: #f27a4b;
+  --on-fab: #1c1524;
+  --fill: #e0652f;
+  --btn: #f27a4b;
+  --btn-hover: #e86a38;
+  --on-btn: #1c1524;
+  --side: #ffffff;
+  --side-text: #332942;
+  --side-muted: #5d516b;
+  --side-line: #e6ddee;
+  --side-hover: #f5f0f8;
+  --side-on: #ece3f2;
+  --side-on-text: #2a2136;
+  --side-on-icon: #b3420f;
+  --danger: #b3193f;
+  --danger-soft: #fbe3e9;
+  --danger-text: #b3193f;
+}
+:root[data-colors="aurora-claro"] {
+  --bg: #f8f4fc;
+  --surface: #ffffff;
+  --surface-2: #f3ecf9;
+  --border: #dccfe9;
+  --text: #24133b;
+  --muted: #584b6d;
+  --accent: #852265;
+  --on-accent: #ffffff;
+  --accent-soft: #f7e0ee;
+  --accent-hover: #661a4d;
+  --bar: #3b1f63;
+  --bar-hover: #55328a;
+  --bar-line: #ffb52e;
+  --fab: #ffb52e;
+  --on-fab: #1d1405;
+  --fill: #b8357a;
+  --btn: #ffb52e;
+  --btn-hover: #f5a50f;
+  --on-btn: #1d1405;
+  --side: #ffffff;
+  --side-text: #2f1d4a;
+  --side-muted: #584b6d;
+  --side-line: #e5d9f0;
+  --side-hover: #f6f0fb;
+  --side-on: #efe2f8;
+  --side-on-text: #3b1f63;
+  --side-on-icon: #852265;
+  --danger: #bd1c1c;
+  --danger-soft: #fbe4e1;
+  --danger-text: #bd1c1c;
 }
 :root[data-theme="dark"] {
   --bg: #05062e;
@@ -2830,8 +2894,8 @@ html.sel-menus label:has(> select:not([multiple]):not([size]):not([data-native])
 }
 
 /* Nº 232 · En oscuro, los botones principales también en azul (el acento claro queda para textos, iconos y selección) */
-:where(:root[data-theme="dark"]) .btn-primary { background: var(--btn); border-color: var(--btn); color: var(--on-btn); }
-:where(:root[data-theme="dark"]) .btn-primary:hover { background: var(--btn-hover); border-color: var(--btn-hover); }
+:where(:root[data-theme="dark"], :root[data-colors="ciruela-claro"], :root[data-colors="aurora-claro"]) .btn-primary { background: var(--btn); border-color: var(--btn); color: var(--on-btn); }
+:where(:root[data-theme="dark"], :root[data-colors="ciruela-claro"], :root[data-colors="aurora-claro"]) .btn-primary:hover { background: var(--btn-hover); border-color: var(--btn-hover); }
 
 /* Nº 233 · Escala general de los planos (Ajustes del proyecto) */
 .scale-now { margin: 0 0 4px; }

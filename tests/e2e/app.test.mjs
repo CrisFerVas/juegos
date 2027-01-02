@@ -191,7 +191,7 @@ for (const desktop of [false, true]) test(`aspecto: Claro y Oscuro (los del disp
   // Combinaciones de colores de cada tema (nº 292 y 295): cada muestra es la que se aplica, al momento, y cada tema recuerda la suya
   const colorsNow = async () => [await css('--bar'), await css('--side'), await page.getAttribute('meta[name=theme-color]', 'content')];
   const COLORS = await page.evaluate(() => import('/js/core/theme.js').then((m) => m.COLORS));
-  for (const [theme, labels, last] of [['light', ['Azul vivo', 'Azul marino'], 'profundo'], ['dark', ['Azul noche', 'Ciruela', 'Aurora'], 'aurora']]) {
+  for (const [theme, labels, last] of [['light', ['Azul vivo', 'Azul marino', 'Ciruela', 'Aurora'], 'aurora-claro'], ['dark', ['Azul noche', 'Ciruela', 'Aurora'], 'aurora']]) {
     await page.click(`.theme-opt:has([value=${theme}])`);
     assert.deepEqual((await page.locator('.colors-pick:visible .theme-opt').allInnerTexts()).map((x) => x.trim()), labels);
     assert.ok(await page.locator('.colors-pick:visible input').first().isChecked());
@@ -204,7 +204,7 @@ for (const desktop of [false, true]) test(`aspecto: Claro y Oscuro (los del disp
     await page.waitForSelector(`.colors-pick [value=${last}]:checked`);
   }
   await page.click('.theme-opt:has([value=light])');
-  assert.equal(await css('--bar'), COLORS.light.profundo.bar, 'el claro conserva la suya');
+  assert.equal(await css('--bar'), COLORS.light['aurora-claro'].bar, 'el claro conserva la suya');
   // Quien tenía una de las combinaciones que se quitaron ve la primera
   await page.evaluate(() => localStorage.setItem('obraplan.colores', 'marino'));
   await page.reload({ waitUntil: 'domcontentloaded' });
@@ -221,7 +221,7 @@ for (const desktop of [false, true]) test(`aspecto: Claro y Oscuro (los del disp
   for (const colorScheme of ['light', 'dark']) {
     await page.emulateMedia({ colorScheme });
     await until(page, (t) => document.documentElement.dataset.theme === t, colorScheme);
-    for (const [a, b, min] of [['--text', '--bg', 7], ['--muted', '--bg', 4.5], ['--muted', '--surface-2', 4.5], ['--on-accent', '--accent', 4.5], ...(colorScheme === 'dark' ? [['--on-btn', '--btn', 4.5], ['--side-on-icon', '--side-on', 3]] : []),
+    for (const [a, b, min] of [['--text', '--bg', 7], ['--muted', '--bg', 4.5], ['--muted', '--surface-2', 4.5], ['--on-accent', '--accent', 4.5], ['--side-on-icon', '--side-on', 3], ['--accent', '--accent-soft', 4.5], ...(colorScheme === 'dark' ? [['--on-btn', '--btn', 4.5]] : []),
       ['--side-text', '--side', 7], ['--side-on-text', '--side-on', 4.5], ['--side-muted', '--side', 4.5], ['--bar-text', '--bar', 4.5], ['--on-fab', '--fab', 4], ['--danger-text', '--surface', 4.5], ['--on-danger', '--danger', 4.5], ['--danger-text', '--danger-soft', 4.5]]) {
       for (const colors of Object.keys(COLORS[colorScheme]).reverse()) {
         await page.evaluate((c) => { document.documentElement.dataset.colors = c; }, colors);

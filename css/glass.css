@@ -43,6 +43,16 @@
   --lift: 0 6px 18px rgba(0, 0, 0, .25);
   --float: 0 18px 48px rgba(0, 0, 0, .55);
 }
+:root[data-colors="ciruela-claro"] {
+  --wash-1: #dccbe8;
+  --wash-2: #fadccc;
+  --card-line: rgba(69, 58, 84, .12);
+}
+:root[data-colors="aurora-claro"] {
+  --wash-1: #f5bfd6;
+  --wash-2: #b4dfe8;
+  --card-line: rgba(59, 31, 99, .12);
+}
 :root[data-colors="ciruela"] {
   --wash-1: #3b3148;
   --wash-2: #0e0b18;
@@ -79,6 +89,11 @@ body::before {
   background:
     radial-gradient(90vmax 60vmax at 100% 0, var(--wash-1), transparent 72%),
     radial-gradient(80vmax 70vmax at 0 100%, var(--wash-2), transparent 70%), var(--bg);
+}
+:root[data-colors="aurora-claro"] body::before {
+  background:
+    radial-gradient(75vmax 65vmax at 0 0, var(--wash-2), transparent 72%),
+    radial-gradient(70vmax 60vmax at 92% 62%, var(--wash-1), transparent 70%), #e9dbf8;
 }
 :root[data-colors="aurora"] body::before { /* del verde azulado al morado y al magenta (nº 295) */
   background:

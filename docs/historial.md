@@ -2855,3 +2855,7 @@ en el mismo commit que el cambio.
     - **Visores retenidos en memoria (fallo antiguo, ya en la v297)**: al pasar las pruebas con la máquina cargada falló la de memoria. Al salir de un plano antes de que llegara la vista ligera de un vecino, `sheetnav.js` la colocaba en el visor ya
       cerrado; como la caché conserva ese lienzo, retenía el visor entero (1-3 a la vez). Ahora no se coloca si el visor ya no está. La prueba abre un plano, retrasa las vistas y sale enseguida: falla siempre sin el arreglo; su límite baja de
       1500 a 900 elementos, porque con 1500 cabía un visor entero.
+296. **Ciruela y Aurora también en el tema claro (v302)**: pidió la versión clara de los dos colores del nº 295. Claro pasa a tener cuatro: Azul vivo (por defecto), Azul marino, **Ciruela** (`ciruela-claro`: encabezados `#453a54`, fondo lila
+    y melocotón muy suave, botones naranja) y **Aurora** (`aurora-claro`: encabezados `#3b1f63`, el mismo degradado en pastel, botones ámbar).
+    - Sus identificadores son distintos de los oscuros porque `data-colors` no mira el tema. Los botones naranja y ámbar llevan texto oscuro (`--on-btn`), como en oscuro; los textos de acento son más oscuros que los botones para que se lean.
+    - Pruebas: «aspecto» recorre los siete en teléfono y PC y mide también el acento sobre su fondo suave; axe-core sin fallos de contraste.
