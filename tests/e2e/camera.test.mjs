@@ -94,7 +94,7 @@ test('cámara: modo vídeo graba con portada y duración, y se guarda en un punt
   await page.click('.camera-modes [data-mode=video]');
   await page.waitForFunction(() => document.querySelector('.camera').dataset.mode === 'video' && !document.querySelector('.camera.switching'));
   await page.waitForTimeout(600);
-  assert.match(await page.locator('.camera-chip').innerText(), /fps|Vídeo/);
+  assert.match(await page.locator('[data-cam=res]').innerText(), /\d+p|Vídeo/);
   await page.click('.camera-shutter');
   await page.waitForSelector('.camera.recording');
   assert.ok(await page.locator('.camera-rec').isVisible(), 'contador de grabación');
@@ -263,6 +263,85 @@ for (const desktop of [false, true]) {
     await page.waitForFunction(shots, 1, { timeout: 8000 });
     await page.click('[data-cam=done]');
     assert.equal(await page.evaluate(() => window.__cam.then((f) => f.length)), 1);
+    await expectNoErrors(page, errors);
+    await context.close();
+  });
+}
+
+for (const desktop of [false, true]) {
+  test(`casilla «Original» de la cámara y peso en el visor (nº 300, ${desktop ? 'PC' : 'teléfono'})`, async () => {
+    const { page, context, errors } = await phoneWithCamera({ desktop });
+    await openApp(page, server.url);
+    const pid = await loadDemo(page);
+    const sid = await page.evaluate(async (p) => (await import('/js/core/db.js')).db.byProject('sheets', p).then((l) => l[0].id), pid);
+    await page.goto(`${server.url}#/p/${pid}/plans/${sid}`);
+    await page.waitForSelector('#photo-mode');
+    await settle(page);
+    await page.click('#photo-mode');
+    const box = await page.locator('.stage').boundingBox();
+    await page.mouse.click(box.x + box.width * 0.4, box.y + box.height * 0.5);
+    await page.click('.source-btn[data-src=camera]');
+    await page.waitForSelector('.camera-modes');
+    await page.waitForTimeout(800);
+    const q = page.locator('[data-cam=quality]');
+    // Marcada de serie; otra foto con la casilla sin marcar
+    assert.equal(await q.getAttribute('aria-checked'), 'true');
+    await page.click('.camera-shutter');
+    await page.waitForFunction(shots, 1, { timeout: 8000 });
+    await q.click();
+    assert.equal(await q.getAttribute('aria-checked'), 'false');
+    await page.click('.camera-shutter');
+    await page.waitForFunction(shots, 2, { timeout: 8000 });
+    // Todo cabe en la barra de arriba
+    const fits = await page.evaluate(() => {
+      const r = (s) => document.querySelector(s).getBoundingClientRect();
+      return r('[data-cam=res]').left >= r('[data-cam=close]').right && r('[data-cam=quality]').right <= innerWidth - 50 && r('[data-cam=res]').right <= r('[data-cam=quality]').left;
+    });
+    assert.ok(fits, 'los botones de arriba no se pisan');
+    // En vídeo no hay casilla: siempre a 720p
+    await page.click('.camera-modes [data-mode=video]');
+    await page.waitForFunction(() => document.querySelector('.camera').dataset.mode === 'video' && !document.querySelector('.camera.switching'));
+    assert.equal(await q.isVisible(), false);
+    await page.waitForTimeout(400);
+    await page.click('.camera-shutter');
+    await page.waitForSelector('.camera.recording');
+    await page.waitForTimeout(1300);
+    await page.click('.camera-shutter');
+    await page.waitForFunction(shots, 3, { timeout: 8000 });
+    await page.click('[data-cam=done]');
+    await page.waitForSelector('.photo-pin', { timeout: 15000 });
+    const saved = await page.evaluate(async (p) => {
+      const { db } = await import('/js/core/db.js');
+      const { fmtSize } = await import('/js/core/ui.js');
+      const m = (await db.byProject('markups', p)).find((x) => x.type === 'photo');
+      const out = [];
+      for (const id of m.photoIds) {
+        const { blob } = await db.get('files', id);
+        const video = blob.type.startsWith('video/');
+        const el = document.createElement(video ? 'video' : 'img');
+        el.src = URL.createObjectURL(blob);
+        await new Promise((r, j) => { el.onerror = j; el[video ? 'onloadedmetadata' : 'onload'] = r; });
+        out.push({ w: el.videoWidth || el.naturalWidth, h: el.videoHeight || el.naturalHeight, text: fmtSize(blob.size) });
+      }
+      return out;
+    }, pid);
+    assert.ok(saved[0].w > 2560, `original: ${saved[0].w}`);
+    assert.equal(Math.max(saved[1].w, saved[1].h), 2560, 'optimizada');
+    assert.ok(saved[2].h <= 720, 'el vídeo, a 720p');
+    // El visor dice lo que pesa cada uno
+    if (await page.locator('#photo-mode.active, #photo-mode.on').count()) await page.click('#photo-mode');
+    await page.locator('.photo-pin').click({ force: true });
+    for (const [i, s] of saved.entries()) {
+      if (i) await page.click('.pv-nav.next');
+      await page.waitForFunction((t) => document.querySelector('.photo-weight')?.textContent === t, s.text);
+      assert.match(s.text, /^[\d,.]+ (KB|MB|GB)$/);
+    }
+    const apart = await page.evaluate(() => document.querySelector('.photo-weight').getBoundingClientRect().right < document.querySelector('.pv-top').getBoundingClientRect().left);
+    assert.ok(apart, 'el peso no pisa los botones');
+    // Lo elegido en la cámara se ve en ⚙ › Fotos y cámara
+    await page.goto(`${server.url}#/config/fotos`);
+    await page.waitForSelector('[data-q].on');
+    assert.equal(await page.locator('[data-q].on').getAttribute('data-q'), 'optimized');
     await expectNoErrors(page, errors);
     await context.close();
   });

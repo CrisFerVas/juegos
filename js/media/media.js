@@ -155,7 +155,7 @@ export async function fileToSheets(file, onProgress = () => {}) {
   throw new Error(`Formato no soportado: ${file.name}`);
 }
 
-// Calidad de las fotos de obra (ajuste de este dispositivo):
+// Calidad de las fotos de obra (ajuste de este dispositivo; también es la casilla «Original» de la cámara, nº 300):
 // 'original' = la foto tal cual sale de la cámara (máxima resolución); 'optimized' = máx. 2560 px (menos datos).
 const PHOTO_QUALITY_KEY = 'obraplan.photoQuality';
 export function photoQuality() {
@@ -197,7 +197,8 @@ async function saveVideo(projectId, f) {
 /**
  * Prepara y guarda fotos de obra (y vídeos, nº 111). En calidad original se guarda el archivo tal cual (sin reducir ni
  * recomprimir, con sus datos EXIF); los formatos que no todos los navegadores muestran se pasan a JPEG
- * a resolución completa. En calidad optimizada se reducen a 2560 px. Devuelve los identificadores guardados.
+ * a resolución completa. En calidad optimizada se reducen a 2560 px. Las de la cámara traen la suya en `file.quality`
+ * (la que estaba marcada al hacerlas, nº 300). Devuelve los identificadores guardados.
  */
 export async function savePhotos(projectId, files, onProgress = () => {}) {
   const ids = [];
@@ -207,7 +208,6 @@ export async function savePhotos(projectId, files, onProgress = () => {}) {
     failed++;
     if (err?.name === 'QuotaExceededError') full = true;
   };
-  const original = photoQuality() === 'original';
   for (const [i, f] of files.entries()) {
     onProgress(i + 1, files.length);
     const name = f.name || `foto-${Date.now()}.jpg`;
@@ -217,6 +217,7 @@ export async function savePhotos(projectId, files, onProgress = () => {}) {
       if (id) ids.push(id);
       continue;
     }
+    const original = (f.quality || photoQuality()) === 'original';
     try {
       if (original && /^image\/(jpeg|png|webp)$/.test(f.type)) {
         const img = await loadImage(f); // comprueba que el navegador puede mostrarla
@@ -228,7 +229,9 @@ export async function savePhotos(projectId, files, onProgress = () => {}) {
         continue;
       }
       const { blob } = original ? await resizeImage(f, 8192, 'image/jpeg', 0.92) : await resizeImage(f, 2560, 'image/jpeg', 0.86);
-      ids.push(await saveFile(projectId, blob, name));
+      // Una foto que ya pesaba poco puede salir mayor al recomprimirla: se queda la suya
+      const keep = blob.size >= f.size && /^image\/(jpeg|png|webp)$/.test(f.type);
+      ids.push(await saveFile(projectId, keep ? f : blob, name));
     } catch (err) {
       lost(err); // sin espacio, o formato no legible por el navegador (p. ej. HEIC en algunos equipos)
     }

@@ -2874,3 +2874,9 @@ en el mismo commit que el cambio.
       abre el inicio, y el service worker borra la caché `obraplan-inbox`.
     - Siguen las descargas de trabajo: copias, planos en PDF, fotos, informes y Excel. Propuesto para cuando haya servidor: que solo las haga quien diga el administrador, y quitar las copias a los demás roles.
     - Pruebas: `noshare.test.mjs` (sustituye a `share`): el código no usa el menú «Compartir» y ninguna pantalla lo ofrece, en teléfono y PC. Tutoriales «rfi» y «editarfoto», grabados de nuevo.
+300. **Peso de fotos y vídeos, y casilla «Original» en la cámara (v306)**: con una captura del visor pidió ver ahí el peso (KB, MB o GB) y, en la cámara, poder desmarcar la foto original para guardarla optimizada.
+    - Peso arriba a la izquierda en todos los visores (plano, tareas, equipos, partes, RFI, Fotos y papelera): lo pone `mountAnnotatedPhoto` cuando es `zoomable` (`addWeight`, `fileSize` de `db.js`). Es lo que pesa el archivo guardado.
+    - Casilla «Original» junto a la resolución: es el mismo ajuste que ⚙ › Fotos y cámara (`photoQuality`) y cada foto lleva el que estaba marcado al hacerla (`file.quality`). Sin marcar, 2560 px; si la foto ya pesaba menos que la recomprimida, se
+      queda la suya.
+    - Los vídeos no cambian: se hizo también para ellos (1080p) y el usuario prefirió que sigan **siempre** a 720p y 30 fps; en modo Vídeo la casilla no sale. No volver a proponerlo.
+    - Pruebas en `camera.test.mjs` (teléfono y PC). Tutoriales «fotos», «album» y «editarfoto», grabados de nuevo.

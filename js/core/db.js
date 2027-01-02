@@ -192,6 +192,12 @@ export async function fileIsVideo(id) {
   return isVideoMeta(await db.get('files', id).catch(() => null));
 }
 
+/** Peso en bytes de un archivo guardado (0 si no se sabe). */
+export async function fileSize(id) {
+  const f = await db.get('files', id).catch(() => null);
+  return f?.blob?.size || f?.size || 0;
+}
+
 /** Dirección de un archivo ya leído, o '' si aún no (sin esperar). */
 export const knownUrl = (id) => urlCache.get(id) || '';
 export async function fileBlob(id) {

@@ -3438,3 +3438,14 @@ button.run-row { cursor: pointer; }
 #sel-sliders .style-slider { grid-template-columns: 112px 1fr 44px; gap: 10px; }
 #sel-sliders .style-slider input { grid-column: 2; grid-row: 1; }
 @media (orientation: landscape) and (max-height: 540px) { #sel-sliders { flex-direction: row; gap: 20px; } #sel-sliders .style-slider { flex: 1; grid-template-columns: auto minmax(80px, 1fr) 44px; } }
+
+/* nº 300: peso de la foto o el vídeo en los visores y casilla «Original» de la cámara (solo fotos) */
+.photo-weight { position: absolute; z-index: 2; left: 12px; top: 10px; display: flex; align-items: center; height: 44px; padding: 0 14px; border-radius: var(--radius);
+  background: #141414; border: 1px solid rgba(255, 255, 255, .22); color: #fff; font: 600 var(--fs-small) var(--font); font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; }
+.camera-top-mid { gap: 8px; }
+.camera-quality { padding: 0 12px 0 10px; }
+.camera-quality svg { opacity: .8; flex: none; }
+.camera-quality.on svg { color: var(--cam-yellow); opacity: 1; }
+.camera[data-mode=video] .camera-quality { display: none; }
+@media (max-width: 359px) { .camera-top-mid { gap: 4px; } .camera-top-mid .camera-chip { padding: 0 8px; gap: 4px; } }
+@media (orientation: landscape) and (max-height: 540px) { .photo-weight { height: 40px; } }

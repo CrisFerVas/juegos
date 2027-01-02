@@ -5,6 +5,7 @@
 
 import { esc, trackOverlay, listenWhile } from '../core/ui.js';
 import { recordMime } from './video.js';
+import { photoQuality, setPhotoQuality } from './media.js';
 import { maybeStamp, stampSettings, setStampSettings } from './photostamp.js';
 
 const cameraSupported = () => !!(navigator.mediaDevices?.getUserMedia && window.isSecureContext);
@@ -28,6 +29,9 @@ export const FLASH_MODES = [
 const ICON = {
   close: svg('<path d="M6 6l12 12M18 6L6 18"/>', 22),
   flip: svg('<path d="M4 9a8 8 0 0 1 14-3l2 2M20 15a8 8 0 0 1-14 3l-2-2"/><path d="M20 4v4h-4M4 20v-4h4"/>', 26),
+  // Casilla «Original» (nº 300)
+  boxOn: svg('<rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M8 12.3l2.8 2.8L16.2 9.4"/>', 18),
+  boxOff: svg('<rect x="3.5" y="3.5" width="17" height="17" rx="4"/>', 18),
   grid: svg('<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M9 3v18M15 3v18M3 9h18M3 15h18" stroke-width="1.5"/>', 22),
   mic: svg('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>', 22),
   micOff: svg('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 11.5 5.4M19 11a7 7 0 0 1-.4 2.3M12 18v3M3 3l18 18"/>', 22),
@@ -191,6 +195,7 @@ export async function openCamera({ video: allowVideo = false } = {}) {
         <button type="button" class="camera-btn" data-cam="close" aria-label="Cerrar la cámara">${ICON.close}</button>
         <div class="camera-top-mid">
           <button type="button" class="camera-chip" data-cam="res" aria-live="polite" aria-haspopup="true" title="Elegir cámara y resolución"></button>
+          <button type="button" class="camera-chip camera-quality" data-cam="quality" role="checkbox"></button>
           <span class="camera-rec" role="timer" aria-live="off"><i></i><b>00:00</b></span>
         </div>
         <button type="button" class="camera-btn camera-flip" data-cam="flip" aria-label="Cambiar de cámara" ${cams.length > 1 ? '' : 'hidden'}>${ICON.flip}</button>
@@ -537,6 +542,23 @@ export async function openCamera({ video: allowVideo = false } = {}) {
       note(on ? 'Las fotos llevarán la fecha y la hora' : 'Fotos sin fecha ni hora');
     });
     paintStamp();
+
+    // ---------- Casilla «Original»: marcada, tal cual sale de la cámara; sin marcar, optimizada. Solo fotos (nº 300) ----------
+    const qualityBtn = el.querySelector('[data-cam=quality]');
+    const paintQuality = () => {
+      const on = photoQuality() === 'original';
+      qualityBtn.innerHTML = `${on ? ICON.boxOn : ICON.boxOff}<span>Original</span>`;
+      qualityBtn.setAttribute('aria-checked', String(on));
+      qualityBtn.classList.toggle('on', on);
+      qualityBtn.title = on ? 'Desmárcalo para que pese menos' : 'Márcalo para guardar la máxima calidad';
+    };
+    qualityBtn.addEventListener('click', () => {
+      const on = photoQuality() !== 'original';
+      setPhotoQuality(on ? 'original' : 'optimized');
+      paintQuality();
+      note(on ? 'Foto original: máxima resolución' : 'Foto optimizada: pesa mucho menos');
+    });
+    paintQuality();
     const micBtn = el.querySelector('[data-cam=mic]');
     const paintMic = () => {
       if (!micBtn) return;
@@ -614,6 +636,7 @@ export async function openCamera({ video: allowVideo = false } = {}) {
     const takePhoto = async () => {
       if (busy || !video.videoWidth) return;
       busy = true;
+      const q = photoQuality(); // la que estaba marcada al disparar
       shutter.classList.add('busy');
       const fx = el.querySelector('.camera-flash');
       fx.classList.remove('on');
@@ -630,7 +653,7 @@ export async function openCamera({ video: allowVideo = false } = {}) {
         shutter.classList.remove('busy');
       }
       if (!blob) return;
-      const file = new File([blob], `foto-${stamp()}.jpg`, { type: 'image/jpeg' });
+      const file = Object.assign(new File([blob], `foto-${stamp()}.jpg`, { type: 'image/jpeg' }), { quality: q });
       shots.push({ file, url: URL.createObjectURL(blob), fresh: true });
       refresh();
       createImageBitmap(blob)
