@@ -2,7 +2,7 @@ import { db, uid, statusOf } from '../core/db.js';
 import { esc, modal, toast, confirmDialog, avatar, initials, fmtDateTime, MEMBER_COLORS } from '../core/ui.js';
 import { session, api, isAdmin, syncNow, ROLE_LABELS } from '../core/sync.js';
 import { icon } from '../core/icons.js';
-import { inviteDialog, sendInvite, shareInvite, copyInvite, canShareInvite } from '../project/invites.js';
+import { inviteDialog, sendInvite, copyInvite } from '../project/invites.js';
 
 export function renderTeam(view, ctx) {
   ctx.onTaskChanged = null;
@@ -35,12 +35,6 @@ export function renderTeam(view, ctx) {
         </article>`;
       }).join('')}
     </div>`}
-    ${session.mode !== 'server' ? `
-    <section class="card invite-card">
-      <div><h3>Invitar a alguien</h3>
-        <p class="muted small">Envía una copia del proyecto con un enlace o un código QR: la otra persona la abre en su PlanMark.</p></div>
-      <button type="button" class="btn btn-primary" id="share-project">Compartir proyecto</button>
-    </section>` : ''}
     ${session.mode === 'server' ? `
     <section class="card access-card" id="access">
       <h3>Acceso al proyecto</h3>
@@ -49,7 +43,6 @@ export function renderTeam(view, ctx) {
 
   if (session.mode === 'server') renderAccess(view.querySelector('#access'), ctx);
   view.querySelector('#add').addEventListener('click', () => memberForm(ctx));
-  view.querySelector('#share-project')?.addEventListener('click', () => import('../backup/shareproject.js').then((m) => m.shareProjectDialog(ctx.project)));
   view.querySelectorAll('[data-edit]').forEach((b) => b.addEventListener('click', () => memberForm(ctx, ctx.member(b.dataset.edit))));
 }
 
@@ -142,7 +135,7 @@ async function renderAccess(el, ctx) {
             i.expires_at < now ? '<span class="text-danger">invitación caducada</span>' : `invitación pendiente, caduca el ${esc(fmtDateTime(i.expires_at))}`}</span></div>
           ${admin ? `
           <div class="access-inv">
-            ${i.expires_at < now ? '' : `<button type="button" class="btn btn-sm" data-link="${esc(i.email)}">${canShareInvite() ? 'Compartir enlace' : 'Copiar enlace'}</button>`}
+            ${i.expires_at < now ? '' : `<button type="button" class="btn btn-sm" data-link="${esc(i.email)}">Copiar enlace</button>`}
             ${data.mail || i.expires_at < now ? `<button type="button" class="btn btn-sm" data-resend="${esc(i.email)}">${data.mail ? 'Reenviar' : 'Renovar'}</button>` : ''}
             <button class="icon-btn" data-uninvite="${esc(i.email)}" aria-label="Anular la invitación de ${esc(i.email)}" title="Anular invitación">✕</button>
           </div>` : ''}
@@ -175,19 +168,15 @@ async function renderAccess(el, ctx) {
     })
   );
   el.querySelectorAll('[data-link]').forEach((b) =>
-    b.addEventListener('click', () => {
-      const inv = invitation(b.dataset.link);
-      if (canShareInvite()) shareInvite(ctx.project, inv);
-      else copyInvite(inv.token);
-    })
+    b.addEventListener('click', () => copyInvite(invitation(b.dataset.link).token))
   );
   el.querySelectorAll('[data-resend]').forEach((b) =>
     b.addEventListener('click', () => {
       b.disabled = true;
       run(async () => {
         const inv = await sendInvite(pid, b.dataset.resend, invitation(b.dataset.resend).role);
-        if (inv.mail && !inv.sent) toast('El correo no se pudo enviar. Comparte tú el enlace.', 'error');
-        else toast(inv.sent ? `Invitación reenviada a ${inv.email}` : 'Invitación renovada: comparte el enlace nuevo', 'ok', { important: true });
+        if (inv.mail && !inv.sent) toast('El correo no se pudo enviar. Copia el enlace y pásaselo tú.', 'error');
+        else toast(inv.sent ? `Invitación reenviada a ${inv.email}` : 'Invitación renovada: copia el enlace nuevo', 'ok', { important: true });
       });
     })
   );

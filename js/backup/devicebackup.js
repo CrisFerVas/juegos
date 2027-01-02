@@ -69,7 +69,7 @@ export async function buildBackupZip(onProgress = () => {}, { projectId = null, 
   const data = new Blob([JSON.stringify(snap || (await snapshot({ projectId })))], { type: 'application/json' });
   const entries = [{ name: 'datos.json', blob: data }, ...files.map((f) => ({ name: `archivos/${f.id}`, blob: f.blob }))];
   const total = entries.reduce((a, e) => a + e.blob.size, 0) || 1;
-  if (total > 3.9 * 1024 ** 3) throw new Error('La copia supera 4 GB: guarda los proyectos por separado con «Compartir proyecto»');
+  if (total > 3.9 * 1024 ** 3) throw new Error('La copia supera 4 GB: guarda cada proyecto por separado desde su menú ⋮');
   const zip = await blobZip(entries, (i, n, frac) => onProgress(i < n ? `Preparando ${i + 1} de ${n}...` : 'Guardando...', frac));
   return zip;
 }
@@ -261,19 +261,6 @@ export async function restoreFromFolder(dir, onProgress = () => {}) {
   const filesDir = await root.getDirectoryHandle('archivos').catch(() => null);
   const blobOf = (id) => filesDir?.getFileHandle(id).then((h) => h.getFile()).catch(() => null);
   return restoreSnapshot(snap, blobOf, onProgress);
-}
-
-/** Qué proyectos trae una copia (.zip, el PDF que la lleva dentro o todas sus partes), sin restaurar nada (para «Recibir un proyecto», nº 128). */
-export async function zipProjects(files) {
-  const entries = (await openCopies(files)).find((e) => e.has('datos.json'));
-  const snap = entries && (await parseJson(entries.get('datos.json')));
-  if (snap?.format !== 'obraplan-drive') throw userError(INVALID);
-  const st = snap.stores || {};
-  return (st.projects || []).map((p) => ({
-    id: p.id, name: p.name, code: p.code || '',
-    sheets: (st.sheets || []).filter((s) => s.projectId === p.id && !s.trashedAt).length,
-    tasks: (st.tasks || []).filter((t) => t.projectId === p.id && !t.trashedAt).length,
-  }));
 }
 
 const stamp = todayISO;

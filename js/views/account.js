@@ -3,7 +3,7 @@ import { esc, toast, modal, confirmDialog, download, fmtDateTime, userName, setU
 import { session, api, logout, updateAccount, forgetSession, verifyEmail } from '../core/sync.js';
 import { passwordField, bindPasswordToggles } from './auth.js';
 import { icon } from '../core/icons.js';
-import { qrSvg } from '../backup/shareproject.js';
+import { qrSvg } from '../core/qr.js';
 
 const dateFmt = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'long', year: 'numeric' });
 
@@ -317,7 +317,6 @@ function showCodes(codes) {
       <div class="btn-row">
         <button type="button" class="btn" id="codes-copy">Copiar</button>
         <button type="button" class="btn" id="codes-download">Descargar .txt</button>
-        ${navigator.share ? '<button type="button" class="btn" id="codes-share">Compartir…</button>' : ''}
       </div>`,
     submitLabel: 'Ya los he guardado',
     onSubmit: () => {},
@@ -331,7 +330,6 @@ function showCodes(codes) {
     }
   };
   el.querySelector('#codes-download').onclick = () => download('obraplan-codigos-recuperacion.txt', text, 'text/plain');
-  el.querySelector('#codes-share')?.addEventListener('click', () => navigator.share({ title: 'Códigos de recuperación de PlanMark', text }).catch(() => {}));
 }
 
 async function loadSessions(el) {

@@ -1,5 +1,5 @@
 // ⚙ › Enviar comentarios (nº 110): un formulario para contar un fallo o una idea. Sin servidor, el envío se hace con lo que
-// tenga el teléfono: compartir (WhatsApp, Gmail…), correo o copiar. Se adjunta el informe técnico de Diagnóstico (sin planos,
+// tenga el teléfono: correo o copiar. Se adjunta el informe técnico de Diagnóstico (sin planos,
 // fotos ni textos de tareas).
 import { toast } from '../core/ui.js';
 import { appVersion } from './appsettings.js';
@@ -14,18 +14,8 @@ async function techReport() {
   return self.ObraErrors?.report(info) || Object.entries(info).map(([k, v]) => `${k}: ${v}`).join('\n');
 }
 
-/** Envía un texto con lo que haya disponible. `how` = 'share' | 'mail' | 'copy'. Devuelve true si salió. */
+/** Envía un texto con lo que haya disponible. `how` = 'mail' | 'copy'. Devuelve true si salió. */
 async function sendText(how, subject, text) {
-  if (how === 'share' && navigator.share) {
-    try {
-      await navigator.share({ title: subject, text });
-      return true;
-    } catch (e) {
-      if (e?.name === 'AbortError') return false; // lo canceló quien envía
-      // Texto demasiado largo u otro fallo: se copia
-      how = 'copy';
-    }
-  }
   if (how === 'mail') {
     // Los enlaces mailto muy largos se cortan en algunos teléfonos: el informe se recorta al final
     const body = text.length > 1800 ? `${text.slice(0, 1800)}\n…(informe recortado; usa «Copiar» para enviarlo entero)` : text;
@@ -34,7 +24,7 @@ async function sendText(how, subject, text) {
   }
   try {
     await navigator.clipboard.writeText(text);
-    toast('Copiado: pégalo en tu mensaje (WhatsApp, correo…)', 'ok');
+    toast('Copiado: pégalo en tu mensaje', 'ok');
     return true;
   } catch {
     toast('No se pudo copiar el texto', 'error');
@@ -44,8 +34,7 @@ async function sendText(how, subject, text) {
 
 const sendButtons = (prefix) => `
   <div class="fb-send">
-    ${navigator.share ? `<button type="button" class="btn btn-primary btn-sm" data-${prefix}="share">Compartir…</button>` : ''}
-    <button type="button" class="btn ${navigator.share ? '' : 'btn-primary'} btn-sm" data-${prefix}="mail">Correo</button>
+    <button type="button" class="btn btn-primary btn-sm" data-${prefix}="mail">Correo</button>
     <button type="button" class="btn btn-sm" data-${prefix}="copy">Copiar</button>
   </div>`;
 
@@ -58,7 +47,7 @@ const KINDS = [
 export function renderFeedback(box) {
   let kind = 'bug';
   box.innerHTML = `
-    <p class="muted small">Cuéntanos qué falla, qué mejorarías o qué te gusta. Se envía por la app que elijas (WhatsApp, correo…).</p>
+    <p class="muted small">Cuéntanos qué falla, qué mejorarías o qué te gusta. Se envía por correo.</p>
     <div class="seg-choice fb-kind" role="group" aria-label="Tipo de comentario">
       ${KINDS.map((k) => `<button type="button" data-kind="${k.id}" class="${k.id === kind ? 'on' : ''}">${k.label}</button>`).join('')}
     </div>

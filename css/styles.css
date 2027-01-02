@@ -2304,34 +2304,6 @@ html[data-nav="sheet"] #view > *, #view.entered > *, #view.entered .folder-body 
 :where(#view):has(.viewer-canvas.mode-draw) .sheet-title-chip, :where(#view):has(#sel-bar:not(.hidden)) .sheet-title-chip,
 :where(#view):has(#compare-bar:not(.hidden)) .sheet-title-chip { display: none; }
 
-/* nº 128 · Compartir un proyecto (copia .zip + enlace / QR) y «Recibir un proyecto» */
-.share-proj { display: flex; flex-direction: column; gap: 14px; }
-.share-name { margin: 0; font-size: var(--fs-body); }
-.share-note { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: var(--radius); background: var(--accent-soft); font-size: var(--fs-small); line-height: 1.4; }
-.share-note svg { flex: none; color: var(--accent); margin-top: 1px; }
-.share-step { display: flex; flex-direction: column; gap: 8px; }
-.share-step h4 { margin: 0; display: flex; align-items: center; gap: 8px; font-size: var(--fs-body); }
-.share-num { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: var(--on-accent); font: 700 var(--fs-label) var(--font); }
-.share-status { margin: 0; min-height: 1em; }
-.share-qr-wrap { display: grid; place-items: center; }
-.share-qr { width: min(220px, 62vw); aspect-ratio: 1; padding: 14px; border-radius: var(--radius); background: #fff; color: #9aa3b2; display: grid; place-items: center; box-shadow: var(--shadow-lg); }
-.share-qr svg { width: 100%; height: 100%; display: block; }
-.share-link input { width: 100%; font-size: var(--fs-label); color: var(--muted); }
-.share-link-btns .btn { flex: 1 1 0; }
-.invite-card { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; margin-top: 16px; }
-.invite-card h3 { margin: 0 0 4px; }
-.receive-card { max-width: 560px; display: flex; flex-direction: column; gap: 14px; }
-.receive-hero { display: flex; align-items: center; gap: 14px; }
-.receive-hero p { margin: 0; font-size: var(--fs-body); line-height: 1.4; }
-.receive-logo { width: 56px; height: 56px; border-radius: var(--radius); flex: none; }
-.receive-steps { margin: 0; padding-left: 1.3em; display: flex; flex-direction: column; gap: 8px; line-height: 1.4; }
-#receive-body { display: flex; flex-direction: column; gap: 10px; }
-.receive-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-.receive-list li { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: var(--radius); background: color-mix(in srgb, var(--text) 5%, transparent); }
-.receive-list li > svg { color: var(--accent); flex: none; }
-.receive-list small { display: block; color: var(--muted); font-size: var(--fs-label); }
-.receive-error { margin: 0; color: var(--danger-text); font-size: var(--fs-small); }
-
 /* ---------- nº 131: verificación en dos pasos de las tareas ---------- */
 .tv-verify { --vc: #d97706; margin: 4px 0 14px; padding: 12px 14px; border-radius: var(--radius);
   background: color-mix(in srgb, var(--vc) 12%, var(--surface)); border: 1px solid color-mix(in srgb, var(--vc) 38%, transparent); }
@@ -2750,20 +2722,6 @@ html.sel-menus label:has(> select:not([multiple]):not([size]):not([data-native])
 .eqs-item:not([style])::after { display: none; }
 .eqs-item.current { background: color-mix(in srgb, var(--c, var(--accent)) 16%, transparent); }
 
-/* nº 224: copia partida en varias partes para compartir (Chrome no comparte más de 50 MB de una vez) */
-.bk-parts { display: grid; gap: 8px; margin: 12px 0; }
-.bk-part { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 14px; border-radius: var(--radius); border: 1px solid var(--border);
-  background: var(--surface); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
-.bk-part-n { display: grid; place-items: center; flex: none; width: 30px; height: 30px; border-radius: 50%; background: var(--accent);
-  color: var(--on-accent); font-weight: 700; font-variant-numeric: tabular-nums; }
-.bk-part-txt { display: grid; gap: 1px; }
-.bk-part-txt small { color: var(--muted); font-size: var(--fs-label); }
-.bk-part.sent { border-color: var(--accent); background: var(--accent-soft); }
-.bk-part.sent .bk-part-n { font-size: 0; }
-.bk-part.sent .bk-part-n::after { content: '✓'; font-size: var(--fs-body); }
-.bk-part:disabled { opacity: .6; }
-@media (hover: hover) and (pointer: fine) { .bk-part:hover { border-color: var(--accent); } }
-
 /* =========================================================================
    Nº 225 · Grafito: piezas concretas del aspecto sobrio (tarjetas, resumen del Panel, estados, avatares, visor)
    ========================================================================= */
@@ -3008,7 +2966,7 @@ button.link { min-height: 24px; }
 /* nº 246 · Ningún texto se sale de su tarjeta ni ensancha la pantalla. Los nombres largos sin espacios se parten, y los botones con
    frases bajan de línea dentro de tarjetas y ventanas. (`anywhere` cuenta al calcular el ancho mínimo; `break-word` no) */
 body { overflow-wrap: break-word; }
-:is(.member-info, .task-title-cell, .board-card p, .project-body h3, .modal-head h2, .modal-body, .share-name, .config-card, .card h2, .card h3) { overflow-wrap: anywhere; }
+:is(.member-info, .task-title-cell, .board-card p, .project-body h3, .modal-head h2, .modal-body, .config-card, .card h2, .card h3) { overflow-wrap: anywhere; }
 :is(.modal-head h2, .project-body, .pdel > *, .pdel-warn div) { min-width: 0; }
 .pdel { grid-template-columns: minmax(0, 1fr); }
 .modal-head > .icon-btn { flex: none; }
@@ -3032,8 +2990,6 @@ body { overflow-wrap: break-word; }
 .bk-option h4 { display: flex; align-items: center; gap: 8px; font-size: var(--fs-body); color: var(--text); letter-spacing: 0; }
 .bk-option h4 svg { flex: none; color: var(--accent); }
 .bk-option h4 .beta-tag { margin-left: auto; color: var(--muted); }
-.bk-pair { display: flex; gap: 8px; }
-.bk-pair .btn { flex: 1; }
 .bk-folder { display: flex; flex-wrap: wrap; gap: 4px 16px; }
 
 /* Nº 248: tutoriales en vídeo. Lista de portadas en Configuración y reproductor (vídeo vertical con su texto debajo) */

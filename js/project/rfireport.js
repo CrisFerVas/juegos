@@ -4,7 +4,6 @@
 import { db, fileBlob } from '../core/db.js';
 import { toast, progressToast, download, fileSafe, fileSafeName, logError } from '../core/ui.js';
 import { buildXlsx } from '../core/xlsx.js';
-import { shareFile } from '../backup/backuppdf.js';
 import { loadPdfLib } from '../plans/exportplan.js';
 import { planCrop, photoImage, loadLogo, fmtStamp, fmtDay } from './photoreport.js';
 import { rfiStatus, impactLabel, isRfiOverdue } from './rfis.js';
@@ -87,23 +86,21 @@ async function withDocuments(blob, rfi) {
 }
 const isPdf = (f) => f.type === 'application/pdf' || /\.pdf$/i.test(f.name);
 
-/** Crea el PDF y lo comparte (WhatsApp, correo…); si el dispositivo no puede compartir archivos, lo descarga. */
-export async function sendRfiPdf(ctx, rfi) {
-  // De uno aprobado se envía su propio documento, tal cual
+/** Crea el PDF y lo descarga. */
+export async function downloadRfiPdf(ctx, rfi) {
+  // De uno aprobado se descarga su propio documento, tal cual
   if (rfi.status === 'approved' && rfi.fileIds.length) {
     const files = (await Promise.all(rfi.fileIds.map(rfiDocument))).filter(Boolean);
     if (!files.length) return toast('El documento no está en este dispositivo', 'error');
-    const sent = files.length === 1 ? await shareFile(files[0], { title: rfi.title }).catch(() => null) : null;
-    if (sent == null) for (const f of files) download(fileSafeName(f.name), f);
+    for (const f of files) download(fileSafeName(f.name), f);
     return;
   }
   const job = progressToast(`RFI ${rfi.number}`, 'Creando el PDF…');
   try {
     const blob = await withDocuments(await buildRfiPdf(ctx, rfi), rfi);
     const name = `RFI-${rfi.number}_${fileSafe(ctx.project.name) || 'proyecto'}.pdf`;
-    const sent = await shareFile(new File([blob], name, { type: 'application/pdf' }), { title: `RFI ${rfi.number} · ${rfi.title}` }).catch(() => null);
-    if (sent == null) download(name, blob);
-    job.done(name, sent == null ? 'PDF descargado' : 'PDF listo');
+    download(name, blob);
+    job.done(name, 'PDF descargado');
   } catch (e) {
     logError('RFI: crear PDF')(e);
     job.fail(e.message || 'No se pudo crear el PDF');

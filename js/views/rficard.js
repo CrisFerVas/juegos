@@ -8,7 +8,7 @@ import { savePhotos } from '../media/media.js';
 import { mountAnnotatedPhoto, deletePhotoMarkups, mediaList, mediaThumb } from '../media/photoannotate.js';
 import { openPhotoAnnotator } from '../media/photoeditor.js';
 import { IMPACTS, impactLabel, rfiStatus, isRfiOverdue, canManageRfi, createRfi, saveRfi, answerRfi, reopenRfi, closeRfi, trashRfi, restoreRfi } from '../project/rfis.js';
-import { sendRfiPdf } from '../project/rfireport.js';
+import { downloadRfiPdf } from '../project/rfireport.js';
 import { memberOptions, bindNewMember } from './taskDetail.js';
 import { sheetLabel } from './sheetpicker.js';
 
@@ -195,7 +195,7 @@ async function render(ctx, rfi) {
         ${row(approved ? 'Subido' : 'Creado', `${esc(fmtDateTime(rfi.createdAt))}${rfi.createdBy ? ` · ${esc(rfi.createdBy)}` : ''}`)}
         ${approved ? '' : row('Impacto en costo', impactLabel(rfi.costImpact)) + row('Impacto en plazo', impactLabel(rfi.timeImpact))}
       </dl>
-      <button type="button" class="btn btn-block" data-act="pdf">${icon('download', 16)} ${approved ? 'Enviar o descargar el documento' : 'Enviar o descargar en PDF'}</button>
+      <button type="button" class="btn btn-block" data-act="pdf">${icon('download', 16)} ${approved ? 'Descargar el documento' : 'Descargar en PDF'}</button>
 
       ${docs.length || manage ? `
       <section class="drawer-section">
@@ -267,7 +267,7 @@ async function render(ctx, rfi) {
   const act = (name, fn) => box.querySelector(`[data-act="${name}"]`)?.addEventListener('click', () => Promise.resolve(fn()).catch(logError('RFI')));
   act('close', closeAnimated);
   act('edit', async () => (await rfiForm(ctx, {}, rfi)) && refreshRfiCard(ctx));
-  act('pdf', () => sendRfiPdf(ctx, rfi));
+  act('pdf', () => downloadRfiPdf(ctx, rfi));
   act('finish', () => closeRfi(rfi).then(again));
   act('reopen', () => modal({
     title: `Reabrir el RFI ${rfi.number}`,

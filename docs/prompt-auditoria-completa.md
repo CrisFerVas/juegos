@@ -41,7 +41,7 @@ permiso negado) y cancelar a la mitad. Al terminar, **recarga** y comprueba que 
 
 ## Fase 2 · Que no se pierda nada (lo más importante)
 1. **Ida y vuelta**: crea un proyecto con un dato de **cada tipo**, haz la copia (completa, por cambios, en partes y dentro de PDF), restáurala en
-   otro navegador vacío y compara registro por registro y archivo por archivo (sha256). Repite con «Compartir proyecto».
+   otro navegador vacío y compara registro por registro y archivo por archivo (sha256). Repite con la copia de un solo proyecto (⋮ del proyecto).
 2. **Cortes**: cierra la app a mitad de una subida, una copia, una restauración y una sincronización. Debe quedar como antes o completo, nunca a medias.
 3. **Sin conexión**: abre y usa toda la app sin internet; actualiza de la versión anterior a la actual y comprueba que los datos siguen.
 4. **Memoria llena** y archivos dañados: mensaje claro en español y nada perdido.
@@ -84,7 +84,7 @@ Informe PDF en español, **máximo 3 páginas**, para alguien que no programa:
 2. **Tabla por función**: funciona / funcionaba mal y se corrigió / sigue fallando / no se pudo probar.
 3. **Hallazgos**: qué pasaba, gravedad y qué se hizo.
 4. **Pendientes** y quién decide cada uno.
-5. **Lista para probar en el teléfono real** (máximo 10 pasos): lo que aquí solo se simula, como cámara, flash, avisos, compartir por WhatsApp, pellizco,
+5. **Lista para probar en el teléfono real** (máximo 10 pasos): lo que aquí solo se simula, como cámara, flash, avisos, pellizco,
    instalación y velocidad del OCR.
 
 Distingue siempre lo comprobado de lo supuesto. No afirmes que hay certificación ni que «no hay errores»: di qué se probó y qué no.

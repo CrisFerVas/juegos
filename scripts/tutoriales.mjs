@@ -162,7 +162,7 @@ const SCENES = {
       await t.tap('.modal [type=submit]');
       await t.page.waitForSelector('.rfi-card');
       await sleep(900);
-      t.say('Desde aquí se envía en PDF');
+      t.say('Desde aquí se descarga en PDF');
       await sleep(1900);
       t.say('Queda marcado en el plano');
       await t.tap('.drawer [data-act=close]');
@@ -583,8 +583,6 @@ async function record(id, server, browser, shots) {
     if (location.protocol === 'about:') return;
     localStorage.setItem('obraplan.railPhoneOpen', '1');
     localStorage.setItem('obraplan.perf', '{"level":0,"fixed":true}');
-    navigator.canShare = () => true; // para que salga «Compartir copia»
-    navigator.share = async () => {};
     window.showDirectoryPicker = undefined;
     localStorage.setItem('obraplan.tutorialsSeen', '["metrar","recortar"]');
     localStorage.setItem('obraplan.apariencia', 'light');

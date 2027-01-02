@@ -2867,3 +2867,10 @@ en el mismo commit que el cambio.
     - Dato nuevo `opacity` en rotulador y zona (`inkOpacity`; sin él, la de siempre), también en el PDF exportado y en `CODE_KEY`. El rotulador, la letra y el lápiz recuerdan cada uno su tamaño.
     - Pruebas: arrastre real con dedo y ratón en `viewer.test.mjs` (línea, zona, texto y lo siguiente que se dibuja), `photoeditor` y la atenuación en el PDF (`correctness`). Tutorial «Dibujar y resaltar» grabado de nuevo.
 298. **Aviso al añadir un RFI (v304)**: con una captura pidió que «Toca el punto del plano de tu pregunta» hablara de RFI: ahora «Toca el plano para añadir un RFI», como el de las tareas. Tutorial «rfi» grabado de nuevo.
+299. **Nada se envía fuera de la app (v305)**: pidió desactivar todo lo de WhatsApp porque la información del proyecto debe quedarse en las cuentas; las descargas de copias siguen mientras no haya servidor.
+    - Quitado: «Compartir copia» y sus partes (nº 223-224), «Compartir proyecto» con enlace o QR y «Recibir un proyecto» (nº 128, también como destino de otras apps en el manifiesto), compartir la foto anotada, el envío del PDF de un RFI (ahora
+      solo se descarga), compartir los códigos de recuperación, el botón «Compartir…» de los comentarios y el de las invitaciones. De una invitación queda «Copiar enlace»: no lleva datos y solo sirve para el correo invitado.
+    - Las copias en PDF que el usuario ya tenga se siguen restaurando: `backuppdf.js` solo lee; el código que las creaba está en `tests/e2e/fixtures/backuppdf.mjs`. El QR de los dos pasos pasó a `core/qr.js`. Un enlace antiguo `#/recibir`
+      abre el inicio, y el service worker borra la caché `obraplan-inbox`.
+    - Siguen las descargas de trabajo: copias, planos en PDF, fotos, informes y Excel. Propuesto para cuando haya servidor: que solo las haga quien diga el administrador, y quitar las copias a los demás roles.
+    - Pruebas: `noshare.test.mjs` (sustituye a `share`): el código no usa el menú «Compartir» y ninguna pantalla lo ofrece, en teléfono y PC. Tutoriales «rfi» y «editarfoto», grabados de nuevo.

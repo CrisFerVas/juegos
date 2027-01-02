@@ -36,6 +36,10 @@ export function serveApp(overrides = {}) {
       res.writeHead(200, { 'Content-Type': MIME['.mjs'], 'Cache-Control': 'no-store' });
       return res.end(await readFile(new URL('./fixtures/demoproject.mjs', import.meta.url)));
     }
+    if (path === '/__backuppdf.mjs') {
+      res.writeHead(200, { 'Content-Type': MIME['.mjs'], 'Cache-Control': 'no-store' });
+      return res.end(await readFile(new URL('./fixtures/backuppdf.mjs', import.meta.url)));
+    }
     const file = normalize(join(ROOT, path.endsWith('/') ? `${path}index.html` : path));
     if (!file.startsWith(ROOT) || /[\\/](node_modules|server|tests|\.git)[\\/]/.test(file.slice(ROOT.length - 1))) {
       res.writeHead(404);

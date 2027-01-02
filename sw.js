@@ -1,7 +1,7 @@
 // Service worker: permite usar la app sin conexión (los datos ya viven en IndexedDB)
 // y muestra los avisos de tareas pendientes (sincronización periódica en segundo plano).
 importScripts('js/project/reminders-core.js');
-const CACHE = 'obraplan-v304';
+const CACHE = 'obraplan-v305';
 const SHELL = [
   './',
   'index.html',
@@ -25,7 +25,6 @@ const SHELL = [
   'js/backup/cloudbackup.js',
   'js/backup/delta.js',
   'js/backup/devicebackup.js',
-  'js/backup/shareproject.js',
   'js/core/appicons.js',
   'js/core/db.js',
   'js/core/errorlog.js',
@@ -35,6 +34,7 @@ const SHELL = [
   'js/core/perf.js',
   'js/core/prefs.js',
   'js/core/profile.js',
+  'js/core/qr.js',
   'js/core/selectmenu.js',
   'js/core/sync.js',
   'js/core/theme.js',
@@ -134,7 +134,6 @@ const SHELL = [
   'js/views/photos.js',
   'js/views/plans.js',
   'js/views/projects.js',
-  'js/views/receive.js',
   'js/views/rficard.js',
   'js/views/rfis.js',
   'js/views/scaledialogs.js',
@@ -158,7 +157,7 @@ self.addEventListener('install', (e) => {
 
 self.addEventListener('activate', (e) => {
   e.waitUntil(
-    caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k.startsWith('obraplan-v')).map((k) => caches.delete(k)))).then(() => self.clients.claim())
+    caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE && /^obraplan-(v|inbox$)/.test(k)).map((k) => caches.delete(k)))).then(() => self.clients.claim())
   );
 });
 
@@ -171,11 +170,6 @@ const fromShell = async (e, request, key) => (await (await caches.open(CACHE)).m
 // Lo demás (3D, OCR, tutoriales): red primero y caché como respaldo sin conexión.
 self.addEventListener('fetch', (e) => {
   const { request } = e;
-  // Archivo compartido a la app instalada (WhatsApp › Compartir › PlanMark, nº 128): se guarda y se abre «Recibir un proyecto»
-  if (request.method === 'POST' && new URL(request.url).pathname.endsWith('/recibir-archivo')) {
-    e.respondWith(receiveShared(request));
-    return;
-  }
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
   // La API (datos y archivos de cada usuario) nunca se guarda en caché.
@@ -241,20 +235,6 @@ function networkFirst(e, request) {
       fallBack();
     }, NET_TIMEOUT);
   });
-}
-
-async function receiveShared(request) {
-  try {
-    const form = await request.formData();
-    const file = form.getAll('file').find((f) => f && typeof f !== 'string');
-    if (file) {
-      const cache = await caches.open('obraplan-inbox');
-      await cache.put('compartido', new Response(file, { headers: { 'Content-Type': file.type || 'application/zip', 'X-File-Name': encodeURIComponent(file.name || 'proyecto.zip') } }));
-    }
-  } catch {
-    /* sin archivo: se abre igualmente la pantalla para elegirlo */
-  }
-  return Response.redirect(new URL('./#/recibir?inbox=1', self.registration.scope).href, 303);
 }
 
 async function themedManifest(request) {

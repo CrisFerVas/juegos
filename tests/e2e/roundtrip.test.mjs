@@ -137,7 +137,7 @@ test('copia completa, por cambios, en PDF y en partes: todo vuelve idéntico en 
   assert.equal(chain.length, 3);
   await a.page.evaluate(async (pid) => {
     const { buildBackupZip } = await import('/js/backup/devicebackup.js');
-    const { wrapBackupPdf, backupPdfParts } = await import('/js/backup/backuppdf.js');
+    const { wrapBackupPdf, backupPdfParts } = await import('/__backuppdf.mjs');
     const zip = await buildBackupZip();
     self.__one = [wrapBackupPdf(zip, { title: 'Copia' })];
     self.__parts = backupPdfParts(zip, { title: 'Copia' }, 120000);
@@ -145,7 +145,7 @@ test('copia completa, por cambios, en PDF y en partes: todo vuelve idéntico en 
   }, pid);
   const want = await dump(a.page);
   for (const s of Object.keys(want)) assert.ok(want[s].length, `falta un dato de ${s}`);
-  const copies = { 'completa + cambios (desordenadas)': [chain[2], chain[0], chain[1]], 'un PDF': await b64(a.page, '__one'), partes: (await b64(a.page, '__parts')).reverse(), 'compartir proyecto': await b64(a.page, '__proj') };
+  const copies = { 'completa + cambios (desordenadas)': [chain[2], chain[0], chain[1]], 'un PDF': await b64(a.page, '__one'), partes: (await b64(a.page, '__parts')).reverse(), 'un solo proyecto': await b64(a.page, '__proj') };
   assert.ok(copies.partes.length > 1);
   for (const [name, list] of Object.entries(copies)) {
     const b = await newPhone(browser);

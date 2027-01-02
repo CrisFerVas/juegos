@@ -197,7 +197,7 @@ numeradas y dime en qué orden van. Todo el texto de la interfaz y los comentari
 
 10. COPIAS DE SEGURIDAD
 -----------------------
-- PANTALLA CON SOLO DOS OPCIONES: "En este dispositivo" (guardar copia completa en un archivo, compartirla y
+- PANTALLA CON SOLO DOS OPCIONES: "En este dispositivo" (guardar copia completa en un archivo y
   restaurar; una casilla para que se guarde sola cada día) y "En el servidor" (etiqueta "En proceso" hasta publicarlo).
 - AUTOMÁTICAS Y ACUMULATIVAS: la primera copia guarda todo y las siguientes SOLO LO QUE CAMBIÓ (filas de datos nuevas,
   cambiadas o borradas, comparando una huella de cada fila con la copia anterior, y solo los archivos nuevos); si no

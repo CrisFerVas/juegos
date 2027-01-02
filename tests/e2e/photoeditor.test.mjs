@@ -1,4 +1,4 @@
-// Editor de fotos (nº 274): barra a la derecha, medida que escribe el usuario, mover, papelera y compartir.
+// Editor de fotos (nº 274): barra a la derecha, medida que escribe el usuario, mover y papelera.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { serveApp, launch, newPhone, openApp, loadDemo, expectNoErrors, until } from './helpers.mjs';
@@ -138,18 +138,6 @@ for (const desktop of [false, true]) {
     await drag(page, [0.2, 0.3], [0.5, 0.6]);
     await until(page, async () => (await (await import('/js/core/db.js')).db.byProject('markups', window.__pid)).some((x) => x.type === 'rect' && x.sheetId === `photo:${window.__file}`));
 
-    // Compartir: la foto con lo dibujado, como imagen
-    await page.evaluate(() => {
-      navigator.canShare = () => true;
-      navigator.share = async (d) => { window.__shared = { type: d.files[0].type, name: d.files[0].name, size: d.files[0].size }; };
-    });
-    await page.click('#pe-share');
-    await page.waitForFunction(() => window.__shared);
-    const shared = await page.evaluate(() => window.__shared);
-    assert.equal(shared.type, 'image/jpeg');
-    assert.match(shared.name, /^[\w-]+\.jpg$/);
-    assert.ok(shared.size > 5000);
-
     // La herramienta de las fotos no cambia la de los planos
     assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('obraplan.markup') || '{}').tool ?? null), null);
     await page.click('#pe-done');
@@ -172,7 +160,7 @@ test('fotos: la barra de herramientas cabe en teléfonos pequeños y en horizont
     for (const group of ['shapes', 'style']) {
       await page.click(`[data-group-btn=${group}]`);
       await page.waitForTimeout(200);
-      for (const s of ['#pe-tools', `[data-group=${group}] .flyout`, '#pe-done', '#pe-share']) {
+      for (const s of ['#pe-tools', `[data-group=${group}] .flyout`, '#pe-done']) {
         const b = await page.locator(`.photo-editor ${s}`).boundingBox();
         assert.ok(b.x >= 0 && b.y >= 0 && b.x + b.width <= width && b.y + b.height <= height, `${s} en ${width}×${height}: ${JSON.stringify(b)}`);
       }

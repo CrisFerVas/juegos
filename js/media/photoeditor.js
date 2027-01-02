@@ -1,15 +1,13 @@
 // Editor de anotaciones de una foto (nº 274): barra de herramientas a la derecha, sobre la foto, como en el plano.
 // Las anotaciones las dibuja y guarda la misma capa que en los planos (`markup.js`), con la medida que escribe el usuario (`dim`).
 
-import { db, fileBlob } from '../core/db.js';
-import { toast, trackOverlay, listenWhile, fmtDateTime, esc, fileSafe, download } from '../core/ui.js';
+import { db } from '../core/db.js';
+import { toast, trackOverlay, listenWhile, fmtDateTime, esc } from '../core/ui.js';
 import { icon } from '../core/icons.js';
-import { logError } from '../core/errors.js';
 import { MARKUP_TOOLS, MARKUP_COLORS } from '../plans/markup.js';
 import { createStyleSliders } from '../plans/stylesliders.js';
 import { createLoupe } from '../plans/loupe.js';
-import { shareFile } from '../backup/backuppdf.js';
-import { mountAnnotatedPhoto, flattenAnnotatedPhoto, onTap, photoWheel, MAX_ZOOM } from './photoannotate.js';
+import { mountAnnotatedPhoto, onTap, photoWheel, MAX_ZOOM } from './photoannotate.js';
 
 const LONG_PRESS_MS = 450;
 const TAP_TOLERANCE = 6;
@@ -50,7 +48,6 @@ export function openPhotoAnnotator(ctx, fileId) {
           <button type="button" class="btn btn-sm pe-zval" id="pe-zfit" title="Ver la foto entera" aria-label="Ver la foto entera">100%</button>
           <button type="button" class="btn btn-sm" id="pe-zin" title="Acercar" aria-label="Acercar">+</button>
         </div>
-        <button type="button" class="icon-btn" id="pe-share" title="Compartir la foto con sus anotaciones" aria-label="Compartir">${icon('share')}</button>
       </header>
       <div class="pe-main">
         <div class="pe-area" id="pe-area"></div>
@@ -182,27 +179,6 @@ export function openPhotoAnnotator(ctx, fileId) {
     onTap($('#pe-zfit'), () => view.resetZoom());
     area.addEventListener('wheel', photoWheel(view), { passive: false });
 
-    // Compartir: la foto con lo dibujado encima (o la original si no tiene nada); si el navegador no comparte, se descarga
-    let sharing = false;
-    $('#pe-share').addEventListener('click', async () => {
-      if (sharing) return;
-      sharing = true;
-      try {
-        const blob = (await flattenAnnotatedPhoto(area)) || (await fileBlob(fileId));
-        if (!blob) return toast('No se encontró el archivo en este dispositivo', 'error');
-        const name = `Foto_${fileSafe(when) || 'obra'}.${blob.type === 'image/png' ? 'png' : 'jpg'}`;
-        const sent = await shareFile(new File([blob], name, { type: blob.type || 'image/jpeg' })).catch((err) => {
-          logError('Anotar foto: compartir')(err);
-          return null;
-        });
-        if (sent === null) download(name, blob);
-      } catch (err) {
-        logError('Anotar foto: preparar para compartir')(err);
-        toast('No se pudo preparar la foto', 'error');
-      } finally {
-        sharing = false;
-      }
-    });
     // PC: Ctrl+Z / Ctrl+Y y Supr
     listenWhile(el, document, 'keydown', (e) => {
       if (document.querySelector('#modal-root').lastElementChild !== el) return; // hay una ventana delante

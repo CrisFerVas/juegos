@@ -1,5 +1,5 @@
 // Invitaciones a un proyecto (nº 251, modo equipo): cada una es para un email y lleva el rol que elige el administrador. Se envía por
-// correo y, además, su enlace personal se puede compartir (WhatsApp…): solo sirve para la cuenta de ese email.
+// correo y, además, su enlace personal se puede copiar: solo sirve para la cuenta de ese email.
 import { esc, modal, toast } from '../core/ui.js';
 import { icon } from '../core/icons.js';
 import { api, acceptInvite, declineInvite, myInvites, syncNow, ROLE_LABELS } from '../core/sync.js';
@@ -20,19 +20,9 @@ export async function copyInvite(token) {
     prompt('Copia el enlace:', inviteUrl(token));
   }
 }
-export const canShareInvite = () => typeof navigator.share === 'function';
-export const shareInvite = (project, inv) =>
-  navigator
-    .share({
-      title: `Invitación a ${project.name}`,
-      text: `Te invito al proyecto «${project.name}» en PlanMark como ${roleName(inv.role)}. Entra con tu correo ${inv.email}:`,
-      url: inviteUrl(inv.token),
-    })
-    .catch((err) => err.name !== 'AbortError' && copyInvite(inv.token)); // sin permiso para compartir: se copia
-
 export const sendInvite = (projectId, email, role) => api(`/projects/${projectId}/access`, { method: 'POST', body: { email, role } });
 
-/** Ventana «Invitar al proyecto»: correo + rol. Al enviarla, enseña cómo quedó y los botones para compartir el enlace. */
+/** Ventana «Invitar al proyecto»: correo + rol. Al enviarla, enseña cómo quedó y el botón para copiar el enlace. */
 export function inviteDialog(project, { onDone } = {}) {
   const m = modal({
     title: 'Invitar al proyecto',
@@ -80,15 +70,13 @@ function sentDialog(project, inv) {
       <div class="inv-sent">
         <p><strong>${esc(inv.email)}</strong> entrará en «${esc(project.name)}» como <strong>${esc(roleName(inv.role))}</strong>.</p>
         <p class="muted">${inv.sent ? 'Le hemos enviado un correo con el enlace. Si no lo ve, que revise la carpeta de spam; también puedes pasárselo tú.'
-          : inv.mail ? 'El correo no se pudo enviar ahora. Pásale tú este enlace:' : 'Pásale este enlace por WhatsApp o por correo:'}</p>
+          : inv.mail ? 'El correo no se pudo enviar ahora. Pásale tú este enlace:' : 'Cópiale este enlace para que entre:'}</p>
         <div class="inv-actions">
-          ${canShareInvite() ? `<button type="button" class="btn btn-primary" data-inv="share">${icon('upload', 18)} Compartir enlace</button>` : ''}
-          <button type="button" class="btn ${canShareInvite() ? '' : 'btn-primary'}" data-inv="copy">${icon('list', 18)} Copiar enlace</button>
+          <button type="button" class="btn btn-primary" data-inv="copy">${icon('list', 18)} Copiar enlace</button>
         </div>
         <p class="muted small">El enlace es personal: solo funciona con ese correo. Caduca en 7 días.</p>
       </div>`,
   });
-  el.querySelector('[data-inv=share]')?.addEventListener('click', () => shareInvite(project, inv));
   el.querySelector('[data-inv=copy]').addEventListener('click', () => copyInvite(inv.token));
 }
 

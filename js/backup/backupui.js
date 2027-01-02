@@ -3,10 +3,9 @@
 // de la hora guardada, o al abrir la app si ya pasó), solo guarda lo que cambió. La del servidor, cada CLOUD_EVERY con la app abierta.
 import { logError } from '../core/errors.js';
 import { db } from '../core/db.js';
-import { esc, modal, toast, progressToast, confirmDialog, fmtDateTime, pickFiles, fmtSize, download } from '../core/ui.js';
+import { esc, modal, toast, progressToast, confirmDialog, fmtDateTime, pickFiles, fmtSize } from '../core/ui.js';
 import { backupState, setBackupState, connectionType, dayKey } from './backupstate.js';
-import { canPickFolder, savedFolder, forgetFolder, saveToDevice, restoreFromZips, restoreFromFolder, MIRROR, buildBackupZip } from './devicebackup.js';
-import { backupPdfParts, shareFile } from './backuppdf.js';
+import { canPickFolder, savedFolder, forgetFolder, saveToDevice, restoreFromZips, restoreFromFolder, MIRROR } from './devicebackup.js';
 import {
   cloudReady, cloudAuto, cloudState, setCloudState, cloudLabel, connectCloud, disconnectCloud, runCloudBackup,
   listCloudBackups, deleteCloudBackup, restoreCloudBackup, verifyCloudEmail, resendCloudVerify,
@@ -17,15 +16,6 @@ const CLOUD_EVERY = 2 * 3600_000; // la copia automática en la nube, como mucho
 const CELLULAR_MAX = 20 * 1048576; // con datos móviles, si hay que subir más que esto se espera al WiFi
 const ICON_PHONE = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg>';
 const ICON_SERVER = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/></svg>';
-/** ¿Puede este navegador enviar un PDF con el menú «Compartir» (WhatsApp, correo…)? */
-const canShareFiles = () => {
-  try {
-    return typeof navigator.share === 'function' && !!navigator.canShare?.({ files: [new File(['%PDF'], 'copia.pdf', { type: 'application/pdf' })] });
-  } catch {
-    return false;
-  }
-};
-
 const changesText = (r) => (r.changes == null ? 'copia completa' : `${r.changes} cambio(s)`);
 
 /**
@@ -192,114 +182,6 @@ const restoreDone = (r, pt) => {
   setTimeout(() => location.reload(), r.gap ? 4000 : 1500);
 };
 
-// ---------- Copia en un solo archivo (nº 223) ----------
-const fileStamp = () => {
-  const d = new Date();
-  const p2 = (n) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}-${p2(d.getHours())}${p2(d.getMinutes())}`;
-};
-/** Toda la app (proyectos, planos, fotos, ajustes) por el menú «Compartir» del sistema, dentro de un PDF (Chrome no comparte .zip). */
-async function shareBackup() {
-  const pt = progressToast('Compartir copia', 'Preparando...');
-  try {
-    const zip = await buildBackupZip((m, f) => pt.update(m, f));
-    const base = `PlanMark-copia-${fileStamp()}`;
-    const when = new Date().toLocaleString('es', { dateStyle: 'long', timeStyle: 'short' });
-    const blobs = backupPdfParts(zip, {
-      title: 'Copia de seguridad de PlanMark',
-      zipName: `${base}.zip`,
-      lines: [
-        `Hecha el ${when}. Lleva todos los proyectos (planos, tareas, fotos, partes, modelos y equipos) y los ajustes de la app.`,
-        'Para restaurarla: abre PlanMark > Configuración (rueda dentada) > Copia de seguridad > «Restaurar copia» y elige este mismo archivo PDF.',
-        'Los proyectos de la copia se añaden a los que ya tengas; los que ya existan se actualizan con la versión de la copia.',
-        'No cambies este archivo: la copia va adjunta dentro del PDF.',
-      ],
-    });
-    if (!blobs) {
-      // Más de 99 partes (varios GB): mejor un solo .zip en Descargas
-      download(`${base}.zip`, zip);
-      pt.done(`${fmtSize(zip.size)} · Descargas › ${base}.zip`, 'Copia guardada');
-      toast('La copia es demasiado grande para compartirla: está en Descargas. En WhatsApp, adjúntala con 📎 › Documento', 'warn', { important: true });
-      return;
-    }
-    const files = blobs.map((b, i) => new File([b], blobs.length > 1 ? `${base}-parte${i + 1}de${blobs.length}.pdf` : `${base}.pdf`, { type: 'application/pdf' }));
-    const meta = { title: 'Copia de PlanMark', text: `Copia de seguridad de PlanMark (${when}). Para restaurarla: PlanMark › Configuración › Copia de seguridad › Restaurar copia.` };
-    if (files.length > 1) {
-      // Chrome no comparte más de 50 MB de una vez (nº 224): una parte por toque
-      pt.close();
-      sendParts(files, meta, zip, base);
-      return;
-    }
-    const [file] = files;
-    const send = async () => {
-      const r = await shareFile(file, meta);
-      if (r === null) {
-        download(file.name, file);
-        toast(`Tu navegador no deja compartir archivos: la copia está en Descargas › ${file.name}`, 'warn');
-      }
-      return r;
-    };
-    try {
-      const r = await send();
-      if (r === false) pt.close();
-      else pt.done(`${fmtSize(file.size)} · ${file.name}`, r ? 'Copia enviada' : 'Copia guardada');
-    } catch (err) {
-      if (err?.name !== 'NotAllowedError') throw err;
-      // Preparar la copia tardó y el navegador pide otro toque para abrir el menú «Compartir»
-      pt.close();
-      toast(`La copia está lista (${fmtSize(file.size)})`, 'ok', { title: 'Compartir copia', important: true, duration: 30000,
-        action: { label: 'Enviar', run: () => send().catch((e) => toast(e.message || 'No se pudo compartir', 'error')) } });
-    }
-  } catch (err) {
-    logError('Compartir copia')(err);
-    pt.fail(err.message || 'No se pudo preparar la copia', 'La copia no se completó');
-  }
-}
-
-/** Ventana para enviar una copia partida (nº 224): un botón por parte (cada envío necesita su toque) y, aparte, el .zip entero. */
-function sendParts(files, meta, zip, base) {
-  const n = files.length;
-  const btns = files.map((f, i) => `
-    <button type="button" class="bk-part" data-part="${i}">
-      <span class="bk-part-n">${i + 1}</span>
-      <span class="bk-part-txt"><strong>Enviar parte ${i + 1} de ${n}</strong><small>${esc(fmtSize(f.size))}</small></span>
-    </button>`).join('');
-  modal({
-    title: 'Enviar la copia en partes',
-    body: `
-      <p>La copia pesa <strong>${esc(fmtSize(zip.size))}</strong> y Chrome solo deja compartir hasta 50 MB de una vez, así que va en
-        <strong>${n} partes</strong>. Envía cada una (pueden ir al mismo chat).</p>
-      <div class="bk-parts">${btns}</div>
-      <p class="muted small">Para restaurarla: guarda las ${n} partes y elígelas juntas en «Restaurar copia».</p>
-      <p class="muted small">¿Prefieres un solo archivo? Descárgalo y en WhatsApp adjúntalo con 📎 › Documento.</p>
-      <button type="button" class="btn" id="bk-parts-zip">Descargar copia (.zip)</button>`,
-    onOpen: (wrap) => {
-      wrap.querySelectorAll('[data-part]').forEach((btn) => btn.addEventListener('click', async () => {
-        if (btn.disabled) return;
-        const f = files[Number(btn.dataset.part)];
-        btn.disabled = true;
-        try {
-          const r = await shareFile(f, { ...meta, title: `${meta.title} (${btn.dataset.part * 1 + 1}/${n})` });
-          if (r === null) {
-            download(f.name, f);
-            toast(`Tu navegador no deja compartir archivos: la parte está en Descargas › ${f.name}`, 'warn');
-          }
-          if (r !== false) {
-            btn.classList.add('sent');
-            btn.querySelector('strong').textContent = r ? `Parte ${btn.dataset.part * 1 + 1} enviada` : `Parte ${btn.dataset.part * 1 + 1} guardada`;
-          }
-          if (wrap.querySelectorAll('.bk-part.sent').length === n) toast(`Las ${n} partes de la copia, enviadas`, 'ok', { important: true, title: 'Copia enviada' });
-        } catch (err) {
-          toast(err.message || 'No se pudo compartir', 'error');
-        } finally {
-          btn.disabled = false;
-        }
-      }));
-      wrap.querySelector('#bk-parts-zip').addEventListener('click', () => download(`${base}.zip`, zip));
-    },
-  });
-}
-
 /** La copia en el servidor se abre al publicarlo (nº 247). Mientras tanto se anuncia; las pruebas la activan con esta clave. */
 const serverOpen = () => {
   try {
@@ -312,17 +194,13 @@ const serverOpen = () => {
 export async function renderBackupCard(box) {
   const st = backupState();
   const folder = canPickFolder() ? await savedFolder() : null; // elegida antes del nº 247: se sigue usando
-  const share = canShareFiles();
   const working = cloudReady() || serverOpen() || !!cloudState().url;
   box.innerHTML = `
     <div class="bk-option">
       <h4>${ICON_PHONE} En este dispositivo</h4>
       <p class="muted small">Todos tus proyectos, planos y fotos en un archivo, en ${folder ? `la carpeta «${esc(folder.name)}» › ${MIRROR}` : 'Descargas'}.</p>
       <button type="button" class="btn btn-primary btn-block" id="bk-device-now">Guardar copia</button>
-      <div class="bk-pair">
-        ${share ? '<button type="button" class="btn" id="bk-share">Compartir copia</button>' : ''}
-        <button type="button" class="btn" id="bk-device-restore">Restaurar copia</button>
-      </div>
+      <button type="button" class="btn btn-block" id="bk-device-restore">Restaurar copia</button>
       <p class="small bk-last">${st.lastDevice ? `Última copia: ${esc(fmtDateTime(st.lastDevice))}` : 'Aún no has guardado ninguna copia.'}</p>
       <label class="check-label"><input type="checkbox" id="bk-enabled" ${st.enabled && st.device ? 'checked' : ''} /> Guardar los cambios sola cada día</label>
       ${folder || (canPickFolder() && matchMedia('(pointer: fine)').matches) ? `<p class="small bk-folder">
@@ -348,7 +226,6 @@ export async function renderBackupCard(box) {
     await exclusive(() => doDeviceBackup({ full: true }));
     refresh();
   });
-  box.querySelector('#bk-share')?.addEventListener('click', () => exclusive(shareBackup));
   box.querySelector('#bk-device-restore').addEventListener('click', async () => {
     const files = await pickFiles({ multiple: true });
     if (!files.length) return;

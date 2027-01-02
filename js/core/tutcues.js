@@ -42,7 +42,7 @@ export const TUT_CUES = {
       [2.3, "Toca el plano donde va"],
       [3.8, "Escribe la pregunta"],
       [8.7, "Elige quién debe responder"],
-      [13.4, "Desde aquí se envía en PDF"],
+      [13.4, "Desde aquí se descarga en PDF"],
       [15.3, "Queda marcado en el plano"]
     ]
   },
@@ -93,12 +93,12 @@ export const TUT_CUES = {
     ]
   },
   "editarfoto": {
-    "secs": 18,
+    "secs": 17,
     "cues": [
       [0, "Abre una foto y toca el lápiz"],
-      [4.8, "Con la medida, arrastra la flecha"],
-      [8.6, "Escribe la medida que tomaste"],
-      [11.9, "También puedes señalar con una nube"]
+      [4.7, "Con la medida, arrastra la flecha"],
+      [8.5, "Escribe la medida que tomaste"],
+      [11.7, "También puedes señalar con una nube"]
     ]
   },
   "album": {

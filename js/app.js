@@ -27,7 +27,6 @@ import { readSpecs } from './project/spectext.js';
 import { renderMetrados } from './views/metrados.js';
 import { renderPhotos } from './views/photos.js';
 import { renderAppSettings, appMenuHTML } from './views/appsettings.js';
-import { renderReceive } from './views/receive.js';
 import { startPrefsSync } from './core/prefs.js';
 import { renderForms } from './views/forms.js';
 import { renderFormDetail } from './views/formDetail.js';
@@ -339,10 +338,9 @@ async function route() {
   if (parts[0] !== 'p' || !parts[1]) {
     const account = parts[0] === 'account';
     const config = parts[0] === 'config';
-    const receive = parts[0] === 'recibir'; // enlace o QR de «Compartir proyecto» (nº 128)
     const list = { tareas: 'Tareas', fotos: 'Fotos recientes' }[parts[0]]; // de todos los proyectos (nº 282)
-    const home = !account && !config && !receive; // con el menú lateral en PC
-    document.title = list ? `PlanMark · ${list}` : account ? 'PlanMark · Mi cuenta' : config ? 'PlanMark · Configuración' : receive ? 'PlanMark · Recibir un proyecto' : 'PlanMark · Proyectos';
+    const home = !account && !config; // con el menú lateral en PC
+    document.title = list ? `PlanMark · ${list}` : account ? 'PlanMark · Mi cuenta' : config ? 'PlanMark · Configuración' : 'PlanMark · Proyectos';
     current = home ? { projects: true } : null;
     document.body.classList.remove('readonly');
     app.innerHTML = `
@@ -362,7 +360,6 @@ async function route() {
       else if (act === 'import') importFiles(() => (location.hash.replace(/^#\/?/, '') ? navigate('#/') : route()));
     });
     if (account) await renderAccount(document.getElementById('view'));
-    else if (receive) await renderReceive(document.getElementById('view'), new URLSearchParams(query));
     else if (config) {
       await renderAppSettings(document.getElementById('view'), parts[1] || '');
     } else if (parts[0] === 'tareas') await renderHomeTasks(document.getElementById('view'), parts[1] || '');

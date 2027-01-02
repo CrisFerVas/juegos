@@ -4,7 +4,7 @@
 //  - pdf-lib: pdf-lib.min.js
 //  - three.js: build/three.module.min.js + los complementos que usa la app y todo lo que ellos importan
 //  - web-ifc: web-ifc-api.js + web-ifc.wasm
-//  - qrcode-generator: qrcode.mjs (QR de «Compartir proyecto»)
+//  - qrcode-generator: qrcode.mjs (QR de la verificación en dos pasos)
 //  - tesseract.js (OCR de planos, nº 142): librería, worker, núcleo wasm LSTM (con y sin SIMD) y el español «best_int»
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync, rmSync, existsSync } from 'node:fs';
 import { dirname, join, posix } from 'node:path';
@@ -30,7 +30,7 @@ copy('pdf-lib/LICENSE.md', 'pdf-lib/LICENSE.md');
 copy('web-ifc/web-ifc-api.js', 'web-ifc/web-ifc-api.js');
 copy('web-ifc/web-ifc.wasm', 'web-ifc/web-ifc.wasm');
 copy('web-ifc/LICENSE.md', 'web-ifc/LICENSE.md');
-// QR para compartir proyectos (nº 128); la licencia (MIT, Kazuhiko Arase) va en la cabecera del archivo
+// QR de la verificación en dos pasos; la licencia (MIT, Kazuhiko Arase) va en la cabecera del archivo
 copy('qrcode-generator/dist/qrcode.mjs', 'qrcode/qrcode.mjs');
 // OCR (nº 142): el núcleo con el wasm dentro (.wasm.js); el navegador elige la variante SIMD o la normal
 copy('tesseract.js/dist/tesseract.esm.min.js', 'tesseract/tesseract.esm.min.js');

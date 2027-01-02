@@ -44,7 +44,7 @@ before(async () => {
   await loadDemo(page);
   copy.files = await countStore(page, 'files');
   const r = await page.evaluate(async () => {
-    const [{ buildBackupZip }, { backupPdfParts }, { db }] = await Promise.all([import('/js/backup/devicebackup.js'), import('/js/backup/backuppdf.js'), import('/js/core/db.js')]);
+    const [{ buildBackupZip }, { backupPdfParts }, { db }] = await Promise.all([import('/js/backup/devicebackup.js'), import('/__backuppdf.mjs'), import('/js/core/db.js')]);
     const b64 = (blob) => new Promise((ok) => {
       const fr = new FileReader();
       fr.onload = () => ok(fr.result.split(',')[1]);
@@ -108,23 +108,12 @@ for (const desktop of [false, true]) {
 
 test('si la copia no se puede leer, el mensaje dice qué pasa', async () => {
   const { page, context, errors } = await fresh(false);
-  for (const [files, msg] of [[copy.cut, 'está incompleto'], [copy.parts[0], 'elige las'], [copy.other, 'no es una copia de PlanMark']]) {
+  for (const [files, msg] of [[copy.cut, 'está incompleto'], [copy.parts[0], 'elige las'], [copy.other, 'no es una copia de PlanMark'],
+    [{ name: 'plano.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n%plano\n') }, 'es un PDF normal']]) {
     await choose(page, files);
     await page.waitForSelector(`.toast:has-text("${msg}")`, { timeout: 8000 });
   }
   assert.equal(await countStore(page, 'projects'), 0);
-  await expectNoErrors(page, errors);
-  await context.close();
-});
-
-test('«Recibir un proyecto» acepta todas las partes a la vez', async () => {
-  const { page, context, errors } = await fresh(false);
-  await page.goto(`${web.url}#/recibir`);
-  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.click('#receive-pick')]);
-  await chooser.setFiles(copy.parts);
-  await page.click('#receive-open');
-  await page.waitForURL(/#\/p\/[^/]+\/plans/, { timeout: 15000 });
-  assert.equal(await countStore(page, 'files'), copy.files);
   await expectNoErrors(page, errors);
   await context.close();
 });

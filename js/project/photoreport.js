@@ -1,7 +1,7 @@
 // Informe fotográfico (nº 212): las fotos de las tareas y las colocadas en los planos, con sus anotaciones dibujadas, la
 // fecha y hora de cada una y un recorte del plano que muestra dónde se tomaron. Se descarga en PDF (reportpdf.js) o en
-// Word .docx (reportdocx.js), a elección del usuario. Las fotos se reducen a REPORT_PX para que el archivo se pueda enviar
-// por correo o WhatsApp; los vídeos no caben en un documento y solo se cuentan.
+// Word .docx (reportdocx.js), a elección del usuario. Las fotos se reducen a REPORT_PX para que el archivo no pese demasiado;
+// los vídeos no caben en un documento y solo se cuentan.
 import { photoStage, STAGE_NAMES } from '../media/photostage.js';
 import { db, fileBlob, fileIsVideo, statusOf } from '../core/db.js';
 import { esc, modal, toast, progressToast, download, userName, fileSafe, logError } from '../core/ui.js';

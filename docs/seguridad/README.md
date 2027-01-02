@@ -37,6 +37,7 @@ Qué protege la app, qué falta y quién lo hace. Se revisa en cada auditoría (
 | ✔ | Copia diaria de la base de datos | Se comprueba al hacerla y hay prueba de restauración | 8.13 | A1.2 |
 | ✔ | Revisión del código | CodeQL y avisos de librerías en cada subida y cada lunes; pruebas automáticas | 8.8, 8.25, 8.29 | CC8.1 |
 | ✔ | Borrado de verdad | Lo borrado se sobrescribe; al borrar la cuenta desaparecen sus copias y su registro | 8.10 | C1.2 |
+| ◐ | Que la información no salga de las cuentas | La app no envía nada a otras apps (sin menú «Compartir», con prueba automática). Quedan las descargas (copias, PDF, Excel, fotos): falta limitarlas por rol al publicar el servidor | 5.14, 8.12 | C1.1 |
 | ◐ | Derechos de la persona | Descargar sus datos, corregirlos y borrar la cuenta desde «Mi cuenta». Falta publicar la política de privacidad | 5.34 | P5, P6 |
 | ◐ | Datos en el teléfono | Los protege el bloqueo y el cifrado del propio teléfono. Las copias `.zip`/PDF **no** van cifradas | 8.1, 8.24 | CC6.7 |
 | ○ | Copia fuera del servidor | Depende del alojamiento: ver `servidor.md` | 8.13 | A1.2 |

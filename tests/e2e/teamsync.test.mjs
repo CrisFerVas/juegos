@@ -214,7 +214,7 @@ for (const what of ['un plano', 'el proyecto']) {
   });
 }
 
-test('compartir un proyecto lleva los archivos que este teléfono aún no había descargado', async () => {
+test('la copia de un proyecto lleva los archivos que este teléfono aún no había descargado', async () => {
   const a = await device('ana');
   const ids = await seed(a);
   const file = await a.page.evaluate(async (pid) => (await import('/js/core/db.js')).saveFile(pid, new Blob(['plano nunca abierto']), 'p.pdf'), ids.p);
