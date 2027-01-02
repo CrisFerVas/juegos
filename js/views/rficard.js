@@ -5,7 +5,9 @@ import { esc, modal, toast, confirmDialog, fmtDate, fmtDateTime, choosePhotos, p
 import { icon } from '../core/icons.js';
 import { canEdit, session } from '../core/sync.js';
 import { savePhotos } from '../media/media.js';
-import { mountAnnotatedPhoto, deletePhotoMarkups, mediaList, mediaThumb } from '../media/photoannotate.js';
+import { deletePhotoMarkups, mediaList, mediaThumb } from '../media/photoannotate.js';
+import { openMediaWindow } from '../media/mediawindow.js';
+import { downloadShown } from '../media/photodownload.js';
 import { openPhotoAnnotator } from '../media/photoeditor.js';
 import { IMPACTS, impactLabel, rfiStatus, isRfiOverdue, canManageRfi, createRfi, saveRfi, answerRfi, reopenRfi, closeRfi, trashRfi, restoreRfi } from '../project/rfis.js';
 import { downloadRfiPdf } from '../project/rfireport.js';
@@ -328,21 +330,19 @@ async function render(ctx, rfi) {
     await again();
   }));
   box.querySelectorAll('[data-photo]').forEach((img) => img.addEventListener('click', () => {
-    const id = img.dataset.photo;
-    const annotate = canEdit(ctx.project.id) && img.tagName !== 'VIDEO';
-    const show = () => {
-      const { el, close } = modal({
-        title: `RFI ${rfi.number} · ${img.tagName === 'VIDEO' ? 'Vídeo' : 'Foto'}`, full: true,
-        body: `<div class="pv"><div class="pv-stage"><div class="pv-photo"></div></div>${annotate ? '<div class="pv-info"><div class="pv-actions"><button type="button" class="btn btn-primary" id="rfi-annotate">✎ Anotar foto</button></div></div>' : ''}</div>`,
-      });
-      mountAnnotatedPhoto(el.querySelector('.pv-photo'), ctx, id, { zoomable: true });
-      el.querySelector('#rfi-annotate')?.addEventListener('click', async () => {
-        await openPhotoAnnotator(ctx, id);
-        close();
-        show();
-      });
-    };
-    show();
+    // Se pasa entre las del mismo grupo: las de la pregunta o las de una respuesta
+    const group = [rfi.photoIds, ...rfi.answers.map((x) => x.photoIds)].find((l) => l?.includes(img.dataset.photo)) || [img.dataset.photo];
+    const win = openMediaWindow(ctx, {
+      ids: () => group,
+      index: group.indexOf(img.dataset.photo),
+      describe: (id, i, isVid) => ({
+        title: `RFI ${rfi.number}`,
+        buttons: [
+          { icon: 'download', label: 'Descargar', run: (box) => downloadShown(box, id, `RFI_${rfi.number}_foto_${String(i + 1).padStart(2, '0')}`) },
+          canEdit(ctx.project.id) && !isVid && { icon: 'pencil', label: 'Anotar', main: true, attrs: 'id="rfi-annotate"', run: () => openPhotoAnnotator(ctx, id).then(() => win.show()) },
+        ].filter(Boolean),
+      }),
+    });
   }));
 
   // ---------- Respuesta ----------

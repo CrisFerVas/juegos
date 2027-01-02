@@ -127,7 +127,8 @@ test('cámara: modo vídeo graba con portada y duración, y se guarda en un punt
   await page.waitForSelector('.pv');
   await page.click('.pv-nav.next');
   await page.waitForSelector('.pv-photo video[controls]');
-  assert.match(await page.locator('.modal-head h2').innerText(), /Vídeo 2 de 2/);
+  assert.equal(await page.locator('.modal-head h2').innerText(), 'Vídeo');
+  assert.equal(await page.locator('.mw-pager span').innerText(), '2 de 2');
   assert.equal(await page.locator('#pv-annotate').count(), 0);
   await expectNoErrors(page, errors);
   await context.close();
@@ -333,11 +334,10 @@ for (const desktop of [false, true]) {
     await page.locator('.photo-pin').click({ force: true });
     for (const [i, s] of saved.entries()) {
       if (i) await page.click('.pv-nav.next');
-      await page.waitForFunction((t) => document.querySelector('.photo-weight')?.textContent === t, s.text);
+      await page.waitForFunction((t) => document.querySelector('.mw-weight')?.textContent === t, s.text);
       assert.match(s.text, /^[\d,.]+ (KB|MB|GB)$/);
     }
-    const apart = await page.evaluate(() => document.querySelector('.photo-weight').getBoundingClientRect().right < document.querySelector('.pv-top').getBoundingClientRect().left);
-    assert.ok(apart, 'el peso no pisa los botones');
+    assert.equal(await page.locator('.photo-weight').count(), 0, 'arriba, no encima de la foto');
     // Lo elegido en la cámara se ve en ⚙ › Fotos y cámara
     await page.goto(`${server.url}#/config/fotos`);
     await page.waitForSelector('[data-q].on');

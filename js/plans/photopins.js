@@ -2,12 +2,13 @@
 // Cada punto de fotos es un documento del almacén "markups" con type 'photo':
 // { points: [[x, y]], photoIds: [...], caption, author, createdAt }  (coordenadas normalizadas 0-1)
 
-import { db, uid, fileUrl, fileBlob, saveFile, fileIsVideo } from '../core/db.js';
-import { esc, modal, toast, confirmDialog, choosePhotos, userName, fmtDateTime, ICON_PHOTO_PIN, listenWhile, fileSafe } from '../core/ui.js';
+import { db, uid, fileBlob, saveFile } from '../core/db.js';
+import { esc, avatar, modal, toast, confirmDialog, choosePhotos, userName, fmtDateTime, ICON_PHOTO_PIN, fileSafe } from '../core/ui.js';
 import { isVideo } from '../media/video.js';
 import { icon } from '../core/icons.js';
 import { savePhotos } from '../media/media.js';
-import { mountAnnotatedPhoto, copyPhotoMarkups } from '../media/photoannotate.js';
+import { copyPhotoMarkups } from '../media/photoannotate.js';
+import { openMediaWindow } from '../media/mediawindow.js';
 import { downloadShown } from '../media/photodownload.js';
 import { openPhotoAnnotator } from '../media/photoeditor.js';
 
@@ -105,164 +106,97 @@ export async function deletePhotoPin(ctx, pin, { keepFiles = false } = {}) {
  * Visor de las fotos de un punto. Con `record(antes, después)` (copias del punto, o null si no existe)
  * los borrados se pueden deshacer; lo que se quita va a la papelera del proyecto (nº 81).
  */
-export async function openPhotoViewer(ctx, pin, { canEdit, onChange, onCreateTask, record = null }) {
+export function openPhotoViewer(ctx, pin, { canEdit, onChange, onCreateTask, record = null }) {
   const snap = () => structuredClone(pin);
-  let index = 0;
-  let current = null; // foto montada (con anotaciones)
-  let menuOpen = false; // menú desplegable de opciones (nº 121): empieza plegado; se mantiene al pasar de foto
-  const urls = await Promise.all(pin.photoIds.map(fileUrl));
-  const { el, close } = modal({ title: pin.caption || 'Fotos', full: true, body: '<div class="pv"></div>' });
-  const root = el.querySelector('.pv');
-  const titleEl = el.querySelector('.modal-head h2');
+  const sheet = ctx.sheets?.find((s) => s.id === pin.sheetId);
 
-  const draw = async () => {
-    const n = pin.photoIds.length;
-    const isVid = await fileIsVideo(pin.photoIds[index]);
-    const kind = isVid ? 'Vídeo' : 'Foto';
-    titleEl.textContent = n > 1 ? `${kind} ${index + 1} de ${n}` : kind;
-    root.innerHTML = `
-      <div class="pv-stage">
-        <div class="pv-photo" id="pv-photo"></div>
-        <div class="pv-top">
-          <button type="button" class="pv-top-btn" id="pv-download" title="Descargar ${kind.toLowerCase()}" aria-label="Descargar ${kind.toLowerCase()}">${icon('download')}<span>Descargar</span></button>
-          ${canEdit && !isVid ? `<button type="button" class="pv-top-btn" id="pv-annotate" title="Anotar foto" aria-label="Anotar foto">${icon('pencil')}<span>Anotar</span></button>` : ''}
-        </div>
-        ${n > 1 ? `
-          <button type="button" class="pv-nav prev" aria-label="Foto anterior" ${index === 0 ? 'disabled' : ''}>‹</button>
-          <button type="button" class="pv-nav next" aria-label="Foto siguiente" ${index === n - 1 ? 'disabled' : ''}>›</button>
-          <div class="pv-dots">${pin.photoIds.map((_, i) => `<span class="${i === index ? 'on' : ''}"></span>`).join('')}</div>` : ''}
-      </div>
-      <div class="pv-menu${menuOpen ? ' open' : ''}">
-        <div class="pv-panel" id="pv-panel" role="menu" aria-label="Opciones de ${kind.toLowerCase()}">
-          <div class="pv-meta">
-            <span class="pv-meta-ico" aria-hidden="true">${icon('camera', 18)}</span>
-            <span><b>${esc(pin.author || 'Sin nombre')}</b><small>${esc(fmtDateTime(pin.createdAt))}${n > 1 ? ` · ${n} archivos` : ''}</small></span>
+  const addMore = async () => {
+    const files = await choosePhotos({ title: 'Añadir fotos o vídeos a este punto', video: true });
+    if (!files.length) return;
+    const ids = await savePhotos(ctx.project.id, files);
+    if (!ids.length) return toast('No se guardó ningún archivo', 'error');
+    const before = snap();
+    pin.photoIds.push(...ids);
+    await db.put('markups', pin);
+    record?.(before, snap());
+    toast(ids.length > 1 ? `${ids.length} archivos añadidos` : 'Añadido');
+    onChange?.();
+    win.show(pin.photoIds.length - 1);
+  };
+  const makeTask = async () => {
+    // La tarea recibe copias de las fotos: así cada una se puede borrar por separado
+    const copies = [];
+    for (const id of pin.photoIds) {
+      const blob = await fileBlob(id);
+      if (!blob) continue;
+      const copy = await saveFile(ctx.project.id, blob, (await db.get('files', id))?.name || 'foto.jpg');
+      await copyPhotoMarkups(ctx.project.id, id, copy); // las anotaciones viajan con la foto
+      copies.push(copy);
+    }
+    win.close();
+    onCreateTask?.(pin, copies);
+  };
+  const removeOne = async (id, isVid) => {
+    if (!(await confirmDialog(`¿Eliminar ${isVid ? 'este vídeo' : 'esta foto'}?`))) return;
+    const before = snap();
+    pin.photoIds = pin.photoIds.filter((x) => x !== id);
+    if (!pin.photoIds.length) {
+      await db.del('markups', pin.id);
+      win.close();
+    } else {
+      await db.put('markups', pin);
+      win.show();
+    }
+    await trashPart({ ...before, id: pin.id, projectId: pin.projectId, sheetId: pin.sheetId, type: 'photo' }, [id]);
+    if (record) {
+      record(before, pin.photoIds.length ? snap() : null);
+      toast('En la papelera · puedes deshacerlo con ↶');
+    } else toast('En la papelera');
+    onChange?.();
+  };
+  const removeAll = async () => {
+    const before = snap();
+    if (!(await deletePhotoPin(ctx, pin, { keepFiles: !!record }))) return;
+    if (record) record(before, null);
+    win.close();
+    onChange?.();
+  };
+
+  const win = openMediaWindow(ctx, {
+    ids: () => pin.photoIds,
+    describe: (id, i, isVid) => {
+      const n = pin.photoIds.length;
+      return {
+        at: pin.createdAt,
+        buttons: [
+          // Con anotaciones, se elige entre la foto con ellas dibujadas o la original (nº 199)
+          { icon: 'download', label: 'Descargar', attrs: 'id="pv-download"', run: (box) => downloadShown(box, id, `${fileSafe(sheet?.name) || 'plano'}_foto_${String(i + 1).padStart(2, '0')}`) },
+          canEdit && !isVid && { icon: 'pencil', label: 'Anotar', main: true, attrs: 'id="pv-annotate"', run: () => openPhotoAnnotator(ctx, id).then(() => win.show()) },
+          canEdit && { icon: 'camera', label: 'Añadir', more: 'fotos', attrs: 'id="pv-add-btn"', run: addMore },
+        ].filter(Boolean),
+        data: `
+          <div class="pv-meta">${avatar({ name: pin.author || 'Sin nombre' })}
+            <span><b>${esc(pin.author || 'Sin nombre')}</b><small>${[fmtDateTime(pin.createdAt), sheet?.name].filter(Boolean).map(esc).join(' · ')}</small></span>
           </div>
           ${canEdit
-            ? `<textarea class="pv-caption" id="pv-caption" rows="2" placeholder="Añade una descripción...">${esc(pin.caption || '')}</textarea>`
-            : pin.caption ? `<p class="pv-caption-ro">${esc(pin.caption)}</p>` : ''}
-          ${canEdit ? `
-          <div class="pv-items">
-            <button type="button" class="pv-item" role="menuitem" data-pv="add">${icon('plus')}<span>Añadir fotos o vídeos</span></button>
-            <button type="button" class="pv-item" role="menuitem" data-pv="task">${icon('tasks')}<span>Crear tarea con ${n > 1 ? 'todo' : isVid ? 'el vídeo' : 'la foto'}</span></button>
-            <button type="button" class="pv-item" role="menuitem" data-pv="delete-one">${icon('trash')}<span>Eliminar ${isVid ? 'este vídeo' : 'esta foto'}</span></button>
-            <span class="pv-sep" aria-hidden="true"></span>
-            <button type="button" class="pv-item danger" role="menuitem" data-pv="delete-all">${icon('trash')}<span>Eliminar punto${n > 1 ? ` (${n})` : ''}</span></button>
-          </div>` : ''}
-        </div>
-        <div class="pv-menu-row">
-        ${canEdit ? `<button type="button" class="pv-add-btn" id="pv-add-btn" title="Añadir fotos o vídeos a este punto" aria-label="Añadir fotos o vídeos a este punto">${icon('camera')}<span>Añadir</span></button>` : ''}
-        <button type="button" class="pv-menu-btn" id="pv-menu-btn" aria-expanded="${menuOpen}" aria-controls="pv-panel"
-          title="${menuOpen ? 'Cerrar opciones' : 'Opciones e información'}" aria-label="Opciones e información">${icon(menuOpen ? 'chevronDown' : 'more')}</button>
-        </div>
-      </div>`;
-    // Foto con sus anotaciones
-    mountAnnotatedPhoto(root.querySelector('#pv-photo'), ctx, pin.photoIds[index], { zoomable: true, onSwipe: (d) => go(d) }).then((v) => {
-      if (current) current.destroy();
-      current = v;
-    });
-    const menu = root.querySelector('.pv-menu');
-    const menuBtn = root.querySelector('#pv-menu-btn');
-    const setMenu = (on) => {
-      menuOpen = on;
-      menu.classList.toggle('open', on);
-      menuBtn.setAttribute('aria-expanded', String(on));
-      menuBtn.title = on ? 'Cerrar opciones' : 'Opciones e información';
-      menuBtn.innerHTML = icon(on ? 'chevronDown' : 'more');
-    };
-    menuBtn.addEventListener('click', () => setMenu(!menuOpen));
-    // Tocar la foto pliega el menú (sin impedir el zoom ni el deslizamiento)
-    root.querySelector('.pv-stage').addEventListener('pointerdown', (e) => {
-      if (menuOpen && !e.target.closest('.pv-menu')) setMenu(false);
-    });
-    menu.addEventListener('pointerdown', (e) => e.stopPropagation());
-    menu.addEventListener('wheel', (e) => e.stopPropagation());
-    root.querySelector('#pv-annotate')?.addEventListener('click', async () => {
-      await openPhotoAnnotator(ctx, pin.photoIds[index]);
-      draw();
-    });
-    // Descargar (nº 199): con anotaciones, elegir entre la foto con ellas dibujadas o la original
-    root.querySelector('#pv-download').addEventListener('click', () => {
-      const sheet = ctx.sheets?.find((s) => s.id === pin.sheetId);
-      downloadShown(root.querySelector('#pv-photo'), pin.photoIds[index], `${fileSafe(sheet?.name) || 'plano'}_foto_${String(index + 1).padStart(2, '0')}`);
-    });
-    root.querySelector('.prev')?.addEventListener('click', () => go(-1));
-    root.querySelector('.next')?.addEventListener('click', () => go(1));
-    root.querySelector('#pv-caption')?.addEventListener('change', async (e) => {
-      pin.caption = e.target.value.trim();
-      await db.put('markups', pin);
-      onChange?.();
-    });
-    const addMore = async () => {
-      const files = await choosePhotos({ title: 'Añadir fotos o vídeos a este punto', video: true });
-      if (!files.length) return;
-      const ids = await savePhotos(ctx.project.id, files);
-      if (!ids.length) return toast('No se guardó ningún archivo', 'error');
-      const before = snap();
-      pin.photoIds.push(...ids);
-      urls.push(...(await Promise.all(ids.map(fileUrl))));
-      await db.put('markups', pin);
-      record?.(before, snap());
-      index = pin.photoIds.length - 1;
-      toast(ids.length > 1 ? `${ids.length} archivos añadidos` : 'Añadido');
-      onChange?.();
-      draw();
-    };
-    root.querySelector('[data-pv=add]')?.addEventListener('click', addMore);
-    root.querySelector('#pv-add-btn')?.addEventListener('click', addMore);
-    root.querySelector('[data-pv=task]')?.addEventListener('click', async () => {
-      // La tarea recibe copias de las fotos: así cada una se puede borrar por separado
-      const copies = [];
-      for (const id of pin.photoIds) {
-        const blob = await fileBlob(id);
-        if (!blob) continue;
-        const copy = await saveFile(ctx.project.id, blob, (await db.get('files', id))?.name || 'foto.jpg');
-        await copyPhotoMarkups(ctx.project.id, id, copy); // las anotaciones viajan con la foto
-        copies.push(copy);
-      }
-      close();
-      onCreateTask?.(pin, copies);
-    });
-    root.querySelector('[data-pv=delete-one]')?.addEventListener('click', async () => {
-      if (!(await confirmDialog(`¿Eliminar ${(await fileIsVideo(pin.photoIds[index])) ? 'este vídeo' : 'esta foto'}?`))) return;
-      const before = snap();
-      const [id] = pin.photoIds.splice(index, 1);
-      urls.splice(index, 1);
-      if (!pin.photoIds.length) {
-        await db.del('markups', pin.id);
-        close();
-      } else {
-        await db.put('markups', pin);
-        index = Math.min(index, pin.photoIds.length - 1);
-        draw();
-      }
-      await trashPart({ ...before, id: pin.id, projectId: pin.projectId, sheetId: pin.sheetId, type: 'photo' }, [id]);
-      if (record) {
-        record(before, pin.photoIds.length ? snap() : null);
-        toast('En la papelera · puedes deshacerlo con ↶');
-      } else toast('En la papelera');
-      onChange?.();
-    });
-    root.querySelector('[data-pv=delete-all]')?.addEventListener('click', async () => {
-      const before = snap();
-      if (!(await deletePhotoPin(ctx, pin, { keepFiles: !!record }))) return;
-      if (record) record(before, null);
-      close();
-      onChange?.();
-    });
-  };
-  const go = (d) => {
-    const next = index + d;
-    if (next < 0 || next >= pin.photoIds.length) return;
-    index = next;
-    draw();
-  };
-
-  const onKey = (e) => {
-    if (e.target.closest?.('input, textarea')) return;
-    if (e.key === 'ArrowLeft') go(-1);
-    if (e.key === 'ArrowRight') go(1);
-  };
-  listenWhile(el, document, 'keydown', onKey);
-  draw();
+            ? `<textarea class="pv-caption" id="pv-caption" rows="2" placeholder="Añade una descripción…" aria-label="Descripción">${esc(pin.caption || '')}</textarea>`
+            : pin.caption ? `<p class="pv-caption-ro">${esc(pin.caption)}</p>` : ''}`,
+        items: !canEdit ? '' : `
+          <button type="button" class="pv-item" data-pv="task">${icon('tasks')}<span>Crear tarea con ${n > 1 ? 'todo' : isVid ? 'el vídeo' : 'la foto'}</span></button>
+          <button type="button" class="pv-item" data-pv="delete-one">${icon('trash')}<span>Eliminar ${isVid ? 'este vídeo' : 'esta foto'}</span></button>
+          <span class="pv-sep" aria-hidden="true"></span>
+          <button type="button" class="pv-item danger" data-pv="delete-all">${icon('trash')}<span>Eliminar punto${n > 1 ? ` (${n})` : ''}</span></button>`,
+        bind: (root) => {
+          root.querySelector('#pv-caption')?.addEventListener('change', async (e) => {
+            pin.caption = e.target.value.trim();
+            await db.put('markups', pin);
+            onChange?.();
+          });
+          root.querySelector('[data-pv=task]')?.addEventListener('click', makeTask);
+          root.querySelector('[data-pv=delete-one]')?.addEventListener('click', () => removeOne(id, isVid));
+          root.querySelector('[data-pv=delete-all]')?.addEventListener('click', removeAll);
+        },
+      };
+    },
+  });
 }

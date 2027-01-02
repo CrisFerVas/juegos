@@ -2880,3 +2880,12 @@ en el mismo commit que el cambio.
       queda la suya.
     - Los vídeos no cambian: se hizo también para ellos (1080p) y el usuario prefirió que sigan **siempre** a 720p y 30 fps; en modo Vídeo la casilla no sale. No volver a proponerlo.
     - Pruebas en `camera.test.mjs` (teléfono y PC). Tutoriales «fotos», «album» y «editarfoto», grabados de nuevo.
+301. **Ventana de fotos y vídeos nueva, la misma en toda la app (v307)**: pidió que la ventana ocupara menos pantalla; vio tamaños del 60 al 95 % y después cuatro diseños al 85-90 %, y aprobó «ajustada a la foto» en el teléfono y «ficha» en PC.
+    - `js/media/mediawindow.js` (`openMediaWindow`) sustituye a los seis visores que había escritos aparte (plano, Equipos, tareas, partes, RFI y Fotos). Cada uno solo dice su título, sus datos y sus botones (`describe`).
+    - Teléfono: como mucho el 90 % del ancho y del alto, con la forma de la foto; arriba, peso y fecha, ‹ 1 de 2 › y ✕; abajo, Descargar, Anotar, Añadir y Más. Nada tapa la foto: los botones − 100 % + solo salen con ratón. PC: 85 % de lo de antes, foto a
+      la izquierda y datos, descripción y botones a la derecha. Teléfono en horizontal: pantalla completa. El editor de anotaciones no cambia.
+    - No se ve hasta saber la forma de la primera foto (así no salta) y al pasar de foto **solo crece**: si encogiera, ‹ › se moverían y el toque siguiente caería fuera y la cerraría. Mientras se lee la siguiente queda la anterior apagada y los botones
+      esperan, para no descargar ni anotar la que no es.
+    - De paso: en tareas, partes y RFI ya se pasa de una foto a otra y se descarga; en `modal()`, arrastrar desde dentro y soltar fuera no cierra la ventana, y la opción `focus: false`; la barra de un vídeo vertical salía cortada por abajo.
+    - La papelera y los adjuntos del plano siguen con su ventana: son listas y vistas previas con otras acciones.
+    - Pruebas: `photowindow.test.mjs` (tareas, partes, RFI, giro, tocar fuera) y las de `viewer`, `equipment`, `camera` y `photos` al día. Tutoriales «fotos», «album» y «editarfoto», grabados de nuevo.

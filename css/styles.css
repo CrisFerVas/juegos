@@ -670,24 +670,11 @@ fieldset.plain:disabled input, fieldset.plain:disabled select, fieldset.plain:di
 .modal-full .modal-body { flex: 1; padding: 0; display: flex; }
 .pv { display: flex; flex-direction: column; width: 100%; min-height: 0; }
 .pv-stage { position: relative; flex: 1; min-height: 0; background: #141414; display: grid; place-items: center; touch-action: pan-y; user-select: none; }
-.pv-nav {
-  position: absolute; top: 50%; transform: translateY(-50%); width: 48px; height: 48px; border-radius: 50%; border: 0;
-  background: #fff; color: #0f172a; font-size: var(--fs-display); line-height: 1; cursor: pointer; box-shadow: var(--shadow-sm);
-}
-.pv-nav:disabled { opacity: .3; cursor: default; }
-.pv-nav.prev { left: 12px; }
-.pv-nav.next { right: 12px; }
-.pv-dots { position: absolute; bottom: 12px; left: 0; right: 0; display: flex; justify-content: center; gap: 6px; }
-.pv-dots span { width: 8px; height: 8px; border-radius: 50%; background: rgba(255, 255, 255, .45); }
-.pv-dots span.on { background: #fff; }
-.pv-info { padding: 12px 16px 16px; display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--border); }
-.pv-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 @media (max-width: 900px) {
   .modal-backdrop:has(.modal-sheet) { place-items: end stretch; padding: 0; }
   .modal-sheet { width: 100%; max-height: 85vh; padding-bottom: env(safe-area-inset-bottom, 0px); }
   .modal-backdrop:has(.modal-full) { padding: 0; }
   .modal-full { width: 100%; height: 100vh; height: 100dvh; border-radius: 0; }
-  .pv-actions .btn { flex: 1 1 45%; }
 }
 .pins > .pin { z-index: 2; }
 .pins > .photo-pin { z-index: 1; }
@@ -859,7 +846,6 @@ fieldset.plain:disabled input, fieldset.plain:disabled select, fieldset.plain:di
 .photo-zoom button.photo-zoom-val { font-size: var(--fs-label); min-width: 52px; }
 .photo-zoom button:disabled { opacity: .35; cursor: default; }
 .photo-zoom button:not(:disabled):hover { background: rgba(255, 255, 255, .15); }
-.pv-nav { z-index: 3; }
 
 /* Avisos de tareas (Ajustes) */
 .rem-form { display: flex; flex-direction: column; gap: 6px; margin: 10px 0; }
@@ -2094,7 +2080,7 @@ html[data-nav="sheet"] #view > *, #view.entered > *, #view.entered .folder-body 
 .media-play { position: absolute; left: 50%; top: 50%; width: 38px; height: 38px; margin: -19px 0 0 -19px; border-radius: 50%; pointer-events: none;
   background: rgba(0, 0, 0, .5); border: 1.5px solid rgba(255, 255, 255, .85); }
 .media-play::after { content: ''; position: absolute; left: 14px; top: 10px; border-left: 13px solid #fff; border-top: 8px solid transparent; border-bottom: 8px solid transparent; }
-.video-frame { display: grid; place-items: center; background: #000; }
+.video-frame { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; background: #000; }
 .photo-stage-video { max-width: 100%; max-height: 100%; width: 100%; height: 100%; object-fit: contain; background: #000; }
 
 /* nº 116: ⋮ en cada tarjeta de proyecto (ajustes, copia del proyecto, eliminar) y ventana de eliminar para siempre */
@@ -2167,34 +2153,7 @@ html[data-nav="sheet"] #view > *, #view.entered > *, #view.entered .folder-body 
   .viewer.viewer-full .find-bar { top: 10px; }
 }
 
-/* nº 121 · Visor de fotos del plano: la foto ocupa toda la ventana y la información y las acciones van en un menú
-   desplegable (como la barra de anotar): botón redondo abajo a la derecha que abre HACIA ARRIBA un panel de cristal.
-   El zoom de la foto pasa a la izquierda para no chocar con el botón. */
-.pv { position: relative; }
-.pv .photo-zoom { right: auto; left: 10px; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); }
-.pv .pv-dots { bottom: calc(26px + env(safe-area-inset-bottom, 0px)); }
-.pv-menu { position: absolute; right: calc(12px + env(safe-area-inset-right, 0px)); bottom: calc(10px + env(safe-area-inset-bottom, 0px)); z-index: 5; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; pointer-events: none; }
-.pv-menu > * { pointer-events: auto; }
-.pv-menu-btn {
-  width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; cursor: pointer;
-  border: 1px solid rgba(255, 255, 255, .14); color: #fff;
-  background: #1f1f1f;
-  box-shadow: var(--shadow-lg); transition: transform .15s var(--ease-spring), background .15s;
-}
-.pv-menu-btn svg { width: 24px; height: 24px; }
-.pv-menu-btn:active { transform: scale(.92); }
-.pv-menu.open .pv-menu-btn { background: var(--accent); color: var(--on-accent); border-color: transparent; }
-.pv-panel {
-  display: none; flex-direction: column; gap: 10px; width: min(340px, calc(100vw - 24px)); max-height: calc(100vh - 190px); overflow-y: auto;
-  padding: 12px; border-radius: var(--radius); color: var(--text);
-  background: var(--surface);
-  border: 1px solid var(--border); box-shadow: var(--shadow-lg);
-  transform-origin: bottom right; overscroll-behavior: contain;
-}
-.pv-menu.open .pv-panel { display: flex; animation: pv-pop .15s var(--ease-spring) both; }
-@keyframes pv-pop { from { opacity: 0; transform: translateY(14px) scale(.9); } }
 .pv-meta { display: flex; align-items: center; gap: 10px; padding: 2px 4px; }
-.pv-meta-ico { width: 34px; height: 34px; flex: none; border-radius: var(--radius); display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); }
 .pv-meta b { display: block; font-size: var(--fs-small); font-weight: 600; line-height: 1.25; }
 .pv-meta small { display: block; color: var(--muted); font-size: var(--fs-label); }
 .pv-panel .pv-caption { width: 100%; resize: vertical; min-height: 58px; font-size: var(--fs-small); border-radius: var(--radius); }
@@ -2209,18 +2168,6 @@ html[data-nav="sheet"] #view > *, #view.entered > *, #view.entered .folder-body 
 .pv-item:active { background: color-mix(in srgb, var(--text) 12%, transparent); }
 .pv-item.danger, .pv-item.danger svg { color: var(--danger, #e5484d); }
 .pv-sep { height: 1px; margin: 4px 6px; background: var(--border); }
-@media (orientation: landscape) and (max-height: 540px) {
-  .pv-menu-btn { width: 46px; height: 46px; }
-  /* Dos columnas: información y descripción a la izquierda, acciones a la derecha (cabe sin desplazarse) */
-  .pv-menu.open .pv-panel { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); grid-template-rows: auto 1fr; column-gap: 12px; row-gap: 8px; align-items: start; }
-  .pv-panel { width: min(560px, calc(100vw - 90px)); max-height: calc(100vh - 130px); padding: 10px; }
-  .pv-panel .pv-items { grid-column: 2; grid-row: 1 / span 2; }
-  .pv-panel .pv-caption { min-height: 76px; }
-  .pv-item { min-height: 40px; padding: 6px 10px; }
-  .pv-sep { margin: 2px 6px; }
-}
-@media (prefers-reduced-motion: reduce) { .pv-menu.open .pv-panel { animation: none; } }
-
 /* nº 123 · Tarea creada desde las fotos de un punto: insignia pegada a la esquina superior derecha del icono de la
    cámara (se escala con él, así queda pegada con cualquier zoom). Varias tareas en la misma foto, en fila. */
 .pins > .pin.pin-on-photo {
@@ -2603,20 +2550,6 @@ html[data-nav="sheet"] #view > *, #view.entered > *, #view.entered .folder-body 
 .eq-status button.active:not(.eq-st-first) .eq-check { display: inline; }
 .eq-status-tip { margin: -6px 0 0; }
 
-/* ---------- nº 198: botón «Añadir» junto al ⋮ del visor de fotos del plano ---------- */
-.pv-menu-row { display: flex; align-items: center; gap: 10px; }
-.pv-add-btn {
-  height: 52px; padding: 0 18px 0 14px; border-radius: var(--radius); display: inline-flex; align-items: center; gap: 8px; cursor: pointer;
-  border: 1px solid rgba(255, 255, 255, .14); color: #fff; font: 600 var(--fs-body) var(--font);
-  background: #1f1f1f;
-  box-shadow: var(--shadow-lg); transition: transform .15s var(--ease-spring), background .15s;
-}
-.pv-add-btn svg { width: 22px; height: 22px; }
-.pv-add-btn:hover { background: #1f1f1f; }
-.pv-add-btn:active { transform: scale(.94); }
-.pv-menu.open .pv-add-btn { display: none; }
-@media (orientation: landscape) and (max-height: 540px) { .pv-add-btn { height: 46px; } }
-
 /* ---------- nº 198: desplegables con el diseño de la app (sustituyen al selector del sistema) ---------- */
 html.sel-menus select:not([multiple]):not([size]):not([data-native]) { pointer-events: none; }
 html.sel-menus label:has(> select:not([multiple]):not([size]):not([data-native]):not(:disabled)) { cursor: pointer; }
@@ -2634,19 +2567,6 @@ html.sel-menus label:has(> select:not([multiple]):not([size]):not([data-native])
 @media (hover: hover) { .sel-item:hover:not(.current):not(:disabled) { background: color-mix(in srgb, var(--text) 7%, transparent); } }
 .sel-group { margin: 8px 12px 4px; font-size: var(--fs-label); font-weight: 700; letter-spacing: .04em; color: var(--muted); }
 @media (prefers-reduced-motion: reduce) { .sel-item { animation: none; } }
-
-/* ---------- nº 199: «Descargar» y «Anotar» arriba a la derecha en el visor de fotos del plano ---------- */
-.pv-top { position: absolute; top: 10px; right: 12px; z-index: 3; display: flex; gap: 10px; }
-.pv-top-btn {
-  height: 44px; padding: 0 16px 0 12px; border-radius: var(--radius); display: inline-flex; align-items: center; gap: 7px; cursor: pointer;
-  border: 1px solid rgba(255, 255, 255, .14); color: #fff; font: 600 var(--fs-small) var(--font);
-  background: #1f1f1f;
-  box-shadow: var(--shadow-lg); transition: transform .15s var(--ease-spring), background .15s;
-}
-.pv-top-btn svg { width: 20px; height: 20px; }
-.pv-top-btn:hover { background: #1f1f1f; }
-.pv-top-btn:active { transform: scale(.94); }
-@media (orientation: landscape) and (max-height: 540px) { .pv-top-btn { height: 40px; } }
 
 /* ---------- nº 200: Tableros aparte de los equipos ---------- */
 .equip-pin.is-board b { border-radius: 3px; box-shadow: 0 0 0 2px rgba(0, 0, 0, .35), var(--shadow-sm); }
@@ -2698,11 +2618,6 @@ html.sel-menus label:has(> select:not([multiple]):not([size]):not([data-native])
 .voice-track span { display: block; height: 100%; width: 0; background: var(--accent); transition: width .25s linear; }
 .voice-len { font-size: var(--fs-label); color: var(--muted); font-variant-numeric: tabular-nums; min-width: 3ch; }
 @media (hover: hover) { .voice-play:hover { filter: brightness(1.1); } .voice-btn:hover { background: var(--surface-2); } }
-
-/* ---------- nº 215: los puntitos de las fotos van encima de la fila de botones (zoom, «Añadir», ⋮) ---------- */
-/* En una línea con ellos chocaban en pantallas estrechas (384 px) y con muchas fotos. */
-.pv .pv-dots { bottom: calc(76px + env(safe-area-inset-bottom, 0px)); padding: 0 16px; flex-wrap: wrap; pointer-events: none; }
-@media (orientation: landscape) and (max-height: 540px) { .pv .pv-dots { bottom: calc(68px + env(safe-area-inset-bottom, 0px)); } }
 
 /* nº 221 · Estados de Equipos en un desplegable con sus colores (antes una fila de botones) */
 .eq-summary .eq-status-btn { margin: 0; }
@@ -3198,15 +3113,7 @@ button.run-row { cursor: pointer; }
 .ph-where svg { flex: none; margin-top: 2px; color: var(--muted); }
 .ph-where span { min-width: 0; overflow-wrap: anywhere; }
 .ph-where small { display: block; font-size: var(--fs-label); }
-.ph-view .pv-actions .btn { min-height: 48px; }
-.ph-view .pv-info { max-height: 45%; overflow-y: auto; flex: none; }
 .photo-pin.flash { animation: flash .8s ease-in-out 3; }
-@media (min-width: 901px), (orientation: landscape) and (max-height: 540px) {
-  .ph-view { flex-direction: row; }
-  .ph-view .pv-info { width: min(320px, 38%); max-height: none; border-top: 0; border-left: 1px solid var(--border); justify-content: space-between; }
-  .ph-view .pv-actions .btn { flex: 1 1 100%; }
-}
-
 /* Logos de empresa y cliente, etiquetas Antes/Después en fotos e instalar la app (nº 281) */
 .logo-slots { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
 .logo-slot { display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); }
@@ -3449,3 +3356,68 @@ button.run-row { cursor: pointer; }
 .camera[data-mode=video] .camera-quality { display: none; }
 @media (max-width: 359px) { .camera-top-mid { gap: 4px; } .camera-top-mid .camera-chip { padding: 0 8px; gap: 4px; } }
 @media (orientation: landscape) and (max-height: 540px) { .photo-weight { height: 40px; } }
+
+/* nº 301: ventana de fotos y vídeos, la misma en toda la app (`js/media/mediawindow.js`; el tamaño lo pone su `fit()`).
+   Teléfono: pegada a la foto, con una barra de botones abajo. PC: ficha con los datos a la derecha. En horizontal: pantalla completa. */
+.mw-wait .media-win { visibility: hidden; animation-play-state: paused; }
+.media-win { width: 90vw; height: 70dvh; max-height: none; border-radius: var(--radius-xl); }
+.media-win .modal-head { gap: 8px; min-height: 60px; padding: 8px 8px 8px 16px; flex: none; }
+.mw-title { flex: 1; min-width: 0; }
+.mw-title h2 { font-size: var(--fs-body); line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mw-facts { display: block; font-size: var(--fs-label); line-height: 1.3; color: var(--bar-text); opacity: .85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.media-win .modal-head .icon-btn { width: 40px; height: 44px; }
+.mw-pager { display: flex; align-items: center; flex: none; font-size: var(--fs-small); font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.mw-pager[hidden] { display: none; }
+.pv-nav { width: 38px; height: 44px; display: grid; place-items: center; padding: 0; border: 0; border-radius: var(--radius); background: transparent; color: inherit; cursor: pointer; }
+.pv-nav svg { width: 20px; height: 20px; }
+.pv-nav:disabled { opacity: .35; cursor: default; }
+.modal-head .mw-pager { color: var(--bar-text); }
+.pv-stage { overflow: hidden; }
+.pv-photo { transition: opacity .1s; }
+.pv-photo.mw-next { visibility: hidden; }
+.mw-loading .pv-photo { opacity: .5; }
+.mw-side { position: relative; flex: none; display: flex; flex-direction: column; min-width: 0; background: var(--surface); color: var(--text); }
+.pv-info { flex: none; max-height: 168px; overflow-y: auto; padding: 12px 16px; border-bottom: 1px solid var(--border); }
+.mw-bar { display: flex; min-height: 72px; padding: 6px 8px; gap: 4px; }
+.mw-btn { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 4px; border: 0; border-radius: var(--radius);
+  background: transparent; color: var(--text); font: 600 var(--fs-label) var(--font); text-align: center; text-decoration: none; cursor: pointer; }
+.mw-btn svg { width: 22px; height: 22px; flex: none; color: var(--accent); }
+.mw-btn i { display: none; font-style: normal; }
+.mw-btn:active, .mw-side.open #pv-menu-btn { background: color-mix(in srgb, var(--text) 10%, transparent); }
+.pv-panel { position: absolute; left: 8px; right: 8px; bottom: calc(100% + 8px); z-index: 5; display: none; flex-direction: column; gap: 10px; max-height: calc(90dvh - 96px); overflow-y: auto; overscroll-behavior: contain;
+  padding: 12px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow-lg); }
+.mw-side.open .pv-panel { display: flex; }
+.pv-meta > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+.pv-caption-ro { overflow-wrap: anywhere; }
+@media (pointer: coarse) { .media-win .photo-zoom { display: none; } } /* con los dedos: pellizco o doble toque */
+@media (hover: hover) and (pointer: fine) { .mw-btn:not(.is-main):hover { background: color-mix(in srgb, var(--text) 7%, transparent); } .pv-nav:not(:disabled):hover { background: color-mix(in srgb, currentColor 14%, transparent); } }
+@media (orientation: landscape) and (max-height: 540px) {
+  .modal.media-win { width: 100%; height: 100dvh; border: 0; border-radius: 0; }
+  .media-win .modal-head { min-height: 48px; padding: 2px max(8px, env(safe-area-inset-right, 0px)) 2px max(16px, env(safe-area-inset-left, 0px)); }
+  .media-win .pv { flex-direction: row; }
+  .mw-side { flex-direction: row; padding-right: env(safe-area-inset-right, 0px); }
+  .pv-info { width: 230px; max-height: none; border-bottom: 0; border-right: 1px solid var(--border); }
+  .mw-bar { flex-direction: column; width: 92px; padding: 8px 6px; }
+  .mw-btn { flex: 0 1 72px; }
+  .pv-panel { left: auto; right: calc(100% + 8px); bottom: 8px; width: min(400px, calc(100vw - 130px)); max-height: calc(100dvh - 64px); }
+}
+@media (min-width: 901px) and (min-height: 541px) {
+  .media-win .modal-form { display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 300px; }
+  .media-win :is(.modal-body, .pv) { display: contents; }
+  .pv-stage { grid-area: 1 / 1 / 3 / 2; }
+  .media-win .modal-head { grid-area: 1 / 2; }
+  .mw-side { grid-area: 2 / 2; min-height: 0; }
+  .pv-info { max-height: none; flex: 0 1 auto; border-bottom: 0; padding: 16px; }
+  .pv-panel { position: static; display: flex; flex: 0 1 auto; min-height: 0; max-height: none; padding: 16px; border: 0; border-radius: 0; box-shadow: none; background: none; }
+  .mw-side:not(.open) .pv-items { display: none; }
+  .mw-side .mw-pager { margin: auto 16px 0; justify-content: space-between; }
+  .mw-side .pv-nav { width: 44px; color: var(--text); }
+  .mw-bar { flex: none; flex-direction: column; gap: 8px; padding: 8px 16px 16px; }
+  .mw-pager[hidden] + .mw-bar { margin-top: auto; }
+  .mw-btn { flex: none; flex-direction: row; gap: 8px; min-height: 44px; border: 1px solid var(--border); background: var(--surface); font-size: var(--fs-small); }
+  .mw-btn svg { width: 20px; height: 20px; }
+  .mw-btn.is-main { order: -1; border-color: transparent; background: var(--btn, var(--accent)); color: var(--on-btn, var(--on-accent)); }
+  .mw-btn.is-main svg { color: inherit; }
+  .mw-btn i { display: inline; }
+  .mw-btn.mw-only-info { display: none; }
+}

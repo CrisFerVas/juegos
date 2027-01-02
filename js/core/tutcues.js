@@ -96,7 +96,7 @@ export const TUT_CUES = {
     "secs": 17,
     "cues": [
       [0, "Abre una foto y toca el lápiz"],
-      [4.7, "Con la medida, arrastra la flecha"],
+      [4.8, "Con la medida, arrastra la flecha"],
       [8.6, "Escribe la medida que tomaste"],
       [11.8, "También puedes señalar con una nube"]
     ]
@@ -106,8 +106,8 @@ export const TUT_CUES = {
     "cues": [
       [0, "Fotos reúne las de todo el proyecto"],
       [4.1, "Toca una para ver dónde se hizo"],
-      [8.6, "Con la flecha descargas esa foto"],
-      [10.9, "O elige varias y descárgalas juntas"]
+      [8.8, "Con la flecha descargas esa foto"],
+      [11.1, "O elige varias y descárgalas juntas"]
     ]
   },
   "equipos": {

@@ -150,16 +150,16 @@ for (const desktop of [false, true]) {
       const facts = await page.textContent('.ph-facts');
       for (const x of ['Estación 01 › Ventilación', 'M-01 Vestíbulo', 'Rejilla instalada', 'Ana']) assert.ok(facts.includes(x), `${x}: ${facts}`);
       if (process.env.SHOT_PHOTOS) await page.screenshot({ path: `${process.env.SHOT_PHOTOS}-ver-${desktop ? 'pc' : 'tel'}.png` });
-      const title = await page.textContent('.modal-head h2');
+      const title = await page.textContent('.mw-pager span');
       await page.click('[data-ph-go]');
       await page.waitForSelector(`.photo-pin.flash[data-photo-pin="${pin}"]`);
       assert.ok(page.url().includes(`/plans/${a}`));
       await settle(page);
       await page.click('#viewer-back');
       await page.waitForSelector('.ph-view .photo-stage-img');
-      assert.equal(await page.textContent('.modal-head h2'), title);
+      assert.equal(await page.textContent('.mw-pager span'), title);
       await page.click('.pv-nav.next:not(:disabled), .pv-nav.prev:not(:disabled)');
-      await page.waitForFunction((t) => document.querySelector('.modal-head h2').textContent !== t, title);
+      await page.waitForFunction((t) => document.querySelector('.mw-pager span').textContent !== t, title);
       await expectNoErrors(page, errors);
     } finally {
       await context.close();

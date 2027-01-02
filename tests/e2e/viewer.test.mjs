@@ -293,7 +293,7 @@ test('visor en horizontal (teléfono): la barra se despliega hacia arriba pegada
   await context.close();
 });
 
-for (const desktop of [false, true]) test(`fotos del plano: la información y las acciones van en un menú desplegable (${desktop ? 'PC' : 'teléfono'})`, async () => {
+for (const desktop of [false, true]) test(`fotos del plano: ventana pegada a la foto con sus botones, datos y «Más» (${desktop ? 'PC' : 'teléfono'})`, async () => {
   const { page, context, errors } = await newPhone(browser, { desktop });
   if (!desktop) await page.setViewportSize({ width: 384, height: 832 }); // pantalla del Samsung del usuario (nº 215)
   await openApp(page, server.url);
@@ -316,30 +316,27 @@ for (const desktop of [false, true]) test(`fotos del plano: la información y la
   await page.click('[data-photo-pin="ph1"]');
   await page.waitForSelector('.pv-photo img, .pv-photo canvas');
   await page.waitForTimeout(500); // termina la animación de entrada de la ventana
-  // Plegado: solo el botón; la foto ocupa la ventana
-  assert.ok(await page.locator('#pv-menu-btn').isVisible());
-  assert.ok(!(await page.locator('#pv-panel').isVisible()));
-  assert.ok(!(await page.locator('[data-pv=delete-all]').isVisible()));
+  // Ventana pegada a la foto (nº 301): 90 % de la pantalla en el teléfono y 85 % de lo que ocupaba en PC, sin franjas y sin nada encima
   const vp = page.viewportSize();
-  const btn = await page.locator('#pv-menu-btn').boundingBox();
-  assert.ok(btn.x + btn.width <= vp.width && btn.y + btn.height <= vp.height, 'botón dentro de la pantalla');
-  // No choca con el zoom de la foto
-  const zoom = await page.locator('.pv .photo-zoom').boundingBox();
-  assert.ok(zoom.x + zoom.width < btn.x, 'el zoom queda a la izquierda del botón');
-  // Botón «Añadir» junto al ⋮ (nº 198): entre el zoom y el menú, sin tapar los puntitos
-  const add = await page.locator('#pv-add-btn').boundingBox();
-  assert.ok(add && add.x + add.width <= btn.x && add.x >= zoom.x + zoom.width, `«Añadir» entre el zoom y el ⋮ ${JSON.stringify([zoom, add, btn])}`);
-  const dots = await page.locator('.pv .pv-dots span').last().boundingBox();
-  assert.ok(dots.x + dots.width <= add.x || dots.y + dots.height <= add.y, `los puntitos no quedan debajo ${JSON.stringify([dots, add])}`);
-  const dot0 = await page.locator('.pv .pv-dots span').first().boundingBox();
-  assert.ok(dot0.y + dot0.height <= zoom.y || dot0.x >= zoom.x + zoom.width, `los puntitos no quedan debajo del zoom ${JSON.stringify([dot0, zoom])}`);
-  // «Descargar» y «Anotar» arriba a la derecha (nº 199), dentro de la pantalla y encima de la foto
-  const top = await page.locator('#pv-download').boundingBox();
-  const ann = await page.locator('#pv-annotate').boundingBox();
-  const stage = await page.locator('.pv-stage').boundingBox();
-  assert.ok(top.y < stage.y + 70 && ann.y < stage.y + 70, 'arriba');
-  assert.ok(top.x + top.width <= ann.x && ann.x + ann.width <= vp.width, `en fila a la derecha ${JSON.stringify([top, ann])}`);
-  assert.ok(ann.x + ann.width > stage.x + stage.width - 40 && top.x > stage.x + stage.width / 4, `a la derecha ${JSON.stringify([top, ann, stage])}`);
+  const box = (sel) => page.locator(sel).boundingBox();
+  const win = await box('.media-win'), stage = await box('.pv-stage'), bar = await box('.mw-bar');
+  const btn = await box('#pv-menu-btn'), add = await box('#pv-add-btn'), ann = await box('#pv-annotate'), down = await box('#pv-download');
+  if (desktop) {
+    assert.ok(win.width <= 0.85 * 1100 + 1 && win.height <= 0.85 * (vp.height - 32) + 1, JSON.stringify(win));
+    assert.ok(stage.x + stage.width <= bar.x + 1 && Math.abs(bar.width - 300) < 2, 'los datos y botones, a la derecha de la foto');
+    assert.ok(ann.y < down.y && down.y < add.y && add.y < btn.y, 'botones en columna, «Anotar» el primero');
+    assert.ok(await page.locator('.pv-meta').isVisible() && await page.locator('#pv-caption').isVisible(), 'los datos, a la vista');
+    assert.equal(await page.evaluate(() => document.activeElement.id), '', 'la descripción no se queda con el cursor');
+    assert.ok(await page.locator('.photo-zoom').isVisible());
+  } else {
+    assert.ok(Math.abs(win.width - 0.9 * vp.width) < 2 && win.height <= 0.9 * vp.height + 1, JSON.stringify(win));
+    assert.ok(Math.abs(stage.width / stage.height - 4 / 3) < 0.03, `sin franjas ${JSON.stringify(stage)}`);
+    assert.ok(stage.y + stage.height <= bar.y + 1, 'los botones, debajo de la foto');
+    assert.ok(down.x < ann.x && ann.x < add.x && add.x < btn.x && btn.x + btn.width <= win.x + win.width, 'botones en fila');
+    assert.ok(!(await page.locator('#pv-panel').isVisible()));
+    assert.ok(!(await page.locator('.photo-zoom').isVisible()), 'se amplía con los dedos');
+  }
+  assert.ok(!(await page.locator('[data-pv=delete-all]').isVisible()));
   let dl = page.waitForEvent('download');
   await page.click('#pv-download');
   assert.match((await dl).suggestedFilename(), /_foto_01\.jpg$/);
@@ -354,7 +351,7 @@ for (const desktop of [false, true]) test(`fotos del plano: la información y la
   await page.mouse.up();
   await page.click('#pe-done');
   await page.waitForSelector('.photo-editor', { state: 'detached' });
-  await page.waitForSelector('#pv-photo svg.markups .markups-saved > *');
+  await page.waitForSelector('.pv-photo:not(.mw-next) svg.markups .markups-saved > *');
   await page.waitForTimeout(300);
   await page.click('#pv-download');
   await page.waitForSelector('.modal [data-dl=marked]');
@@ -368,25 +365,27 @@ for (const desktop of [false, true]) test(`fotos del plano: la información y la
   await page.locator('.modal:has(.photo-source) [data-close]').first().click();
   await page.waitForSelector('.modal .photo-source', { state: 'detached' });
   await page.waitForTimeout(300);
-  // Desplegado hacia arriba con autor, fecha, descripción y acciones
+  // «Más»: las demás opciones (en el teléfono, también los datos)
   await page.click('#pv-menu-btn');
-  await page.waitForSelector('#pv-panel', { state: 'visible' });
-  await page.waitForTimeout(400); // termina la animación de apertura
-  const panel = await page.locator('#pv-panel').boundingBox();
-  assert.ok(panel.y + panel.height <= btn.y + 1 && panel.y >= 0, `el panel se abre encima del botón y cabe ${JSON.stringify([panel, btn])}`);
-  assert.ok(panel.x + panel.width <= vp.width);
+  await page.waitForSelector('[data-pv=delete-all]', { state: 'visible' });
+  const panel = await box('#pv-panel'), now = await box('.media-win');
+  assert.ok(panel.y >= now.y && panel.y + panel.height <= (await box('.mw-bar')).y + 1, `el panel cabe en la ventana ${JSON.stringify([panel, now])}`);
   assert.match(await page.locator('.pv-meta').innerText(), /Ana Torres/);
-  for (const a of ['add', 'task', 'delete-one', 'delete-all']) assert.ok(await page.locator(`[data-pv=${a}]`).isVisible(), a);
-  // Sigue abierto al pasar de foto; tocar la foto lo pliega
+  for (const a of ['task', 'delete-one', 'delete-all']) assert.ok(await page.locator(`[data-pv=${a}]`).isVisible(), a);
+  // Sigue abierto al pasar de foto; en el teléfono, tocar la foto lo pliega
   await page.keyboard.press('ArrowRight');
-  await page.waitForFunction(() => /Foto 2 de 2/.test(document.querySelector('.modal-head h2').textContent));
-  await page.waitForSelector('#pv-panel', { state: 'visible' });
-  await page.mouse.click(vp.width / 2, vp.height / 3);
-  await page.waitForSelector('#pv-panel', { state: 'hidden' });
+  await page.waitForFunction(() => document.querySelector('.mw-pager span').textContent === '2 de 2' && !document.querySelector('.mw-loading'));
+  assert.ok(await page.locator('[data-pv=delete-all]').isVisible());
+  const st = await box('.pv-stage');
+  if (desktop) await page.click('#pv-menu-btn');
+  else await page.mouse.click(st.x + 4, st.y + 4);
+  await page.waitForSelector('[data-pv=delete-all]', { state: 'hidden' });
   // La descripción se guarda desde el menú
-  await page.click('#pv-menu-btn');
+  if (!desktop) await page.click('#pv-menu-btn');
   await page.fill('#pv-caption', 'Muro norte');
-  await page.locator('#pv-caption').blur();
+  // Tocar fuera cierra la ventana y guarda lo escrito
+  await page.mouse.click(3, vp.height - 3);
+  await page.waitForSelector('.media-win', { state: 'detached' });
   await until(page, () => import('/js/core/db.js').then((m) => m.db.get('markups', 'ph1')).then((d) => d.caption === 'Muro norte'));
   await expectNoErrors(page, errors);
   await context.close();

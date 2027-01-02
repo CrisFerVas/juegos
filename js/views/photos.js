@@ -1,11 +1,12 @@
 // Fotos del proyecto (nº 279): todas juntas, agrupadas por carpeta y plano. Se ven en grande con el sitio al que corresponden y
 // se descargan todas, las de una carpeta o plano, o las que se elijan.
 
-import { esc, modal, toast, download, fmtDateTime, logError, listenWhile, onGone, fileSafe, progressToast, trackOverlay } from '../core/ui.js';
+import { esc, toast, download, fmtDateTime, logError, listenWhile, onGone, fileSafe, progressToast, trackOverlay } from '../core/ui.js';
 import { icon } from '../core/icons.js';
 import { todayISO } from '../core/db.js';
 import { blobZip } from '../core/zip.js';
-import { mountAnnotatedPhoto, mediaList, mediaThumb } from '../media/photoannotate.js';
+import { mediaList, mediaThumb } from '../media/photoannotate.js';
+import { openMediaWindow } from '../media/mediawindow.js';
 import { downloadShown, downloadOriginal, chooseVersion, flattenPhoto } from '../media/photodownload.js';
 import { projectPhotos, photoEntries, photoName } from '../project/projectphotos.js';
 import { prettyPath, isInside, normPath, baseName, depthOf, parentOf } from '../plans/folders.js';
@@ -407,72 +408,33 @@ export async function renderPhotos(view, ctx, params = new URLSearchParams()) {
   }
 }
 
-/** Una foto en grande con la carpeta y el plano a los que corresponde; se pasa de una a otra deslizando, con ‹ › o con ← →. */
+/** Una foto en grande con la carpeta y el plano a los que corresponde. */
 function openPhoto(ctx, list, id) {
-  let i = Math.max(0, list.findIndex((x) => x.photo.id === id));
-  let current = null, seq = 0;
-  const { el } = modal({ title: 'Foto', full: true, body: '<div class="pv ph-view"></div>', onClose: () => current?.destroy?.() });
-  const root = el.querySelector('.ph-view');
-  const go = (d) => {
-    if (!list[i + d]) return;
-    i += d;
-    show();
-  };
-  const show = async () => {
-    const my = ++seq;
-    const { group: g, photo: p } = list[i];
-    current?.destroy?.();
-    current = null;
-    el.querySelector('.modal-head h2').textContent = `${p.video ? 'Vídeo' : 'Foto'} ${i + 1} de ${list.length}`;
-    const row = (ico, label, text) => (text ? `<p class="ph-where">${icon(ico, 18)}<span><small class="muted">${label}</small>${esc(text)}</span></p>` : '');
-    root.innerHTML = `
-      <div class="pv-stage">
-        <div class="pv-photo"></div>
-        ${list.length > 1 ? `<button type="button" class="pv-nav prev" aria-label="Foto anterior" ${i ? '' : 'disabled'}>‹</button>
-        <button type="button" class="pv-nav next" aria-label="Foto siguiente" ${i < list.length - 1 ? '' : 'disabled'}>›</button>` : ''}
-      </div>
-      <div class="pv-info">
-        <div class="ph-facts">
+  const row = (ico, label, text) => (text ? `<p class="ph-where">${icon(ico, 18)}<span><small class="muted">${label}</small>${esc(text)}</span></p>` : '');
+  openMediaWindow(ctx, {
+    name: 'ph-view',
+    ids: () => list.map((x) => x.photo.id),
+    index: list.findIndex((x) => x.photo.id === id),
+    describe: (fileId, i) => {
+      const { group: g, photo: p } = list[i];
+      return {
+        at: p.at,
+        info: `<div class="ph-facts">
           ${row('folder', 'Carpeta', whereOf(g))}
           ${row('plans', g.sheet ? 'Plano' : 'Sección', nameOf(g))}
           ${row(p.source, [p.at ? fmtDateTime(p.at) : '', p.by].filter(Boolean).map(esc).join(' · ') || 'Origen', p.title)}
-        </div>
-        <div class="pv-actions">
-          <button type="button" class="btn" data-ph-dl>${icon('download', 18)} Descargar</button>
-          <a class="btn btn-primary" data-ph-go href="${esc(p.href)}">${icon(p.go === 'Ver en el plano' ? 'pin' : p.source, 18)} ${esc(p.go)}</a>
-        </div>
-      </div>`;
-    const box = root.querySelector('.pv-photo');
-    root.querySelector('.prev')?.addEventListener('click', () => go(-1));
-    root.querySelector('.next')?.addEventListener('click', () => go(1));
-    root.querySelector('[data-ph-dl]').addEventListener('click', () => downloadShown(box, p.id, fileSafe(photoName(p)) || 'foto'));
-    // Atrás (o la ← del plano) vuelve a esta foto
-    root.querySelector('[data-ph-go]').addEventListener('click', (e) => {
-      e.preventDefault();
-      const back = `#/p/${ctx.project.id}/photos?see=${encodeURIComponent(p.id)}`;
-      history.replaceState(null, '', back);
-      location.hash = p.href.includes('/plans/') ? `${p.href}&back=${encodeURIComponent(back)}`.replace('?&', '?') : p.href;
-    });
-    if (p.video) {
-      // Los vídeos no tienen gestos de zoom: el deslizamiento se mira aquí
-      let start = null;
-      const stage = root.querySelector('.pv-stage');
-      stage.addEventListener('pointerdown', (e) => { start = e.isPrimary && !e.target.closest('.pv-nav') ? { x: e.clientX, y: e.clientY } : null; });
-      stage.addEventListener('pointerup', (e) => {
-        if (!start) return;
-        const dx = e.clientX - start.x, dy = e.clientY - start.y;
-        start = null;
-        if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.2) go(dx < 0 ? 1 : -1);
-      });
-    }
-    const v = await mountAnnotatedPhoto(box, ctx, p.id, { zoomable: true, onSwipe: go }).catch(logError('Fotos: ver foto'));
-    if (my !== seq || !root.isConnected) return v?.destroy?.();
-    current = v;
-  };
-  listenWhile(root, document, 'keydown', (e) => {
-    if ((e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || document.querySelector('#modal-root > .modal-backdrop:last-of-type') !== el) return;
-    e.preventDefault();
-    go(e.key === 'ArrowRight' ? 1 : -1);
+        </div>`,
+        buttons: [
+          { icon: 'download', label: 'Descargar', attrs: 'data-ph-dl', run: (box) => downloadShown(box, p.id, fileSafe(photoName(p)) || 'foto') },
+          { icon: p.go === 'Ver en el plano' ? 'pin' : p.source, label: p.go, main: true, href: p.href, attrs: 'data-ph-go', run: (_, e) => {
+            // Atrás (o la ← del plano) vuelve a esta foto
+            e.preventDefault();
+            const back = `#/p/${ctx.project.id}/photos?see=${encodeURIComponent(p.id)}`;
+            history.replaceState(null, '', back);
+            location.hash = p.href.includes('/plans/') ? `${p.href}&back=${encodeURIComponent(back)}`.replace('?&', '?') : p.href;
+          } },
+        ],
+      };
+    },
   });
-  show();
 }

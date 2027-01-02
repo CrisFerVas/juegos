@@ -623,10 +623,9 @@ for (const desktop of [false, true]) {
     await rowOf(page, 'UI-2.02/1').click();
     await page.click('#eq-detail [data-photo]');
     // Sin anotaciones: «Descargar» (original) y «Anotar foto»
-    await page.waitForSelector('[data-pv-dl=original]');
-    assert.equal(await page.locator('[data-pv-dl=marked]').count(), 0);
+    await page.waitForSelector('[data-pv-dl]');
     let dl = page.waitForEvent('download');
-    await page.click('[data-pv-dl=original]');
+    await page.click('[data-pv-dl]');
     assert.equal((await dl).suggestedFilename(), 'UI-2-02-1_01.jpg');
     // Anotar: un trazo y «Listo» → el visor vuelve con la foto anotada
     await page.click('[data-pv-annotate]');
@@ -639,15 +638,16 @@ for (const desktop of [false, true]) {
     await page.mouse.up();
     await page.click('#pe-done');
     await page.waitForSelector('.photo-editor', { state: 'detached' });
-    await page.waitForSelector('[data-pv-dl=marked]');
+    await page.waitForSelector('.pv-photo:not(.mw-next) svg.markups .markups-saved > *');
     const ann = await page.evaluate(async (p) => {
       const { db } = await import('/js/core/db.js');
       return (await db.byProject('markups', p)).filter((m) => String(m.sheetId).startsWith('photo:')).length;
     }, pid);
     assert.ok(ann >= 1, 'anotación guardada');
     // Descargar con anotaciones: JPEG del mismo tamaño con el trazo encima (ya no es todo blanco)
+    await page.click('[data-pv-dl]');
     dl = page.waitForEvent('download');
-    await page.click('[data-pv-dl=marked]');
+    await page.click('.modal [data-dl=marked]');
     const file = await dl;
     assert.equal(file.suggestedFilename(), 'UI-2-02-1_01_anotada.jpg');
     const bytes = await readFile(await file.path());
@@ -664,8 +664,10 @@ for (const desktop of [false, true]) {
     assert.deepEqual([info.w, info.h], [400, 300]);
     assert.ok(info.dark > 50, `trazo dibujado en la foto (${info.dark} px)`);
     // El original sigue sin anotaciones
+    await page.waitForSelector('.modal [data-dl=marked]', { state: 'detached' });
+    await page.click('[data-pv-dl]');
     dl = page.waitForEvent('download');
-    await page.click('[data-pv-dl=original]');
+    await page.click('.modal [data-dl=original]');
     assert.equal((await dl).suggestedFilename(), 'UI-2-02-1_01.jpg');
     await expectNoErrors(page, errors);
     await context.close();
@@ -697,18 +699,12 @@ for (const desktop of [false, true]) {
     await settle(page);
     await rowOf(page, 'UMA-03').click();
     await page.locator('#eq-detail [data-photo]').first().click();
-    const title = () => page.locator('.modal-head h2').last().innerText();
-    const at = async (n) => {
-      await page.waitForFunction((n) => /foto \d+ de 3/.test(document.querySelector('#modal-root > :last-child .modal-head h2')?.textContent || '')
-        && document.querySelector('#modal-root > :last-child .modal-head h2').textContent.includes(`foto ${n} de 3`), n);
-      await page.waitForSelector('#eq-pv .photo-stage-img');
-      assert.equal(await page.locator('.pv-dots span.on').count(), 1);
-      assert.equal(await page.locator('.pv-dots span').nth(n - 1).getAttribute('class'), 'on');
-    };
+    const at = (n) => page.waitForFunction((n) => document.querySelector('.mw-pager span')?.textContent === `${n} de 3`
+      && !document.querySelector('.mw-loading') && document.querySelectorAll('.pv-photo .photo-stage-img').length === 1, n);
     await at(1);
-    assert.match(await title(), /UMA-03 · foto 1 de 3/);
+    assert.equal(await page.locator('.modal-head h2').last().innerText(), 'UMA-03');
     assert.ok(await page.locator('.pv-nav.prev').isDisabled(), 'en la primera, ‹ apagada');
-    const box = await page.locator('#eq-pv').boundingBox();
+    const box = await page.locator('.pv-stage').boundingBox();
     const y = box.y + box.height / 2;
     const swipe = async (fromX, toX) => {
       if (desktop) {
@@ -747,7 +743,7 @@ for (const desktop of [false, true]) {
     }
     // La descarga es la de la foto que se ve
     const dl = page.waitForEvent('download');
-    await page.click('[data-pv-dl=original]');
+    await page.click('[data-pv-dl]');
     assert.equal((await dl).suggestedFilename(), 'UMA-03_02.jpg');
     await expectNoErrors(page, errors);
     await context.close();

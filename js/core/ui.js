@@ -264,9 +264,9 @@ export function progressToast(title, msg = '', { action } = {}) {
 /**
  * Abre un modal. `body` es HTML. Si se pasa `onSubmit`, el cuerpo se envuelve en un <form>
  * y recibe un objeto con los valores del formulario. Devolver `false` mantiene el modal abierto.
- * `quiet`: en pantallas táctiles no pone el cursor en el primer campo (saldría el teclado sin haberlo pedido).
+ * `focus: false` no lo pone en ningún campo. `quiet`: en pantallas táctiles no pone el cursor en el primer campo (saldría el teclado sin haberlo pedido).
  */
-export function modal({ title, body, submitLabel = 'Guardar', onSubmit, wide = false, sheet = false, full = false, quiet = false, onOpen, onClose }) {
+export function modal({ title, body, submitLabel = 'Guardar', onSubmit, wide = false, sheet = false, full = false, quiet = false, focus = true, onOpen, onClose }) {
   const root = document.getElementById('modal-root');
   const wrap = document.createElement('div');
   wrap.className = 'modal-backdrop';
@@ -299,8 +299,8 @@ export function modal({ title, body, submitLabel = 'Guardar', onSubmit, wide = f
   const openedAt = performance.now();
   // …ni pulsar el botón que haya aparecido bajo el dedo (nº 234): solo valen los clics cuyo toque empezó dentro de la ventana
   // (`detail` 0 = teclado o código)
-  let pressed = false;
-  wrap.addEventListener('pointerdown', () => (pressed = true), { capture: true, once: true });
+  let pressed = null;
+  wrap.addEventListener('pointerdown', (e) => (pressed = e.target), true);
   wrap.addEventListener('click', (e) => {
     if (pressed || !e.detail) return;
     e.preventDefault();
@@ -308,7 +308,8 @@ export function modal({ title, body, submitLabel = 'Guardar', onSubmit, wide = f
   }, true);
   wrap.addEventListener('click', (e) => {
     if (e.target.closest('[data-close]')) return close();
-    if (e.target === wrap && performance.now() - openedAt > 400) close();
+    // Arrastrar desde dentro y soltar fuera (al seleccionar texto, p. ej.) no la cierra
+    if (e.target === wrap && (!e.detail || pressed === wrap) && performance.now() - openedAt > 400) close();
   });
   const onKey = (e) => {
     if (e.key === 'Escape') {
@@ -350,7 +351,7 @@ export function modal({ title, body, submitLabel = 'Guardar', onSubmit, wide = f
     }
     if (res !== false) close();
   });
-  if (!quiet || !matchMedia('(pointer: coarse)').matches) setTimeout(() => form.querySelector('input:not([type=hidden]),textarea,select')?.focus(), 30);
+  if (focus && (!quiet || !matchMedia('(pointer: coarse)').matches)) setTimeout(() => form.querySelector('input:not([type=hidden]),textarea,select')?.focus(), 30);
   onOpen?.(wrap, close);
   return { el: wrap, close };
 }

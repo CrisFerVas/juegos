@@ -23,10 +23,10 @@ export const MAX_ZOOM = 8;
  * Muestra una foto con sus anotaciones, ajustada al contenedor.
  * Con `zoomable`, el usuario puede ampliarla: pellizco con dos dedos, doble toque, Ctrl + rueda del ratón
  * y botones −/100%/+; con zoom, se desplaza arrastrando (o con la rueda). `onSwipe(±1)` recibe los
- * deslizamientos horizontales cuando la foto no está ampliada (para pasar de foto). También lleva su peso (nº 300).
+ * deslizamientos horizontales cuando la foto no está ampliada (para pasar de foto). `weight`: su peso sobre la foto (nº 300).
  * Devuelve { layer, toPhoto(x, y), zoomAt, panBy, resetZoom, destroy() } o null si no está disponible.
  */
-export async function mountAnnotatedPhoto(container, ctx, fileId, { zoomable = false, onSwipe = null } = {}) {
+export async function mountAnnotatedPhoto(container, ctx, fileId, { zoomable = false, onSwipe = null, weight = zoomable } = {}) {
   const url = await fileUrl(fileId);
   if (!url) {
     container.innerHTML = '<p class="pv-missing">Foto no disponible sin conexión</p>';
@@ -40,7 +40,7 @@ export async function mountAnnotatedPhoto(container, ctx, fileId, { zoomable = f
     Object.assign(v, { src: url, controls: true, playsInline: true, preload: 'metadata' });
     v.className = 'photo-stage-video';
     container.appendChild(v);
-    if (zoomable) await addWeight(container, fileId);
+    if (weight) await addWeight(container, fileId);
     const noop = () => {};
     return { video: true, layer: null, toPhoto: () => ({ x: 0, y: 0 }), zoomAt: noop, panBy: noop, resetZoom: noop, zoom: 1, scale: 1, width: 0, height: 0, onZoom: noop, destroy: () => v.pause() };
   }
@@ -67,7 +67,7 @@ export async function mountAnnotatedPhoto(container, ctx, fileId, { zoomable = f
   const layer = createMarkupLayer({ ctx, sheet: { id: photoKey(fileId), width: W, height: H }, stage, getScale: () => view?.scale ?? 1, store: 'obraplan.photoMarkup' });
   view = zoomStage(container, stage, W, H, { zoomable, onSwipe, onApply: () => layer.refreshSelection() });
   view.layer = layer;
-  if (zoomable) await addWeight(container, fileId);
+  if (weight) await addWeight(container, fileId);
   await layer.load();
   return view;
 }

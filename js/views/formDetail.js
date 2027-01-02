@@ -1,10 +1,12 @@
 import { db, fileUrl, saveFile, deleteFile, createTask } from '../core/db.js';
-import { esc, toast, confirmDialog, choosePhotos, modal, userName, fmtDateTime, listenWhile } from '../core/ui.js';
+import { esc, toast, confirmDialog, choosePhotos, userName, fmtDateTime, listenWhile } from '../core/ui.js';
 import { canEdit, isAdmin } from '../core/sync.js';
 import { savePhotos } from '../media/media.js';
 import { CHECK_RESULTS, checkSummary, missingRequired, printForm, KIND_LABEL } from '../project/forms.js';
 import { captureSignature } from '../media/signature.js';
-import { mountAnnotatedPhoto, deletePhotoMarkups, mediaList, mediaThumb } from '../media/photoannotate.js';
+import { deletePhotoMarkups, mediaList, mediaThumb } from '../media/photoannotate.js';
+import { openMediaWindow } from '../media/mediawindow.js';
+import { downloadShown } from '../media/photodownload.js';
 import { openPhotoAnnotator } from '../media/photoeditor.js';
 import { openTaskDrawer } from './taskDetail.js';
 import { icon } from '../core/icons.js';
@@ -231,23 +233,17 @@ export async function renderFormDetail(view, ctx, formId) {
   });
   view.querySelectorAll('[data-fphoto]').forEach((img) =>
     (img.onclick = () => {
-      const fileId = form.photoIds[Number(img.dataset.fphoto)];
-      const isVid = img.tagName === 'VIDEO';
-      const show = () => {
-        const { el, close } = modal({
-          title: `${isVid ? 'Vídeo' : 'Foto'} ${Number(img.dataset.fphoto) + 1} · Parte nº ${form.number}`,
-          full: true,
-          body: `<div class="pv"><div class="pv-stage"><div class="pv-photo" id="fp-photo"></div></div>
-            ${editable && !isVid ? '<div class="pv-info"><div class="pv-actions"><button type="button" class="btn btn-primary" id="fp-annotate">✎ Anotar foto</button></div></div>' : ''}</div>`,
-        });
-        mountAnnotatedPhoto(el.querySelector('#fp-photo'), ctx, fileId, { zoomable: true });
-        el.querySelector('#fp-annotate')?.addEventListener('click', async () => {
-          await openPhotoAnnotator(ctx, fileId);
-          close();
-          show();
-        });
-      };
-      show();
+      const win = openMediaWindow(ctx, {
+        ids: () => form.photoIds,
+        index: Number(img.dataset.fphoto),
+        describe: (fileId, i, isVid) => ({
+          title: `Parte nº ${form.number}`,
+          buttons: [
+            { icon: 'download', label: 'Descargar', run: (box) => downloadShown(box, fileId, `parte_${form.number}_foto_${String(i + 1).padStart(2, '0')}`) },
+            editable && !isVid && { icon: 'pencil', label: 'Anotar', main: true, run: () => openPhotoAnnotator(ctx, fileId).then(() => win.show()) },
+          ].filter(Boolean),
+        }),
+      });
     })
   );
   view.querySelectorAll('[data-fdel]').forEach((b) =>
