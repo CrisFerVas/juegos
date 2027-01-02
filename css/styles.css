@@ -1,5 +1,5 @@
-/* Colores (nº 292, 295, 296 y 302): cuatro combinaciones para el tema claro y cuatro para el oscuro, que se eligen en ⚙ › Apariencia. Claro: «vivo» es :root, encabezados
-   en azul vivo y menú blanco; «profundo», encabezados y menú en azul marino, y «ciruela-claro» y «aurora-claro» (nº 296). Oscuro: «noche» es [data-theme="dark"], y «ciruela», «aurora» y «onix» cambian
+/* Colores (nº 292, 295, 296, 302 y 303): cinco combinaciones para el tema claro y cuatro para el oscuro, que se eligen en ⚙ › Apariencia. Claro: «vivo» es :root, encabezados
+   en azul vivo y menú blanco; «profundo», encabezados y menú en azul marino, y «ciruela-claro», «aurora-claro» y «onix-claro» (nº 296 y 303). Oscuro: «noche» es [data-theme="dark"], y «ciruela», «aurora» y «onix» cambian
    solo lo suyo. Los estados, las prioridades y lo vencido tienen sus propios colores. El fondo y el vidrio, en glass.css.
    `data-theme` y `data-colors` los pone siempre index.html antes de pintar. */
 :root {
@@ -114,6 +114,36 @@
   --danger: #bd1c1c;
   --danger-soft: #fbe4e1;
   --danger-text: #bd1c1c;
+}
+:root[data-colors="onix-claro"] { /* blanco y gris plata, con encabezados y botones negros (nº 303) */
+  --bg: #f1f2f4;
+  --surface: #ffffff;
+  --surface-2: #eceef1;
+  --border: #b4bac2;
+  --text: #0d0e10;
+  --muted: #555b63;
+  --accent: #16181b;
+  --on-accent: #ffffff;
+  --accent-soft: #e3e6ea;
+  --accent-hover: #000000;
+  --bar: #0a0b0c;
+  --bar-hover: #26292d;
+  --bar-line: #c9ced5;
+  --bar-text: #f6f7f8;
+  --fab: #111315;
+  --on-fab: #ffffff;
+  --fill: #3a3f45;
+  --btn: #111315;
+  --btn-hover: #2c3035;
+  --on-btn: #ffffff;
+  --side: #ffffff;
+  --side-text: #16181b;
+  --side-muted: #5a6068;
+  --side-line: #d3d7dc;
+  --side-hover: #f0f1f3;
+  --side-on: #111315;
+  --side-on-text: #ffffff;
+  --side-on-icon: #ffffff;
 }
 :root[data-theme="dark"] {
   --bg: #05062e;
@@ -2784,8 +2814,8 @@ html.sel-menus label:has(> select:not([multiple]):not([size]):not([data-native])
 }
 
 /* Nº 232 · En oscuro, los botones principales también en azul (el acento claro queda para textos, iconos y selección) */
-:where(:root[data-theme="dark"], :root[data-colors="ciruela-claro"], :root[data-colors="aurora-claro"]) .btn-primary { background: var(--btn); border-color: var(--btn); color: var(--on-btn); }
-:where(:root[data-theme="dark"], :root[data-colors="ciruela-claro"], :root[data-colors="aurora-claro"]) .btn-primary:hover { background: var(--btn-hover); border-color: var(--btn-hover); }
+:where(:root[data-theme="dark"], :root[data-colors="ciruela-claro"], :root[data-colors="aurora-claro"], :root[data-colors="onix-claro"]) .btn-primary { background: var(--btn); border-color: var(--btn); color: var(--on-btn); }
+:where(:root[data-theme="dark"], :root[data-colors="ciruela-claro"], :root[data-colors="aurora-claro"], :root[data-colors="onix-claro"]) .btn-primary:hover { background: var(--btn-hover); border-color: var(--btn-hover); }
 
 /* Nº 233 · Escala general de los planos (Ajustes del proyecto) */
 .scale-now { margin: 0 0 4px; }

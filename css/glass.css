@@ -53,6 +53,15 @@
   --wash-2: #b4dfe8;
   --card-line: rgba(59, 31, 99, .12);
 }
+:root[data-colors="onix-claro"] {
+  --wash-1: #f1f2f4;
+  --wash-2: #f1f2f4;
+  --card: #ffffff;
+  --card-line: #b4bac2;
+  --glass: rgba(255, 255, 255, .96);
+  --edge: #a9b0b8;
+  --bar-glass: var(--bar); /* con transparencia, el negro se veía gris */
+}
 :root[data-colors="ciruela"] {
   --wash-1: #3b3148;
   --wash-2: #0e0b18;
@@ -68,8 +77,8 @@
   --glass: rgba(32, 24, 60, .94);
 }
 :root[data-colors="onix"] {
-  --wash-1: transparent;
-  --wash-2: transparent;
+  --wash-1: #000000;
+  --wash-2: #000000;
   --card: #0b0c0e;
   --card-line: rgba(200, 206, 214, .42);
   --glass: rgba(10, 11, 13, .95);
@@ -148,6 +157,10 @@ body::before {
 @keyframes scrim-in { from { background-color: transparent; } }
 @keyframes scrim-out { to { background-color: transparent; } }
 @media (max-width: 900px) { .modal-sheet { border-radius: var(--radius-xl) var(--radius-xl) 0 0; } }
+
+/* Ónix claro (nº 303) */
+:root[data-colors="onix-claro"] :is(.modal, .app-menu, .drawer) { border: 1px solid #a9b0b8; }
+:root[data-colors="onix-claro"] .modal-backdrop, :root[data-colors="onix-claro"] .modal-backdrop.closing { background: rgba(10, 11, 12, .45); }
 
 /* Ónix (nº 302): todo es negro, así que barras y ventanas se separan con una línea plata */
 :root[data-colors="onix"] :is(.modal, .app-menu, .drawer) { border: 1px solid rgba(200, 206, 214, .5); }

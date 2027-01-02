@@ -2894,3 +2894,6 @@ en el mismo commit que el cambio.
       línea plata (`glass.css`). Estados y vencidas conservan su color. Es el único tema con bordes así: en los demás siguen rechazados (nº 229).
     - Las muestras «Claro» y «Oscuro» de Apariencia enseñan ahora los colores elegidos en cada tema; antes la oscura salía siempre azul.
     - Prueba «aspecto» ampliada: contraste de los ocho colores, también sobre el vidrio, y la muestra de arriba.
+303. **Ónix también en el tema claro (v309)**: lo pidió tras aprobar el oscuro; eligió la versión con encabezado negro (la otra lo llevaba blanco). Clave `onix-claro`; el que viene por defecto sigue siendo Azul vivo.
+    - Fondo gris muy claro, tarjetas blancas con borde plata fino, encabezados y botones negros. El encabezado va opaco (`--bar-glass: var(--bar)`): con la transparencia de los demás, el negro se veía gris.
+    - Prueba «aspecto» ampliada a los nueve colores.
