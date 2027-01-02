@@ -5,7 +5,7 @@
 const KEY = 'obraplan.apariencia';
 const COLORS_KEY = { light: 'obraplan.colores', dark: 'obraplan.coloresOscuro' };
 /**
- * Combinaciones de colores de cada tema (nº 292, 295 y 296); la primera, por defecto. `bar` es la de los encabezados (`--bar`) y de la barra
+ * Combinaciones de colores de cada tema (nº 292, 295, 296 y 302); la primera, por defecto. `bar` es la de los encabezados (`--bar`) y de la barra
  * del sistema; `side`, `bg` y `dot` (menú, fondo y botones) pintan la muestra de Apariencia.
  */
 export const COLORS = {
@@ -19,10 +19,11 @@ export const COLORS = {
     noche: { label: 'Azul noche', bar: '#040681', side: '#070838', bg: '#05062e', dot: '#0152f0' },
     ciruela: { label: 'Ciruela', bar: '#2d2639', side: '#211b2d', bg: '#15111f', dot: '#f27a4b' },
     aurora: { label: 'Aurora', bar: '#1a1733', side: '#15122b', bg: '#6a1f4c', dot: '#ffb52e' },
+    onix: { label: 'Ónix', bar: '#050506', side: '#050506', bg: '#000000', dot: '#d5dae0' },
   },
 };
 /** Fondo de la pantalla de arranque de la app instalada. */
-const BACKGROUND = { vivo: '#ffffff', profundo: '#ffffff', 'ciruela-claro': '#f8f5fa', 'aurora-claro': '#f8f4fc', noche: '#05062e', ciruela: '#15111f', aurora: '#1a0d33' };
+const BACKGROUND = { vivo: '#ffffff', profundo: '#ffffff', 'ciruela-claro': '#f8f5fa', 'aurora-claro': '#f8f4fc', noche: '#05062e', ciruela: '#15111f', aurora: '#1a0d33', onix: '#000000' };
 /** Claves de los temas de versiones anteriores (modo, tema elegido y su hoja de variables). */
 const OLD_KEYS = ['obraplan.theme', 'obraplan.themeConfig', 'obraplan.themeVars'];
 

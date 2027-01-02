@@ -67,6 +67,14 @@
   --card-line: rgba(255, 255, 255, .08);
   --glass: rgba(32, 24, 60, .94);
 }
+:root[data-colors="onix"] {
+  --wash-1: transparent;
+  --wash-2: transparent;
+  --card: #0b0c0e;
+  --card-line: rgba(200, 206, 214, .42);
+  --glass: rgba(10, 11, 13, .95);
+  --edge: rgba(225, 229, 235, .22);
+}
 @media (min-width: 901px) { :root[data-colors="aurora"] { --side-glass: rgba(12, 9, 28, .7); } } /* el menú fijo deja ver el fondo */
 :root:is([data-perf="1"], [data-perf="2"]) { --blur: none; --glass: rgba(249, 252, 255, .98); --bar-glass: var(--bar); --side-glass: var(--side); }
 :root[data-theme="dark"]:is([data-perf="1"], [data-perf="2"]) { --glass: var(--surface); }
@@ -140,6 +148,11 @@ body::before {
 @keyframes scrim-in { from { background-color: transparent; } }
 @keyframes scrim-out { to { background-color: transparent; } }
 @media (max-width: 900px) { .modal-sheet { border-radius: var(--radius-xl) var(--radius-xl) 0 0; } }
+
+/* Ónix (nº 302): todo es negro, así que barras y ventanas se separan con una línea plata */
+:root[data-colors="onix"] :is(.modal, .app-menu, .drawer) { border: 1px solid rgba(200, 206, 214, .5); }
+:root[data-colors="onix"] :is(.topbar, .appbar, .viewer-toolbar, .modal-head, .drawer-head, .sidebar-head, .m3d-bar) { box-shadow: 0 1px 0 rgba(200, 206, 214, .34); }
+:root[data-colors="onix"] .modal-backdrop, :root[data-colors="onix"] .modal-backdrop.closing { background: rgba(0, 0, 0, .6); }
 
 /* ---------- Sobre el plano: casi opaco y sin desenfoque ---------- */
 .tool-rail, .flyout, .version-chip, .page-nav, .viewer-pop { background: color-mix(in srgb, var(--surface) 94%, transparent); border-radius: var(--radius-lg); }

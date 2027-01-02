@@ -2889,3 +2889,8 @@ en el mismo commit que el cambio.
     - De paso: en tareas, partes y RFI ya se pasa de una foto a otra y se descarga; en `modal()`, arrastrar desde dentro y soltar fuera no cierra la ventana, y la opción `focus: false`; la barra de un vídeo vertical salía cortada por abajo.
     - La papelera y los adjuntos del plano siguen con su ventana: son listas y vistas previas con otras acciones.
     - Pruebas: `photowindow.test.mjs` (tareas, partes, RFI, giro, tocar fuera) y las de `viewer`, `equipment`, `camera` y `photos` al día. Tutoriales «fotos», «album» y «editarfoto», grabados de nuevo.
+302. **Ónix, color nuevo del tema oscuro (v308)**: pidió un tema de negros profundos con bordes gris plata, moderno pero sobrio. Vio dos versiones con pantallas reales y se aplicó la recomendada, toda en negro y plata (la otra llevaba botones azul acero).
+    - Clave `onix` en `COLORS.dark`, sin cambiar el que viene por defecto (Azul noche). Fondo `#000000`, tarjetas `#0b0c0e` con borde plata fino (`--card-line`), botones `#d5dae0` con letra negra. Como todo es negro, encabezados y ventanas llevan una
+      línea plata (`glass.css`). Estados y vencidas conservan su color. Es el único tema con bordes así: en los demás siguen rechazados (nº 229).
+    - Las muestras «Claro» y «Oscuro» de Apariencia enseñan ahora los colores elegidos en cada tema; antes la oscura salía siempre azul.
+    - Prueba «aspecto» ampliada: contraste de los ocho colores, también sobre el vidrio, y la muestra de arriba.

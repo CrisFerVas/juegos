@@ -114,7 +114,7 @@ export async function renderAppSettings(view, section = '') {
           <p class="pop-title">Tema</p>
           <div class="theme-pick" role="radiogroup" aria-label="Tema">
             ${[['light', 'Claro'], ['dark', 'Oscuro']].map(([id, label]) => `<label class="theme-opt">
-              <span class="theme-demo ${id === 'dark' ? 'theme-demo-dark' : ''}" aria-hidden="true"><i></i><i></i></span>
+              <span class="theme-demo ${id === 'dark' ? 'theme-demo-dark' : ''}" aria-hidden="true" data-demo="${id}" style="--demo-bar:${COLORS[id][currentColors(id)].bar};--demo-bg:${COLORS[id][currentColors(id)].bg}"><i></i><i></i></span>
               <span><input type="radio" name="theme" value="${id}" ${currentTheme() === id ? 'checked' : ''} />${label}</span></label>`).join('')}
           </div>
           <p class="muted small" style="margin-top:12px">Hasta que elijas uno, la app usa el de tu dispositivo.</p>
@@ -278,7 +278,13 @@ export async function renderAppSettings(view, section = '') {
     syncFlash();
   }));
   view.querySelectorAll('input[name=theme]').forEach((r) => r.addEventListener('change', () => setTheme(r.value)));
-  view.querySelectorAll('.colors-pick input').forEach((r) => r.addEventListener('change', () => setColors(r.value)));
+  view.querySelectorAll('.colors-pick input').forEach((r) => r.addEventListener('change', () => {
+    setColors(r.value);
+    const id = currentTheme(), c = COLORS[id][r.value]; // la muestra de arriba lleva los colores elegidos
+    const demo = view.querySelector(`[data-demo=${id}]`);
+    demo.style.setProperty('--demo-bar', c.bar);
+    demo.style.setProperty('--demo-bg', c.bg);
+  }));
   // Fecha y hora en las fotos (nº 136): ejemplo de cómo sale
   const drawStamp = () => {
     const box = view.querySelector('#stamp-preview');

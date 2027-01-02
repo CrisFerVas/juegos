@@ -1,5 +1,5 @@
-/* Colores (nº 292, 295 y 296): cuatro combinaciones para el tema claro y tres para el oscuro, que se eligen en ⚙ › Apariencia. Claro: «vivo» es :root, encabezados
-   en azul vivo y menú blanco; «profundo», encabezados y menú en azul marino, y «ciruela-claro» y «aurora-claro» (nº 296). Oscuro: «noche» es [data-theme="dark"], y «ciruela» y «aurora» cambian
+/* Colores (nº 292, 295, 296 y 302): cuatro combinaciones para el tema claro y cuatro para el oscuro, que se eligen en ⚙ › Apariencia. Claro: «vivo» es :root, encabezados
+   en azul vivo y menú blanco; «profundo», encabezados y menú en azul marino, y «ciruela-claro» y «aurora-claro» (nº 296). Oscuro: «noche» es [data-theme="dark"], y «ciruela», «aurora» y «onix» cambian
    solo lo suyo. Los estados, las prioridades y lo vencido tienen sus propios colores. El fondo y el vidrio, en glass.css.
    `data-theme` y `data-colors` los pone siempre index.html antes de pintar. */
 :root {
@@ -214,6 +214,35 @@
   --danger-soft: #57284a;
   --danger-text: #ffa3b0;
   --on-danger: #1d0a12;
+}
+:root[data-colors="onix"] { /* negro puro con bordes y botones gris plata (nº 302) */
+  --bg: #000000;
+  --surface: #0c0d0f;
+  --surface-2: #17191c;
+  --border: #565b62;
+  --text: #f3f4f6;
+  --muted: #aab0b8;
+  --accent: #d5dae0;
+  --on-accent: #0a0a0b;
+  --accent-soft: #24272b;
+  --accent-hover: #ffffff;
+  --bar: #050506;
+  --bar-text: #f3f4f6;
+  --bar-hover: #1c1e21;
+  --bar-line: #c9ced5;
+  --fab: #d5dae0;
+  --on-fab: #0a0a0b;
+  --fill: #aeb5bd;
+  --btn: #d5dae0;
+  --btn-hover: #ffffff;
+  --on-btn: #0a0a0b;
+  --side: #050506;
+  --side-text: #e8eaed;
+  --side-muted: #9aa1a9;
+  --side-line: #33373c;
+  --side-hover: #15171a;
+  --side-on: #24272b;
+  --side-on-icon: #d5dae0;
 }
 
 * { box-sizing: border-box; }
@@ -2723,12 +2752,10 @@ html.sel-menus label:has(> select:not([multiple]):not([size]):not([data-native])
 .theme-opt:has(input:checked) { border-color: var(--accent); }
 .theme-opt:focus-within { outline: 2px solid var(--fill); outline-offset: 2px; }
 .theme-opt input { accent-color: var(--accent); margin: 0 8px 0 0; vertical-align: -1px; }
-.theme-demo { position: relative; display: grid; align-content: start; gap: 9px; height: 110px; overflow: hidden; border: 1px solid #7f93ab; border-radius: var(--radius-sm); background: #ffffff; }
-.theme-demo::before { content: ''; height: 24px; background: var(--bar); }
+.theme-demo { position: relative; display: grid; align-content: start; gap: 9px; height: 110px; overflow: hidden; border: 1px solid #7f93ab; border-radius: var(--radius-sm); background: var(--demo-bg); }
+.theme-demo::before { content: ''; height: 24px; background: var(--demo-bar); }
 .theme-demo i { height: 20px; margin: 0 10px; border: 1px solid #d3e0fb; border-radius: 3px; background: #eef3ff; }
-.theme-demo-dark { background: #05062e; }
-.theme-demo-dark::before { background: #040681; }
-.theme-demo-dark i { background: #10124d; border-color: #30358a; }
+.theme-demo-dark i { background: rgba(255, 255, 255, .1); border-color: rgba(255, 255, 255, .22); }
 .colors-demo { height: 84px; }
 .colors-demo::before { background: var(--d-bar); }
 .colors-demo::after { content: ''; position: absolute; right: 8px; bottom: 8px; width: 24px; height: 24px; border-radius: var(--radius-sm); background: var(--d-dot); }

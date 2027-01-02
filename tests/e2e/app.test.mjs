@@ -191,13 +191,14 @@ for (const desktop of [false, true]) test(`aspecto: Claro y Oscuro (los del disp
   // Combinaciones de colores de cada tema (nº 292 y 295): cada muestra es la que se aplica, al momento, y cada tema recuerda la suya
   const colorsNow = async () => [await css('--bar'), await css('--side'), await page.getAttribute('meta[name=theme-color]', 'content')];
   const COLORS = await page.evaluate(() => import('/js/core/theme.js').then((m) => m.COLORS));
-  for (const [theme, labels, last] of [['light', ['Azul vivo', 'Azul marino', 'Ciruela', 'Aurora'], 'aurora-claro'], ['dark', ['Azul noche', 'Ciruela', 'Aurora'], 'aurora']]) {
+  for (const [theme, labels, last] of [['light', ['Azul vivo', 'Azul marino', 'Ciruela', 'Aurora'], 'aurora-claro'], ['dark', ['Azul noche', 'Ciruela', 'Aurora', 'Ónix'], 'onix']]) {
     await page.click(`.theme-opt:has([value=${theme}])`);
     assert.deepEqual((await page.locator('.colors-pick:visible .theme-opt').allInnerTexts()).map((x) => x.trim()), labels);
     assert.ok(await page.locator('.colors-pick:visible input').first().isChecked());
     for (const [id, { bar, side }] of Object.entries(COLORS[theme])) {
       await page.click(`.theme-opt:has([value=${id}])`);
       assert.deepEqual(await colorsNow(), [bar, side, bar], id);
+      assert.equal(await page.evaluate((t) => document.querySelector(`[data-demo=${t}]`).style.getPropertyValue('--demo-bar'), theme), bar, 'la muestra del tema lleva los colores elegidos');
     }
     await page.reload({ waitUntil: 'domcontentloaded' });
     assert.equal(await css('--bar'), COLORS[theme][last].bar, 'desde el primer momento');
